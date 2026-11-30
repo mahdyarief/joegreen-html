@@ -7,7 +7,7 @@ import { navigate } from "../../router.js";
 export default function ForgotPasswordPage(el) {
   document.title = "Forgot Password | JOE Green";
   el.innerHTML = html`
-    <div class="flex flex-col gap-14">
+    <div class="flex flex-col gap-8 sm:gap-14">
       <div class="flex flex-col gap-6">
         <h1 class="text-4xl leading-[1.2] font-black tracking-tighter lg:text-[3.25rem]">Forgot your password?</h1>
         <p class="text-xl leading-[1.5] font-medium text-muted-foreground">Enter the email address associated with your account and we will send you a link to reset your password.</p>
@@ -18,7 +18,7 @@ export default function ForgotPasswordPage(el) {
           <input id="email" name="email" type="email" class="h-[79px] px-[18px] pt-[43px] pb-3 text-base" placeholder="Enter your email" required
             data-required="Please enter your email!" data-invalid="Please enter a valid email!">
         </div>
-        <button type="submit" class="btn mt-14 h-[52px] w-full bg-sidebar text-white hover:bg-sidebar/90" data-size="lg">SEND LINK</button>
+        <button type="submit" class="btn mt-6 sm:mt-14 h-[52px] w-full bg-sidebar text-white hover:bg-sidebar/90" data-size="lg">SEND LINK</button>
         <button type="button" class="btn h-[52px] w-full" data-variant="secondary" data-size="lg" data-back>BACK TO LOGIN</button>
       </form>
     </div>`;

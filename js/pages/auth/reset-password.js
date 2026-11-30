@@ -15,7 +15,7 @@ function invalidState(el) {
         <span class="mt-0.5 shrink-0 text-destructive [&_svg]:size-5">${icon("alert")}</span>
         <p>${INVALID_COPY}</p>
       </div>
-      <button type="button" class="btn mt-14 h-[52px] w-full bg-sidebar text-white hover:bg-sidebar/90" data-size="lg" data-request>REQUEST NEW LINK</button>
+        <button type="button" class="btn mt-6 sm:mt-14 h-[52px] w-full bg-sidebar text-white hover:bg-sidebar/90" data-size="lg" data-request>REQUEST NEW LINK</button>
       <button type="button" class="btn mt-6 h-[52px] w-full" data-variant="secondary" data-size="lg" data-back>BACK TO LOGIN</button>
     </div>`;
   el.querySelector("[data-request]").addEventListener("click", () => navigate("/auth/forgot-password", { replace: true }));
@@ -24,7 +24,7 @@ function invalidState(el) {
 
 function formState(el, token) {
   el.innerHTML = html`
-    <div class="flex flex-col gap-14">
+    <div class="flex flex-col gap-8 sm:gap-14">
       <div class="flex flex-col gap-6">
         <h1 class="text-4xl leading-[1.2] font-black tracking-tighter lg:text-[3.25rem]">Reset your password</h1>
         <p class="text-xl leading-[1.5] font-medium text-muted-foreground">Enter your new password to reset your account!</p>
@@ -40,7 +40,7 @@ function formState(el, token) {
           <input id="confirmPassword" name="confirmPassword" type="password" class="h-[79px] px-[18px] pt-[43px] pb-3 text-base" placeholder="Confirm your new password" required
             autocomplete="new-password" data-required="Please confirm your password!">
         </div>
-        <button type="submit" class="btn mt-14 h-[52px] w-full bg-sidebar text-white hover:bg-sidebar/90" data-size="lg" data-submit>RESET PASSWORD</button>
+        <button type="submit" class="btn mt-6 sm:mt-14 h-[52px] w-full bg-sidebar text-white hover:bg-sidebar/90" data-size="lg" data-submit>RESET PASSWORD</button>
       </form>
     </div>`;
 

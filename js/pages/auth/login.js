@@ -8,7 +8,7 @@ import { resetLayout } from "../../router.js";
 export default function LoginPage(el, { navigate }) {
   document.title = "Login | JOE Green";
   el.innerHTML = html`
-    <div class="flex flex-col gap-14">
+    <div class="flex flex-col gap-8 sm:gap-14">
       <div class="flex flex-col gap-6 text-center">
         <h1 class="text-4xl leading-[1.2] font-black tracking-tighter lg:text-[3.25rem]">Welcome to JOE Green</h1>
         <p class="text-xl leading-[1.5] font-medium text-muted-foreground">Producing sustainable wall panels for a better tomorrow - responsibly, efficiently, and without waste.</p>
@@ -25,7 +25,7 @@ export default function LoginPage(el, { navigate }) {
             data-required="Please enter your password!">
         </div>
         <a href="#/auth/forgot-password" class="text-lg font-bold text-primary">Forgot Password?</a>
-        <button type="submit" class="btn mt-14 h-[67px] w-full bg-sidebar text-lg font-extrabold text-white hover:bg-sidebar/90" data-size="lg">SIGN IN</button>
+        <button type="submit" class="btn mt-6 sm:mt-14 h-[67px] w-full bg-sidebar text-lg font-extrabold text-white hover:bg-sidebar/90" data-size="lg">SIGN IN</button>
         <p class="text-center text-xs text-muted-foreground">Mock: admin@joegreen.test / customer@joegreen.test, password <code>password</code></p>
       </form>
     </div>`;

@@ -12,7 +12,24 @@
   <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11/dist/index.global.js"></script>
   <style type="text/tailwindcss">
     @custom-variant dark (&:where(.dark, .dark *));
-    @layer base { *, ::after, ::before, ::backdrop { border-color: var(--border); } }
+    @layer base {
+      *, ::after, ::before, ::backdrop { border-color: var(--border); }
+      html { scroll-padding-top: 80px; }
+      main > * { scroll-margin-top: 80px; }
+      :focus-visible { outline: 2px solid var(--color-ring); outline-offset: 2px; }
+      .sidebar :focus-visible,
+      .dropdown-menu :focus-visible,
+      .popover :focus-visible,
+      .modal :focus-visible { outline-offset: 2px; }
+
+      /* Standardize target size: icon-sm buttons get extra padding so the
+         hit area is >= 24px even when the icon itself is small.
+         SC 2.5.8 Target Size (Minimum). */
+      button[data-size="icon-sm"], a[data-size="icon-sm"] {
+        padding-inline: 0.5rem;
+        padding-block: 0.25rem;
+      }
+    }
     @theme inline {
       --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
       --color-background: var(--background); --color-foreground: var(--foreground);
