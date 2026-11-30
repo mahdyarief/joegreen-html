@@ -2,7 +2,7 @@
 
 Plain HTML/JS + Basecoat UI replica of `../fe-feat-166`, running on mock data.
 
-Live demo: https://mahdyarief.github.io/joe-fe-html/ (deployed by GitHub Pages on every push to `main`).
+Live demo: https://mahdyarief.github.io/joegreen-html/ (deployed by GitHub Pages on every push to `main`).
 
 ```sh
 python -m http.server 5599   # then open http://localhost:5599/#/auth/login
