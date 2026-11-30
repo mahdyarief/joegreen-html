@@ -16,12 +16,12 @@ export default function LoginPage(el, { navigate }) {
       <form class="flex flex-col gap-6" novalidate>
         <div class="field">
           <label for="email">Email</label>
-          <input id="email" name="email" type="email" class="h-11" placeholder="Enter your email" required autocomplete="username"
+          <input id="email" name="email" type="email" class="h-11" placeholder="Enter your email" required autocomplete="username" value="admin@joegreen.test"
             data-required="Please enter your email!" data-invalid="Please enter a valid email!">
         </div>
         <div class="field">
           <label for="password">Password</label>
-          <input id="password" name="password" type="password" class="h-11" placeholder="Enter your password" required autocomplete="current-password"
+          <input id="password" name="password" type="password" class="h-11" placeholder="Enter your password" required autocomplete="current-password" value="password"
             data-required="Please enter your password!">
         </div>
         <a href="#/auth/forgot-password" class="text-lg font-bold text-primary">Forgot Password?</a>
