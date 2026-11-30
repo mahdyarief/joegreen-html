@@ -1,0 +1,180 @@
+# Stock Management
+
+| | |
+|---|---|
+| Menu path | `/inventories/inventory-management` (sidebar group: Inventory, label "Stock Management") |
+| Visible to | INTERNAL |
+| Permission | `inventory.item.read` (list). The detail needs `inventory.stock_movement.read` **and** `inventory.item.read` |
+| Work package | WP-5 |
+| Depends on | WP-0 `modal.js`, `lib/format.js`. Domain helpers built here and reused by `stock-management.md`: `stock-list-view.js`, `scan-input.js`, `stock-logic.js` |
+| Size | 210 LOC of its own. It also reuses the legacy list/filter (~225) and `components/planning-inventory-movement-modal.tsx` (209) plus `stock-process-result-modal.tsx` (239). Complexity Medium |
+| Status | Not started |
+
+This is the **new** stock page, built on Production Planning bundles (`/v1/inventory-bundles`, `/v1/inventory-movements`). The legacy page (`stock-management.md`) uses the same list but has different modals and a different detail page. **Build this menu first**, because the shared pieces below come from here.
+
+## Routes
+
+| Hash path | Page file to create (`fe-html/js/pages/...`) | Source (`fe-feat-166/app/routes/...`) | Permission |
+|---|---|---|---|
+| `/inventories/inventory-management` | `inventories/inventory-management-list.js` | `_dashboard.inventories.inventory-management._index/route.tsx` + `_dashboard.inventories.stock-management._index/{stock-management-list,stock-management-list-filter}.tsx` | `inventory.item.read` |
+| `/inventories/inventory-management/:id` | `inventories/inventory-management-detail.js` | `_dashboard.inventories.inventory-management.$id/route.tsx` + `_dashboard.inventories.stock-management.$id/stock-management-detail-filter.tsx` | route `inventory.stock_movement.read`. The page also checks `auth.has("inventory.item.read")`, else `navigate("/403", { replace: true })` (`$id/route.tsx:72-85`) |
+
+Shared domain files (create here; the legacy menu is skipped, so only this menu and Adjustment use them — still port from the legacy source files listed):
+
+| File | Contents |
+|---|---|
+| `js/pages/inventories/stock-list-view.js` | `renderStockFilter(el, ctx)` and `renderStockList(el, ctx, { historyPath, showReadErrors })`, ported from `stock-management-list-filter.tsx` and `stock-management-list.tsx` |
+| `js/pages/inventories/movement-filter.js` | `renderMovementFilter(el, ctx)`, ported from `stock-management.$id/stock-management-detail-filter.tsx` plus the URL parsing in `hooks/useStockMovementDetailSearchParams.tsx` |
+| `js/pages/inventories/scan-input.js` | the scan area: text input + "Scan" button + error line + optional camera + keyboard-wedge listener (see Business logic) |
+| `js/pages/inventories/stock-logic.js` | the pure helpers listed under Business logic, plus `typeBadge`, `resultModal` |
+
+## Screens
+
+### List `/inventories/inventory-management` (`_index/route.tsx`)
+- `document.title` "Stock Management | JOE Green". Title "Stock Management". Description "Track, update, and optimize inventory levels in real time." (`:61-68`). No back link.
+- Header actions, in a wrapping flex row (`:69-92`):
+  - "Production Plan Report" (outline button, bar-chart icon). It links to `#/inventories/production-plan-report` and shows only when `auth.user.permissionType === "INTERNAL" && auth.has("inventory.production_plan_report.read")` (`:22-24`).
+  - "Create" (dark solid button, plus icon + chevron-down icon). It shows when the user has `inventory.stock_movement.stock_in` or `inventory.stock_movement.stock_out`. Clicking it opens a `.dropdown-menu` with items "Stock In" (plus icon, only with stock_in) and "Stock Out" (plus icon, only with stock_out). Put a separator between them when both are shown (`:27-57`). Each item opens the **Movement modal** with `direction` "IN" or "OUT".
+- Filter bar (`stock-management-list-filter.tsx`), `border-b`, one row:
+  - Search input with a search icon. Placeholder "Search Item Code". Clearable. Debounced 500 ms. Query param `search`. Changing it sets `page=1`.
+  - Checkbox "Low Stock Only". Query param `lowStockOnly=true`; the param is removed when unchecked. Changing it sets `page=1`.
+- Table (`stock-management-list.tsx:36-93`), called with `showReadErrors = true` and `historyPath = id => "/inventories/inventory-management/" + encodeURIComponent(id)`:
+
+  | Title | Field | Render |
+  |---|---|---|
+  | `#` | — | `(page - 1) * pageSize + index + 1` (Owner decision 2026-11-30: the source forgets the page offset; fixed) |
+  | `ITEM CODE` | `itemCode` | text |
+  | `ITEM NAME` | `ProductMaster.name` | name in `font-medium`, then `ProductMaster.displaySpecification` in muted `text-xs` underneath |
+  | `CURRENT STOCK` | `stockPcs` | raw number |
+  | `TOTAL AREA (m²)` | `totalAreaM2` | raw value. `null` renders as empty |
+  | `STOCK MOVEMENT` | — | only when `auth.has("inventory.stock_movement.read")`. Shows an underlined semibold link "See History" to `historyPath(id)`, or "-" if there is no id |
+
+- Pagination: `page`, `pageSize` (default 10) in the URL. Use `dataTable` Prev/Next. The "a-b of total" pager text maps to the `dataTable` footer (accepted).
+- Loading: the table skeleton while fetching. **Read error** (only when `showReadErrors`): no rows, and the empty cell shows the red text "Unable to load current stock. Refresh the list to view verified balances." with a small button "Refresh list" that calls `load()` again (`:101-107`).
+
+### Movement modal (Stock In / Stock Out) — `components/planning-inventory-movement-modal.tsx`
+Use `openModal({ size: "xl" })` (1100 px). One modal handles both directions. It has 3 states: `scan` → `summary` → result.
+- Title "STOCK IN" or "STOCK OUT" (`:167`). If the user lacks the direction's permission (`:43`), the page never opens the modal.
+- Above the content (all non-result steps): "Total Bundles: {n} / 100 · Total PCS: {sum piecesCount}" (`:178`).
+- **scan step** (`:179-197`):
+  - `scanInput({ placeholder: "Scan, type or paste a bundle code", button: "Scan" })`. The error line under it is `role="status" aria-live="polite"` in red.
+  - Camera box (max 250 px, centered). If the camera fails, hide it and show the amber warning "Camera unavailable. You can enter the code above." (`:184-187`).
+  - Keyboard-wedge scanner: ignore it while focus is in an INPUT/TEXTAREA (`:189`).
+  - On a code, run `add(raw)` (`:91-118`):
+    1. `normalizeCode(raw)` (Business logic). On error, show its message.
+    2. If the same code is already being looked up, ignore it.
+    3. If 100 bundles are already selected (or pending), show "A maximum of 100 bundles can be selected."
+    4. Call `api.stock.lookupBundle(code)`. If that bundle id is already selected: "This bundle has already been scanned".
+    5. Eligibility: IN needs status `QR_GENERATED` or `STOCK_OUT`. OUT needs `IN_STOCK`. Otherwise show "Bundle {bundleCode} is not eligible for Stock In." (or "Stock Out.").
+    6. On success, append the bundle, clear the input only if it still holds the same code, and clear the error. On an API error, show the error message, or "Failed to scan bundle".
+  - Only the latest attempt may write the error line (`latestScanAttempt`, `:97`).
+- "Item List" heading, then a table paginated 10 per page in memory (`:201-207`). Columns: `#` (`(page-1)*10+i+1`, centered), `BUNDLE CODE`, `ITEM CODE` (`Item.itemCode`), `ITEM NAME` (`ProductMaster.name`), `PLANNING` (`ProductionPlanning.code`), `BC PRODUCTION ORDER NO.` (`bcProdOrderNo || "—"`), `LANE` (`Lane.laneCode`), `PCS / BUNDLE` (centered). On the scan step only: `ACTION` holds a ghost destructive icon button with title "Remove bundle" and aria-label "Remove bundle {code}", disabled while busy. Empty text: scan icon + "Please scan the QR code on the bundle".
+- **summary step**: heading "Summary of Stock In Items" (or "Stock Out"). A table grouped by `ProductionPlanning.id + Item.id` (`:150-155`, `:199-200`) with columns `#`, `PLANNING`, `ITEM CODE`, `ITEM NAME`, `TOTAL BUNDLES` (centered), `TOTAL PCS` (centered). The Item List follows it, without ACTION.
+- Footer (`:169-176`): left "Cancel" (scan) or "Back" (summary → scan). Right, full width dark: "Summary" (scan; disabled when no bundles, a lookup is pending, or the user lacks permission) or "Confirm Stock In" / "Confirm Stock Out" (summary; shows a spinner while posting). On the summary step, a red `role=status` submit-error line sits above the buttons.
+- Submit (`:120-130`): `api.stock.submitMovement(direction, bundleIds)`. While posting, block closing (Esc, backdrop, X, Cancel) and add a `beforeunload` guard (`:63-75`). Then:
+  - Success → close this modal and open the **Result modal** (below), with state `success` if `failedCount === 0`, `failed` if `successCount === 0`, else `partial`. Map each result's `bundleId` back to its `bundleCode`, and FAILED rows to `reasonMessage` (`:157-166`).
+  - Ordinary error → show the message, or "Failed to stock in" / "Failed to stock out", in the submit-error line.
+  - Unknown outcome (mock: the api rejects with `err.unknown = true`) → hide scan/summary inputs and show the warning alert "Submission is unconfirmed. Review current stock, bundle status and movement history before starting another action. Current state alone cannot identify this request." Add a `CURRENT BUNDLE STATUS` column. The footer becomes "Refresh Bundle Status" + "Close" (`:169`, `:177`, `:206`). Refresh re-looks-up each selected code, 5 at a time. If any fail, toast error "{n} bundle status reads failed. Unrefreshed rows retain their earlier preview; retry review." (`:131-149`).
+- After a result, call the page's `load()` again so CURRENT STOCK refreshes.
+
+### Result modal — `stock-management._index/partials/stock-process-result-modal.tsx`
+Shared with the legacy modals. Build it as `resultModal({ type: "stock-in"|"stock-out", state, successItems, failedItems })` in `stock-logic.js`, using `openModal({ size: "sm" })` (480 px).
+- Primary-colored header with "STOCK IN RECEIPT" / "STOCK OUT RECEIPT" (`:22-25`).
+- A state card with a 2 px border in the state color, an icon, a bold message and a muted description (`:35-57`). In the text, replace "Stock in"/"stock in" with "Stock out"/"stock out" for type stock-out:
+  - success: "Stock in Done" / "Your stock in process is done. Successfully processed items are listed below." (primary, check-circle)
+  - partial: "Stock in Done" / "Your stock process is done. Successfully processed and rejected items are listed below." (warning, alert-circle)
+  - failed: "Stock in Completed with Error" / "There are rejected items. Please hand them over to the warehouse admin." (destructive, x-circle)
+- "Stock list ({n})" (success and partial). Each row is a card with a folder icon, the bold `bundleCode` and a pill. Empty: "No successful bundles."
+- "Rejected Items List ({n})" (failed and partial). Each row shows a file icon, the code, a pill, and if there is a reason, a "REASON" caption with the text. Empty: "No failed bundles."
+- Pills (`:61-81`): SUCCESS "Completed" (outline, `--chart-*` cyan-ish), FAILED "Failed" (destructive outline).
+- The list area scrolls (`max-h-[45vh]`). The footer is a full-width dark rounded button "Done" that closes the modal.
+
+### Detail `/inventories/inventory-management/:id` (`$id/route.tsx`)
+- `document.title` "Stock Movement History | JOE Green".
+- Title "Stock Management - {item.ProductMaster.name ?? "—"}". Description `item.itemCode`. Back link to `/inventories/inventory-management` with label "Back to Stock Management".
+- Action: a bordered card with a cube icon, "Current Stock:" (semibold sm) and `stockPcs` (bold lg primary). Show "—" until the item loads (`:57-59`).
+- Filter (`movement-filter.js`): search input with placeholder "Movement or reference code" (debounced 500 ms, param `search`, clearable) and a `type=date` input with placeholder "Select date" (param `createdAt` YYYY-MM-DD, width 190 px). Both reset `page=1`. `page`/`pageSize` parse as positive integers with pageSize ≤ 100, else the defaults 1/10 (`useStockMovementDetailSearchParams.tsx:6-31`).
+- Validation, checked in this order before fetching (`:28-35`). Show the first failing message as red `role=status` text in the table's empty cell, and do not fetch:
+  - id is not a UUID → "Invalid Item ID."
+  - the browser timezone is not valid (`isStockReportTimezone`) → "Display timezone is unavailable."
+  - `createdAt` is not a real date in 1001-01-01..9998-12-31 → "Enter a valid movement date."
+  - `search.trim().length > 150` → "Search must not exceed 150 characters."
+  - pagination → `getStockReportPaginationError` → "Enter a valid page and page size (1-100)."
+- A fetch error shows the API message, or "Unable to load stock movement history.", in the same red empty cell (`:18-21`).
+- Table (`:39-54`):
+
+  | Title | Render |
+  |---|---|
+  | `#` | `(page-1)*pageSize + i + 1` |
+  | `MOVEMENT CODE` | `movementCode`, semibold `break-all` |
+  | `MOVEMENT DATE` | `createdAt` in the browser timezone, "DD MMM YYYY" |
+  | `MOVEMENT TIME` | "HH:mm:ss" |
+  | `CREATED BY` | `CreatedByAccount?.fullName \|\| "—"` |
+  | `TYPE` | `typeBadge(movementType)` |
+  | `QTY BEFORE` | right-aligned |
+  | `QTY IN` | right-aligned. IN → primary "+{qty}", else "—" |
+  | `QTY OUT` | right-aligned. OUT → destructive "-{qty}", else "—" |
+  | `QTY AFTER` | right-aligned |
+  | `REFERENCE` | if `refType === "PRODUCTION_PLANNING"` and `auth.has("inventory.production_planning.read")`, a primary link `refCode` to `#/inventories/production-planning/{refId}`. Otherwise plain `break-all` text |
+
+## Data (mock API)
+
+Source calls:
+- `queries.stockManagement.list({ page, pageSize, search, lowStockOnly })` → `GET /v1/items` (`queries/stock-management.ts:6-23`).
+- `queries.stockManagement.detail(id)` → `GET /v1/items/:id`.
+- `lookupPlanningInventoryBundle(code)` → `GET /v1/inventory-bundles/lookup?code=` (`queries/planning-inventory.ts:34-36`).
+- `stockIn/OutPlanningInventoryBundles({ bundleIds })` → `POST /v1/inventory-movements/stock-in|stock-out` (`hooks/use-planning-inventory-mutations.ts:43-71`).
+- `useInventoryMovementHistory({ itemId, page, pageSize, search, createdAt, timezone })` → `GET /v1/inventory-movements` (`hooks/use-planning-inventory-queries.ts:24-30`).
+
+`js/api/stock.js` (key `stock`, owned by WP-5, shared with `stock-management.md`):
+- `items({ page, pageSize, search, lowStockOnly })` → `{ data, meta }`. `search` is a substring match on `itemCode`. `lowStockOnly` keeps `stockPcs < 10` (backend `ListItemsUseCase.ts:47-61`, `ITEM_LOW_STOCK_THRESHOLD=10`).
+- `item(id)` → the item, or `fail("Item not found")`.
+- `lookupBundle(code)` → the bundle in lookup shape, or `fail("Bundle not found")`.
+- `submitMovement(direction, bundleIds)` → `{ total, successCount, failedCount, results: [{ bundleId, status: "SUCCESS" } | { bundleId, status: "FAILED", reason, reasonMessage }] }`, with results in input order. For each bundle: re-check eligibility. If it is eligible, flip its status (IN → `IN_STOCK`, OUT → `STOCK_OUT`), add/subtract `piecesCount` on the item's `stockPcs`, and push an inventory-movement row. If not, return FAILED with reason `INVALID_STATUS` and a message like "Bundle is not eligible for Stock In.". Return OUT `INSUFFICIENT_STOCK` when `stockPcs < piecesCount`. To test the unknown path, a bundle code containing `TIMEOUT` makes the call reject with `Object.assign(new Error("…"), { unknown: true })`.
+- `inventoryMovements({ itemId, page, pageSize, search, createdAt, timezone })` → `{ count, records, page, pageSize, pageNum }`. Return this backend shape and let the page map it to `dataTable` meta. `search` starting with `MV-` is a prefix match on `movementCode`, otherwise a substring match on `refCode` (backend `ListInventoryMovementsUseCase.ts:43-52`). `createdAt` matches the local date of the row in `timezone`. Sort `createdAt` desc.
+
+`js/mock/stock.js`:
+- `items` (24 rows): `{ id: uuid, ProductMasterId, itemCode: "PS10064076003000W30"-style, lengthMm, stockPcs, totalAreaM2: number|null, createdAt, updatedAt, ProductMaster: { id, category: "PANEL"|"ACCESSORY", name, unitOfMeasure, displaySpecification, widthMm, unitWeightKg } }`. At least 6 rows with `stockPcs < 10` (including 0) and 3 accessories with `totalAreaM2: null`.
+- `bundles` (≈40 rows, one superset shape used by both the planning lookup and the legacy `qr/bundle` lookup): `{ id: uuid, bundleCode: "BATCH-26020001-B0001", QrBatchId, piecesCount, status: QR_GENERATED|IN_STOCK|STOCK_OUT|INVALID, bcProdOrderNo: string|null, Item: { id, itemCode, lengthMm }, ProductMaster: { id, category, code, name, displaySpecification, unitOfMeasure }, ProductionPlanning: { id, code: "PP-2604-0001", status: "PROCESSED" }, Lane: { id, laneCode: "L01" }, Batch: { id, batchCode, ProjectId: string|null, bcProdOrderNo, bcProdOrderLineNo } }`. Cover every status, at least 2 items and 2 plannings, and one code containing `TIMEOUT`.
+- `inventoryMovements` (≥ 15 rows for the first item, so it has 2 pages): `{ id: number, movementCode: "MV-2604-00001", ItemId, movementType: "IN"|"OUT", qty, qtyBefore, qtyAfter, refType: "PRODUCTION_PLANNING", refId, refCode: "PP-2604-0001", createdAt: ISO, CreatedByAccount: { id, fullName } | null }`. Include one row with a null actor, and rows on two different dates.
+
+## Business logic to port (`js/pages/inventories/stock-logic.js`)
+
+- `normalizeCode(input)` (`planning-inventory-movement-modal.tsx:20-31`). Accept a raw code or a QR URL/query payload. Throw "Enter one bundle code at a time." on newlines, "Scan a bundle QR code or enter its bundle code." if `code` is not exactly one param or `type` is not `bundle`, and "Enter one valid bundle code of up to 52 characters." Port it verbatim. Add a `console.assert` for `"https://x/?type=bundle&code=B1"` → `"B1"`.
+- `summarize(bundles)` grouped by planning+item (`:150-155`).
+- `isStockReportTimezone`, `getStockReportPaginationError`, `isDateOnly` (`app/lib/stock-report.ts:7-40`). The date check without dayjs is `/^\d{4}-\d{2}-\d{2}$/` plus a round-trip through `new Date(v + "T00:00:00Z").toISOString().slice(0,10) === v`.
+- Date/time in a timezone: `Intl.DateTimeFormat("en-GB", { timeZone, day: "2-digit", month: "short", year: "numeric" })` gives "DD MMM YYYY". Use `lib/format.js` if WP-0 provides a tz-aware formatter.
+- `typeBadge(type)` (`components/display-type-status.tsx`): IN = green tint (`--chart-2`), OUT = blue tint (`--chart-1`), anything else = secondary badge with the raw text. Always show the text.
+- `scan-input.js`: replaces `@yudiel/react-qr-scanner` `Scanner` and `app/lib/qr-scanner.tsx`.
+  - **Keyboard wedge** (`lib/qr-scanner.tsx:8-46`): a `window` keydown listener buffers single-char keys and resets after 300 ms idle. On Enter with a non-empty buffer, it calls `onScan(buffer)`. Return a cleanup and call it when the modal closes.
+  - **Camera** (optional): a "Use camera" toggle. Lazy-load `html5-qrcode@2.3.8` from jsDelivr (per PLAN.md). Ask for the environment camera at 250 px with a 2000 ms scan delay. Pause it while a lookup is pending. On error, call `onCameraError` (the new modal shows "Camera unavailable. You can enter the code above."). Stop the camera in cleanup.
+  - API: `scanInput(el, { placeholder, onSubmit(value), onScan(raw), ignoreWhenTyping })` → `{ setError(msg), setBusy(bool), clear(), destroy() }`.
+
+## Basecoat mapping notes
+
+- AntD `Dropdown` "Create" → `.dropdown-menu > button + [data-popover] > [role=menu]` with `[role=menuitem]` buttons and a `<hr role="separator">`.
+- `Input.Search` with `enterButton="Scan"` → a flex group of `input` + `.btn` "Scan". Enter in the input submits.
+- Modal close-blocking while posting → ignore `cancel` on the `dialog` (`e.preventDefault()`) and disable the buttons.
+- In-modal table pagination (10 per page) → a local `page` variable and the `dataTable` Prev/Next, handled inside the modal.
+
+## Acceptance checklist
+
+- [ ] Without stock_in, the "Stock In" menu item is hidden. Without stock_out, "Stock Out" is hidden. Without both, "Create" is hidden.
+- [ ] "Production Plan Report" shows only for INTERNAL users with `inventory.production_plan_report.read`.
+- [ ] Search debounces into `?search=` and resets `page`. "Low Stock Only" toggles `?lowStockOnly=true` and filters to stock < 10. Reload keeps both.
+- [ ] "See History" links to `/inventories/inventory-management/:id`, and is hidden without `inventory.stock_movement.read`.
+- [ ] Forcing `api.stock.items` to fail shows "Unable to load current stock…" and "Refresh list" retries.
+- [ ] Stock In: a QR_GENERATED bundle is added. Scanning it again shows "This bundle has already been scanned". An IN_STOCK bundle shows "Bundle … is not eligible for Stock In.". A bad `?type=order&code=x` payload shows the QR error.
+- [ ] The Summary step groups by planning+item. Back returns to scan with the list kept.
+- [ ] Confirm opens the receipt with the right state (success / partial / failed). CURRENT STOCK on the list updates after Done.
+- [ ] A `TIMEOUT` code shows the unconfirmed warning and the Refresh Bundle Status / Close footer.
+- [ ] Detail: `/inventories/inventory-management/not-a-uuid` shows "Invalid Item ID." with no fetch. `?search=` longer than 150 chars shows its message.
+- [ ] Detail: QTY IN/OUT signs and colors are right. REFERENCE links to production planning only with that permission.
+
+## Out of scope / deviations / open questions
+
+- The camera library differs (html5-qrcode instead of `@yudiel/react-qr-scanner`). Manual entry and the keyboard wedge are the primary paths.
+- The React Router `useBlocker` navigation block while posting → `beforeunload` only. Hash navigation during the ~250 ms mock post is not blocked (accepted).
+- The source's cache-invalidation fan-out (`use-planning-inventory-mutations.ts:28-40`) → just call `load()` again on the current page.
+- The list `#` column ignores the page offset (source quirk, kept). Ask the owner whether to fix it.
+- The pager quick-jumper and size changer → `dataTable` Prev/Next.

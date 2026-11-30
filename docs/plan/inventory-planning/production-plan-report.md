@@ -1,0 +1,181 @@
+# Production Plan Report
+
+| | |
+|---|---|
+| Menu path | `/inventories/production-plan-report` (sidebar group: Inventory) |
+| Visible to | INTERNAL only. The route also redirects non-INTERNAL users to `/403` (`_index/route.tsx:188-196`) |
+| Permission | `inventory.production_plan_report.read` (route guard). The Validate action needs `inventory.production_plan_report.validate`. "Open Production Planning" needs `inventory.production_planning.read` |
+| Work package | WP-6 |
+| Depends on | WP-0 `modal.js`, `lib/format.js`, `status-badge.js` MAP extension. `planning-shared.js` (`formatPlanningCount`, `formatPlanningPercentage`, `headerHint`, `reportHints`) from `production-planning.md`. Stock-report period validators: reuse them if WP-5 ports `app/lib/stock-report.ts`, otherwise port them here |
+| Size | ~470 route LOC (without `debug/`) + 20 summary cards + 14 hints. Complexity **Medium** (one write: Validate Lane) |
+| Status | Not started |
+
+Background: `fe-feat-166/docs/production-plan-report/plan.md` is the original plan. **The shipped route differs from it.** The list has only a due-date range filter (no status, yard or search filter) and uses a lanes table rather than lane cards. Follow the route source, not the plan — **except the filters: Owner decision 2026-11-30 is to ADD the plan's status, yard and code-search filters** (see "Added filters" below).
+
+## Routes
+
+| Hash path | Page file to create (`fe-html/js/pages/inventories/`) | Source (`fe-feat-166/app/routes/`) | Permission |
+|---|---|---|---|
+| `/inventories/production-plan-report` | `production-plan-report-list.js` | `_dashboard.inventories.production-plan-report._index/route.tsx`, `app/components/production-plan-report-summary-cards.tsx` | `inventory.production_plan_report.read` + INTERNAL |
+| `/inventories/production-plan-report/:id` | `production-plan-report-detail.js` | `_dashboard.inventories.production-plan-report.$id/{route,report-overview}.tsx` | same |
+
+`:id` is the **planning id**. "Open Production Planning" links to `/inventories/production-planning/{id}`. The list stores its query in `sessionStorage["report-list-search"]` for the detail back link (the source uses `state.reportListSearch`).
+
+## Screens
+
+### List (`_index/route.tsx`)
+
+- Title "Production Plan Report". It has no description and no header action (`:121`).
+- Timezone: the source fetches `v1OrdersConfigGet` for the timezone (`:40-53`). In the mock, use the constant `"Asia/Singapore"` and make no request. Skip the "Loading application timezone" spinner.
+- **Filter**: field "Production Due Date", as a range with two `input type=date` (From / To) and `min=1001-01-01`, `max=9998-12-31` (`:128-149`). Query params:
+  - `dueDateFrom` / `dueDateTo`. They default to the first and last day of the current month in the timezone. Changing them sets `page=1`. Clearing resets them to the defaults.
+  - `page`, `pageSize` (default 10).
+  - The source picker disables ranges over 3 months. With native inputs, validate instead.
+  - Validation messages (`app/lib/stock-report.ts:18-38`): "Enter a valid date range." / "Dates must be between 01 Jan 1001 and 31 Dec 9998." / "End date must be on or after start date." / "Date range must not exceed 3 months." / "Enter a valid page and page size (1-100).".
+  - A period error shows under the field. A pagination error shows as red text. Both show a "Reset filters" button (`:150-153`), which restores the defaults with `page=1&pageSize=10`.
+  - When invalid, make no requests and render neither the summary nor the table.
+- **Added filters (Owner decision 2026-11-30, from `docs/production-plan-report/plan.md` §4 `plan-report-filter.tsx`)**, same row as the date range:
+  - Search input, placeholder "Search planning code", debounced 500 ms → `search` (case-insensitive substring on planning code).
+  - `select.select` "All Status" (default, removes param) / "On Checking" / "Full Stock-In" / "Partial Stock-In" → `status` (`ON_CHECKING|FULL_STOCK_IN|PARTIAL_STOCK_IN`).
+  - Yard select "All Yards" → `yard` (id), options from `api.productionPlannings.yards({search})` (label `{code} - {name}`; WP-6 Production Planning owns it).
+  - Any change sets `page=1`. "Reset filters" also clears these. The summary cards use the **same** filters as the table.
+- **Summary cards** (`components/production-plan-report-summary-cards.tsx`): a 4-card grid (1 / 2 / 4 columns). Each card has a coloured top border, the label with a hint ⓘ, and a big tabular value ("—" while there is no data). Cards:
+  | Label | Value | Hint | Top border |
+  |---|---|---|---|
+  | Planned Bundles | `plannedBundles` | `reportHints.planned` | neutral |
+  | Stock-In Bundles | `stockInBundles` | `reportHints.stockIn` | green (`--chart-*`) |
+  | Gap Bundles | `gapBundles` | `reportHints.gap` | amber |
+  | % Stock-In | `formatPlanningPercentage(percentageStockIn)` ("—" when null, else "x.xx%") | `reportHints.percentage` | sky |
+  - While fetching, show a skeleton or pulse over the cards. On error, show the red text "Unable to load summary." (`_index/route.tsx:156-161`).
+- **Table** (`:88-115`, about 1230 px, small rows). Copy the hint texts from `app/lib/production-plan-report-hints.ts:2-13`. Columns:
+  1. PLANNING CODE: `code`.
+  2. PRODUCTION DUE DATE: `YYYY-MM-DD`.
+  3. YARD: `yardCode`.
+  4. SO COUNT ⓘ `soCount`, right-aligned.
+  5. CLOSED LANES / TOTAL, right-aligned: "{completed+notCompleted} / {laneCount}". Its title tooltip is `${reportHints.closedLanes} Completed: n. Not Completed: n. On Checking: n.`.
+  6. PLANNED BUNDLES ⓘ, right-aligned.
+  7. STOCK-IN BUNDLES ⓘ, right-aligned.
+  8. GAP ⓘ, right-aligned.
+  9. % STOCK-IN ⓘ, right-aligned.
+  10. STATUS ⓘ `status`: badge `ON_CHECKING` "On Checking" orange, `FULL_STOCK_IN` "Full Stock-In" green, `PARTIAL_STOCK_IN` "Partial Stock-In" blue (`:23-27`).
+  11. ACTION: sticky right, eye icon, title "View detail" → `/:id`.
+- Empty and error states (`:166-170`):
+  - API error: red text with the API message.
+  - Page > 1 with no rows but count > 0: "No reports on this page." with the link button "Go to first page".
+  - Otherwise: "No production plan reports found for the selected period.".
+  - A 403 from any read → `navigate("/403")` (`:116`).
+- Pager: "a-b of N" (numbers formatted).
+
+### Detail (`$id/route.tsx`, `report-overview.tsx`)
+
+- Title = `data.code`, falling back to "Production Plan Report Detail". Back link "Back to Production Plan Report". Header action "Open Production Planning" (outline, rounded), shown with `inventory.production_planning.read` (`route.tsx:118-119`).
+- States (`:121-132`):
+  - Invalid UUID: red "Invalid Planning ID.".
+  - Error block with an icon:
+    - "Unable to load Production Plan Report." (bold red)
+    - the API message
+    - "Refresh this page, or return to the report list and open the report again. If the problem continues, contact an administrator."
+  - Loading: spinner.
+- **Overview card** "Overview" (`report-overview.tsx:16-33`):
+  - Grid: PLANNING CODE, PRODUCTION DUE DATE (`YYYY-MM-DD`), YARD, SALES ORDER COUNT ⓘ, CLOSED LANES / TOTAL ⓘ (same tooltip as the list), REPORT STATUS ⓘ (badge).
+  - Muted tile row: PLANNED BUNDLES ⓘ, STOCK-IN BUNDLES ⓘ, GAP BUNDLES ⓘ, % STOCK-IN ⓘ.
+- "Expand All" / "Collapse All" (small outline, right). It applies to the visible lanes on the current page.
+- **Lanes table** (`route.tsx:79-89`). Lanes are sorted by `laneCode` and paginated client-side at 10 / 20 per page. Changing the page collapses all rows. Columns:
+  - LANE.
+  - PLANNED ⓘ, STOCK-IN ⓘ, GAP ⓘ: each cell is `quantity(b,p)`, i.e. "n bundles" over a muted "n PCS".
+  - STATUS ⓘ `laneStatus`: COMPLETED "Completed" green, NOT_COMPLETED "Not Completed" blue, ON_CHECKING "On Checking" orange.
+  - ACTION (only with `.validate`): for ON_CHECKING rows, a check-circle icon button (aria "Validate Lane {code}"). It is disabled unless `canValidate`. Its tooltip is `reportHints.noStockIn` when `stockInBundles===0`, otherwise "Validate Lane. " + `reportHints.validate`.
+- **Expanded lane** (`:140-152`):
+  - NOT_COMPLETED lanes first show a "Lane Validation" box: a `<dl>` with Note (pre-wrap), Validated by, Validated at ("DD/MM/YYYY hh:mm:ss A"), Gap (`quantity`), and Returned to Sales Order ("n PCS", or "—" when null).
+  - Then the sources sub-table (`:68-78`):
+    - SOURCE: for SO, `orderCode`; otherwise a badge "Extra" (orange) or "Without SO" (purple).
+    - PRODUCT / ITEM: name (bold), then the item code (muted).
+    - LENGTH: "n mm".
+    - PLANNED ⓘ, STOCK-IN ⓘ, GAP ⓘ: as above.
+    - RETURNED TO SO (PCS) ⓘ: "n PCS", or "—".
+- **Validate Lane modal** (`:155-216`, 900 px, scrollable body):
+  - Title "Validate Lane {laneCode}".
+  - Warning alert "This validation is permanent", with bullets:
+    - "Gap bundles become invalid. SO gap quantities can be planned again." when the SO gap > 0, otherwise "Gap bundles become invalid. No quantity will be returned to Sales Orders.".
+    - "Further Stock In and re-IN are blocked. Eligible Stock Out remains allowed.".
+  - Info grid: PLANNING CODE, PRODUCTION DUE DATE, YARD, LANE. Tiles: PLANNED, STOCK-IN, GAP, and TO RETURN TO SO ⓘ "Only the gap assigned to Sales Orders will be released. Gaps from Without SO and Extra are excluded.".
+  - Form:
+    | Label | Input | Req | Rules |
+    |---|---|---|---|
+    | Reason for validation * | textarea (2-4 rows), placeholder "Why will the remaining bundles not be stocked in?", maxlength 1000 with a counter | yes | Trimmed length 1..1000. The help text is "Required, up to 1,000 characters. Saved with your name and validation time." |
+  - When the SO gap > 0, a heading "Sales Order quantities to return" and a table: SO CODE, PRODUCT / ITEM, LENGTH, RETURNED TO SO (PCS) = `gapPcs`. Otherwise the muted text "No SO quantity to return. This gap belongs to Without SO or Extra.".
+  - Footer: "To Return to SO: **n PCS**" on the left; "Cancel" and "Confirm Validate" (dark, disabled until the note is valid) on the right.
+  - While posting, the modal cannot be closed and the button shows loading.
+  - Payload: `{ note: note.trim(), expectedStockInBundles: lane.stockInBundles }`.
+  - On success: close the modal, show the success toast "Lane validated" with the response `message` as description (`:96`), and reload the detail.
+  - On error: an inline alert "Validation was not completed." with the message. For a 409 (stale `expectedStockInBundles`), show the locked state instead (`:163-174`):
+    - "Lane data has changed".
+    - The message.
+    - "Refresh, then close this dialog to review the latest Lane status.".
+    - The button "Refresh Report", then "Report refreshed. Close this dialog to review the Lane." once refreshed.
+    - Cancel becomes "Close" and "Confirm Validate" is hidden. The footer label becomes "Preview return quantity:".
+
+## Data (mock API)
+
+- Source calls (`app/queries/production-plan-reports.ts`, `hooks/use-planning-inventory-{queries,mutations}.ts`):
+  - `getProductionPlanReportSummary({dueDateFrom,dueDateTo})`
+  - `listProductionPlanReports({dueDateFrom,dueDateTo,page,pageSize})`
+  - `getProductionPlanReport({id})`
+  - `validateProductionPlanReportLane({id,laneId,productionPlanReportValidateBody})`
+  - `v1OrdersConfigGet` (timezone; replaced by a constant)
+- `js/api/production-plan-reports.js`, key `productionPlanReports`:
+  - `summary({dueDateFrom,dueDateTo,status,yard,search})` → `{ plannedBundles, stockInBundles, gapBundles, percentageStockIn }`. `percentageStockIn` is 2-decimal, or null when planned is 0.
+  - `list({dueDateFrom,dueDateTo,status,yard,search,page,pageSize})` → `{ data: ProductionPlanReportListRecord[], meta }`, sorted by due date desc.
+  - `get(id)` → `ProductionPlanReportDetailResponseData`, or `fail("Production plan report not found.")`.
+  - `validateLane(id, laneId, { note, expectedStockInBundles })`. Reject when the lane is not ON_CHECKING, `stockInBundles === 0`, or `expectedStockInBundles !== lane.stockInBundles`, using `Object.assign(new Error("Lane data has changed. Refresh the report."), { status: 409 })`.
+    - On success:
+      - Set `reportStatus = "NOT_COMPLETED"`, `canValidate = false`, `validation = { note, validatedAt: now, validatedBy: { id, fullName } }`, and `returnedPcs` = Σ SO source `gapPcs` (null for non-SO sources; the SO sources get their own `gapPcs`).
+      - Recompute the planning-level counters and status.
+      - Add the SO gap back to `qtyRemainingToPlan` in `mock/production-plannings.js` `salesOrders`, so the Monitor and the Planning SO picker see it.
+      - Return `{ message: "Lane validated successfully." }` (assumed copy; the backend text is localized).
+- Mock data: **derive** it from the PROCESSED plannings in `mock/production-plannings.js`. Do not create a separate array of records. Keep a small `mock/production-plan-reports.js` that holds only the per-lane `stockIn` state and the validations (keyed by `planningId:laneId`).
+  - Per lane: `plannedBundles` and `plannedPcs` come from the poLines of that lane. `stockInBundles` and `stockInPcs` come from the bundles with status IN_STOCK or STOCK_OUT. `gap = planned - stockIn`.
+  - Lane status: COMPLETED when gap = 0, NOT_COMPLETED when validated, otherwise ON_CHECKING. `canValidate = ON_CHECKING && stockIn > 0`.
+  - Planning status: ON_CHECKING if any lane is ON_CHECKING, FULL_STOCK_IN if all lanes are COMPLETED, otherwise PARTIAL_STOCK_IN.
+  - Sources per lane come from the poLines joined to the sources. Copy `orderCode`, `itemCode`, `productName`, `lengthMm`, the quantities and `sourceType`.
+  - Coverage needed: at least 12 processed plans in the current month (2 pages), at least 1 plan in each status, a lane with stock-in 0 (disabled Validate), a lane already NOT_COMPLETED with a note, and a lane whose gap includes both SO and Extra sources.
+
+## Business logic to port
+
+- `getStockReportPeriodError(from, to)` and `getStockReportPaginationError(page, size)` (`app/lib/stock-report.ts:18-38`), plus `STOCK_REPORT_MIN_DATE/MAX_DATE`. The 3-month check uses dayjs `add(3,"month")`. Port it with `Date` (set the month +3 and compare ISO strings). Add one `console.assert` for 31 Jan → 30 Apr being allowed and → 1 May rejected.
+- `quantity(bundles, pcs)` and `returned(value)` render helpers (`$id/route.tsx:27-30`).
+- `soGap` / `soReturns` (`:114-115`): SO sources only.
+- Report status maps (`_index/route.tsx:23-27`, `$id/route.tsx:24`). Put them in `planning-shared.js` or the page.
+- No third-party libs. Replace the AntD RangePicker with two native dates.
+
+## Basecoat mapping notes
+
+- RangePicker → a `.field` "Production Due Date" containing two `input type=date` in a `flex gap-2`. Show the error in `[role=alert]` and set `data-invalid` on the field.
+- Summary cards → `.card` with `border-t-2` + a token colour class (e.g. `border-t-[var(--chart-2)]`). No raw hex.
+- The `Spin` overlay on the cards → `animate-pulse` on the grid while loading.
+- The lanes table uses client pagination → slice in the page and use `dataTable` meta `{page,pageSize,total}`. A 10/20 size select sits next to the Prev/Next pager.
+- Expandable rows → a hidden `<tr><td colspan>` per lane with a chevron toggle, as in `sales-order-planning-monitor.md`.
+- Modal footer with a left label and right buttons → `openModal({ footer })` with `flex justify-between`.
+- `useBlocker` / `beforeunload` while posting: add a `beforeunload` guard during the mock call only (remove it in cleanup). Skip the router blocker.
+
+## Acceptance checklist
+
+- [ ] A customer account (EXTERNAL) opening `#/inventories/production-plan-report` lands on `/403`.
+- [ ] Defaults to the current month. Changing the range updates `dueDateFrom/dueDateTo`, resets `page=1`, and reloads both the cards and the table.
+- [ ] Status, yard and search filters narrow both the table and the summary cards, write `status`/`yard`/`search` to the URL, reset `page`, and survive reload. Mock covers ≥ 2 yards and every status.
+- [ ] A range over 3 months or with end < start shows the exact message + "Reset filters", and makes no request.
+- [ ] Cards show "—" during load or error. % Stock-In shows two decimals.
+- [ ] The Closed Lanes cell tooltip lists the Completed / Not Completed / On Checking counts.
+- [ ] Detail: lanes are sorted by code. Expand shows the sources, and for a validated lane, the "Lane Validation" box.
+- [ ] The Validate icon appears only with `.validate` and only on On Checking lanes. It is disabled when stock-in is 0, with the `noStockIn` tooltip.
+- [ ] Confirm Validate is disabled until a note is entered. On success, the toast "Lane validated" shows, the lane becomes "Not Completed", the planning status recomputes, and the SO remaining increases in the Monitor.
+- [ ] Simulating a 409 (e.g. a stock-in change in the mock) shows "Lane data has changed" with "Refresh Report" and the Close button.
+- [ ] "Open Production Planning" opens the planning detail for the same id.
+
+## Out of scope / deviations / open questions
+
+- Skip `_index/debug/report-debug.tsx` and `report-fixtures.ts` (`ReportDebugControls`, `useReportDebug`, `isDebugReportId`).
+- Timezone config request: replaced by a constant.
+- Uncertain-outcome lock (`InventoryWriteOutcomeUnknownError`, "Validation result is unconfirmed") cannot be mocked meaningfully. Implement only the 409 conflict lock.
+- Success toast description: the real copy comes from the backend. The mock text is an assumption.
+- Owner decision 2026-11-30: status, yard and search filters are added (see "Added filters").

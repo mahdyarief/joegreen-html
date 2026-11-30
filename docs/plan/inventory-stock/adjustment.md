@@ -1,0 +1,177 @@
+# Adjustment
+
+| | |
+|---|---|
+| Menu path | `/inventories/adjustment` (sidebar group: Inventory) |
+| Visible to | INTERNAL |
+| Permission | `inventory.repacking.read` (route guard, list + detail). "Add Adjustment" needs `inventory.repacking.create` |
+| Work package | WP-5 |
+| Depends on | WP-0 `modal.js`, `steps.js` (optional, see mapping), `lib/format.js`, `confirm.js` (existing). From `inventory-management.md`: `scan-input.js`, `api.stock` mock bundles. `generateItemCode` from `js/pages/inventories/qr-generator-logic.js` (WP-6) |
+| Size | 1995 source LOC (the configuration step is 582, the detail is 432). Complexity High (dynamic nested form, plus an allocation algorithm) |
+| Status | Not started |
+
+The domain word is "repacking" (permissions, backend `tb_repacking`, codes `RPK-YYMM-NNNN`). The UI says "Adjustment". It covers recutting (new length) and repacking (same length). Any leftover length is "crushing".
+
+## Routes
+
+| Hash path | Page file to create (`fe-html/js/pages/...`) | Source (`fe-feat-166/app/routes/...`) | Permission |
+|---|---|---|---|
+| `/inventories/adjustment` | `inventories/adjustment-list.js` (+ `adjustment-add-modal.js`) | `_dashboard.inventories.adjustment._index/{route,adjustment-list,adjustment-list-filter}.tsx`, `hooks/useAdjustmentSearchParams.tsx`, `partials/*` | `inventory.repacking.read` |
+| `/inventories/adjustment/:id` | `inventories/adjustment-detail.js` | `_dashboard.inventories.adjustment.$id/route.tsx`, `components/generated-bundle-card.tsx` | `inventory.repacking.read` |
+
+Pure helpers go in `js/pages/inventories/adjustment-logic.js`.
+
+## Screens
+
+### List `/inventories/adjustment`
+- `document.title` "Adjustment | JOE Green". Title "Adjustment". Description "Set recutting and crushing Items" (`_index/route.tsx:17-34`).
+- Header action, only with `auth.has("inventory.repacking.create")`: dark solid button with a plus icon, "Add Adjustment". It opens the **Add modal**.
+- Filters (`adjustment-list-filter.tsx`), a 2-column grid on md and stacked on mobile:
+  - Search input with placeholder "Search New Item Code", param `searchNewItemCode`.
+  - Search input with placeholder "Search Source Item Code", param `searchSourceItemCode`.
+  - Both have a search icon, are clearable, debounce 500 ms, and reset `page=1`. Empty values remove the param.
+- URL: `page` (default 1) and `pageSize` (default 10). `Number(x) || default` (`useAdjustmentSearchParams.tsx:6-7`).
+- Table (`adjustment-list.tsx:25-99`):
+
+  | Title | Field | Render |
+  |---|---|---|
+  | `#` | — | `(page-1)*pageSize + i + 1` |
+  | `ADJUSTMENT ID` | `code` | text |
+  | `NEW ITEM CODE` | `newItemCodes[]` | `join(", ")`, or "-" |
+  | `NEW BATCH ID` | `newBatchCodes[]` | `join(", ")`, or "-" |
+  | `REPACKING DATETIME` | `createdAt` | local time "DD-MM-YYYY hh:mm:ss A" (e.g. `03-04-2026 02:05:09 PM`), or "-" |
+  | `SOURCE ITEM CODE` | `sourceItemCodes[]` | `join(", ")`, or "-" |
+  | `CREATED BY` | `CreatedByAccount.fullName` | `|| "-"`. `line-clamp-2`, width 148 px, `title` = full name (none when "-") |
+  | `ACTION` | — | centered, outline primary sm icon button (eye icon), `title`/aria-label "Detail", disabled without an id. Navigates to `/inventories/adjustment/{id}` |
+
+- Loading: the table skeleton. The empty state uses the `dataTable` default empty text (the source uses AntD's default "No data"). There is no error UI in the source. On error, show `toast("error", "Unable to load adjustments", err.message)`. That is a minimal addition; note it.
+
+### Add modal (`partials/modal-add-adjustment.tsx`)
+There are two steps, `scan` → `configure`, inside one `openModal`. The width is `lg` (1000 px) on scan and `xl` (1132 px) on configure. The title is "ADD ADJUSTMENT" (scan) or "ADJUSTMENT" (configure) (`:436-441`). The form is a single `<form>`.
+
+**Scan step** (`adjustment-scan-step.tsx`, modal `:444-472`):
+- `scanInput` with placeholder "QR Scan (enter source bundle ID like BATCH-A001)", button "Scan" (`:36-44`). Keyboard wedge: `parseQR` and use `code` (`:27-33`). Camera: the source passes the **raw** value without parsing (`:51-55`). Apply `parseQR(raw).code ?? raw` so both paths behave the same (a small deviation; note it).
+- `handleScan(code)` (`:232-257`):
+  - empty → toast warning "Please enter a bundle ID".
+  - It matches an existing row's `bundleCode`, `Batch.batchCode` or `id` → warning "This bundle has already been scanned".
+  - Otherwise call `api.stock.qrBundle(code)` and clear the input.
+- Result checks, in this order (`:134-175`), each an error toast:
+  - "Bundle not found"
+  - status not in `QR_GENERATED`/`IN_STOCK` → "Source bundle must be QR Generated or In Stock"
+  - missing `id`/`bundleCode` → "Scanned bundle data is incomplete"
+  - missing `ProductMaster.id`/`Item.id` → "Scanned bundle is missing source item data"
+  - missing `Item.lengthMm` → "Scanned bundle is missing source item length"
+  - bundleCode already in the key set → warning "This bundle has already been scanned"
+  - Otherwise append it and toast success "Bundle scanned successfully". An API error shows its message, or "Failed to scan bundle".
+- "Item List" table (`:345-397`): `#`, `BUNDLE ID` (`bundleCode ?? Batch.batchCode ?? "-"`), `ITEM CODE`, `ITEM NAME` (name medium + `displaySpecification` muted xs), `PIECES / BUNDLE` (centered), `ACTION` (destructive sm icon button with a trash icon; it removes the row and its key). Empty text: scan icon + "Please scan the QR code on the source bundle".
+- Footer: a full-width dark "CONFIRM", disabled with 0 rows. `handleNext` (`:269-282`) toasts warning "Please scan at least one source bundle" if there are none. It then builds `groups` = `getScannedBundleGroups(bundles)` (key `ProductMaster.id__Item.id__Item.lengthMm`, `:56-96`). It keeps any `results` already typed for each group index and moves to configure.
+
+**Configure step** (`adjustment-configuration-step.tsx`):
+- A rounded bordered container. The primary-colored header row has 3 columns on lg (`318px | 52px | 1fr`): "BEFORE - SOURCE BUNDLE (QR CODE)" | (blank) | "AFTER - NEW BUNDLE CONFIGURATION" (`:162-170`).
+- One `section` per group, divided (`:179-573`):
+  - **Left card**:
+    - "#01"-style index (2-digit pad) and a green-tint pill "{n} Bundle".
+    - "ITEM CODE" label, then `sourceItemCode` (bold) and `displaySpecification ?? "-"` (muted).
+    - Two columns: "LENGTH" `{formatNumber(lengthMm)} mm` and "TOTAL QUANTITY" `{Σ piecesCount} pcs`.
+    - A divider, then "SOURCE BUNDLE" with one row per bundle: box icon, `Batch.batchCode` (truncated bold), and "{piecesCount} pcs".
+  - **Middle**: a round primary arrow-right badge (lg only).
+  - **Right**, a result list (`groups[g].results[]`):
+    - With 0 results: a dashed empty box with the no-data illustration (`assets/empty.svg`) and "No new bundles configured. This source group will be crushing-only." (`:286-301`).
+    - Each result is a card with a 5-column grid on xl (`1fr 90px 90px 90px 36px`) (`:318-473`):
+      - A circle with `index+1`.
+      - "ITEM CODE" label, plus a blue pill "New Length" when `lengthMm && lengthMm !== sourceLengthMm`.
+      - The generated code `getResultItemCode(sourceItemCode, sourceLengthMm, lengthMm)` = `lengthMm ? generateItemCode(sourceItemCode, lengthMm) : sourceItemCode` (`:130-145`).
+      - "Total : **{qty × piecesCount}**".
+      - Then 3 number inputs, plus a delete button.
+
+      | Label | name | Input | Required | Validation messages (exact) |
+      |---|---|---|---|---|
+      | `Length(mm)` | `groups[g].results[r].lengthMm` | integer, min 1, placeholder "Length" | yes | "Required" / "Minimum 1" / "Result length cannot be greater than source length" (max = `sourceLengthMm`) |
+      | `# Bundles` | `…results[r].bundles[0].qty` | integer, min 1, placeholder "Bundles" | yes | "Required" / "Minimum 1" |
+      | `Pcs/Bundle` | `…results[r].bundles[0].piecesCount` | integer, min 1, placeholder "Pcs" | yes | "Required" / "Minimum 1" |
+
+      - The outline destructive 36 px trash button has `title` "Delete New Bundle" and removes the row.
+    - A link button "Add New Bundle" (plus icon, right-aligned) adds `{ bundles: [{ qty: 1, piecesCount: 1 }] }` (`:481-494`).
+    - A live preview under the list, recomputed on every input (`:496-569`), from `calculateAdjustmentGroupPreview`:
+      - if `offcutLengthMm < 0` → warning alert "Result length exceeds source total length"
+      - else if `!canAllocateResultLengthsToSourcePanels(...)` → warning alert "Result lengths cannot be allocated from the selected source panels"
+      - A summary bar with a ruler icon: "Total Length {used} mm / {sourceTotal} mm" on the left and "{offcut} mm waste/off-cut" on the right. It has a destructive border/tint on error, else a primary border with a green tint. Numbers use `formatNumber` (en-SG, max 2 decimals).
+    - The group-level validator on save is the same allocation check, with the same message (`:266-282`).
+- Footer: a 2-column grid of "CANCEL" (outline; goes **back to the scan step** and keeps the bundles) and dark "SAVE" (spinner while posting) (`:411-431`).
+- Save flow (`:320-343`):
+  1. Validate all fields. On failure, show inline errors and toast warning "Please complete New Item Configuration".
+  2. If any group has `offcutLengthMm > 0`, open the **Warning dialog**, then submit on PROCEED.
+  3. Submit: `api.adjustments.create({ groups: [{ ProductMasterId, sourceLengthMm, sourceBundleIds, results: normalizeResultRows(results) }] })` (`:178-222`). Client guards before the call: "Please scan at least one source bundle", "Scanned bundle data is incomplete", and the allocation message.
+  4. Success: toast success "Adjustment Created Successfully" / "The adjustment has been created successfully.". Close and reset the modal, then reload the list. Error: close the warning and toast error "Unable to Create Adjustment" / API message, or `err.message`, or "Failed to create adjustment" (`:296-318`).
+- Closing the modal (X/Esc) resets everything (`:259-267`).
+
+**Warning dialog** (`popup-material-is-not-allocated-confirmation.tsx`): a centered dialog, max 480 px, title "WARNING". It shows a 122 px image (`/material-is-not-allocated.png`; copy it from `fe-feat-166/public` to `fe-html/assets/`, alt "Material is not allocated"), then the text "Some remaining **material is not allocated**. This remaining will be automatically recorded as **crushing**. ↵ Do you want to proceed ?". The footer has two equal round buttons: "REVIEW AGAIN" (closes it) and dark "PROCEED" (spinner while posting). Build it with `openModal`; `confirm()` cannot show the image and bold text unless WP-0's confirm accepts HTML.
+
+### Detail `/inventories/adjustment/:id` (`$id/route.tsx`)
+- `document.title` "{code} | JOE Green". Title `code`. Back: the source uses `history.back()`; use `backUrl: "/inventories/adjustment"`.
+- Breadcrumb under the title: "INVENTORY" (`#/`) › "ADJUSTMENT" (`#/inventories/adjustment`) › `{code}` (`:400-411`). Use a small `nav` with `ol` and `aria-current` on the last item.
+- States: loading → centered spinner (py-20). Not found → empty illustration with no text (`:413-423`).
+- Three detail cards in a 1/3-column grid (`:361-383`), each with an uppercase label and icon:
+  - "Adjustment Date" (calendar): `createdAt` as "MMM DD, YYYY, hh.mm A" (e.g. `Apr 03, 2026, 02.05 PM`), or "-".
+  - "Total Bundle" (box): "{summary.sourceBundleCount} → {summary.resultBundleCount} Bundle".
+  - "Created By" (user): `CreatedByAccount.fullName || "-"`.
+- Card "Item Group" (hashtag icon, header separator) (`:282-315`). For each group, a header card and a configuration block. If there are no groups: "No item groups".
+  - **GroupHeader** (`:77-115`):
+    - Box icon, `sourceItem.itemCode`, and under it `[displaySpecification, name].filter(Boolean).join(" ") || "-"`.
+    - Metrics on the right: "BEFORE" `{summary.sourceTotalPieces} pcs` → "AFTER" `{summary.resultTotalPieces} pcs` | "LENGTH" = `"{sourceTotalLengthMm} / {resultUsedLengthMm} mm"` + `" ({offcut} mm off-cut)"` when offcut > 0.
+  - **BundleConfiguration** (`:214-280`):
+    - Primary header "SOURCE BUNDLE (QR CODE)" | blank | "NEW BUNDLE CONFIGURATION".
+    - Left: source cards with box icon, `batchCode ?? bundleCode ?? "-"`, "Length {sourceItem.lengthMm} mm • {totalLengthMm} mm", and on the right "{piecesCount} pcs". Empty: "No source bundles".
+    - Right: result cards with `itemCode`, the "New Length" pill when `lengthMm !== sourceItem.lengthMm`, "{qty}x{piecesCount}={totalPieces} pcs" on the right, "Length {lengthMm} mm • {totalLengthMm} mm", and the right-aligned chips of `bundles[].bundleCode` (primary text). Empty: "No new bundles configured."
+- Card "Generate Bundle QR Code" (scan-barcode icon) (`:317-353`): a 2-column grid of generated bundle cards (`components/generated-bundle-card.tsx`). Each card has the QR image `File.url` (100 px), or a "Pending" placeholder with the scan icon. Then `bundleCode` (bold), a status badge (QR_GENERATED "QR Generated" blue, IN_STOCK "In stock" lime, STOCK_OUT/INVALID default, capitalized), `createdAt` "DD MMM YYYY", and "PCS: {piecesCount}". Empty: "No generated QR bundles". If WP-6 exports a `generatedBundleCard` helper, reuse it.
+
+## Data (mock API)
+
+Source calls: `queries.adjustments.list({ page, pageSize, searchNewItemCode, searchSourceItemCode })` → `GET /v1/adjustments`. `queries.adjustments.detail(id)` → `GET /v1/adjustments/:id`. `apiClient.qr.v1QrBundleCodeGet({ code })`. `apiClient.adjustment.v1AdjustmentsPost({ groups })`.
+
+`js/api/adjustments.js` (key `adjustments`, owned here):
+- `list({ page, pageSize, searchNewItemCode, searchSourceItemCode })` → `{ data, meta }`. Both searches are case-insensitive **prefix** matches on any code in the array (backend `ListAdjustmentsUseCase.ts:71-85`, `LIKE 'x%'`). Order by `id` desc.
+- `get(id)` → the detail record, or `fail("Adjustment not found")`.
+- `create({ groups })`. It validates each group (bundles exist, status QR_GENERATED/IN_STOCK, the allocation passes). It builds a detail record with code `RPK-{YYMM}-{NNNN}`, `summary`, `groups[].summary` (from `calculateAdjustmentGroupPreview`), and `resultConfigs` (`classification` = lengthMm === source ? `REPACKING` : `RECUTTING`; `itemCode` via `generateItemCode`). It generates `bundles` and `generatedBundles` (`status: "QR_GENERATED"`, `File: null`), marks source bundles `INVALID` in `mock/stock.js`, and unshifts a list row. Returns `{ id, code }`.
+- Bundle lookup: reuse `api.stock.qrBundle(code)`.
+
+`js/mock/adjustments.js`: 12 records, so there are 2 pages, in the detail shape (`app/sdk/model/v1-adjustments-id-get200-response-data*.ts`). The list derives from the detail via `newItemCodes`/`newBatchCodes`/`sourceItemCodes`.
+- `{ id: uuid, code, CreatedByAccountId, CreatedByAccount: { id, fullName } | null, createdAt, summary: { sourceBundleCount, resultBundleCount }, groups: [{ id, groupNo, ProductMasterId, sourceItem: { id, itemCode, lengthMm, name, displaySpecification }, summary: { sourceBundleCount, resultBundleCount, sourceTotalPieces, resultTotalPieces, sourceTotalLengthMm, resultUsedLengthMm, offcutLengthMm }, sourceBundles: [{ rowId, QrBundleId, bundleCode, batchCode, piecesCount, totalLengthMm, previousStatus, isStockDeducted }], resultConfigs: [{ resultBatchId, QrBatchId, batchCode, ItemId, itemCode, lengthMm, classification, qty, piecesCount, totalPieces, totalLengthMm, bundles: [{ id, bundleCode }] }] }], generatedBundles: [{ id, bundleCode, QrBatchId, batchCode, piecesCount, status, createdAt, File: { url } | null }] }`.
+- Include one crushing-only group (no resultConfigs), one with offcut > 0, one record with 2 groups, one with a long creator name, and one with a null creator.
+- In `mock/stock.js`, make sure ≥ 6 bundles have `Item.lengthMm` set, across 2 items, with statuses QR_GENERATED/IN_STOCK. Add one bundle with `lengthMm: null` and one with STOCK_OUT, to trigger the error toasts.
+
+## Business logic to port (`adjustment-logic.js`)
+
+- `canAllocateResultLengthsToSourcePanels(sourceLengthMm, sourcePiecesCount, results)` (`adjustment-configuration-step.tsx:69-128`). It is a backtracking bin-fit with a duplicate-remaining-length prune and a fresh-panel break. Port it **verbatim**. Add `console.assert` checks: (3000, 2, [{lengthMm:1500, bundles:[{qty:1,piecesCount:4}]}]) → true, (3000, 2, [{lengthMm:2000, …3 pcs}]) → false.
+- `calculateAdjustmentGroupPreview`, `normalizeResultRows` (merges rows with the same length, drops invalid ones) (`adjustment-payload.ts:36-95`).
+- `getScannedBundleGroups`, `getBundleGroupKey` (`modal-add-adjustment.tsx:56-96`).
+- `parseQR`: port it into `js/pages/inventories/stock-logic.js` (WP-5 Stock Management) — the legacy menu is skipped, so there is no `stock-legacy-logic.js`.
+- `generateItemCode`: QR Generator (Legacy) is skipped, so Adjustment owns it. Port `app/lib/utils.ts:39-133` (function + constants; see `inventory-planning/qr-generator.md` §Business logic for the rules) into `js/pages/inventories/item-code-logic.js` with `console.assert` checks.
+- `formatNumber(value, { unit })` (`app/lib/utils.ts:137-163`; en-SG, "-" for null/NaN). Use it from `lib/format.js` if WP-0 has an equivalent.
+
+## Basecoat mapping notes
+
+- `Form.List` nested (`groups[g].results[r].bundles[0].*`) → keep a JS state `groups = [{ results: [{ lengthMm, qty, piecesCount }] }]`. Render with `data-g`/`data-r` attributes, update the state on `input`, and re-render only the affected group's preview. Read the values before re-rendering on add/delete. Do not use FormData for this.
+- `InputNumber` (precision 0, no controls) → `input type=number step=1 min=1 inputmode=numeric`. Validate in JS with the exact messages above, `.field[data-invalid]` + `[role=alert]`.
+- AntD `Alert type=warning` → a Basecoat `.alert` (warning styling via tokens).
+- The two-step modal does not need `steps.js`. The source shows no stepper, only a title change.
+- Hex colors (`#02BD9D`, `#EBF0FA`/`#2264E5`, `#fff4f4`) → `--chart-*`/`destructive` tints.
+
+## Acceptance checklist
+
+- [ ] Without `inventory.repacking.create`, "Add Adjustment" is hidden.
+- [ ] Both searches debounce, write their params, reset page, and do prefix matching.
+- [ ] REPACKING DATETIME format is `DD-MM-YYYY hh:mm:ss AM/PM`. CREATED BY clamps to 2 lines with a title.
+- [ ] Scan: each of the 6 result toasts can be triggered. A duplicate scan warns. CONFIRM is disabled with 0 rows.
+- [ ] Configure: 2 bundles of the same item and length make one group, and different lengths make separate groups.
+- [ ] Adding a result row defaults to qty 1 / pcs 1. "New Length" shows only when the length differs. The item code changes with the length.
+- [ ] A length over the source → "Result length cannot be greater than source length". An empty field → "Required". A total over the source → "Result length exceeds source total length". An unfittable mix → the allocation alert.
+- [ ] Offcut > 0 opens the WARNING dialog. REVIEW AGAIN returns to the form. PROCEED saves with the success toast, and the new row appears first in the list.
+- [ ] CANCEL on configure goes back to scan and keeps the bundles. Closing the modal resets it.
+- [ ] Detail: 3 cards, item groups with Before/After/Length text including "(n mm off-cut)", the generated QR cards with "Pending" placeholders, and the breadcrumb links work.
+
+## Out of scope / deviations / open questions
+
+- The camera path parses the QR (the source passes the raw value). The list fetch error shows a toast (the source has none).
+- The real QR image generation for `generatedBundles` cannot be mocked. Use `File: null` → "Pending" (or the same `qrcode-generator` data URL as WP-6, if they adopt it).
+- Open: should the source bundles become `INVALID` in the mock after an adjustment? The backend sets `isStockDeducted`/status. Confirm the exact post-status in `CreateAdjustmentUseCase.ts` if it matters for re-scan tests.

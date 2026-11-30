@@ -1,0 +1,144 @@
+# Sales Order Planning Monitor
+
+| | |
+|---|---|
+| Menu path | `/inventories/sales-order-planning-monitor` (sidebar group: Inventory) |
+| Visible to | INTERNAL |
+| Permission | `inventory.sales_order_planning_monitor.read` (route guard). Allocation links to planning detail also need `inventory.production_planning.read` |
+| Work package | WP-6 |
+| Depends on | WP-0 `filter-bar.js`, `lib/format.js`, `status-badge.js` (order status from WP-0 `display-order-status` extension). `planning-shared.js` (formatters, `headerHint`, `monitorHints`) from `production-planning.md` |
+| Size | ~176 route LOC + 129 LOC controls. Complexity **Low** (read-only) |
+| Status | Not started |
+
+Read first: `fe-feat-166/docs/features/stock_movement/sales-order-planning-monitor.md`. This menu is read-only and makes no writes.
+
+## Routes
+
+| Hash path | Page file to create (`fe-html/js/pages/inventories/`) | Source (`fe-feat-166/app/routes/`) | Permission |
+|---|---|---|---|
+| `/inventories/sales-order-planning-monitor` | `so-planning-monitor-list.js` | `_dashboard.inventories.sales-order-planning-monitor._index/route.tsx` | `inventory.sales_order_planning_monitor.read` |
+| `/inventories/sales-order-planning-monitor/:id` | `so-planning-monitor-detail.js` | `_dashboard.inventories.sales-order-planning-monitor.$id._index/route.tsx` | same |
+
+Shared filter controls, `useMonitorControls` and `AllocationStatusTag` come from `app/components/sales-order-planning-monitor-controls.tsx`. Port them as `so-planning-monitor-controls.js`. Put `monitorHints` in `planning-shared.js`, because the Production Planning SO picker uses it too.
+
+Back link: the list stores its query in `sessionStorage["monitor-list-search"]`. The detail's "Back to Sales Order Planning Monitor" link uses it (`lib/production-planning-navigation.ts:9-15`).
+
+## Screens
+
+### List (`_index/route.tsx`)
+
+- Title "Sales Order Planning Monitor". Description "Track Sales Order panel quantities allocated to processed production planning." (`:32`). No header action.
+- Filters (`controls.tsx:107-129`). Text inputs commit after a 500 ms debounce. Any change sets `page=1`.
+  | Control | Placeholder (also aria-label) | Query param | Width hint |
+  |---|---|---|---|
+  | search | "Search Order ID or Customer PO" | `search` | basis 300px |
+  | search | "Search Company Name" | `company` | basis 240px |
+  | search | "Search Project Name" | `project` | basis 240px |
+  | select (clearable), aria "Planning Status" | "All Planning Statuses" | `status` | `NOT_PLANNED` "Not Planned", `PARTIAL` "Partial", `FULL` "Full" |
+- Pagination: `page`, `pageSize` (default 10, max 100; `controls.tsx:38-81`). Validation messages:
+  - "The page settings are not valid. Select Reset filters to continue."
+  - "The Planning Status filter is not valid. Choose another status or select Reset filters."
+  - These show as a warning inside the table empty area, with a "Reset filters" button. The filters stay visible and no request is made.
+- Table (`:22-28`, fixed layout, about 1395 px, horizontal scroll):
+  1. ORDER ID: `orderCode`.
+  2. CUSTOMER PO: or "-".
+  3. PROJECT: code (xs muted), then name. "-" when absent.
+  4. COMPANY NAME: `Project.Customer.company` or "-".
+  5. PANEL LINES ⓘ `monitorHints.panelLines`, right-aligned.
+  6. FULL ⓘ, right-aligned.
+  7. PARTIAL ⓘ, right-aligned.
+  8. NOT PLANNED ⓘ, right-aligned.
+  9. ACTION: sticky right, eye icon, title "View detail" → `/:id`.
+- Hint texts: copy `monitorHints` exactly from `controls.tsx:13-27`.
+- Empty and error states (`:37`):
+  - API error: "Unable to load Sales Orders. Select Retry to try again." with "Reset filters" and "Retry".
+  - Page > 1 with no rows: "This page is empty. Go to the first page to view Sales Orders." with "Go to first page".
+  - Otherwise: "No Sales Orders found. Try changing or clearing the filters.".
+- Pager shows "a-b of N".
+
+### Detail (`$id._index/route.tsx`)
+
+- `:id` must match `/^[1-9]\d*$/`. Otherwise show the error alert "Invalid Sales Order monitor link." and the link "Back to Sales Order Planning Monitor" (`:53`).
+- Loading: "Loading Sales Order monitor...". Error or not found: the alert with the API message, or "Sales Order not found.", plus "Retry Overview" and the back link (`:54-55`).
+- Title = `orderCode`. Description "Sales Order Planning Monitor". Back link "Back to Sales Order Planning Monitor" (`:63`).
+- Card "Overview" (box icon; `:65-82`):
+  - Grid: ORDER ID; CUSTOMER PO; PROJECT (code muted, then name); COMPANY NAME; ORDER STATUS (`displayOrderStatus(status)`, reuse the WP-0 order-status badge); PLANNING STATUS ⓘ `monitorHints.orderStatus` (allocation badge).
+  - Muted tile row: PANEL LINES ⓘ, FULL ⓘ, PARTIAL ⓘ, NOT PLANNED ⓘ.
+- Section heading "Panel Lines". Filters: "Search Item Code" (`search`) and "All Planning Statuses" (`status`). The `controls.tsx` `detail` variant sets `useMonitorControls(20)`, so `pageSize` max is 20.
+- "Expand All" / "Collapse All" button above the table, right-aligned. It covers only visible rows that have allocations. Disable it when there are none or while loading/error. Expansion resets on page, filter or reload (`:40-43`, `:91`).
+- Lines table (`:44-52`):
+  1. SALES ORDER LINE: `displayOrder`, right-aligned.
+  2. PRODUCT / ITEM CODE: name (bold), then `itemCode ?? snapProductCode` (muted).
+  3. LENGTH (mm): "-" when null.
+  4. SALES ORDER QTY (PCS) ⓘ `ordered`.
+  5. PLANNED QTY (PCS) ⓘ `planned`.
+  6. REMAINING TO PLAN (PCS) ⓘ `remaining`.
+  7. PLANNING STATUS ⓘ `lineStatus`: badge Full green, Partial orange, Not Planned default (`controls.tsx:32-36`).
+- Expanded row: an allocations sub-table (`:103-123`):
+  - PLANNING CODE: a link to `#/inventories/production-planning/{planningId}?monitor={orderId}`, only with `inventory.production_planning.read`. Plain text otherwise.
+  - PO NUMBER (BC): or "-".
+  - YARD / LANE: "{yardCode} / {laneCode}".
+  - INITIAL PLAN (PCS) ⓘ = `allocatedQty`.
+  - RETURNED TO SO (PCS) ⓘ = `returnedPcs`.
+  - CURRENT PLAN (PCS) ⓘ = `currentPlannedPcs`.
+  - Summary row "Allocation Total (PCS)" with the three sums.
+- Lines pager: "a-b of N" with a page-size select of 10 / 20 only (`:126`).
+- Lines empty and error states (`:58`, `:95`):
+  - "There is too much planning detail to display. Show fewer rows per page or narrow your filters." for code `PRODUCTION_PLANNING_MONITOR_ALLOCATION_LIMIT`.
+  - "Planning quantities do not match this Sales Order. Contact your administrator for help." for `PRODUCTION_PLANNING_DATA_INCONSISTENT`.
+  - Otherwise "Unable to load panel lines. Select Retry to try again.", with "Retry".
+  - Page > 1 with no rows: "This page is empty. Go to the first page to view panel lines." with "Go to first page".
+  - Otherwise use the table's empty state.
+  - A lines error keeps the Overview.
+
+## Data (mock API)
+
+- Source calls (`app/queries/sales-order-planning-monitors.ts`):
+  - `listSalesOrderPlanningMonitors({page,pageSize,search,companyName,projectName,planningStatus})`
+  - `getSalesOrderPlanningMonitor({id})`
+  - `listSalesOrderPlanningMonitorLines({id,page,pageSize,itemCode,planningStatus})`
+- `js/api/sales-order-planning-monitors.js`, key `salesOrderPlanningMonitors`:
+  - `list({page,pageSize,search,companyName,projectName,planningStatus})` → `{ data: PlanningMonitorRecord[], meta }`.
+  - `get(id)` → `PlanningMonitorOverview`, or `fail("Sales Order not found.")`.
+  - `lines(id, {page,pageSize,itemCode,planningStatus})` → `{ data: PlanningMonitorLine[], meta }`.
+  - Optional: SO id 9999 fails with `Object.assign(new Error("..."), { code: "PRODUCTION_PLANNING_MONITOR_ALLOCATION_LIMIT" })`, to exercise that message.
+- No own mock array. **Derive everything** from `mock/production-plannings.js` (owned by `production-planning.md`):
+  - Records come from `salesOrders` (ids, orderCode, customerPoNumber, Project).
+  - Line fields: `quantity`, `qtyProductionPlanned` and `qtyRemainingToPlan` from each SO line. `planningStatus` is `FULL` when remaining is 0, `NOT_PLANNED` when planned is 0, otherwise `PARTIAL`.
+  - SO-level status: `FULL` when every line is FULL, `NOT_PLANNED` when none is planned, otherwise `PARTIAL`. Count the lines per status for the record counters.
+  - `status` (order status) is a static field added to each SO in the planning mock, e.g. `order_confirmed`.
+  - `allocations` come from the **PROCESSED** plannings' sources whose `OrderItemId === line.id`, joined to their `lanes` and `pos` to give `{ id, planningId, planningCode, bcProdOrderNo, yardCode, laneCode, allocatedQty, returnedPcs, currentPlannedPcs }`.
+  - `returnedPcs` defaults to 0, or comes from `production-plan-report` validations if that mock records them. `currentPlannedPcs = allocatedQty - returnedPcs`.
+  - Drafts never count.
+- Make sure the planning mock has at least 1 SO with 25 panel lines (pages 2 and 3 at size 10), 1 SO with multiple allocations on one line, and SOs in all 3 statuses.
+- Filters: `search` matches `orderCode` or `customerPoNumber`. `companyName` and `projectName` are case-insensitive contains. `itemCode` matches `itemCode ?? snapProductCode`.
+
+## Business logic to port
+
+- `useMonitorControls` (`controls.tsx:38-105`) becomes a plain function `monitorControls(query, setQuery, maxPageSize)`. It returns `{ text, status, page, pageSize, validationError }`, plus a debounced `setText` that commits after 500 ms.
+- The status-derivation helpers above live in the API module, not the page.
+- No third-party libs.
+
+## Basecoat mapping notes
+
+- Expandable rows: render a second hidden `<tr><td colspan="8">` holding the sub-table, toggled by a chevron button in a leading 48 px column. Add an `sr-only` header "Expand planning allocations".
+- The table "summary" row becomes a `<tfoot>` row in the sub-table.
+- The empty state with actions renders in `.empty` inside the table area. Keep the filters mounted when there is an error.
+
+## Acceptance checklist
+
+- [ ] The list filters debounce 500 ms, write `search,company,project,status,page`, and survive a reload.
+- [ ] `?status=BAD` shows the exact status validation text and "Reset filters". Reset clears the whole query.
+- [ ] `?pageSize=500` on the list, or `?pageSize=50` on the detail, shows the page validation text.
+- [ ] Clicking the View icon opens the detail. Back returns to the list with its previous filters.
+- [ ] `/sales-order-planning-monitor/abc` shows "Invalid Sales Order monitor link.".
+- [ ] Expand All expands only the visible rows that have allocations. Changing the page collapses them.
+- [ ] The allocation Planning Code link opens the planning detail with "Back to SO Monitor". Without `inventory.production_planning.read` it is plain text.
+- [ ] Processing a plan in Production Planning changes the Planned/Remaining columns and the status here (shared mock).
+- [ ] The allocation total row sums Initial, Returned and Current.
+
+## Out of scope / deviations / open questions
+
+- Skip `app/components/planning-monitor-debug.tsx` (`useMonitorListDebug`/`useMonitorDetailDebug`), since it is debug only.
+- `location.state` back links become sessionStorage (list) and `?monitor=` (planning detail return).
+- Order status values come from the WP-3 orders mock vocabulary. Coordinate if the planning mock SOs should reuse `mock/orders.js` ids.

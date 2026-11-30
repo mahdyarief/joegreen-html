@@ -1,0 +1,216 @@
+# Product
+
+| | |
+|---|---|
+| Menu path | `/master-data/product` (sidebar group: Master Data) |
+| Visible to | INTERNAL |
+| Permission | `master_data.product_master.read` (route guard) |
+| Work package | WP-1 |
+| Depends on | WP-0 `modal.js` (BC import), `filter-bar.js`, `upload.js`, `image-zoom.js`, `lib/format.js` (`formatNumber`), `status-badge.js` extension (PUBLISHED/DRAFT/INACTIVE); existing `data-table.js`, `page-title.js`, `lib/form.js` |
+| Size | 2448 source LOC (form 658, BC import modal 687, debug 304 skipped) — High (conditional form + BC import flow) |
+| Status | Not started |
+
+## Routes
+
+| Hash path | Page file (fe-html/js/pages/...) | Source (fe-feat-166/app/routes/...) | Permission |
+|---|---|---|---|
+| `/master-data/product` | `master-data/product-list.js` (+ `product-bc-import.js` modal module) | `_dashboard.master-data.product._index/{route,product-list,product-list-filter,bc-item-import-modal}.tsx` | `master_data.product_master.read` |
+| `/master-data/product/add` | `master-data/product-form.js` (default = add page; exports `renderProductForm`) | `…product.add/{route,product-form}.tsx` | `master_data.product_master.create` |
+| `/master-data/product/:id` | `master-data/product-detail.js` | `…product.$id._index/route.tsx` | `master_data.product_master.read` |
+| `/master-data/product/:id/edit` | `master-data/product-edit.js` | `…product.$id.edit._index/route.tsx` | `master_data.product_master.update` |
+
+Register `/add` before `/:id`. There is **no Add button** in the list (the source never links to `/add`). The route still exists, so register it.
+
+## Screens
+
+### List (`_index/route.tsx`, `product-list.tsx`, `product-list-filter.tsx`)
+- Title `Product`, description `Manage product details, pricing, and availability with ease.`.
+- Header actions, shown only with `settings.system_setting.manage` (`route.tsx:76-124`):
+  - `Import From BC` (cloud-download icon, tooltip `Select specific products from Business Central`) → opens the BC import modal.
+  - `Sync From BC` (sync icon, tooltip `Pull all products from Business Central`). It is disabled while
+    `api.products.bcSyncStatus()` reports `counts.waiting>0 || counts.active>0`, while the request runs, and for 30 s after
+    success (`SYNC_SUCCESS_COOLDOWN_MS`, clear the timer in the page cleanup). Success toast `Product master sync queued` /
+    `Product master sync from BC has been added to the queue.`. Error toast `Unable to queue product master sync` /
+    `message || "Failed to queue product master sync. Please try again."`.
+- Filters (hook `hooks/useMasterDataProductSearchParams.tsx`; each change sets `page=1`; `ALL` removes the key):
+  - button-group `All | Published | Draft | Inactive` → `status`.
+  - search `Search code, name, dimension`, debounce 500 ms → `search` (matches `code`, `name`, `displaySpecification`).
+  - select `category`: `All Category` (ALL) / `Panel` (PANEL) / `Accessory` (ACCESSORY), placeholder `Select category`, width 200.
+- Columns (`product-list.tsx:30-150`):
+
+| Title | Field | Render |
+|---|---|---|
+| `#` | — | `(page-1)*pageSize+i+1`, width 70 |
+| `PRODUCT MASTER CODE` | `code` | 48px thumb with zoom (`ImageUpload.url`; "No Image" when missing) + code |
+| `PRODUCT NAME` | `name` | text |
+| `DIMENSION` | `displaySpecification` | muted text |
+| `CATEGORY` | `category` | rounded-full outline pill with a 6px dot, `capitalize`. PANEL green, ACCESSORY blue (use `--chart-*` tokens, no hex) |
+| `DRY WEIGHT/m2` | `dryWeightPerM2` | right-aligned, width 140 |
+| `STATUS` | `status` | badge: PUBLISHED green, INACTIVE red, DRAFT default/grey |
+| `ACTIONS` | — | Detail (eye) → `/:id`; Edit (pencil) if `master_data.product_master.update`. **No delete.** |
+
+- List order: backend sorts by panel type (`XS, X3, X2, X1, …`, `backend usecases/productMaster/ListProductMastersUseCase.ts:111+`).
+  For the mock, order the seed array that way and do not sort at runtime.
+
+### BC import modal (`bc-item-import-modal.tsx`)
+`openModal({ title: "Import Product From BC", size: "xl" /* 1200px */ })`. While importing, the modal cannot be closed
+(close button, Esc and backdrop all blocked).
+- Search form (3-col grid). Labels go above the inputs:
+  `Item No.` (text, placeholder `PC070...`) · `Description` (`Description`) · `Wire` (select `Wired / Non-Wired`: `Wired`, `Non-Wired`, clearable) ·
+  `Thickness (mm)` · `Hollow` · `Diameter (mm)` · `Width (mm)` · `Length (mm)`. The five number fields are digits-only text
+  inputs (`inputmode=numeric`, strip non-digits on input/paste, placeholder `0`). Then a `Search` button (search icon).
+- Note under the form (orange, xs): `* Item No. uses prefix search. Description uses case-insensitive partial search in Business Central.`
+- Search with all fields empty → error toast `Unable to Search BC Items` / `Fill at least one search field.`. Other errors use
+  the same title, with `Failed to search BC items. Please try again.` as fallback. Search uses `limit: 50`, then resets the selection.
+- Counter right-aligned: `${selected}/5 selected`.
+- Results table (client paging, 10 per page). Row checkbox is enabled only when `localStatus.status === "NEW"`, not busy, and fewer than
+  5 rows are selected (rows already selected stay togglable). Columns: `ITEM NO.` (`no`) · `DESCRIPTION` (or `-`) · `DIMENSION`
+  (`[thickness, diameter, hollow, width, length]` non-null joined ` x `, or `-`, plus an orange tag `Uses BC dimensions` when
+  `hasDimensionMismatch`. Tag tooltip: `BC Item No differs from BC dimension fields. Import uses BC dimensions and maps to ${normalizedItemCode}.`
+  or `BC Item No differs from BC dimension fields. Import uses BC dimensions.` when there is no code) · `UOM` (`baseUOM` or `-`) · `WIRE`
+  (`wiredNonWired` or `-`) · `STATUS` (header has a help icon whose tooltip lists the 4 texts at `bc-item-import-modal.tsx:66-74`).
+  Tags: NEW default `New`, IMPORTED blue `Imported`, CONFLICT red `Conflict`, SKIPPED default `Skipped` (with the SKIPPED tooltip).
+- Footer: `Close` (disabled while busy) · `Import Selected` (primary, disabled with no selection or while busy).
+  Import flow (`:310-396, 493-526`):
+  1. `api.products.bcImport({ itemNos })`. Error toast `Unable to Import Products` / `message ?? "Failed to import selected BC items."`.
+     If no `jobId` comes back → warning `Import Submitted` / `Import was submitted but no job status was returned.` and refresh the list.
+  2. Info toast `Importing Products` / `Selected BC items are being imported.`. Poll `api.products.bcImportStatus(jobId)` right away,
+     then every 5 s, with a 60 s timeout. On timeout → warning `Import Still Processing` / `The import is taking longer than expected. Please refresh the product list in a moment.`.
+  3. When finished: refresh the list. If state is `failed` → error `Import Failed` (`failedReason ||` `BC item import failed. Please try again.`).
+     If state is `unknown` → error `Unable to Confirm Import Status` (`failedReason ||` `The import job status is no longer available. Please refresh or search again to confirm the product data.`).
+     Otherwise clear results + selection and toast from `getImportResultSummary`. When `missing|conflicted|skipped|failed > 0` it is a warning
+     `Import Completed With Notes`, else success `Import Completed`. The description is `Found N, synced N, merged N, missing N, conflict N, skipped N, failed N`,
+     or `BC item import has finished processing.` without a summary.
+  4. A poll error → error `Unable to Check Import Status` (message or `Failed to check import status.`).
+- Debug panel (`BC_ITEM_IMPORT_DEBUG_ENABLED`, `bc-item-import-debug.ts`) is env-gated, so skip it.
+- Closing resets the form, results and selection, and stops polling. Also stop polling in the page cleanup.
+
+### Product form (shared by add/detail/edit, `product.add/product-form.tsx`)
+Four cards (`.card` with header title) in `grid gap-8`, then Save (right, `w-[138px]`). Required fields without a custom message use
+the AntD default text `Please enter <Label>` (e.g. `Please enter Product Name`, `Please enter Category`).
+
+| Card | Label | name | Input | Shown when | Required / rule | Locked (disabled) when |
+|---|---|---|---|---|---|---|
+| Core Information | Product Name | `name` | text `Enter Product’s Name` | always | req | BC-linked or form disabled |
+| | Category | `category` | select `Select Product’s Category`: `Panel`/`Accessories` | always | req | edit/detail (`isEdit`) or BC |
+| | Dimension | `displaySpecification` | text `e.g. 50pc/kit` | ACCESSORY | req | BC or form disabled |
+| | Status | `status` | select `Select Product’s Status`: `Published`, `Draft` (+ `Inactive` when isEdit) | always | req | only when there is no submit handler (detail) |
+| | Image | `imageUpload` | upload png/jpeg, 1 file, `Upload Image` / `Uploading...` | always | optional | form disabled |
+| Dimension Components (3-col) | Panel Type | `panelType` | select `Select Panel Type`, 20 options, label `formatPanelTypeLabel` | PANEL | req | identity lock |
+| | Thickness (mm) | `thicknessMm` | number 0–999 `e.g. 100` | PANEL | req | identity lock |
+| | Diameter (mm) | `diameterMm` | number 0–255 `e.g. 64` | PANEL | req | identity lock |
+| | Number of Hollow | `hollowCount` | number 0–99 `e.g. 7` | PANEL | req | identity lock |
+| | Width (mm) | `widthMm` | number 0–999 `e.g. 600` | PANEL | req | identity lock |
+| | Wired/Non Wire | `wireType` | select `Select`: Wired, V Shape, Twelve, Rear, Non Wire, Non Wire - V Edge, Non Wire - V Groove (`WIRE_TYPE_OPTIONS :80-109`) | PANEL | req | identity lock |
+| | Wired Thickness (mm) | `wiredCode` | select `Select Wired Thickness`: `3 mm (30)`, `4.5 mm (45)`, `5.4 mm (54)`, `6 mm (60)` | wireType ∈ WIRED, V_SHAPE, TWELVE, REAR | req | identity lock |
+| Panel Configuration `(Weight & Length)` in add; `(Weight, Length & Production)` when production params are passed (detail/edit) | warning alert: `Panel weight is calculated using dry weight per square meter.` / `Formula: ` *`item_weight = dry_weight/m² x width x length x quantity`* | | | PANEL | | |
+| | Dry Weight/m² (kg/m²) | `dryWeightPerM2` | number ≥0 `e.g. 12.5` | PANEL | req | BC or form disabled |
+| | Concrete Density (kg/m³) | — | read-only text: `Not configured` or `formatNumber(v)`; help `Used to calculate concrete volume.` / amber `Concrete volume cannot be calculated until density is configured.` | PANEL + detail/edit | — | always |
+| | Minimum PCS per Bundle | — | read-only, `Not configured` or integer; help `Target minimum; a smaller remainder is allowed.` | same | — | always |
+| | Maximum PCS per Bundle | — | read-only; help `Thickness-based maximum reference for production planning.` | same | — | always |
+| | Length Step (mm) | — | read-only `50`; help `Fixed at 50mm increments` | PANEL | — | always |
+| | Minimum Length (mm) | `minLengthMm` | number step 50 `e.g. 500`; help `Minimum length customer can order` | PANEL | `Please enter minimum length`; `%50` → `Value must be in increments of 50` | BC or form disabled |
+| | Maximum Length (mm) | `maxLengthMm` | number step 50 `e.g. 3300`; help `Maximum length customer can order` | PANEL | `Please enter maximum length`; `Value must be in increments of 50` | BC or form disabled |
+| Logistics | Unit of Measure | `unitOfMeasure` | text `e.g. PC, ROLL, BOX` | always | req | (BC **and** PANEL) or form disabled |
+| | Unit Weight (KG) | `unitWeightKg` | number ≥0 `Enter Unit Weight` | not PANEL | req; `<=0` → `Unit Weight must be greater than 0` | form disabled |
+| Optional | Notes | `notes` | textarea `Enter Notes` | always | — | form disabled |
+
+Flags (`product-form.tsx:161-176`): `formDisabled = !onSubmit || initial.status === "INACTIVE"`; `isEdit = !!initial.name`;
+identity lock = `everPublished || BC-linked` (or formDisabled). In edit of an INACTIVE product only **Status + Save** stay enabled.
+Changing wireType sets `wiredCode` to `"00"` for the fixed types (NON_WIRE, NON_WIRE_V, NON_WIRE_V_GROOVE) and to empty otherwise.
+When initial wireType is fixed and wiredCode is empty → `"00"`. Changing Category re-renders the conditional cards (keep
+already-typed values in the DOM, hidden is fine). `min/max` length are native `step=50` + `min=0`, with `data-invalid` = the increments message.
+
+Image submit semantics (`:205-243`): unchanged → omit `ImageUploadId`; removed → `null`; new file → upload → new id.
+Upload error toast `Upload Failed` / `Something went wrong, please try again.`.
+
+### Add (`product.add/route.tsx`)
+Title `Add New Product`, breadcrumb `MASTER DATA › PRODUCT › ADD NEW PRODUCT`. Initial `{ category: "PANEL", status: "DRAFT" }`.
+Payload (`:47-81`): base `{ name, status, category, unitOfMeasure, notes, ImageUploadId || undefined }`. PANEL adds `panelType,
+thicknessMm, diameterMm, hollowCount, widthMm, wireType, wiredCode ?? "00", dryWeightPerM2: Number(..), lengthStepMm: 50,
+minLengthMm, maxLengthMm`. ACCESSORY adds `displaySpecification, unitWeightKg`. Success `Product Created Successfully` /
+`The new Product has been added to the system.` → list. Error `Error Creating Product` / message (fallback `Failed to create Product.`).
+
+### Detail (`product.$id._index/route.tsx`)
+Title = `name`, document title `Detail Product`, breadcrumb last = `name`. Form fully disabled, production params shown,
+prefill per `:38-66` (wireType default `NON_WIRE`, nulls → empty).
+
+### Edit (`product.$id.edit._index/route.tsx`)
+Title `Edit Product`, breadcrumb `… › EDIT PRODUCT`. `lockDimensions = everPublished`, `lockBcSourceFields = source === "BC"`
+(`lib/product-source.ts`). Payload (`:95-150`): base `{ status, notes, ImageUploadId }`.
+BC + ACCESSORY adds `unitOfMeasure, unitWeightKg`. Not BC adds `name, unitOfMeasure`; PANEL adds `dryWeightPerM2, minLengthMm, maxLengthMm`,
+and when `!everPublished` also the identity fields + `wiredCode ?? "00"`; ACCESSORY adds `displaySpecification, unitWeightKg`.
+If the loaded status is INACTIVE the payload is only `{ status }`. Success `Product Updated Successfully` /
+`The product information has been updated.` → list. Error `Error Updating Product` / message (fallback `Failed to update product. Please try again.`).
+
+## Data (mock API)
+
+Source calls: `queries.products.list({page,pageSize,search,status,category})`, `queries.products.detail(id)`,
+`apiClient.productMaster.v1ProductMastersPost`, `v1ProductMastersIdPut`, `apiClient.upload.v1UploadPresignedUrlPost`
+(context `product-master:image`), `queries.bcIntegration.itemSyncStatus()`, `enqueueBcItemSync`, `searchBcItems`,
+`importBcItems`, `queries.bcIntegration.itemImportStatus(jobId)`.
+
+Owned here: `js/api/products.js` (`api.products`), `js/mock/products.js`, `js/mock/bc-items.js`. The BC item functions live
+inside `api.products` so the shared BC integration domain (settings / customer BC import) is not touched.
+- `list({ page, pageSize, search, status, category })` → `{ data, meta }`.
+- `get(id)` → full record. `create(payload)` → generate `code` and `displaySpecification` like the backend
+  (`backend usecases/productMaster/ProductMasterHelper.ts:34-56`, `helpers/ProductWireHelper.ts`). PANEL code =
+  `PANEL_PREFIX[panelType] + pad3(thickness) + pad2(diameter) + pad2(hollow) + pad3(width) + "XXXX" + wireTail`, where
+  wireTail is `W|V|T|F + wiredCode` for pattern types and `N00` / `NV` / `N0V` for the fixed ones. Display spec is
+  `${t} x ${d} x ${h} x ${w} mm (${wireTail})`. ACCESSORY code is `"2" + pad7(seq)`. The prefix map is at `backend AppConstants.ts:180-201`.
+- `update(id, payload)`: enforce the backend rules with their messages (`backend locales/en.json`): INACTIVE + any non-status
+  field → `Inactive product can only have status updated`; everPublished + identity field → `Dimension fields are locked after publish`;
+  BC + locked field → `This product master is linked to Business Central. Only local-owned fields can be updated.`. Setting
+  PUBLISHED sets `everPublished = true`. Regenerate code/spec when identity fields change.
+- `dropdown({ search, category, status, pageSize })` → array (for other WPs; `queries.products.dropdown`). It is optional here, so add it only if a WP asks.
+- `bcSyncStatus()` → `{ queueName, syncDomain, isQueuedOrRunning, counts: { waiting, active, delayed } }`. `bcSync()` → set
+  `active=1` for ~5 s in memory, then 0.
+- `bcSearch(filters)` → `{ items: BcItem[] }`: `no` uses prefix match, `description` case-insensitive contains, numbers exact, `wiredNonWired` exact, limit 50.
+- `bcImport({ itemNos })` → `{ jobId }`. It turns the NEW items into products (`source: "BC"`, `isImported: true`, `status: "DRAFT"`) and marks the
+  items IMPORTED. `bcImportStatus(jobId)` → `{ jobId, state: "completed", isFinished: true, result: { summary: { foundItemNos, missingItemNos: [], synced, merged: 0, conflicted: 0, skipped: 0, failed: 0 } } }`.
+
+`js/mock/products.js` record (SDK `v1-product-masters-id-get200-response-data.ts`): `id, category, code, name, description,
+concreteDensityKgPerM3|null, minPcsPerBundle|null, maxPcsPerBundle|null, panelType|null, thicknessMm, diameterMm, hollowCount,
+widthMm, wireType, wiredCode, dryWeightPerM2, lengthStepMm (50), minLengthMm, maxLengthMm, displaySpecification, unitOfMeasure,
+unitWeightKg, status: "DRAFT"|"PUBLISHED"|"INACTIVE", everPublished, source: "BC"|"E_ORDERING", isImported, notes,
+ImageUploadId, ImageUpload: { id, objectKey, isPublic, originalName, url } | null, createdAt, updatedAt, deletedAt`.
+Seed 14 rows: 10 PANEL (XS/X3/X2/X1, several wire types, 2 with `concreteDensityKgPerM3: null`) + 4 ACCESSORY. Cover all 3 statuses,
+both sources, everPublished true/false, and some rows without an image. Panels are shared with orders/planning WPs, so keep realistic codes
+such as `PX1006407600XXXXW30`. Use `assets/empty.svg` or an existing asset as the image url.
+
+`js/mock/bc-items.js`: about 12 items `{ no, description, baseUOM, thickness, hollow, diameter, width, length, wiredNonWired, panel, remarks,
+normalizedProductCode, normalizedItemCode, hasDimensionMismatch, localStatus: { status: NEW|IMPORTED|CONFLICT|SKIPPED, productMasterId, itemId, deletedAt } }`.
+Include at least 6 NEW (to test the 5-selection cap), one with `hasDimensionMismatch`, and one of each other status.
+
+## Business logic to port
+- `app/lib/product-source.ts` → `getProductSource(source)` returns `{ label: "BC"|"E-Ordering", color, isBcLinked }`. Port it into
+  `js/pages/master-data/product-logic.js`.
+- Same file: `formatPanelTypeLabel` (`product-form.tsx:130-140`), `isPatternWireType` / `isFixedWireType`, the option arrays,
+  `getImportResultSummary` + `normalizeSearchValues` (`bc-item-import-modal.tsx:150-205`), and the code/spec generator used by the mock API.
+  Add a small assert self-check: `generatePanelCode({panelType:"XS",thicknessMm:100,diameterMm:64,hollowCount:7,widthMm:600,wireType:"WIRED",wiredCode:"30"}) === "PX1006407600XXXXW30"`.
+- `formatNumber` from `app/lib/utils.ts` → WP-0 `lib/format.js`.
+
+## Basecoat mapping notes
+- AntD `Alert type=warning showIcon` → `.alert` with an alert icon (Basecoat alert; warning tone through a theme token).
+- `Form.Item extra` → `<p class="text-sm text-muted-foreground">` below the input inside `.field`.
+- `Table rowSelection` with disabled rows → checkbox column rendered by the page (`dataTable` column render), with `disabled` attributes.
+- Tooltips → `data-tooltip` / `title`. Category pill is local markup, not `status-badge`.
+
+## Acceptance checklist
+- [ ] Filters (status, search on code/name/dimension, category) update the URL, reset the page and survive reload. `#` continues on page 2.
+- [ ] Import/Sync buttons are hidden without `settings.system_setting.manage`. Sync disables during the queue and for 30 s after success.
+- [ ] BC modal: empty search → `Fill at least one search field.`. Digits-only dimension inputs. A 6th NEW row cannot be selected.
+      Import → info toast → completion toast → list shows the new BC products. Modal cannot close while importing.
+- [ ] Add PANEL: the 3 panel cards show. Wire Thickness appears only for Wired/V Shape/Twelve/Rear. 520 in Min Length → increments error.
+      Saved code matches the backend format.
+- [ ] Add ACCESSORY: Dimension + Unit Weight show and panel cards hide. Unit weight 0 → `Unit Weight must be greater than 0`.
+- [ ] Edit everPublished panel: identity fields disabled. Edit BC panel: name, category, dry weight, lengths and UoM disabled.
+- [ ] Edit INACTIVE product: only Status and Save enabled. The payload holds only status.
+- [ ] Detail: all disabled, `(Weight, Length & Production)` subtitle, density `Not configured` for a null row.
+- [ ] Toast texts exactly as listed. Direct `/add` without `master_data.product_master.create` → 403.
+
+## Out of scope / deviations / open questions
+- BC import debug panel and `bc-item-import-debug.ts` are skipped (env-gated in the source).
+- The real BC queue and the presigned upload are simulated. The polling interval stays 5 s, but the mock job finishes on the first check.
+- There is no UI entry to `/add` in the source. Ask the owner whether to add an `Add New Product` button (default: no, parity).
+- Status badge needs PUBLISHED/DRAFT (and red INACTIVE) entries. Ask WP-0 to extend `status-badge.js` (shared file, one line per entry).

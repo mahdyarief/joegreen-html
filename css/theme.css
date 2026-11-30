@@ -1,0 +1,26 @@
+/* Token overrides only (JOE Green brand). No component selectors here. */
+:root {
+  --primary: #3bb047;
+  --primary-foreground: #ffffff;
+  --ring: #3bb047;
+  --sidebar-primary: #3bb047;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-width: 17rem;
+  --chart-1: #3bb047;
+  --chart-2: #3ab049;
+  --chart-3: #f5a524;
+  --chart-4: #00a9ff;
+  --chart-5: #297d34;
+}
+.dark {
+  --primary: #4cc458;
+  --primary-foreground: #0c0c26;
+  --ring: #4cc458;
+  --sidebar-primary: #4cc458;
+  --sidebar-primary-foreground: #0c0c26;
+  --chart-1: #4cc458;
+  --chart-2: #4cc458;
+  --chart-3: #f5a524;
+  --chart-4: #38bdf8;
+  --chart-5: #86efac;
+}
