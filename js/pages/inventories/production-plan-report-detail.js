@@ -78,7 +78,7 @@ export default async function ReportDetail(el,ctx){if(auth.user?.permissionType!
     const current = modal = openModal({
       title: `Bundle QR Codes · ${lane.laneCode}`, size: "lg",
       description: `${rows.filter(bundle => bundle.generated).length} of ${rows.length} QR codes generated`,
-      body: html`<div class="max-h-[56dvh] overflow-y-auto" data-qr-list></div>`,
+      body: html`<div class="min-w-0" data-qr-list></div>`,
       footer: html`${qrActions(lane)}<button class="btn" data-close-qr>Close</button>`,
     });
     const list = current.body.querySelector("[data-qr-list]");

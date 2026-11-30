@@ -22,18 +22,18 @@ export function openModal({
 } = {}) {
   const d = document.createElement("dialog");
   const titleId = `modal-title-${++modalSequence}`;
-  d.className = `dialog max-w-none! ${modalWidths[size] ?? modalWidths.md}`;
+  d.className = `dialog max-w-none! max-h-[calc(100dvh-2rem)]! overflow-y-auto! ${modalWidths[size] ?? modalWidths.md}`;
   if (size !== "md") d.dataset.size = size;
   d.setAttribute("aria-labelledby", titleId);
   d.innerHTML = html`
-    <div class="w-full! max-w-none! min-w-0 overflow-hidden rounded-2xl p-0">
-      <header class="relative bg-primary px-9 py-4 pr-16 text-primary-foreground">
+    <div class="w-full! max-w-none! min-w-0 flex! max-h-[calc(100dvh-2rem)]! flex-col overflow-hidden rounded-2xl p-0">
+      <header class="relative shrink-0 bg-primary px-9 py-4 pr-16 text-primary-foreground">
         <h2 id="${titleId}" class="text-base font-semibold tracking-[0.05em]">${title}</h2>
         ${description ? html`<p>${description}</p>` : ""}
         <button type="button" class="absolute right-6 top-3.5 cursor-pointer [&_svg]:size-6" data-modal-close aria-label="Close dialog">${icon("circleX")}</button>
       </header>
-      <section class="min-w-0 bg-background p-6">${body}</section>
-      <footer class="m-0 flex flex-wrap items-center justify-end gap-3 border-t bg-muted/50 px-5 py-6">${footer}</footer>
+      <section class="min-h-0 min-w-0 overflow-auto overscroll-contain bg-background p-4 sm:p-6">${body}</section>
+      <footer class="m-0 flex shrink-0 flex-wrap items-center justify-end gap-3 border-t bg-muted/50 px-4 py-3 sm:px-5 sm:py-6">${footer}</footer>
     </div>`;
 
   const bodyEl = d.querySelector("section");

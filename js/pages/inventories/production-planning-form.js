@@ -115,11 +115,6 @@ export default async function PlanningForm(el,ctx){
   async function pickOrders(mode) {
     let page=1,pending=new Map(),search="",timer,readToken=0,records=[],meta={page:1,pageSize:10,total:0},reading=false,adding=false,readError="";
     const picker=modal=openModal({title:mode==="URGENT"?"Select Urgent Sales Orders":"Select Sales Orders",size:"xl",body:html`<div class="alert"><p>Delivery starts ${mode==="URGENT"?"after":"on or before"} <strong>${formatDate(dueDate)}</strong></p><p>${mode==="URGENT"?"Select urgent orders for earlier production.":"Select outstanding orders to include in this planning."}</p></div><input class="input w-full my-3" id="order-search" maxlength="150" placeholder="Search Order ID or Customer PO"><p class="text-right mb-3">Available slots: ${20-selectedOrders.length}</p><div id="candidates" class="min-w-0"></div>`,footer:html`<div class="flex-1"><p id="selected-count">0 sales order(s) selected</p><p id="selected-total">Total after adding: ${selectedOrders.length} / 20</p></div><button class="btn" data-variant="destructive" data-clear>Clear Selection</button><button class="btn" data-variant="outline" data-cancel>Cancel</button><button class="btn" data-add disabled>Add Selected</button>`});
-    // Keep selection actions visible while long order lists scroll within the viewport.
-    picker.el.firstElementChild.classList.add("flex", "flex-col", "min-h-0", "max-h-[calc(100dvh-2rem)]");
-    picker.body.classList.add("min-h-0", "overflow-y-auto", "overscroll-contain");
-    picker.el.querySelector("header").classList.add("shrink-0");
-    picker.footer.classList.add("shrink-0");
     const target=picker.body.querySelector("#candidates"),add=picker.footer.querySelector("[data-add]");
     function renderCandidates(){
       if(!picker.el.open||disposed)return;

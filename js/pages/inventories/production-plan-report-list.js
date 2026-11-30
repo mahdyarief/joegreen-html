@@ -38,7 +38,7 @@ function showLaneDetail(lane, { path, productionDueDate, shift, yard }) {
     title: `${yard.code} / ${lane.laneCode}`,
     description: `${productionDueDate} · ${shift === "NIGHT" ? "Night" : "Day"} shift`,
     size: "lg",
-    body: html`<div class="max-h-[60dvh] overflow-y-auto pr-2">
+    body: html`<div class="min-w-0">
       <p class="mb-4 text-sm">Occupancy ${meter(lane.plannedMm)} m · Capacity ${lane.capacityMm > 0 ? `${meter(lane.capacityMm)} m` : "N/A"}</p>
       ${lane.plans.length ? lane.plans.map(plan => html`<details class="mb-3 rounded-lg border p-3" open>
         <summary class="cursor-pointer font-semibold">${plan.code} · ${meter(plan.plannedMm)} m</summary>

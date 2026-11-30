@@ -78,12 +78,15 @@ assert.equal(orderDate("2026-11-02T03:15:00Z"), "02-11-2026"); assert.match(orde
 
 // Execute the actual template renderer with its closure values, without a DOM.
 const source = readFileSync(new URL("../js/pages/projects/order-form/order-form.js", import.meta.url), "utf8");
+const schedulingNotes = source.slice(source.indexOf("function renderSchedulingNotes("), source.indexOf("export async function mountOrderForm("));
 const renderInfo = source.slice(source.indexOf("  function renderSelfCollection() {"), source.indexOf("  async function loadCatalog("));
 function informationMarkup(patch = {}) {
   const defaults = { info: { numberOfTrucks: 1, orderCreationMode: "COMBINE", deliveryPeriod: "DAY", selfCollection: false, customerPO: "", deliveryStartDate: "2026-12-03" }, edit: false, truckReadOnly: false, bcReadOnly: false, initial: null, opts: {}, config, configError: null, trucks: [{ id: "truck", size: "STANDARD", maxLoadTon: 4 }], mode: () => "NONE", html, icon, labelize, formatDate, getOrderDeliveryEndDate: logic.getOrderDeliveryEndDate, getOrderPoPreview: logic.getOrderPoPreview, buttons: () => html`<button>NEXT</button>`, field: (label,name,body) => html`<div class="field"><label for="${name}">${label}</label>${body}</div>`, card: (label, body) => html`<div class="card"><h2>${label}</h2>${body}</div>` };
-  const values = { ...defaults, ...patch }; return Function(...Object.keys(values), `${renderInfo};return renderInformation().toString();`)(...Object.values(values));
+  const values = { ...defaults, ...patch }; return Function(...Object.keys(values), `${schedulingNotes}${renderInfo};return renderInformation().toString();`)(...Object.values(values));
 }
 let markup = informationMarkup(); assert(!markup.includes('name="selfCollection"')); assert(markup.includes('name="deliveryPeriod" value="DAY"')); assert(markup.includes('name="deliveryPeriod" value="WEEK"')); assert(!markup.includes('name="deliveryEndDate"')); assert(markup.includes('w-[313px]'));
+markup = informationMarkup({ config: { ...config, BlackoutDates: [{ type: "HOLIDAY", startDate: "2026-12-03", endDate: "2026-12-04", reason: "Public holiday" }] } });
+assert.match(markup, /Unavailable dates/); assert.match(markup, /03 Dec 2026 – 04 Dec 2026/); assert.match(markup, /Public holiday/);
 markup = informationMarkup({ info: { numberOfTrucks: 3, selfCollection: false, deliveryPeriod: "WEEK", orderCreationMode: "SPLIT", deliveryStartDate: "2026-12-03" } });
 assert(markup.includes("End Date (Read-only)") && markup.includes('value="2026-12-09"')); assert(markup.includes("Individual loads") && markup.includes("Duplicate loads") && markup.includes("Bulk Order") && markup.includes("3 orders"));
 markup = informationMarkup({ mode: () => "ACCESSORY_ONLY", info: { selfCollection: true, deliveryStartDate: "2026-12-01", numberOfTrucks: 1 } }); assert(markup.includes("Choose Collection Period") && !markup.includes("Choose Truck Capacity"));

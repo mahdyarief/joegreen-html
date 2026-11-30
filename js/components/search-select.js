@@ -1,6 +1,7 @@
 // Searchable Basecoat popover retaining the native select for FormData/validation.
 import { html } from "../lib/dom.js";
 import { icon } from "../lib/icons.js";
+import { observePopoverViewport } from "./popover-viewport.js";
 let sequence = 0;
 export function searchSelect(select, { placeholder, label, triggerClass = "h-14", searchPlaceholder = "Search", debounce = 500, empty = "No data" } = {}) {
   const fieldLabel = label || select.getAttribute("aria-label") || select.closest(".field")?.querySelector("label")?.textContent || "Select";
@@ -60,8 +61,7 @@ export function searchSelect(select, { placeholder, label, triggerClass = "h-14"
   };
   search.addEventListener("input", onSearch); search.addEventListener("keydown", onKey); trigger.addEventListener("keydown", onTriggerKey); list.addEventListener("click", onPick); clear.addEventListener("click", onClear); select.addEventListener("change", render);
   const observer = new MutationObserver(render); observer.observe(select, { attributes: true, childList: true, subtree: true });
-  const openObserver = new MutationObserver(() => { if (trigger.getAttribute("aria-expanded") === "true") search.focus(); });
-  openObserver.observe(trigger, { attributes: true, attributeFilter: ["aria-expanded"] });
+  const stopPositioning = observePopoverViewport(trigger, root.querySelector("[data-popover]"), () => search.focus());
   render();
-  return () => { disposed = true; clearTimeout(timer); observer.disconnect(); openObserver.disconnect(); search.removeEventListener("input", onSearch); search.removeEventListener("keydown", onKey); trigger.removeEventListener("keydown", onTriggerKey); list.removeEventListener("click", onPick); clear.removeEventListener("click", onClear); select.removeEventListener("change", render); root.remove(); select.hidden = originalHidden; select.tabIndex = originalTabIndex; };
+  return () => { disposed = true; clearTimeout(timer); observer.disconnect(); stopPositioning(); search.removeEventListener("input", onSearch); search.removeEventListener("keydown", onKey); trigger.removeEventListener("keydown", onTriggerKey); list.removeEventListener("click", onPick); clear.removeEventListener("click", onClear); select.removeEventListener("change", render); root.remove(); select.hidden = originalHidden; select.tabIndex = originalTabIndex; };
 }

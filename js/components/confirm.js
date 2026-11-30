@@ -9,12 +9,12 @@ export function confirm({
   destructive = true,
 } = {}) {
   const d = document.createElement("dialog");
-  d.className = "alert-dialog";
+  d.className = "alert-dialog max-h-[calc(100dvh-2rem)]! overflow-y-auto!";
   d.setAttribute("aria-labelledby", "confirm-title");
   d.innerHTML = html`
-    <div>
-      <header><h2 id="confirm-title">${title}</h2>${description ? html`<p>${description}</p>` : ""}</header>
-      <footer>
+    <div class="flex! max-h-[calc(100dvh-2rem)]! flex-col overflow-hidden">
+      <header class="min-h-0 overflow-y-auto"><h2 id="confirm-title">${title}</h2>${description ? html`<p>${description}</p>` : ""}</header>
+      <footer class="shrink-0 flex-wrap">
         <button type="button" class="btn" data-variant="outline" value="no">Cancel</button>
         <button type="button" class="btn" ${destructive ? html`data-variant="destructive"` : ""} value="yes">${action}</button>
       </footer>

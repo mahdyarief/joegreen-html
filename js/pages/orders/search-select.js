@@ -2,6 +2,7 @@
 // controller owns its events so component auto-init cannot double-toggle it.
 import { html } from "../../lib/dom.js";
 import { icon } from "../../lib/icons.js";
+import { trackPopoverViewport } from "../../components/popover-viewport.js";
 
 export function searchSelectMarkup({ id, name, label, placeholder, searchPlaceholder = placeholder, required = false, requiredMessage = "Please select an option", disabled = false }) {
   return html`<div class="popover relative min-w-0 w-full" data-search-select="${id}">
@@ -18,9 +19,11 @@ export function searchSelectMarkup({ id, name, label, placeholder, searchPlaceho
 export function mountSearchSelect(host, options) {
   host.innerHTML = searchSelectMarkup(options);
   const root = host.querySelector("[data-search-select]"), trigger = root.querySelector("[role=combobox]"), panel = root.querySelector("[data-popover]"), search = root.querySelector("[data-search]"), value = root.querySelector("[data-value]"), clear = root.querySelector("[data-clear]"), result = root.querySelector("[data-options]"), pager = root.querySelector("[data-pager]");
+  const viewport = trackPopoverViewport(trigger, panel);
   let selected = options.selected ?? null, rows = [], meta, opened = false, loading = false, error = "", disabled = Boolean(options.disabled), disposed = false, request = 0, page = 1, timer;
   const text = row => options.getText?.(row) ?? row?.label ?? row?.name ?? String(row?.id ?? "");
   const content = row => options.renderOption?.(row) ?? text(row);
+
   function renderSelection() {
     value.value = selected ? String(selected.id) : "";
     trigger.querySelector("[data-selection]").innerHTML = selected ? html`${content(selected)}` : html`<span class="text-muted-foreground">${options.placeholder}</span>`;
@@ -54,16 +57,21 @@ export function mountSearchSelect(host, options) {
   function close({ focus = false } = {}) {
     // Basecoat may upgrade the panel to a native popover after auto-init.
     // Keep its top-layer lifecycle in sync with the controlled fallback.
-    if (panel.isConnected !== false && panel.getAttribute("popover") !== null) panel.hidePopover?.();
+    if (opened && panel.isConnected !== false && panel.getAttribute("popover") !== null) panel.hidePopover?.();
+    viewport.stop();
     opened = false; panel.hidden = true; panel.setAttribute("aria-hidden", "true"); trigger.setAttribute("aria-expanded", "false");
     clearTimeout(timer);
     if (options.resetSearchOnClose) search.value = "";
     if (focus) trigger.focus();
   }
   function open() {
-    if (disabled || disposed) return;
+    if (disabled || disposed || opened) return;
     opened = true; panel.hidden = false; panel.setAttribute("aria-hidden", "false"); trigger.setAttribute("aria-expanded", "true");
-    if (panel.getAttribute("popover") !== null) panel.showPopover?.();
+    if (typeof panel.showPopover === "function") {
+      panel.setAttribute("popover", "manual");
+      viewport.start();
+      panel.showPopover();
+    } else viewport.start();
     search.focus(); load(search.value, 1);
   }
   const triggerClick = event => { event.preventDefault(); event.stopImmediatePropagation(); opened ? close() : open(); };
