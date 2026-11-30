@@ -1,5 +1,27 @@
 # fe-html — Implementation Plan
 
+## Execution update — 2026-11-30
+
+WP-1 through WP-8 have mock-backed page implementations and registered routes. All sidebar leaf routes resolve to implemented pages rather than placeholders. Existing WP-0 work and unrelated local changes were preserved.
+
+| Package | Implementation | Verification |
+|---|---|---|
+| WP-1 / WP-2 | Master Data CRUD, role permissions, product/customer/project BC workflows, assignments, allowed products, yards | Logic/API checks PASS; browser NOT RUN |
+| WP-3 / WP-4 | Admin/customer orders, shared detail/actions, create/edit wizard, replacement claims | Logic/API checks PASS; browser NOT RUN |
+| WP-5 / WP-6 | Stock/scan/history, adjustments, broken products, planning, monitor and plan report | Algorithm/API checks PASS; browser NOT RUN |
+| WP-7 | Four report pages using shared report fixtures and aggregations | Logic/API checks PASS; browser NOT RUN |
+| WP-8 | Delivery Calendar, BC Integration Logs, User Guide integrated with role registry | Logic/API checks PASS; browser NOT RUN |
+
+Cross-package checks: `node scripts/check-modules.mjs --complete` validates local imports, route loaders, icons, permission codes and absence of sidebar placeholders. Syntax checks and `git diff --check` pass. Browser verification is blocked by this environment (`spawn EPERM` / Chromium IPC `Access is denied (0x5)`); §7 visual/mobile/browser items remain **NOT RUN**, not accepted QA.
+
+Verification commands: `node scripts/master-data-check.mjs`, `node scripts/orders-check.mjs`, `node scripts/inventory-check.mjs`, `node scripts/reports-settings-check.mjs`, `node scripts/settings-check.mjs --logic-only`, and `node scripts/check-modules.mjs --complete`. All passed. The module check inspects 154 JavaScript files and loads 68 routes with zero sidebar placeholders.
+
+Additional parity regressions passed: `node scripts/master-data-render-check.mjs`, `node scripts/orders-parity-check.mjs`, `node scripts/orders-combobox-check.mjs`, `node js/pages/projects/order-logic.test.js`, `node scripts/inventory-render-check.mjs`, `node scripts/reports-settings-parity-check.mjs`, `node scripts/search-select-check.mjs`, and `node --experimental-vm-modules scripts/lifecycle-check.mjs`. These execute real render/event helpers with bounded fixtures; they do not certify visual 1:1.
+
+Correction scope: BC import mapping, immutable Admin protection, canonical project/product order choices, replacement sorting, planning source/lane grouping, dry-mass concrete volume, initial stock balances, partial date filters and route lifecycle defects are fixed. Source floating fields, selectors, table headers/pagers, modal geometry, theme, Auth and dashboard shell were aligned to source code and existing reference images. Accepted deviations in section 8 still apply.
+
+Verification details: [WP-1/WP-2 checks](docs/testing/wp1-wp2-checks.md), [WP-7/WP-8 checks](docs/testing/wp7-wp8-checks.md); each domain's plan records its additional checks and limits.
+
 Goal: replicate the UI of `../fe-feat-166` (React Router 7 + Ant Design) as plain HTML + JS (ES modules) with
 **Basecoat UI 1.3.0** and **mock data**. No build step, no framework. Everything is reached from `index.html`.
 
@@ -65,7 +87,7 @@ notifications popover, theme toggle, logout. Not checked: mobile width (390px), 
 ```js
 export default async function SomePage(el, { params, query, path, navigate }) {
   document.title = "Title | JOE Green";
-  el.innerHTML = html`...`;              // el = layout outlet
+  el.innerHTML = html`...`;              // el = fresh per-route host inside the layout outlet
   // attach listeners on `el` (it is wiped on next route, so they die with it)
   return () => { /* optional cleanup: timers, window/document listeners, charts */ };
 }
@@ -265,4 +287,4 @@ WP-3 (orders api/mock) ──► WP-4
 
 ## Requests to foundation
 
-(agents: append here instead of editing foundation files)
+Resolved in the source-parity correction pass: per-route DOM hosts and stale-response isolation; filter focus restoration; source table pagination/sorting; searchable pickers; modal/image/chart cleanup; source theme, form geometry, sidebar/header and Auth sizing. Existing callers were checked with module, render/event and domain regression scripts. Browser, mobile, dark-mode and pixel comparison remain NOT RUN.

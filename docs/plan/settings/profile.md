@@ -10,7 +10,7 @@
 | Work package | WP-0 (listed in PLAN.md §6 WP-0 "Pages") |
 | Depends on | `pageTitle` only |
 | Size | 126 LOC, complexity Low |
-| Status | Not started |
+| Status | Implemented with mock API; browser QA pending |
 
 Source root: `fe-feat-166/app/routes/_dashboard.settings.profile/`.
 

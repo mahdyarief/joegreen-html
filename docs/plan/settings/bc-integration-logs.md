@@ -8,7 +8,7 @@
 | Work package | WP-8 |
 | Depends on | WP-0 `components/modal.js`, `components/filter-bar.js` (debounced search), `lib/format.js`; extend `status-badge.js`; existing `dataTable()`, `toast()` |
 | Size | 1198 LOC, complexity Med |
-| Status | Not started |
+| Status | Implemented; logic/API checks PASS; browser NOT RUN — see [verification](../../testing/wp7-wp8-checks.md) |
 
 Source dir below = `fe-feat-166/app/routes/_dashboard.settings.bc-integration-logs._index/`. Main file `integration-log-list.tsx` (abbrev. `list:`), constants `integration-log-constants.ts` (abbrev. `const:`).
 

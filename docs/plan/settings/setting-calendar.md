@@ -8,7 +8,7 @@
 | Work package | WP-8 |
 | Depends on | WP-0 `components/modal.js`, `lib/format.js`; existing `confirm()`, `dataTable()`, `toast()` |
 | Size | 710 LOC, complexity Low-Med |
-| Status | Not started |
+| Status | Implemented; logic/API checks PASS; browser NOT RUN — see [verification](../../testing/wp7-wp8-checks.md) |
 
 ## Routes
 | Hash path | Page file to create | Source | Permission |

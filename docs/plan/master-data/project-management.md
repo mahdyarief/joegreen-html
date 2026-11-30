@@ -8,7 +8,7 @@
 | Work package | WP-2 |
 | Depends on | WP-0 `modal`, `filter-bar`, `lib/format.js`; `api.customers` (customer-management doc), `mock/products.js` (WP-1 product doc) |
 | Size | 2917 source LOC (of which ~936 BC import modal + debug); complexity Med-High |
-| Status | Not started |
+| Status | Implemented; API/logic/module checks PASS; browser NOT RUN (environment blocks Chrome). See [verification](../../testing/wp1-wp2-checks.md). |
 
 Source root below: `fe-feat-166/app/routes/`. `PM` = `_dashboard.master-data.project-management`.
 

@@ -8,7 +8,7 @@
 | Work package | WP-2 |
 | Depends on | WP-0 `lib/format.js` (number); foundation `pageTitle`, `dataTable`, `lib/form.js`. No modal/steps/upload/charts. |
 | Size | ~470 LOC real source (routes 209 + `components/yard-configuration-form.tsx` 262); complexity Med (lane-capacity form state) |
-| Status | Not started |
+| Status | Implemented; API/logic/module checks PASS; browser NOT RUN (environment blocks Chrome). See [verification](../../testing/wp1-wp2-checks.md). |
 
 Read first: `fe-feat-166/docs/features/master_data/yard-configuration.md` (behavior contract; summarised below).
 
@@ -168,6 +168,6 @@ No third-party libs. `use-debounce` → a 500 ms `setTimeout` in the page.
 
 - Skip prototype: `components/yard-configuration-demo-page.tsx`, `yard-configuration-demo.css`, `app/lib/yard-configuration-demo.ts`, `app/lib/use-yard-demo.ts`. Verified: no route imports the demo page (`grep yard-configuration-demo-page` only matches itself); the real routes use `yard-configuration-form.tsx`.
 - Breadcrumbs (`Breadcrumb` component) — not in foundation; skip unless WP-0 adds one.
-- Pagination quick jumper / page-size changer / "x-y of total" → foundation Prev/Next (deviation).
+- Source simple pagination, quick jumper and total range are implemented; size chooser appears above 50 rows, matching the source default.
 - Sync history and failures live in BC Integration Logs (WP-8); mock only toggles busy state.
 - Open: should the mock reuse BC integration status from WP-8 `api/bc-integration.js`? Kept inside `api.yards` to avoid the dependency.

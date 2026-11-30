@@ -10,7 +10,7 @@
 | Work package | WP-0 (PLAN.md lists `auth/reset-password.js`); login/forgot fixes are small foundation follow-ups |
 | Depends on | `lib/form.js`, `toast`, WP-0 `components/modal.js` (select-project modal) |
 | Size | 412 LOC source (login 110, forgot 107, reset 195) + `components/modal-select-project.tsx` 112; complexity Low-Med |
-| Status | login + forgot exist (basic); reset + select-project modal not started |
+| Status | Login, Forgot and Reset implemented; first project auto-selected by owner decision; browser QA pending |
 
 ## Routes
 | Hash path | Page file | Source | Permission |

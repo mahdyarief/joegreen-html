@@ -8,7 +8,9 @@
 | Work package | WP-4 |
 | Depends on | WP-0: `lib/format.js`, `status-badge.js` order statuses, `modal.js`, `image-zoom.js`. WP-3 (orders group): `api.orders`, the order-detail renderer + approval actions. WP-4 `create-order.md`: the shared order wizard (`order-form/`) used by `/:id/edit` |
 | Size | 986 LOC source (list 437, detail 186, edit 363); list Low, detail Low (body is reused), edit Med (wizard reused, with edit flags) |
-| Status | Not started |
+| Status | Implemented; scoped API checks PASS; browser NOT RUN |
+
+Implementation evidence (2026-11-30): history list, shared detail, edit wizard, accessible-project deep links, permission actions and replacement prefills are implemented. Deep-link project changes rebuild the existing layout using `resetLayout()` before stripping `pid`. `node scripts/orders-check.mjs` verifies active-project scoping, unknown/out-of-scope records, customer approval and updates; visual and interactive acceptance below remains NOT RUN.
 
 ## Routes
 

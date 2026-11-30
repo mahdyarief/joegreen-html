@@ -8,7 +8,9 @@
 | Work package | WP-3 |
 | Depends on | WP-0 `modal.js`, `filter-bar.js`, `lib/format.js`, `status-badge.js` replacement statuses. `api.orders` replacement-claim functions (contract in `order-list-and-tracking.md`) |
 | Size | 851 source LOC (list 226, filter 114, approval actions 399, hook 83, route 29). Complexity Medium (3 modals, editable quantity table) |
-| Status | Not started |
+| Status | Implemented; review API checks PASS; browser NOT RUN |
+
+Implementation evidence (2026-11-30): admin/customer shared list with distinct columns/filters, review/approve/reject dialogs, quantity guards and grouped detail claims are implemented. `node scripts/orders-check.mjs` verifies review state transitions and approval quantity limits. Browser acceptance below remains NOT RUN (environment denies Chrome launch).
 
 There is no detail page. The eye button opens the **order** detail (`/orders/order-list-and-tracking/:id`), whose "Replacement Order" table shows the claim and reuses the same review actions.
 

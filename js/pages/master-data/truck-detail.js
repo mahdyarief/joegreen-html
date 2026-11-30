@@ -1,28 +1,34 @@
-// REFERENCE PAGE: detail pattern. Mirrors _dashboard.master-data.truck.$id._index/route.tsx
-import { html, capitalize } from "../../lib/dom.js";
+// Mirrors _dashboard.master-data.truck.$id._index/route.tsx: the same form, disabled.
+import { html, toast } from "../../lib/dom.js";
 import { api } from "../../api.js";
 import { pageTitle } from "../../components/page-title.js";
-import { statusBadge } from "../../components/status-badge.js";
+import { breadcrumb } from "../../components/breadcrumb.js";
+import { renderTruckForm, wireTruckForm } from "./truck-form.js";
 
-const row = (label, value) => html`<div class="flex flex-col gap-1"><dt class="text-sm text-muted-foreground">${label}</dt><dd class="font-medium">${value}</dd></div>`;
+const cap = (s) => (s ? s[0] + s.slice(1).toLowerCase() : "");
+export const truckImage = (t) => (t?.ImageUpload ? { url: t.ImageUpload.url, originalName: t.ImageUpload.originalName } : null);
 
 export default async function TruckDetailPage(el, { params }) {
-  const t = await api.trucks.get(params.id);
-  document.title = `Truck ${capitalize(t.size)} | JOE Green`;
+  document.title = "Truck Detail | JOE Green";
   el.innerHTML = html`
     ${pageTitle({ title: "Truck Detail", backUrl: "/master-data/truck", backLabel: "Back to Truck" })}
-    <div class="p-4 lg:px-12">
-      <div class="card">
-        <section class="flex flex-col gap-6 md:flex-row">
-          <img src="${t.imageUrl}" alt="" class="size-40 rounded-md border object-contain">
-          <dl class="grid flex-1 gap-4 sm:grid-cols-2">
-            ${row("Size", capitalize(t.size))}
-            ${row("Status", statusBadge(t.status))}
-            ${row("Maximum Load (Ton)", t.maxLoadTon)}
-            ${row("Below Tolerance (Ton)", t.belowToleranceTon)}
-            ${row("Above Tolerance (Ton)", t.aboveToleranceTon)}
-          </dl>
-        </section>
-      </div>
-    </div>`;
+    <div class="p-4 lg:px-12"><div class="skeleton h-72 w-full"></div></div>`;
+
+  try {
+    const t = await api.trucks.get(params.id);
+    const title = `${cap(t.size)} (${t.maxLoadTon} tons)`;
+    document.title = `${title} | JOE Green`;
+    el.innerHTML = html`
+      ${pageTitle({ title, backUrl: "/master-data/truck", backLabel: "Back to Truck" })}
+      <div class="flex flex-col gap-4 px-4 py-5 lg:px-12">
+        ${breadcrumb([{ label: "Master Data", href: "/master-data/truck" }, { label: "Truck", href: "/master-data/truck" }, { label: title }])}
+        <div class="card"><section>${renderTruckForm({ initial: t, disabled: true, image: truckImage(t) })}</section></div>
+      </div>`;
+    wireTruckForm(el, { disabled: true, initial: t });
+  } catch (err) {
+    el.innerHTML = html`
+      ${pageTitle({ title: "Truck Detail", backUrl: "/master-data/truck", backLabel: "Back to Truck" })}
+      <div class="p-10"><div class="empty"><p>Truck not found.</p></div></div>`;
+    toast("error", "Unable to Load Truck", err.message);
+  }
 }

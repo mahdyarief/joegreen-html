@@ -8,7 +8,7 @@
 | Work package | WP-5 |
 | Depends on | WP-0 `modal.js`, `lib/format.js`. Domain helpers built here and reused by `stock-management.md`: `stock-list-view.js`, `scan-input.js`, `stock-logic.js` |
 | Size | 210 LOC of its own. It also reuses the legacy list/filter (~225) and `components/planning-inventory-movement-modal.tsx` (209) plus `stock-process-result-modal.tsx` (239). Complexity Medium |
-| Status | Not started |
+| Status | Implemented with mock API; browser NOT RUN |
 
 This is the **new** stock page, built on Production Planning bundles (`/v1/inventory-bundles`, `/v1/inventory-movements`). The legacy page (`stock-management.md`) uses the same list but has different modals and a different detail page. **Build this menu first**, because the shared pieces below come from here.
 
@@ -177,4 +177,18 @@ Source calls:
 - The React Router `useBlocker` navigation block while posting → `beforeunload` only. Hash navigation during the ~250 ms mock post is not blocked (accepted).
 - The source's cache-invalidation fan-out (`use-planning-inventory-mutations.ts:28-40`) → just call `load()` again on the current page.
 - The list `#` column ignores the page offset (source quirk, kept). Ask the owner whether to fix it.
-- The pager quick-jumper and size changer → `dataTable` Prev/Next.
+- Source simple pagination and quick jumper are implemented; page-size chooser appears above 50 rows.
+
+
+## Execution status — 2026-11-30
+
+Implemented stock list/history and the shared scanner, normalization, movement grouping and result receipt. Stock In/Out updates bundle status and item balances; repeated status, insufficient balance and unknown-outcome review are covered by the API regression script. Camera is optional and omitted; manual entry and keyboard scanners are supported.
+
+- **Executed / PASS:** JavaScript syntax checks and dynamic imports for all 13 inventory routes.
+- **Executed / PASS:** `node scripts/inventory-check.mjs` — pure allocation/QR/item-code/date logic, stock balances/history, adjustment mutations, Broken Product validation, planning Draft/Process/version behavior, report conflict/validation and Monitor quantity consistency.
+- **NOT RUN:** browser interaction, console, 390px layout and dark-mode visual acceptance. Host sandbox blocks Chrome/Chromium process startup; no browser PASS is implied. The acceptance checklist above remains the browser QA handoff.
+
+
+### Source parity correction pass — 2026-11-30
+
+Initial item balances now include every seeded IN_STOCK bundle, and current area follows stock mutations. Movement Item List paginates at ten rows; pending lookup locks Summary. Closing a modal prevents late reads from recreating scanner listeners. History timestamps and bundle eligibility retain source behavior. See [verification](../../testing/wp5-wp6-checks.md); browser QA remains NOT RUN.

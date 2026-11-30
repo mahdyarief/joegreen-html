@@ -8,7 +8,7 @@
 | Work package | WP-5 |
 | Depends on | WP-0 `modal.js`, `steps.js` (optional, see mapping), `lib/format.js`, `confirm.js` (existing). From `inventory-management.md`: `scan-input.js`, `api.stock` mock bundles. `generateItemCode` from `js/pages/inventories/qr-generator-logic.js` (WP-6) |
 | Size | 1995 source LOC (the configuration step is 582, the detail is 432). Complexity High (dynamic nested form, plus an allocation algorithm) |
-| Status | Not started |
+| Status | Implemented with mock API; browser NOT RUN |
 
 The domain word is "repacking" (permissions, backend `tb_repacking`, codes `RPK-YYMM-NNNN`). The UI says "Adjustment". It covers recutting (new length) and repacking (same length). Any leftover length is "crushing".
 
@@ -175,3 +175,12 @@ Source calls: `queries.adjustments.list({ page, pageSize, searchNewItemCode, sea
 - The camera path parses the QR (the source passes the raw value). The list fetch error shows a toast (the source has none).
 - The real QR image generation for `generatedBundles` cannot be mocked. Use `File: null` → "Pending" (or the same `qrcode-generator` data URL as WP-6, if they adopt it).
 - Open: should the source bundles become `INVALID` in the mock after an adjustment? The backend sets `isStockDeducted`/status. Confirm the exact post-status in `CreateAdjustmentUseCase.ts` if it matters for re-scan tests.
+
+
+## Execution status — 2026-11-30
+
+Implemented list/detail and scan → configuration → offcut warning → save. Source-panel backtracking allocation, item-code generation, prefix filters, generated bundles and source invalidation are covered by the regression script. The configuration uses one bundle quantity/PCS pair per result row; adding rows permits multiple configurations and the payload normalizes matching lengths.
+
+- **Executed / PASS:** JavaScript syntax checks and dynamic imports for all 13 inventory routes.
+- **Executed / PASS:** `node scripts/inventory-check.mjs` — pure allocation/QR/item-code/date logic, stock balances/history, adjustment mutations, Broken Product validation, planning Draft/Process/version behavior, report conflict/validation and Monitor quantity consistency.
+- **NOT RUN:** browser interaction, console, 390px layout and dark-mode visual acceptance. Host sandbox blocks Chrome/Chromium process startup; no browser PASS is implied. The acceptance checklist above remains the browser QA handoff.

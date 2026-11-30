@@ -8,7 +8,7 @@
 | Work package | WP-8 |
 | Depends on | WP-0 `components/modal.js`, `components/filter-bar.js`, `components/upload.js` (file pick only), `lib/format.js`; existing `confirm()`, `dataTable()`, `toast()`; `api.roles` dropdown (WP-1) or local mock roles |
 | Size | 1556 LOC (of which 126 dev-only mock), complexity Med |
-| Status | Not started |
+| Status | Implemented; logic/API checks PASS; browser NOT RUN — see [verification](../../testing/wp7-wp8-checks.md) |
 
 Source dir = `fe-feat-166/app/routes/_dashboard.settings.user-guide._index/`. Abbrev.: `route:` route.tsx, `list:` user-guide-list.tsx, `filter:` user-guide-list-filter.tsx, `form:` user-guide-form-modal.tsx, `sp:` hooks/useUserGuideSearchParams.tsx, `roles:` hooks/useUserGuideRoleOptions.ts, `const:` user-guide.constants.ts.
 
@@ -129,4 +129,4 @@ Inline in page / form module:
 - `user-guide.mock.ts` is **dev-only**: used by the route only when `import.meta.env.DEV && ?mockUserGuides=1` (`list:45-62`, `sp:36`), showing info alert `Development mock data is active` and blocking save/delete/edit with `Mock Data Mode` toasts (`route:67-73,101-108,137-144`). Skip that mode and its alert; reuse its generator as the fe-html mock data.
 - Real presigned upload cannot be mocked; object URLs are lost on reload (fine).
 - Mock users have no `RoleId`; visibility matches on `auth.user.roleName` vs role `name` (shortcut). Open question: add `roleId` to `mock/users.js` (foundation-owned → request in PLAN.md "Requests to foundation").
-- Role dropdown source: reuse `api.roles` from WP-1 if it exists with a `dropdown({ permissionCode })`, else keep the 3 roles in `mock/settings.js`.
+- Role dropdown uses WP-1 `api.roles.dropdown({ permissionCode: "settings.user_guide.read" })`. Seeded guide roles resolve to the same registry ids; current guide roles are retained in the form options.

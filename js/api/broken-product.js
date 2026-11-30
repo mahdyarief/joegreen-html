@@ -1,0 +1,8 @@
+import { brokenProducts } from "../mock/broken-product.js";
+import { bundles } from "../mock/stock.js";
+import { delay, paginate } from "./_util.js";
+import { brokenProductReasons } from "../pages/inventories/broken-product-logic.js";
+export const brokenProduct = {
+  list: ({ keyword = "", status, dateFrom, dateTo, ...paging } = {}) => delay(paginate(brokenProducts.filter(r => [r.batchId, r.productCode, r.productName, r.itemCode].some(v => v.toLowerCase().includes(keyword.toLowerCase())) && (!status || r.status === status) && (!dateFrom || r.date >= dateFrom) && (!dateTo || r.date <= dateTo)).sort((a,b)=>b.date.localeCompare(a.date)), paging)),
+  async create({ bundleCode, brokenQuantity, reason, remarks, attachmentName }) { const b = bundles.find(b => b.bundleCode === bundleCode); if (!b) throw new Error("Bundle not found"); if (!Number.isInteger(Number(brokenQuantity)) || brokenQuantity < 1 || brokenQuantity > b.piecesCount) throw new Error(`Broken quantity must be between 1 and ${b.piecesCount}.`); if (!brokenProductReasons(b.ProductMaster.category).some(([code])=>code===reason)) throw new Error("Please select reason"); const row = { id: crypto.randomUUID(), date: new Date().toISOString().slice(0,10), batchId: b.Batch.batchCode, bundleId: b.id, bundleCode: b.bundleCode, itemCode: b.Item.itemCode, productCode: b.ProductMaster.displaySpecification, productName: b.ProductMaster.name, totalBroken: Number(brokenQuantity), piecesPerBundle: b.piecesCount, replacementFile: null, status: "Reported", reason, remarks, attachmentName }; brokenProducts.unshift(row); return delay(row); },
+};

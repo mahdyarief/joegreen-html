@@ -8,7 +8,7 @@
 | Work package | WP-7 |
 | Depends on | WP-0 `components/charts.js` (`doughnut`, `bar` horizontal), `lib/format.js`; `api.reports` from `order-trend.md` |
 | Size | 495 LOC, complexity Low-Med |
-| Status | Not started |
+| Status | Implemented; logic/API checks PASS; browser NOT RUN — see [verification](../../testing/wp7-wp8-checks.md) |
 
 Source root: `fe-feat-166/app/routes/_dashboard.reports.product-contribution._index/`.
 
@@ -101,7 +101,7 @@ Add to `js/api/reports.js` (computed from `mock/reports.js` `reportOrders`; each
 - [ ] M2/Pieces toggles doughnut, top-10 bar and table (URL `metric`).
 - [ ] Doughnut shows ≤6 slices, last labelled "Others" when >5 products; center reads `100%`; legend list shows percentages (`12%` or `12.35%`); no datalabels on slices.
 - [ ] Top 10 horizontal bar shows value labels; long names truncated with `...`.
-- [ ] Table title `Order History`, 6 columns, `% CONTRIBUTION` with 2 decimals and `%`.
+- [ ] Table title `Product Contribution Details`, 6 columns, `% CONTRIBUTION` with 2 decimals and `%`.
 - [ ] Long top-product names truncate in tiles with full text on hover.
 - [ ] No permission → 403.
 

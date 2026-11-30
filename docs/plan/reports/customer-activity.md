@@ -8,7 +8,7 @@
 | Work package | WP-7 |
 | Depends on | WP-0 `components/charts.js` (`bar` horizontal, `line`), `lib/format.js`, `status-badge.js` (ACTIVE / AT_RISK); `api.reports` from `order-trend.md` |
 | Size | 623 LOC, complexity Med |
-| Status | Not started |
+| Status | Implemented; logic/API checks PASS; browser NOT RUN — see [verification](../../testing/wp7-wp8-checks.md) |
 
 Source root: `fe-feat-166/app/routes/_dashboard.reports.customer-activity._index/`.
 
@@ -93,7 +93,7 @@ Mock needs ≥12 customers (2 pages) with at least 3 AT_RISK → extend `reportC
 - [ ] Filters Customer/Product/Order Status/Date Range in URL; reload keeps them; change → `page=1`.
 - [ ] Order Status options show 8 Title-Cased labels ("On Delivery", "Order Rejected By Admin").
 - [ ] Selecting customer in filter bar also fills the trend card select and shows the line chart; clearing shows `Select customer to see trend`.
-- [ ] Changing customer does NOT change tiles/top-10/table data.
+- [ ] Changing customer filters tiles, top-10, monthly trend and table (Owner decision: source bug fixed).
 - [ ] M2/Pieces on Top 10 Customer is not written to URL.
 - [ ] ACTIVITY STATUS badges: Active (green) / At Risk (orange, with icon).
 - [ ] Bar and line show datalabels; no permission → 403.

@@ -10,7 +10,7 @@
 | Work package | WP-6 |
 | Depends on | WP-0 `modal.js`, `filter-bar.js` (search + select), `lib/format.js`; `status-badge.js` MAP extension; `api.products` dropdown (WP-1) |
 | Size | ~1880 source LOC (qr-form.tsx 999, of which ~450 is a hidden BC section + commented code); complexity Medium |
-| Status | Not started |
+| Status | SKIPPED by owner decision |
 
 Note: the sidebar label is "QR Generator (Legacy)", but every page in this menu shows the title **"Production Planning"** / "Create Production Plan". Keep that copy. The menu reads and writes **QR batches**.
 

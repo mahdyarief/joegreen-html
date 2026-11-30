@@ -8,7 +8,7 @@
 | Work package | WP-7 |
 | Depends on | WP-0 `components/charts.js` (`line` multi-series, `doughnut`), `lib/format.js`; `lib/replacement-claim-reasons` port (shared with WP-3/WP-4) |
 | Size | 666 LOC, complexity Med-High (validation, 4 independent query states) |
-| Status | Not started |
+| Status | Implemented; logic/API checks PASS; browser NOT RUN — see [verification](../../testing/wp7-wp8-checks.md) |
 
 Source root: `fe-feat-166/app/routes/_dashboard.reports.broken-products._index/`. Backend rules: `backend-feat-166/docs/reports/customer_complaint.md` (read it — counting, defaults, empty/zero rules). QA list: `fe-feat-166/docs/testing/customerComplaint/PL-300-browser-checklist.md`. Unrelated to `/inventories/broken-product`.
 

@@ -8,7 +8,7 @@
 | Work package | WP-6 |
 | Depends on | WP-0 `filter-bar.js`, `lib/format.js`, `status-badge.js` (order status from WP-0 `display-order-status` extension). `planning-shared.js` (formatters, `headerHint`, `monitorHints`) from `production-planning.md` |
 | Size | ~176 route LOC + 129 LOC controls. Complexity **Low** (read-only) |
-| Status | Not started |
+| Status | Implemented with mock API; browser NOT RUN |
 
 Read first: `fe-feat-166/docs/features/stock_movement/sales-order-planning-monitor.md`. This menu is read-only and makes no writes.
 
@@ -142,3 +142,12 @@ Back link: the list stores its query in `sessionStorage["monitor-list-search"]`.
 - Skip `app/components/planning-monitor-debug.tsx` (`useMonitorListDebug`/`useMonitorDetailDebug`), since it is debug only.
 - `location.state` back links become sessionStorage (list) and `?monitor=` (planning detail return).
 - Order status values come from the WP-3 orders mock vocabulary. Coordinate if the planning mock SOs should reuse `mock/orders.js` ids.
+
+
+## Execution status — 2026-11-30
+
+Implemented list/overview/line filters, validated URL state, line pagination and expandable processed allocations. The read model derives from the shared planning/SO fixture, including quantities returned by lane validation.
+
+- **Executed / PASS:** JavaScript syntax checks and dynamic imports for all 13 inventory routes.
+- **Executed / PASS:** `node scripts/inventory-check.mjs` — pure allocation/QR/item-code/date logic, stock balances/history, adjustment mutations, Broken Product validation, planning Draft/Process/version behavior, report conflict/validation and Monitor quantity consistency.
+- **NOT RUN:** browser interaction, console, 390px layout and dark-mode visual acceptance. Host sandbox blocks Chrome/Chromium process startup; no browser PASS is implied. The acceptance checklist above remains the browser QA handoff.

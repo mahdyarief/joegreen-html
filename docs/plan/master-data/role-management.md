@@ -8,7 +8,7 @@
 | Work package | WP-1 |
 | Depends on | WP-0 `filter-bar.js`, `lib/format.js` (date `DD MMM YYYY HH:mm`); existing `confirm.js`, `data-table.js`, `page-title.js`, `lib/form.js`. `mock/accounts.js` from user-management (read-only, for the delete guard) |
 | Size | 739 source LOC + backend tree helper 130 — Medium (permission tree) |
-| Status | Not started |
+| Status | Implemented; API/logic/module checks PASS; browser NOT RUN (environment blocks Chrome). See [verification](../../testing/wp1-wp2-checks.md). |
 
 ## Routes
 

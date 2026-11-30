@@ -1,6 +1,36 @@
 import { projects as rows } from "../mock/projects.js";
-import { delay } from "./_util.js";
+import { delay, fail, paginate, nextId } from "./_util.js";
+import { customers } from "../mock/customers.js";
+import { accounts } from "../mock/accounts.js";
+import { roles } from "../mock/roles.js";
+import { products } from "../mock/products.js";
+
+const view = r => ({ ...r, Customer: customers.find(c => String(c.id) === String(r.customerId)), Accounts: accounts.filter(a => r.accountIds?.includes(a.id)).map(a => ({ ...a, Role: roles.find(role => role.id === a.RoleId) })), accountCount: r.accountIds?.length ?? 0, allowedProductCount: r.allowedProducts?.length ?? 0 });
+let syncUntil = 0; const jobs = new Map();
+const bcCandidates = Array.from({ length: 10 }, (_, i) => ({ no: `BSO-${25001+i}`, projectCode: `BC-PRJ-${i+1}`, projectName: `BC Development ${i+1}`, displayName: `BC Development ${i+1}`, sellToCustomerNo: "C-00001", status: "ACTIVE", bsoStatus: i === 8 ? "COMPLETED" : i === 9 ? null : "IN_PROGRESS", localStatus: { isImported: i === 7, projectId: i === 7 ? 1 : null } }));
 
 export const projects = {
   listMine: (user) => delay(rows.filter((p) => user?.projectIds?.includes(p.id))),
+  list(f = {}) { return delay(paginate(rows.filter(r => (!f.status || f.status === "ALL" || r.status === f.status) && (!f.bsoStatus || r.bsoStatus === f.bsoStatus) && (!f.customerId || String(r.customerId) === String(f.customerId)) && (!(f.search || f.keyword) || `${r.name} ${r.code}`.toLowerCase().includes((f.search || f.keyword).toLowerCase()))).sort((a,b) => b.updatedAt.localeCompare(a.updatedAt)).map(view), f)); },
+  listByCustomer: (customerId, f = {}) => projects.list({ ...f, customerId }),
+  dropdown: async (f = {}) => (await projects.list({ ...f, status: "ACTIVE", page: 1, pageSize: 100 })).data,
+  get(id) { const r = rows.find(r => String(r.id) === String(id)); return r ? delay(view(r)) : fail("Project not found"); },
+  update(id, body) { const r = rows.find(r => String(r.id) === String(id)); if (!r) return fail("Project not found"); for (const key of ["status", "siteAddress", "notes", "postalCode", "shipToContact"]) if (key in body) r[key] = body[key]; r.updatedAt = new Date().toISOString(); return delay(view(r)); },
+  assignAccounts(id, { AccountIds }) { const r = rows.find(r => String(r.id) === String(id)); if (!r) return fail("Project not found"); if (AccountIds.some(id => !accounts.some(a => a.id === id && String(a.CustomerId) === String(r.customerId) && a.status === "ACTIVE"))) return fail("Select active users of this project's customer"); r.accountIds = [...new Set([...r.accountIds, ...AccountIds])]; accounts.filter(a => AccountIds.includes(a.id)).forEach(a => { a.ProjectIds = [...new Set([...a.ProjectIds, r.id])]; }); return delay({ ok: true }); },
+  unassignAccounts(id, { AccountIds }) { const r = rows.find(r => String(r.id) === String(id)); if (!r) return fail("Project not found"); r.accountIds = r.accountIds.filter(id => !AccountIds.includes(id)); accounts.filter(a => AccountIds.includes(a.id)).forEach(a => { a.ProjectIds = a.ProjectIds.filter(id => String(id) !== String(r.id)); }); return delay({ ok: true }); },
+  listAllowedProducts(id, f = {}) { const r = rows.find(r => String(r.id) === String(id)); if (!r) return fail("Project not found"); const joined = products.map(p => { const a = r.allowedProducts.find(a => a.ProductMasterId === p.id); return { ...p, ProductMasterId: p.id, isAllowed: Boolean(a), selfCollectionEnabled: a?.selfCollectionEnabled ?? false, bsoLineSummary: a?.bsoLineSummary ?? [], bsoLineCount: a?.bsoLineSummary?.length ?? 0 }; }).filter(p => (f.isAllowed !== "true" || p.isAllowed) && (!f.category || p.category === f.category) && (!f.search || `${p.code} ${p.name}`.toLowerCase().includes(f.search.toLowerCase()))); return delay(paginate(joined, { page: f.page ?? 1, pageSize: f.pageSize ?? 20 })); },
+  updateAllowedProducts(id, { add = [], remove = [] }) { const r = rows.find(r => String(r.id) === String(id)); if (!r) return fail("Project not found"); if (r.externalKey) return fail("Allowed products are generated from the linked BC Blanket Sales Order."); r.allowedProducts = r.allowedProducts.filter(p => !remove.includes(p.ProductMasterId)); for (const item of add) { const pid = typeof item === "string" ? item : item.ProductMasterId; if (!r.allowedProducts.some(p => p.ProductMasterId === pid)) r.allowedProducts.push({ ProductMasterId: pid, selfCollectionEnabled: false, bsoLineSummary: [] }); } return delay({ ok: true }); },
+  updateSelfCollection(id, { items }) { const r = rows.find(r => String(r.id) === String(id)); if (!r) return fail("Project not found"); for (const item of items) { const p = r.allowedProducts.find(p => p.ProductMasterId === item.ProductMasterId); if (p) p.selfCollectionEnabled = item.selfCollectionEnabled; } return delay({ ok: true }); },
+  bcSyncStatus: () => delay({ queueName: "BC_BSO_PULL_SYNC", isQueuedOrRunning: Date.now() < syncUntil, counts: { waiting: 0, active: Date.now() < syncUntil ? 1 : 0, delayed: 0 } }),
+  bcSync() { syncUntil = Date.now()+5000; return delay({ ok: true }); },
+  bcSearch(f) { return delay({ items: bcCandidates.filter(r => (!f.codePrefix || r.projectCode.toLowerCase().startsWith(f.codePrefix.toLowerCase())) && (!f.bsoNoPrefix || r.no.toLowerCase().startsWith(f.bsoNoPrefix.toLowerCase())) && (!f.projectName || r.projectName.toLowerCase().includes(f.projectName.toLowerCase())) && (!f.customerNoPrefix || r.sellToCustomerNo.toLowerCase().startsWith(f.customerNoPrefix.toLowerCase()))).slice(0,50) }); },
+  bcImport({ bsoNos }) {
+    const found=bcCandidates.filter(r=>bsoNos.includes(r.no)),selected=found.filter(r=>!r.localStatus.isImported&&!r.localStatus.projectId&&r.bsoStatus==="IN_PROGRESS");
+    const alreadyImported=found.filter(r=>r.localStatus.isImported||r.localStatus.projectId).length;
+    for(const r of selected){const customer=customers.find(c=>c.registrationNumber===r.sellToCustomerNo);const p={id:nextId(rows),name:r.displayName||r.projectName||r.projectCode||r.no,code:r.projectCode,status:r.status??"ACTIVE",bsoStatus:r.bsoStatus,externalKey:r.no,bcBlanketOrderNo:r.no,customerId:customer?.id??null,CustomerId:customer?.id??null,siteAddress:r.shipToAddress??r.siteAddress??"",postalCode:r.shipToPostCode??r.postalCode??null,shipToContact:r.shipToContact??null,notes:r.notes??null,selfCollectionMode:r.selfCollectionMode??"NONE",accountIds:[],allowedProducts:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};rows.push(p);r.localStatus={isImported:true,projectId:p.id};}
+    const jobId=crypto.randomUUID(),completed=found.filter(r=>r.bsoStatus==="COMPLETED").length,unsupported=found.filter(r=>!r.bsoStatus||!["IN_PROGRESS","COMPLETED"].includes(r.bsoStatus)).length;
+    jobs.set(jobId,{polls:0,summary:{selectedBsoNos:[...bsoNos],foundBsoNos:found.map(r=>r.no),missingBsoNos:bsoNos.filter(no=>!found.some(r=>r.no===no)),imported:selected.length,synced:selected.length,alreadyImported,merged:alreadyImported,conflicted:0,skipped:completed+unsupported,skippedCompletedBsos:completed,skippedUnsupportedStatusBsos:unsupported,failed:0}});
+    return delay({jobId,bsoNos,queueName:"BC_PROJECT_IMPORT",triggerType:"MANUAL"});
+  },
+  bcImportStatus(jobId) { const job = jobs.get(jobId); if (!job) return delay({ jobId, state: "unknown", isFinished: true }); const done = ++job.polls > 1; return delay({ jobId, state: done ? "completed" : "active", isFinished: done, result: { summary: job.summary }, failedReason: null }); },
 };

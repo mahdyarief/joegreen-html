@@ -1,0 +1,260 @@
+import { html, toast } from "../../../lib/dom.js";
+import { icon } from "../../../lib/icons.js";
+import { validate, values } from "../../../lib/form.js";
+import { formatNumber, formatDate } from "../../../lib/format.js";
+import { api } from "../../../api.js";
+import { orderSteps } from "./order-steps.js";
+import { dataTable } from "../../../components/data-table.js";
+import { imageZoom, initImageZooms } from "../../../components/image-zoom.js";
+import { openModal } from "../../../components/modal.js";
+import { labelize } from "../../../components/status-badge.js";
+import { roundWeightKg, getPanelLengthError, getPanelLengthRules, getAdjacentPanelLength, generateItemCode, getOrderDeliveryEndDate, getTruckWeightValidation, getEffectiveTruckCount, getOrderReviewProjection, normalizeCreateOrderInformation, resetOrderFulfillmentInformation, getInformationDateErrors, getOrderFormSteps, getOrderPoPreview } from "../order-logic.js";
+
+const card = (title, body, action = "") => html`<div class="card min-w-0"><header class="flex flex-wrap items-center justify-between gap-3"><h2>${title}</h2>${action}</header><section class="min-w-0">${body}</section></div>`;
+const field = (label, name, markup) => html`<div class="field"><label for="${name}">${label}</label>${markup}</div>`;
+export async function mountOrderForm(el, opts) {
+  const cleanImages = initImageZooms(el);
+  const initial = opts.initialValues, edit = Boolean(initial?.information), bcReadOnly = edit && opts.canEditBcRelevantFields !== true, truckReadOnly = edit && opts.canEditTruckFields === false, preserveWeights = bcReadOnly && truckReadOnly;
+  let info = { numberOfTrucks: 1, orderCreationMode: "COMBINE", deliveryPeriod: "DAY", customerPO: "", selfCollection: false, TruckId: "", ...(initial?.information ?? {}), ...(opts.informationContext ?? {}) };
+  let panels = structuredClone(initial?.product?.items ?? []), accessories = structuredClone(initial?.accessories?.items ?? []), shipping = { ...(opts.shippingDefaults ?? {}), ...(initial?.shippingAddress ?? {}) };
+  const savedLengths = new Map();
+  panels.forEach(r => { if (!savedLengths.has(r.id)) savedLengths.set(r.id, new Set()); savedLengths.get(r.id).add(r.length); });
+  let current = 0, config, configError, trucks = [], catalog = [], disposed = false, modal, timer, submitting = false, acknowledged = false, browse = false, catalogLoading = false, catalogError = "", catalogRequest = 0, renderVersion = 0;
+  const searches = { PANEL: "", ACCESSORY: "" };
+  const mode = () => opts.selfCollectionMode ?? "NONE";
+  const stepList = () => getOrderFormSteps(info.selfCollection, mode());
+  const group = rows => ({ items: rows, totalWeight: roundWeightKg(rows.reduce((sum, r) => sum + Number(r.totalWeight ?? 0), 0)) });
+  const totalRows = () => panels.length + accessories.length;
+  const totalWeight = () => roundWeightKg(group(panels).totalWeight + group(accessories).totalWeight);
+  const bounds = (total = totalWeight(), aggregate = false) => getTruckWeightValidation({ maxLoadTon: info.truckMaxLoadTon, belowToleranceTon: info.truckBelowToleranceTon, aboveToleranceTon: info.truckAboveToleranceTon, truckCount: aggregate ? info.numberOfTrucks : getEffectiveTruckCount(info.numberOfTrucks, info.orderCreationMode, edit), totalWeightKg: total });
+  const weight = row => preserveWeights ? row.totalWeight : roundWeightKg((row.category === "PANEL" ? Number(row.dryWeightPerM2) * Number(row.widthMm) / 1000 * Number(row.length || 0) / 1000 : Number(row.unitWeightKg)) * row.quantity);
+  function updateWeights() { panels.forEach(r => { r.totalWeight = weight(r); r.code = !getPanelLengthError(r.length, r, savedLengths.get(r.id)) ? generateItemCode(r.itemCodeRef ?? r.code, r.length) : r.itemCodeRef ?? r.code; }); accessories.forEach(r => r.totalWeight = weight(r)); acknowledged = false; }
+  if (!preserveWeights) updateWeights();
+  const buttons = (next = "NEXT") => html`<div class="flex justify-end gap-3 mt-6">${current ? html`<button class="btn" data-variant="outline" type="button" data-back>BACK</button>` : ""}<button class="btn" type="submit" ${submitting || current === 0 && (opts.informationNextDisabled || opts.fulfillmentReadOnly || !config) ? "disabled" : ""}>${submitting ? "Saving..." : next}</button></div>`;
+  const loadHint = () => { const b = bounds(); return !info.selfCollection ? html`<div class="text-right text-sm"><p>Allowed range: ${formatNumber(b.lowerBoundKg)} KG - ${formatNumber(b.upperBoundKg)} KG</p><p class="${b.isOverUpperBound ? "text-destructive" : b.isUnderLowerBound && b.totalWeightKg > 0 ? "text-chart-3" : "text-muted-foreground"}">Current load: ${formatNumber(b.totalWeightKg)} KG ${b.isOverUpperBound ? `(over by ${formatNumber(b.overUpperBoundKg)} KG)` : b.isUnderLowerBound && b.totalWeightKg > 0 ? `(under lower bound by ${formatNumber(b.missingToLowerBoundKg)} KG)` : `(${formatNumber(b.remainingToUpperBoundKg)} KG remaining)`}</p></div>` : ""; };
+  async function loadConfig() { configError = null; try { const result = await api.orders.config(); if (!result.earliestDeliveryDate || !result.earliestCollectionDate || !Array.isArray(result.BlackoutDates)) throw new Error("Delivery configuration is unavailable. Please retry."); config = result; } catch (err) { config = null; configError = err; toast("error", "Delivery configuration is unavailable", err.message); } }
+  el.innerHTML = html`<div class="p-6 animate-pulse">Loading order form...</div>`;
+  try { const [, res] = await Promise.all([loadConfig(), api.trucks.list({ status: "ACTIVE", pageSize: 100 })]); trucks = res.data; }
+  catch (err) { toast("error", "Unable to load trucks", err.message); }
+
+  function saveInformation() {
+    const form = el.querySelector("form"), v = form ? values(form) : {};
+    const selected = form?.querySelector('[name="TruckId"]:checked'), truck = trucks.find(r => r.id === selected?.value);
+    const count = truckReadOnly ? info.numberOfTrucks : Number(v.numberOfTrucks ?? info.numberOfTrucks);
+    info = { ...info, ...(truck ? { TruckId: truck.id, truckSize: truck.size, truckMaxLoadTon: truck.maxLoadTon, truckBelowToleranceTon: truck.belowToleranceTon, truckAboveToleranceTon: truck.aboveToleranceTon } : {}), numberOfTrucks: count,
+      deliveryPeriod: v.deliveryPeriod ?? info.deliveryPeriod, deliveryStartDate: v.deliveryStartDate ?? info.deliveryStartDate, deliveryEndDate: v.deliveryEndDate ?? info.deliveryEndDate,
+      customerPO: v.customerPO ?? info.customerPO, isLorryCrane: form?.elements.isLorryCrane?.checked ?? info.isLorryCrane, orderCreationMode: count < 2 ? "COMBINE" : v.orderCreationMode ?? info.orderCreationMode };
+    if (!edit) info = normalizeCreateOrderInformation(info);
+  }
+  function renderSelfCollection() {
+    return card(html`<span class="inline-flex items-center gap-4"><span class="font-bold">Self Collection</span><input type="checkbox" role="switch" name="selfCollection" aria-label="Self Collection" ${info.selfCollection ? "checked" : ""} ${bcReadOnly || opts.fulfillmentReadOnly ? "disabled" : ""}></span>`, html`<p class="text-muted-foreground">${mode() === "NONE" ? "Self collection is currently unavailable for the active project." : html`Pick up your order yourself. This project supports self collection for <strong>${mode() === "ACCESSORY_ONLY" ? "accessories only" : mode() === "PANEL_ONLY" ? "panels only" : "panels and accessories"}</strong>.`}</p>`);
+  }
+  function renderCustomerPo() {
+    const legacy = edit && !initial?.customerPoSuffix;
+    return card("Customer PO Number", legacy ? field("Customer PO Number", "legacy-po", html`<input id="legacy-po" value="${initial?.customerPoNumber ?? info.customerPO ?? ""}" readonly placeholder="-">`) : html`<div class="field">${edit ? html`<label for="customerPO">PO Base</label>` : ""}<div class="flex items-stretch"><input class="min-w-0 flex-1" id="customerPO" name="customerPO" aria-label="${edit ? "PO Base" : "Customer PO Number"}" maxlength="25" placeholder="e.g PO-2026-001" value="${info.customerPO ?? ""}" ${bcReadOnly ? "readonly" : ""}>${edit && initial?.customerPoSuffix ? html`<span class="flex items-center rounded-r-lg border border-l-0 bg-muted px-3">-${initial.customerPoSuffix}</span>` : ""}</div><p class="text-xs text-muted-foreground">Optional - Enter your purchase order reference number</p>${edit && initial?.customerPoSuffix ? html`<p class="mt-4 break-all text-sm text-muted-foreground" aria-live="polite" data-po-preview>Final PO: <strong>${getOrderPoPreview(info.customerPO, initial.customerPoSuffix, initial.customerPoNumber) ?? "-"}</strong></p>` : ""}</div>`);
+  }
+  function renderInformation() {
+    const earliest = info.selfCollection ? config?.earliestCollectionDate : config?.earliestDeliveryDate, lead = info.selfCollection ? config?.collectionLeadTimeDays : config?.deliveryLeadTimeDays;
+    const end = !edit && !info.selfCollection ? getOrderDeliveryEndDate(info.deliveryStartDate, info.deliveryPeriod) : info.deliveryEndDate;
+    return html`<form novalidate class="flex flex-col gap-6">${opts.informationBefore ?? ""}${mode() !== "NONE" || info.selfCollection ? renderSelfCollection() : ""}${!info.selfCollection ? card(truckReadOnly ? "Truck Capacity" : "Choose Truck Capacity", truckReadOnly ? html`<p>${labelize(info.truckSize)} (${info.truckMaxLoadTon} tons)</p>` : html`<div class="field"><label class="sr-only">Truck capacity</label><div class="flex gap-4 overflow-x-auto py-2">${trucks.map((r, i) => html`<label class="card shrink-0 w-[313px] p-4 cursor-pointer has-[:checked]:ring-2 ring-primary"><input type="radio" name="TruckId" value="${r.id}" ${info.TruckId === r.id ? "checked" : ""} ${i === 0 ? html`required data-required="Please select truck capacity"` : ""}><img class="h-28 w-full object-contain" src="${r.ImageUpload?.url ?? "assets/truck.png"}" alt=""><div class="rounded-full size-16 flex flex-col items-center justify-center bg-primary/10 text-primary"><strong>${r.maxLoadTon}</strong><span class="text-xs">Tons</span></div><p class="font-semibold mt-3">${labelize(r.size)} (${r.maxLoadTon} tons)</p><span class="badge mt-3">${info.TruckId === r.id ? "SELECTED" : "SELECT"}</span></label>`)}</div></div><label class="flex gap-2 items-center mt-3"><input type="checkbox" name="isLorryCrane" ${info.isLorryCrane ? "checked" : ""}>Lorry Crane (Optional. Additional charge applies)</label>${info.isLorryCrane ? html`<p class="text-muted-foreground mt-2">Transfer via Lorry/Lorry Crane requires further delivery coordination schedule by Local Transporter to site.</p>` : ""}`) : ""}${configError ? html`<div class="alert" data-variant="destructive"><h3>Delivery configuration is unavailable</h3><button type="button" class="btn" data-config-retry>Retry</button></div>` : ""}${card(edit ? "Choose Delivery Period" : info.selfCollection ? "Choose Collection Period" : "Delivery Details", html`<div class="grid grid-cols-1 sm:grid-cols-2 gap-5">${!info.selfCollection ? field(edit ? "Number of Trucks" : "Number of Loads", "numberOfTrucks", html`<input id="numberOfTrucks" name="numberOfTrucks" type="number" min="1" max="20" step="1" value="${info.numberOfTrucks}" required data-required="${edit ? "Please enter number of trucks" : "Please enter number of loads"}" data-invalid="${edit ? "Number of trucks must be between 1 and 20" : "Number of loads must be between 1 and 20"}" ${truckReadOnly ? "disabled" : ""}><p class="text-xs text-muted-foreground">${edit ? "Enter the number of trucks needed." : "Enter the total number of loads for the selected period."}</p>`) : ""}${!edit && !info.selfCollection ? field("Delivery Period", "deliveryPeriod", html`<fieldset id="deliveryPeriod" class="flex flex-wrap gap-4">${["DAY", "WEEK", "MONTH"].map(p => html`<label class="flex items-center gap-2"><input type="radio" name="deliveryPeriod" value="${p}" ${info.deliveryPeriod === p ? "checked" : ""}>${labelize(p)}</label>`)}</fieldset>`) : ""}${field(!edit && !info.selfCollection && info.deliveryPeriod === "DAY" ? "Delivery Date" : "Start Date", "deliveryStartDate", html`<input id="deliveryStartDate" name="deliveryStartDate" type="date" value="${info.deliveryStartDate ?? ""}" min="${edit && initial?.information?.deliveryStartDate < earliest ? initial.information.deliveryStartDate : earliest ?? ""}" required data-required="${!edit && !info.selfCollection ? "Please select a valid delivery date." : "Please enter delivery start date"}">`)}${edit || info.selfCollection || info.deliveryPeriod !== "DAY" ? field(!edit && !info.selfCollection ? "End Date (Read-only)" : "End Date", "deliveryEndDate", html`<input id="deliveryEndDate" name="deliveryEndDate" type="date" value="${end ?? ""}" ${!edit && !info.selfCollection ? "disabled" : html`required data-required="Please enter delivery end date"`}>`) : ""}</div><p class="mt-3 text-xs text-muted-foreground">Minimum ${lead ?? "-"} days lead time required. Earliest available: ${formatDate(earliest)}</p><div class="mt-2 flex flex-col gap-1 text-xs text-muted-foreground">${(config?.BlackoutDates ?? []).slice(0, 5).map(b => html`<p>${b.type === "HOLIDAY" ? "Holiday" : "Operational"}: ${b.startDate} - ${b.endDate}${b.reason ? ` (${b.reason})` : ""}</p>`)}</div>`)}${!edit && !info.selfCollection && info.numberOfTrucks >= 2 ? card("Order Type", html`<div class="grid grid-cols-1 lg:grid-cols-3 gap-4">${[["COMBINE", "Individual loads", `Enter the total items for all ${info.numberOfTrucks} loads. Creates one order.`], ["REPEAT", "Duplicate loads", "Enter items and quantities for one load. The same items and quantities are used for every load in one order."], ["SPLIT", "Bulk Order", `Enter items and quantities for one load. Creates ${info.numberOfTrucks} orders with the same items and quantities, one per load.`]].map(([v, title, text]) => html`<label class="rounded-lg border p-4 has-[:checked]:border-primary has-[:checked]:bg-primary/5"><input type="radio" name="orderCreationMode" value="${v}" ${info.orderCreationMode === v ? "checked" : ""}><strong class="ml-2">${title}</strong><p class="text-sm text-muted-foreground mt-2">${text}</p><span class="badge mt-3">${v === "SPLIT" ? `${info.numberOfTrucks} orders` : "1 order"}</span></label>`)}</div>`) : ""}${renderCustomerPo()}${buttons()}</form>`;
+  }
+  async function loadCatalog(category, search = "") {
+    const request = ++catalogRequest, version = renderVersion;
+    catalogLoading = true; catalogError = ""; renderCatalog(category);
+    try {
+      const res = await api.orders.availableProducts({ category, search, projectId: opts.availableProductsProjectId, pageSize: 100, fulfillmentMethod: info.selfCollection ? "SELF_COLLECTION" : undefined });
+      if (disposed || request !== catalogRequest || version !== renderVersion) return;
+      catalog = res.data;
+    } catch (err) {
+      if (disposed || request !== catalogRequest || version !== renderVersion) return;
+      catalogError = err.message; toast("error", "Failed", err.message);
+    } finally {
+      if (request === catalogRequest) catalogLoading = false;
+      if (!disposed && request === catalogRequest && version === renderVersion) renderCatalog(category);
+    }
+  }
+  function renderCatalog(category) {
+    const target = el.querySelector("#catalog"); if (!target) return;
+    const panel = category === "PANEL";
+    if (browse && catalogLoading) { target.innerHTML = html`<div class="skeleton h-24 w-full" aria-busy="true"></div>`; return; }
+    if (browse && catalogError) {
+      target.innerHTML = html`<div class="alert" data-variant="destructive"><p>${catalogError}</p><button class="btn" type="button" data-catalog-retry>Retry</button></div>`;
+      target.querySelector("[data-catalog-retry]").onclick = () => loadCatalog(category, searches[category]); return;
+    }
+    target.innerHTML = browse ? dataTable({ rows: catalog, columns: [
+      { title: panel ? "ADD" : "SELECT", render: r => panel ? html`<button class="btn" type="button" data-variant="outline" data-size="icon-sm" data-add="${r.id}" title="${totalRows() >= 50 ? "Maximum 50 panel and accessory rows combined" : "Add Item"}" ${totalRows() >= 50 ? "disabled" : ""}>${icon("plus")}</button>` : html`<input type="checkbox" aria-label="Select ${r.name}" data-accessory="${r.id}" ${accessories.some(a => a.id === r.id) ? "checked" : ""} ${totalRows() >= 50 && !accessories.some(a => a.id === r.id) ? "disabled" : ""}>` },
+      { title: "ITEM NAME", render: r => html`<div class="flex gap-3 items-center">${imageZoom({ src: r.ImageUpload?.url, alt: r.name })}<div>${r.name}<p class="text-primary">${r.code}</p></div></div>` }, { title: "DESCRIPTION", render: r => r.displaySpecification }, { title: panel ? "DRY WEIGHT/M²" : "WEIGHT (KG)", render: r => `${formatNumber(panel ? r.dryWeightPerM2 : r.unitWeightKg)}${panel ? " KG/M²" : ""}` },
+    ] }) : html`<p class="py-5 text-muted-foreground">Click the search field above to browse and add ${panel ? "panels" : "accessories"}</p>`;
+  }
+  function renderSelection(category) {
+    const panel = category === "PANEL", rows = panel ? panels : accessories;
+    return html`<form novalidate class="flex flex-col gap-6">${!preserveWeights ? card(panel ? "List of Panel" : "List of Accessories", html`<div class="flex gap-2"><input class="input min-w-0 flex-1" id="catalog-search" type="search" value="${searches[category]}" placeholder="${panel ? "Search panel by name or code..." : "Search accessory by name or code..."}"><button class="btn" data-variant="outline" type="button" data-close-catalog aria-label="Close selection">×</button></div><div id="catalog" class="mt-4 max-h-64 overflow-auto min-w-0"></div>`) : ""}${card(panel ? "Chosen of Panel" : "Choose Accessories", html`${!edit && !info.selfCollection && info.orderCreationMode === "REPEAT" ? html`<p class="mb-3 text-muted-foreground">Quantities are per load. The same items will be repeated across ${info.numberOfTrucks} loads.</p>` : ""}<div id="chosen">${chosenTable(category, rows)}</div><div class="flex flex-col sm:flex-row justify-between gap-3 mt-4"><strong id="group-total">Total ${panel ? "Panel" : "Accessories"} Weight: ${formatNumber(group(rows).totalWeight)} KG</strong><div id="load-hint">${loadHint()}</div></div>`)}${buttons()}</form>`;
+  }
+  function chosenTable(category, rows) {
+    const panel = category === "PANEL";
+    return dataTable({ rows: rows.map((r, i) => ({ ...r, n: i + 1 })), empty: panel ? "Select List of Panel First" : "Select List of Accessories First", columns: [
+      { title: "#", render: r => r.n }, { title: "ITEM NAME", render: r => html`${r.name}<p class="text-primary" data-code="${r.key}">${r.code}</p>` }, { title: "DESCRIPTION", render: r => r.displaySpecification },
+      ...(panel ? [{ title: "LENGTH (MM)", render: r => html`<div class="field min-w-48"><label class="sr-only" for="length-${r.key}">Panel length in millimeters</label><div class="flex items-center gap-1"><button class="btn" type="button" data-variant="outline" data-step-length="-1" data-key="${r.key}" ${bcReadOnly ? "disabled" : ""}>−</button><input class="input w-24" id="length-${r.key}" inputmode="numeric" type="number" name="length-${r.key}" data-length="${r.key}" value="${r.length ?? ""}" placeholder="Enter length" ${bcReadOnly ? "disabled" : ""}><button class="btn" type="button" data-variant="outline" data-step-length="1" data-key="${r.key}" ${bcReadOnly ? "disabled" : ""}>+</button></div><p class="text-xs text-muted-foreground">${getPanelLengthRules(r) ? `${r.minLengthMm}-${r.maxLengthMm} mm; step ${r.lengthStepMm} mm` : "Length configuration unavailable"}</p></div>` }] : []),
+      { title: "QUANTITY", render: r => html`<div class="field min-w-40"><label class="sr-only" for="quantity-${r.key}">Quantity</label><div class="flex items-center gap-1"><button class="btn" type="button" data-variant="outline" data-step-qty="-1" data-key="${r.key}" ${bcReadOnly || r.quantity <= 1 ? "disabled" : ""}>−</button><input class="input w-20" id="quantity-${r.key}" type="number" min="1" step="1" required data-required="Please enter quantity" data-qty="${r.key}" value="${r.quantity}" ${bcReadOnly ? "disabled" : ""}><button class="btn" type="button" data-variant="outline" data-step-qty="1" data-key="${r.key}" ${bcReadOnly ? "disabled" : ""}>+</button></div></div>` },
+      { title: "WEIGHT (KG)", render: r => html`<strong data-weight="${r.key}">${formatNumber(r.totalWeight)}</strong>` }, { title: "ACTIONS", render: r => !bcReadOnly ? html`<button class="btn" data-variant="destructive" data-size="icon-sm" type="button" data-remove="${r.key}" aria-label="Remove item">${icon("trash")}</button>` : "" },
+    ] });
+  }
+  function renderReview() {
+    const projection = getOrderReviewProjection(info, group(panels), group(accessories), edit);
+    const repeat = !edit && !info.selfCollection && info.orderCreationMode === "REPEAT";
+    const split = !edit && !info.selfCollection && info.orderCreationMode === "SPLIT";
+    const b = bounds(projection.totalWeight, !split), perLoad = bounds();
+    const under = !info.selfCollection && !truckReadOnly && projection.totalWeight > 0 && (b.isUnderLowerBound || repeat && perLoad.isUnderLowerBound);
+    const over = !info.selfCollection && (b.isOverUpperBound || repeat && perLoad.isOverUpperBound);
+    const invalidCount = totalRows() < 1 || totalRows() > 50;
+    const reviewTable = (title, data, panel) => data.items.length ? html`
+      <section class="min-w-0 mt-6"><h3 class="mb-3 text-lg font-semibold">${title}</h3>
+        ${dataTable({ rows: data.items.map((r, i) => ({ ...r, n: i + 1 })), columns: [
+          { title: "#", render: r => r.n },
+          { title: "ITEM NAME", render: r => html`<div class="flex gap-3 items-center">${imageZoom({ src: r.ImageUpload?.url, alt: r.name })}<div>${r.name}<p class="text-primary">${r.code}</p></div></div>` },
+          { title: "DESCRIPTION", render: r => r.displaySpecification },
+          { title: "QUANTITY", className: "text-right", render: r => html`${formatNumber(r.quantity)}${repeat ? html`<p class="text-xs text-muted-foreground">${info.numberOfTrucks} loads x ${r.quantity / info.numberOfTrucks} ${r.unitOfMeasure || "pcs"}</p>` : ""}` },
+          ...(panel ? [{ title: "DRY WEIGHT (KG/M²)", className: "text-right", render: r => r.dryWeightPerM2 == null ? "Unavailable" : formatNumber(r.dryWeightPerM2) }] : []),
+          { title: "WEIGHT (KG)", className: "text-right font-semibold", render: r => html`${formatNumber(r.totalWeight)}${repeat ? html`<p class="text-xs font-normal text-muted-foreground">${info.numberOfTrucks} loads x ${formatNumber((panel ? panels : accessories).find(item => item.key === r.key)?.totalWeight)} KG per load</p>` : ""}` },
+        ] })}
+        <p class="mt-4 text-right font-semibold">Total ${panel ? "Panels" : "Accessories"} Weight: ${formatNumber(data.totalWeight)} KG</p>
+        ${repeat ? html`<p class="text-right text-xs text-muted-foreground">${info.numberOfTrucks} loads x ${formatNumber(group(panel ? panels : accessories).totalWeight)} KG per load</p>` : ""}
+      </section>` : "";
+    const details = [
+      ...(!info.selfCollection ? [
+        ["SELECTED TRUCK", `${labelize(info.truckSize)} (${info.truckMaxLoadTon} tons)`],
+        [split ? "ALLOWED WEIGHT RANGE PER ORDER" : "ALLOWED WEIGHT RANGE", html`${formatNumber(b.lowerBoundTon)} - ${formatNumber(b.upperBoundTon)} tons${repeat ? html`<p class="mt-1 text-sm text-muted-foreground">${info.numberOfTrucks} loads x ${formatNumber(perLoad.lowerBoundTon)} - ${formatNumber(perLoad.upperBoundTon)} tons per load</p>` : ""}`],
+      ] : []),
+      [info.selfCollection ? "COLLECTION DATE PERIOD" : "DELIVERY DATE PERIOD", !edit && !info.selfCollection && info.deliveryPeriod === "DAY" ? formatDate(info.deliveryStartDate) : `${formatDate(info.deliveryStartDate)} - ${formatDate(info.deliveryEndDate)}`],
+      ...(!info.selfCollection ? [[edit ? "Number of Trucks" : "NUMBER OF LOADS", info.numberOfTrucks]] : []),
+      ...(!info.selfCollection && !edit ? [
+        ["PERIOD", labelize(info.deliveryPeriod ?? "DAY")],
+        ...(info.numberOfTrucks >= 2 ? [["ORDER TYPE", { COMBINE: "Individual loads", REPEAT: "Duplicate loads", SPLIT: "Bulk Order" }[info.orderCreationMode]]] : []),
+        ["ORDERS TO CREATE", split ? `${info.numberOfTrucks} separate orders, 1 load each` : repeat ? `1 order, ${info.numberOfTrucks} loads with identical items` : `1 order, ${info.numberOfTrucks} ${info.numberOfTrucks === 1 ? "load" : "loads"}`],
+      ] : []),
+      [edit ? "Customer PO Number" : "CUSTOMER PO BASE", edit ? getOrderPoPreview(info.customerPO, initial?.customerPoSuffix, initial?.customerPoNumber) ?? "-" : info.customerPO?.trim() || "-"],
+    ];
+    return html`<form novalidate class="flex flex-col gap-4">
+      ${!info.selfCollection ? card("Shipping Address", html`<dl class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">${[["COMPANY", "shippingCompany"], ["PROJECT", "shippingProjectName"], ["CONTACT", "shippingName"], ["FULL ADDRESS", "shippingAddress"], ["OTHER DETAILS", "shippingOtherDetails"], ["POSTAL CODE", "postalCode"]].map(([label, key]) => html`<div class="min-w-0"><dt class="text-xs text-muted-foreground">${label}</dt><dd class="break-words">${shipping[key] || "-"}</dd></div>`)}</dl>`, html`<button class="btn" data-variant="outline" type="button" data-address>${icon("pencil")}Edit Address</button>`) : ""}
+      ${card("Delivery Detail", html`<dl class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">${details.map(([label, value]) => html`<div class="min-w-0 break-words"><dt class="text-xs text-muted-foreground">${label}</dt><dd class="font-semibold">${value}</dd></div>`)}</dl>
+        ${!info.selfCollection && info.isLorryCrane ? html`<div class="alert mt-4"><strong>Lorry Crane</strong><p>Transfer via lorry/lorry crane may be required for restricted access sites.</p></div>` : ""}
+        ${reviewTable("Panel List", projection.product, true)}${reviewTable("Accessories List", projection.accessories, false)}`)}
+      ${invalidCount ? html`<div class="alert" data-variant="destructive">An order must contain between 1 and 50 panel and accessory rows combined.</div>` : ""}
+      ${card(split ? "Weight Per Order" : "Total Weight", html`
+        <p class="text-3xl font-bold ${over ? "text-destructive" : "text-primary"}">${formatNumber(projection.totalWeight)} KG</p>
+        ${repeat ? html`<p>${info.numberOfTrucks} loads x ${formatNumber(totalWeight())} KG per load</p>` : ""}
+        ${!info.selfCollection ? html`<p class="mt-3">${split ? "Nominal capacity per order" : "Total nominal truck capacity"}: ${formatNumber(b.maxLoadKg)} KG</p>
+          <p class="${over ? "text-destructive" : under ? "text-chart-3" : "text-muted-foreground"}">${over ? `Over by ${formatNumber(b.overUpperBoundKg)} KG` : under ? `Under lower bound by ${formatNumber(b.missingToLowerBoundKg)} KG` : `${formatNumber(b.remainingToUpperBoundKg)} KG remaining to upper bound (${formatNumber(b.upperBoundKg ? projection.totalWeight / b.upperBoundKg * 100 : 0)}% used)`}</p>
+          <p>Allowed ${split ? "weight per order" : "total weight"} (including tolerance): ${formatNumber(b.lowerBoundKg)} - ${formatNumber(b.upperBoundKg)} KG</p>
+          <p>Tolerance per truck: -${info.truckBelowToleranceTon} ton / +${info.truckAboveToleranceTon} ton</p>
+          ${under ? html`<div class="alert mt-4"><strong>Additional charges may apply.</strong><p>Total weight is below the lower bound of <strong>${formatNumber(b.lowerBoundKg)} KG</strong>.</p><p>Your current load is below the recommended range for the selected trucks.${repeat ? ` Each load is below ${formatNumber(perLoad.lowerBoundKg)} KG.` : ""}</p><label class="flex items-start gap-2 mt-3"><input type="checkbox" id="ack-underload" ${acknowledged ? "checked" : ""}>I acknowledge that my current load is below the recommended range and additional charges may apply.</label></div>` : ""}
+          ${over ? html`<p class="text-destructive mt-3">${repeat ? "A load or the order total exceeds the upper bound. Reduce items per load or select a larger truck." : split ? "Each order exceeds the one-truck upper bound. Reduce items, select a larger truck, or combine into one order." : "Order exceeds the truck upper bound. Reduce items, increase the number of trucks, or select a larger truck."}</p>` : ""}` : ""}`)}
+      <div class="flex justify-end gap-3"><button class="btn" data-variant="outline" type="button" data-back>BACK</button><button class="btn" type="submit" id="make-order" ${submitting || over || under && !acknowledged || invalidCount ? "disabled" : ""} title="${under && !acknowledged ? "Tick the acknowledgement checkbox before placing the order" : ""}">${submitting ? "Saving..." : edit ? "UPDATE ORDER" : "MAKE ORDER"}</button></div>
+    </form>`;
+  }
+  function render() {
+    if (disposed) return;
+    ++renderVersion;
+    const list = stepList(); current = Math.min(current, list.length - 1); const key = list[current].key;
+    opts.onStepChange?.(key);
+    el.innerHTML = html`<div class="flex flex-col gap-8 min-w-0">${orderSteps(list, current)}<div id="step" class="min-w-0">${key === "information" ? renderInformation() : key === "review" ? renderReview() : renderSelection(key === "product" ? "PANEL" : "ACCESSORY")}</div></div>`;
+    const form = el.querySelector("form");
+    form.querySelector("[data-back]")?.addEventListener("click", () => { current--; browse = false; render(); });
+    if (key === "information") {
+      opts.onInformationMount?.(form);
+      if (form.elements.customerPO) form.elements.customerPO.oninput = e => {
+        info.customerPO = e.target.value;
+        const preview = form.querySelector("[data-po-preview]");
+        if (preview && edit && initial?.customerPoSuffix) preview.textContent = `Final PO: ${e.target.value.trim() ? `${e.target.value.trim()}-${initial.customerPoSuffix}` : "-"}`;
+      };
+      const toggle = form.elements.selfCollection;
+      if (toggle) toggle.onchange = () => { if (mode() === "NONE") { toggle.checked = false; return toast("info", "Self Collection Unavailable", "The active project does not support self collection yet."); } saveInformation(); info = resetOrderFulfillmentInformation(info, toggle.checked, edit); panels = []; accessories = []; render(); };
+      ["TruckId", "numberOfTrucks", "deliveryPeriod", "deliveryStartDate", "deliveryEndDate", "orderCreationMode", "isLorryCrane"].forEach(name => form.querySelectorAll(`[name="${name}"]`).forEach(input => input.addEventListener("change", () => { saveInformation(); render(); })));
+      form.querySelector("[data-config-retry]")?.addEventListener("click", async () => { await loadConfig(); render(); });
+    } else if (["product", "accessories"].includes(key)) {
+      const category = key === "product" ? "PANEL" : "ACCESSORY";
+      renderCatalog(category);
+      const input = form.querySelector("#catalog-search");
+      if (input) { input.onfocus = () => { browse = true; loadCatalog(category, input.value); }; input.oninput = () => { searches[category] = input.value; clearTimeout(timer); timer = setTimeout(() => loadCatalog(category, input.value), 500); }; }
+      form.querySelector("[data-close-catalog]")?.addEventListener("click", () => { browse = false; renderCatalog(category); });
+      if (browse && !catalogLoading) loadCatalog(category, searches[category]);
+      form.addEventListener("input", e => {
+        const target = e.target, row = [...panels, ...accessories].find(r => r.key === (target.dataset.length || target.dataset.qty)); if (!row) return;
+        if (target.dataset.length) { row.length = target.value === "" ? null : Number(target.value); target.setCustomValidity(getPanelLengthError(row.length, row, savedLengths.get(row.id)) ?? ""); }
+        else row.quantity = Number(target.value);
+        updateWeights(); form.querySelectorAll("[data-weight]").forEach(t => { t.textContent = formatNumber([...panels, ...accessories].find(r => r.key === t.dataset.weight)?.totalWeight); }); form.querySelectorAll("[data-code]").forEach(t => { t.textContent = [...panels, ...accessories].find(r => r.key === t.dataset.code)?.code; }); form.querySelectorAll('[data-step-qty="-1"]').forEach(button => { const row = [...panels, ...accessories].find(r => r.key === button.dataset.key); button.disabled = bcReadOnly || row.quantity <= 1; });
+        form.querySelector("#group-total").textContent = `Total ${category === "PANEL" ? "Panel" : "Accessories"} Weight: ${formatNumber(group(category === "PANEL" ? panels : accessories).totalWeight)} KG`; form.querySelector("#load-hint").innerHTML = loadHint();
+      });
+      form.addEventListener("click", e => {
+        const b = e.target.closest("[data-add], [data-remove], [data-step-length], [data-step-qty]"); if (!b || bcReadOnly) return;
+        if (b.dataset.add) {
+          if (totalRows() >= 50) return toast("error", "Item Limit Exceeded", "An order can contain at most 50 panel and accessory rows combined.");
+          const p = catalog.find(r => r.id === b.dataset.add); panels.push({ ...p, key: crypto.randomUUID(), itemCodeRef: p.code, length: null, quantity: 1, totalWeight: 0 });
+        } else if (b.dataset.remove) { panels = panels.filter(r => r.key !== b.dataset.remove); accessories = accessories.filter(r => r.key !== b.dataset.remove); }
+        else { const row = [...panels, ...accessories].find(r => r.key === b.dataset.key); if (b.dataset.stepLength) row.length = getAdjacentPanelLength(row.length, getPanelLengthRules(row), Number(b.dataset.stepLength)) ?? row.length; else row.quantity = Math.max(1, row.quantity + Number(b.dataset.stepQty)); }
+        updateWeights(); render();
+      });
+      form.addEventListener("change", e => {
+        const input = e.target.closest("[data-accessory]"); if (!input || bcReadOnly) return;
+        if (input.checked) { if (totalRows() >= 50) { input.checked = false; return toast("error", "Item Limit Exceeded", "Maximum 50 panel and accessory rows combined."); } const p = catalog.find(r => r.id === input.dataset.accessory); accessories.push({ ...p, key: crypto.randomUUID(), quantity: 1, totalWeight: p.unitWeightKg }); }
+        else accessories = accessories.filter(r => r.id !== input.dataset.accessory);
+        updateWeights(); render();
+      });
+    } else {
+      form.querySelector("#ack-underload")?.addEventListener("change", e => { acknowledged = e.target.checked; render(); });
+      form.querySelector("[data-address]")?.addEventListener("click", editAddress);
+    }
+    form.onsubmit = async e => {
+      e.preventDefault(); if (submitting) return;
+      if (key === "information") {
+        saveInformation();
+        if (opts.validateInformation && !(await opts.validateInformation(form))) return;
+        if (opts.informationNextDisabled || opts.fulfillmentReadOnly) return;
+        if (!config) return toast("error", "Delivery configuration is unavailable", "Delivery configuration is unavailable. Please retry.");
+        const start = form.elements.deliveryStartDate, end = form.elements.deliveryEndDate;
+        const errors = getInformationDateErrors(info, config, { isEdit: edit, initialInformation: initial?.information });
+        start.setCustomValidity(errors.start);
+        if (end && !end.disabled) end.setCustomValidity(errors.end);
+        if (!validate(form)) return;
+      } else if (["product", "accessories"].includes(key)) {
+        if (!bcReadOnly) form.querySelectorAll("[data-length]").forEach(input => { const row = panels.find(r => r.key === input.dataset.length); input.setCustomValidity(getPanelLengthError(row.length, row, savedLengths.get(row.id)) ?? ""); });
+        if (!validate(form)) return;
+        if (totalRows() > 50) return toast("error", "Item Limit Exceeded", "An order can contain at most 50 panel and accessory rows combined.");
+        if (current === stepList().length - 2 && !totalRows()) return toast("error", "Selection Required", "Please add at least one Panel or Accessory to continue.");
+      } else {
+        if (!info.selfCollection && !shipping.postalCode) return toast("error", "Postal Code is required", "Please enter postal code");
+        const b = bounds(getOrderReviewProjection(info, group(panels), group(accessories), edit).totalWeight, info.orderCreationMode !== "SPLIT");
+        if (!info.selfCollection && b.isOverUpperBound || totalRows() < 1 || totalRows() > 50) return;
+        if (!info.selfCollection && b.totalWeightKg > 0 && b.isUnderLowerBound && !truckReadOnly) {
+          if (!acknowledged) return;
+          modal = openModal({ title: "UNDERLOAD CONFIRMATION", body: html`<div class="flex flex-col gap-4 items-center"><img class="h-32 object-contain" src="assets/truck-capacity-warning.png" alt="Truck capacity warning"><p>The total weight of your order is below the recommended minimum for the selected truck capacity. Additional charges may be applied.</p><p>Do you wish to proceed?</p></div>`, footer: html`<button class="btn" data-variant="outline" data-cancel>Cancel</button><button class="btn" data-proceed>Proceed Anyway</button>` });
+          const currentModal = modal; currentModal.footer.querySelector("[data-cancel]").onclick = () => currentModal.close(); currentModal.footer.querySelector("[data-proceed]").onclick = async () => { currentModal.close(); await submit(); }; return;
+        }
+        return submit();
+      }
+      current++; browse = false; render();
+    };
+  }
+  function editAddress() {
+    modal = openModal({ title: "Edit Shipping Address", size: "xl", body: html`<form novalidate class="flex flex-col gap-4"><div class="grid grid-cols-1 sm:grid-cols-2 gap-4">${[["Company", "shippingCompany", true, true, "-"], ["Full Address", "shippingAddress", true, false, "Enter shipping address"], ["Project", "shippingProjectName", true, true, "-"], ["Other Details", "shippingOtherDetails", false, false, "Enter shipping other details"], ["Contact", "shippingName", true, false, "Enter shipping contact"], ["Postal Code", "postalCode", true, false, "Enter postal code"]].map(([label, key, required, disabled, placeholder]) => field(label, key, ["shippingAddress", "shippingOtherDetails"].includes(key) ? html`<textarea id="${key}" name="${key}" rows="3" placeholder="${placeholder}" ${required ? html`required data-required="Please enter ${label.toLowerCase()}"` : ""}>${shipping[key] ?? ""}</textarea>` : html`<input id="${key}" name="${key}" value="${shipping[key] ?? ""}" ${required ? html`required data-required="Please enter ${label.toLowerCase()}"` : ""} ${disabled ? "disabled" : ""} placeholder="${placeholder}">`))}</div><div class="flex justify-end gap-2"><button class="btn" data-variant="outline" type="button" data-cancel>Cancel</button><button class="btn" type="submit">Save</button></div></form>` });
+    const currentModal = modal, form = currentModal.body.querySelector("form");
+    form.querySelector("[data-cancel]").onclick = () => currentModal.close();
+    form.onsubmit = e => {
+      e.preventDefault(); let valid = validate(form);
+      for (const [key, message] of [["shippingCompany", "Please enter company"], ["shippingProjectName", "Project is required from selected order/project."]]) {
+        if (shipping[key]) continue;
+        valid = false; const field = form.elements[key].closest(".field"); field.setAttribute("data-invalid", "");
+        const alert = field.querySelector("[role=alert]") ?? field.appendChild(document.createElement("p")); alert.setAttribute("role", "alert"); alert.hidden = false; alert.textContent = message;
+      }
+      if (!valid) return;
+      shipping = { ...shipping, ...values(form), shippingPhone: shipping.shippingPhone || null }; currentModal.close(); render();
+    };
+  }
+  async function submit() {
+    if (submitting) return; submitting = true; render();
+    try { await opts.onSubmit({ information: { ...info, orderCreationMode: edit || info.selfCollection ? "COMBINE" : info.orderCreationMode }, product: group(panels), accessories: group(accessories), shippingAddress: { ...shipping } }); }
+    finally { submitting = false; render(); }
+  }
+  render();
+  return { destroy() { disposed = true; ++catalogRequest; clearTimeout(timer); cleanImages?.(); modal?.close(); }, setSubmitting(value) { submitting = value; render(); }, update(next) { if (disposed) return; if (stepList()[current]?.key === "information") saveInformation(); opts = { ...opts, ...next }; render(); } };
+}

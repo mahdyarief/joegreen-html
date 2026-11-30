@@ -1,0 +1,86 @@
+// Executes the exact HTML renderers used by the wizard/detail, not only API logic.
+// This is not browser/visual QA; no DOM package or browser process is required.
+import assert from "node:assert/strict";
+import { processAutoBundles, hydratePlanningCalculations, getPanelLengthError } from "../js/pages/inventories/production-planning-logic.js";
+import { summarizeConcreteVolume } from "../js/pages/inventories/production-planning-volume.js";
+import { renderAutoBundleResults, renderSelectedSources } from "../js/pages/inventories/production-planning-summary.js";
+import { groupPlanningSources, renderPlanningSources, renderPlanningSourceLines } from "../js/pages/inventories/production-planning-sources.js";
+import { planningPoRows, renderPlanningPoLanes } from "../js/pages/inventories/production-planning-po-lanes.js";
+import { plannings, products, yards } from "../js/mock/production-plannings.js";
+import { brokenProductReasons } from "../js/pages/inventories/broken-product-logic.js";
+const source={id:"s1",sourceType:"SO",OrderId:7,orderCode:"SO-7",customerPoNumber:"PO-7",productNameSnapshot:"Green <Panel>",itemCodeSnapshot:"PS10064076003000W30",quantity:23,lengthMm:3000,widthMm:640,dryWeightPerM2:50,concreteDensityKgPerM3:2400,thicknessMm:100,diameterMm:7,minPcsPerBundle:4,maxPcsPerBundle:6};
+const result=processAutoBundles([source]);
+// Previously the real non-empty renderer threw ReferenceError: editable is not defined.
+const rendered=String(renderAutoBundleResults(result));
+assert.match(rendered,/Total PCS/);assert.match(rendered,/4 bundles · 23 PCS/);assert.match(rendered,/Green &lt;Panel&gt;/);assert.doesNotMatch(rendered,/data-check-source/);
+const remainder=String(renderAutoBundleResults(processAutoBundles([{...source,quantity:2}])));
+assert.match(remainder,/Remainder/);assert.match(remainder,/Below the target minimum to preserve Qty to Plan/);
+assert.match(String(renderAutoBundleResults(null)),/No bundle results/);
+const volume=summarizeConcreteVolume([{...source,concreteDensityKgPerM3:null}],true),summary=String(renderSelectedSources(volume));
+assert.match(summary,/Concrete Volume/);assert.match(summary,/Estimated volume/);assert.match(summary,/Partial/);assert.doesNotMatch(summary,/NaN/);
+const detail={sources:[{...source,plannedQty:12,concreteVolumeM3:"0.48",displayOrder:1},{...source,id:"s2",plannedQty:6,concreteVolumeM3:"0.24",displayOrder:2},{...source,id:"s3",OrderId:8,orderCode:"SO-8",plannedQty:6,concreteVolumeM3:null},{...source,id:"s4",sourceType:"WITHOUT_SO",OrderId:null,plannedQty:6,concreteVolumeM3:"0.24"},{...source,id:"s5",sourceType:"EXTRA",OrderId:null,plannedQty:1,concreteVolumeM3:"0.04"}],lanes:[{id:"l1",laneCode:"L01"},{id:"l2",laneCode:"L02"}],poLines:[{ProductionPlanningSourceId:"s1",ProductionPlanningLaneId:"l1",bundleCount:2},{ProductionPlanningSourceId:"s2",ProductionPlanningLaneId:"l2",bundleCount:1}]};
+const groups=groupPlanningSources(detail);assert.equal(groups.length,4);assert.deepEqual(groups.map(g=>g.type),["SO","SO","WITHOUT_SO","EXTRA"]);assert.equal(groups[0].lines.length,2);assert.equal(groups[0].pcs,18);assert.equal(groups[0].bundles,3);assert.equal(groups[1].volumeState,"INCOMPLETE");
+assert.deepEqual(groups[0].lines[0].laneCodes,["L01"]);assert.deepEqual(groups[0].lines[1].laneCodes,["L02"]);assert.deepEqual(groups[1].lines[0].laneCodes,[]);
+assert.match(String(renderPlanningSources(detail)),/18 \/ 3/);assert.match(String(renderPlanningSources(detail)),/Customer PO: PO-7/);assert.match(String(renderPlanningSources(detail)),/Partial/);
+assert.match(String(renderPlanningSourceLines(groups[0])),/SALES ORDER/);assert.match(String(renderPlanningSourceLines(groups[0])),/L01/);assert.doesNotMatch(String(renderPlanningSourceLines(groups[2])),/SALES ORDER<br>/);
+const poDetail={...detail,pos:[{id:"po1",poType:"REGULAR",bcProdOrderNo:"BC-1"},{id:"po2",poType:"EXTRA"}],lanes:detail.lanes.map(l=>({...l,capacityMm:100000})),poLines:detail.poLines.map(l=>({...l,ProductionPlanningPoId:"po1",allocatedQty:l.bundleCount*6}))};
+const pos=planningPoRows(poDetail);assert.equal(pos[0].items.length,1);assert.equal(pos[0].items[0].pcs,18);assert.equal(pos[0].usage,54000);assert.equal(pos[0].capacity,200000);assert.deepEqual(pos[0].codes,["L01","L02"]);assert.match(String(renderPlanningPoLanes(poDetail)),/Regular/);assert.match(String(renderPlanningPoLanes(poDetail)),/Extra/);
+assert.equal(getPanelLengthError({minLengthMm:500,maxLengthMm:3300,lengthStepMm:50},520),"Length must increase by 50 mm from 500 mm");
+assert.equal(getPanelLengthError({minLengthMm:500,maxLengthMm:3300,lengthStepMm:50},400),"Length must be between 500 and 3300 mm");
+assert(brokenProductReasons("PANEL").some(([code])=>code==="CRACK_BROKEN_PANEL"));assert(brokenProductReasons("ACCESSORY").some(([code])=>code==="TOO_COARSE"));assert(!brokenProductReasons("ACCESSORY").some(([code])=>code==="CRACK_BROKEN_PANEL"));
+const draft=plannings.find(p=>p.status==="DRAFT"&&!p.requiresReset&&p.sources.every(s=>s.sourceType==="WITHOUT_SO"));
+const hydratedSources=draft.sources.map(s=>({...s,minPcsPerBundle:4,maxPcsPerBundle:6}));
+const hydrated=hydratePlanningCalculations(draft,hydratedSources,yards.find(y=>y.id===draft.YardConfigurationId).lanes);
+assert.equal(hydrated.allocation.unallocated.length,0);assert.equal(hydrated.bundleResult.totalPcs,draft.totalPcs);assert.equal(hydrated.allocation.lanes[0].bundles.length,draft.totalBundles);
+console.log("PASS: actual Auto Bundle/summary/source HTML renderers, escaped data, Remainder/Partial states, grouped counts and per-source lane allocation");
+
+// A bounded outlet harness drives the real page's four render branches. It does
+// not parse HTML or replace browser QA; it catches renderer scope/runtime errors
+// and ensures saved Draft calculations survive moving between wizard steps.
+class OutletNode {
+  constructor(parent=null){this.parentElement=parent;this.nodes=new Map();this.handlers=new Map();this.isConnected=true;this.dataset={};this.classList={add(){},remove(){}};}
+  set innerHTML(value){this.markup=String(value);this.nodes.clear();}
+  get innerHTML(){return this.markup??"";}
+  querySelector(selector){if(!this.nodes.has(selector))this.nodes.set(selector,new OutletNode(this));return this.nodes.get(selector);}
+  querySelectorAll(){return [];}
+  addEventListener(type,handler){const list=this.handlers.get(type)??[];list.push(handler);this.handlers.set(type,list);}
+  removeEventListener(type,handler){this.handlers.set(type,(this.handlers.get(type)??[]).filter(fn=>fn!==handler));}
+  append(){} after(){} setAttribute(){} removeAttribute(){}
+  async click(){const event={target:this,preventDefault(){},stopPropagation(){}};await this.onclick?.(event);for(const handler of this.handlers.get("click")??[])await handler(event);}
+}
+const originalDocument=globalThis.document,originalWindow=globalThis.window,originalStorage=globalThis.localStorage;
+globalThis.document={title:"",createElement:()=>new OutletNode(),getElementById:()=>null};globalThis.window={addEventListener(){},removeEventListener(){}};
+globalThis.localStorage={getItem:()=>JSON.stringify({user:{id:1,fullName:"Renderer QA",permissions:["*"],permissionType:"INTERNAL"}})};
+try {
+  const {default:PlanningForm}=await import("../js/pages/inventories/production-planning-form.js");
+  const root=new OutletNode(),cleanup=await PlanningForm(root,{params:{id:draft.id},path:`/inventories/production-planning/${draft.id}/edit`,query:new URLSearchParams(),navigate(){}});
+  assert.match(root.querySelector("#planning-body").innerHTML,/Planning Information/);
+  await root.querySelector("#next").click();assert.match(root.querySelector("#planning-body").innerHTML,/Total PCS/);
+  await root.querySelector("#planning-body").querySelector("#auto-bundle").click();assert.match(root.querySelector("#planning-body").innerHTML,/4 bundles · 24 PCS/);
+  await root.querySelector("#next").click();assert.match(root.querySelector("#planning-body").innerHTML,/Lane Visualization/);
+  await root.querySelector("#planning-body").querySelector("#auto-lane").click();assert.match(root.querySelector("#planning-body").innerHTML,/All Bundles Allocated/);
+  await root.querySelector("#next").click();assert.match(root.querySelector("#planning-body").innerHTML,/Selected Sources/);assert.match(root.querySelector("#planning-body").innerHTML,/0\.96/);
+  assert.equal(root.querySelector("#submit-plan").disabled,false);cleanup();
+  console.log("PASS: real Draft wizard Select Sources → Auto Bundle renderer → Auto Lane → Summary through outlet harness");
+  const {items}=await import("../js/mock/stock.js"),{adjustments}=await import("../js/mock/adjustments.js");
+  const cases=[
+    ["inventory-management-list","/inventories/inventory-management",{},"","#stock-table",/CURRENT STOCK/],
+    ["inventory-management-detail",`/inventories/inventory-management/${items[0].id}`,{id:items[0].id},"","#movements",/MOVEMENT CODE/],
+    ["adjustment-list","/inventories/adjustment",{},"","#adjustments",/REPACKING DATETIME/],
+    ["adjustment-detail",`/inventories/adjustment/${adjustments[0].id}`,{id:adjustments[0].id},"","",/Item Group/],
+    ["broken-product-list","/inventories/broken-product",{},"","#broken",/REPLACEMENT PO/],
+    ["production-planning-list","/inventories/production-planning",{},"","#plans",/CONCRETE VOLUME/],
+    ["production-planning-detail",`/inventories/production-planning/${plannings[0].id}`,{id:plannings[0].id},"","#planning-tab",/PCS \/ BUNDLES/],
+    ["production-planning-detail",`/inventories/production-planning/${plannings[0].id}`,{id:plannings[0].id},"tab=po-lane","#planning-tab",/PO TYPE/],
+    ["production-planning-detail",`/inventories/production-planning/${plannings[0].id}`,{id:plannings[0].id},"tab=bundles","#planning-tab #bundle-table",/BUNDLE STATUS/],
+    ["so-planning-monitor-list","/inventories/sales-order-planning-monitor",{},"","#monitor-table",/PANEL LINES/],
+    ["so-planning-monitor-detail","/inventories/sales-order-planning-monitor/1",{id:"1"},"","#monitor-lines",/REMAINING TO PLAN/],
+    ["production-plan-report-list","/inventories/production-plan-report",{},"","#lane-usage",/Select a yard/],
+    ["production-plan-report-list","/inventories/production-plan-report",{},`productionDueDate=${plannings[0].productionDueDate}&shift=DAY&yard=${plannings[0].YardConfigurationId}`,"#lane-usage",new RegExp(plannings[0].code)],
+    ["production-plan-report-list","/inventories/production-plan-report",{},`productionDueDate=${plannings[0].productionDueDate}&shift=DAY&yard=${plannings[0].YardConfigurationId}&view=table`,"#lane-usage",/CAPACITY USAGE/],
+    ["production-plan-report-detail",`/inventories/production-plan-report/${plannings[0].id}`,{id:plannings[0].id},"","#lanes",/STOCK-IN/],
+  ];
+  const sourceListPagers={"inventory-management-list":true,"adjustment-list":false,"broken-product-list":true,"production-planning-list":true,"so-planning-monitor-list":true};
+  for(const [module,path,params,query,selector,expected] of cases){const outlet=new OutletNode(),page=(await import(`../js/pages/inventories/${module}.js`)).default;const destroy=await page(outlet,{params,path,query:new URLSearchParams(query),navigate(destination){throw new Error(`Unexpected navigation to ${destination}`);}});let target=outlet;for(const part of selector.split(" ").filter(Boolean))target=target.querySelector(part);assert.match(target.innerHTML,expected,`${module} ${query}: initial HTML render`);if(Object.hasOwn(sourceListPagers,module)){assert.equal(target.innerHTML.includes("data-table-go-page"),sourceListPagers[module],`${module}: source quick-jumper setting`);assert.match(target.innerHTML,/class="order-3">1 \/ /,`${module}: source simple pager`);assert.equal(target.innerHTML.includes("data-table-page-size"),false,`${module}: no default size changer below AntD's 50-row threshold`);}destroy?.();}
+  console.log("PASS: actual initial render branches for all Inventory pages and all Planning detail tabs through outlet harness");
+} finally {globalThis.document=originalDocument;globalThis.window=originalWindow;globalThis.localStorage=originalStorage;}

@@ -1,5 +1,7 @@
 # Production Planning
 
+See [Shift and lane reservations in the mock](production-planning-shifts.md).
+
 | | |
 |---|---|
 | Menu path | `/inventories/production-planning` (sidebar group: Inventory) |
@@ -8,7 +10,7 @@
 | Work package | WP-6 |
 | Depends on | WP-0 `modal.js`, `steps.js`, `filter-bar.js`, `image-zoom.js`, `lib/format.js`, `status-badge.js` MAP extension. `bundleMilestone()` + `generateItemCode()` from `pages/inventories/qr-generator-logic.js` (see `qr-generator.md`) |
 | Size | Route folders ~1350 LOC + the shared wizard in `_dashboard.inventories.production-plan-demo/` (~1900 LOC without `debug/`) + libs (~900 LOC). Complexity **High** |
-| Status | Not started |
+| Status | Implemented with mock API; browser NOT RUN |
 
 Read first: `fe-feat-166/docs/features/stock_movement/production-planning.md`. The real Create/Edit form
 (`production-planning.add/route.tsx`) imports its step components and reducer from the **demo folder**
@@ -298,3 +300,17 @@ Port into `production-planning-logic.js`, verbatim apart from removing types. Ad
 - Edit corrections/issue mapping are simplified to BE `issues[].message`. Open: is that acceptable for this port?
 - Hash routing has no `location.state`, so the back links use sessionStorage and `?monitor=`.
 - The planning code format and the mock PDF content are assumptions.
+
+
+## Execution status — 2026-11-30
+
+Implemented list, four-step create/edit, source-line selection/quantity/refresh/removal, NORMAL/URGENT SO picker, Product Without SO, auto bundle, lane allocation/reduction/Extra, Draft/Process/version guards, detail tabs/bundles and lane print/download. Auto Lane exposes the grouped lane requirements and Select Lanes dialog with disabled availability/size choices and the 100-lane limit. The duplicated inline lane grid has been removed. Product and Yard selectors expose search inputs with ID-valued select controls. The final SUBMIT opens the Save Draft / Process Planning confirmation. SO sources are grouped in expandable per-order sections with individual checks, quantity edits, Refresh Lines and Remove SO. Extra rows can be added, merged and deleted, and changing sources/Yard/lanes clears stale Extra calculations. Source and PO detail rows are expandable. Mock PDF uses printable/downloadable HTML as documented. Availability recovery, uncertain Process retries and debug routes remain skipped per scope.
+
+- **Executed / PASS:** JavaScript syntax checks and dynamic imports for all 13 inventory routes.
+- **Executed / PASS:** `node scripts/inventory-check.mjs` — pure allocation/QR/item-code/date logic, stock balances/history, adjustment mutations, Broken Product validation, planning Draft/Process/version behavior, report conflict/validation and Monitor quantity consistency.
+- **NOT RUN:** browser interaction, console, 390px layout and dark-mode visual acceptance. Host sandbox blocks Chrome/Chromium process startup; no browser PASS is implied. The acceptance checklist above remains the browser QA handoff.
+
+
+### Source parity correction pass — 2026-11-30
+
+Auto Bundle uses the shared non-empty renderer tested through the real Draft wizard. Concrete volume is projected dry mass divided by density, following `production-plan-demo-summary.ts`, including 1,000 kg/m³ estimates, partial totals and Process gating. Draft edit hydrates saved placements; selecting SO checkboxes does not refetch. Sources group by SO identity / Without SO / Extra with correct per-source lanes. PO & Lanes groups repeated item/length rows, computes distinct-lane capacity and uses one Extra PO. Summary separates regular sources and Extra Items, with regular/extra totals. See [verification](../../testing/wp5-wp6-checks.md). Browser visual parity is still NOT RUN.

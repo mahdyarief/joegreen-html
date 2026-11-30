@@ -8,7 +8,7 @@
 | Work package | WP-8 (gap fix on existing foundation page) |
 | Depends on | `pageTitle`, `api.notifications` (exists) |
 | Size | 103 LOC, complexity Low |
-| Status | Basic version exists: `fe-html/js/pages/notifications.js` |
+| Status | Implemented with URL pagination, size chooser and retry; browser QA pending |
 
 Source: `fe-feat-166/app/routes/_dashboard.notifications._index/{route,notification-list}.tsx`; header popover `fe-feat-166/app/routes/_dashboard/header.tsx:70-175`.
 
@@ -68,5 +68,5 @@ None.
 - [ ] Header popover still works (its `api.notifications.list()` call unchanged).
 
 ## Out of scope / deviations / open questions
-- Page size changer not ported (fixed 10, `pageSize` honored from URL).
+- Page size chooser implemented; URL `pageSize` is preserved and changing size resets page to 1.
 - Source item click on this page has no action; `ref`/`RefId` deep-links are not implemented anywhere — do not invent them.

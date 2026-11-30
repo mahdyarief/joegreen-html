@@ -10,7 +10,7 @@
 | Work package | WP-5 |
 | Depends on | WP-0 `modal.js`, `upload.js` (or a plain `input type=file`) |
 | Size | 510 source LOC. Complexity Low (static prototype, no backend) |
-| Status | Not started |
+| Status | Implemented with mock API; browser NOT RUN |
 
 **This page is a prototype.** The list reads a hard-coded dummy array in `app/queries/broken-product.ts`, and the modal shows static rows and only `console.log`s on submit. There is no backend endpoint. Port it as a static UI. Do not confuse it with WP-7 `/reports/broken-products`, which is a real report.
 
@@ -111,3 +111,17 @@ Overrides the prototype behavior above.
 - **Submit**: `api.brokenProduct.create`; success toast "Broken Product Reported" / "The broken product has been reported."; close, reset, reload list. Error → toast "Unable to Report Broken Product" with the message.
 - **REPLACEMENT PO** column: plain text (file name), no link — there is no detail route.
 - Checklist additions: status and date filters change rows and survive reload; submit adds a `Reported` row on top; qty cannot exceed pieces; unknown bundle shows the toast.
+
+
+## Execution status — 2026-11-30
+
+Implemented the owner-approved mock-backed page: keyword/status/date filters, scan lookup, quantity/reason validation, attachment name and create/reload. No dead replacement-file route is created.
+
+- **Executed / PASS:** JavaScript syntax checks and dynamic imports for all 13 inventory routes.
+- **Executed / PASS:** `node scripts/inventory-check.mjs` — pure allocation/QR/item-code/date logic, stock balances/history, adjustment mutations, Broken Product validation, planning Draft/Process/version behavior, report conflict/validation and Monitor quantity consistency.
+- **NOT RUN:** browser interaction, console, 390px layout and dark-mode visual acceptance. Host sandbox blocks Chrome/Chromium process startup; no browser PASS is implied. The acceptance checklist above remains the browser QA handoff.
+
+
+### Source parity correction pass — 2026-11-30
+
+Broken Quantity uses minus/read-only quantity/plus controls bounded to 1..bundle pieces under the owner override. Reason choices follow the scanned PANEL/ACCESSORY category, and Approved uses the source blue badge. Browser QA remains NOT RUN; API/renderer verification is described in [verification](../../testing/wp5-wp6-checks.md).

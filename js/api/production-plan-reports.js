@@ -1,0 +1,122 @@
+import { laneUsageForSlot } from "./production-plannings.js";
+import { plannings, salesOrders, yards } from "../mock/production-plannings.js";
+import { validations } from "../mock/production-plan-reports.js";
+import { auth } from "../auth.js";
+import { delay, fail, paginate } from "./_util.js";
+const hasGeneratedQr = bundle => Boolean(bundle.bundleCode) && bundle.qrGenerated !== false && bundle.status !== "PENDING_QR";
+
+function reportQrBundles(plan) {
+  const laneById = new Map(plan.lanes.map(lane => [lane.id, lane]));
+  const lineById = new Map(plan.poLines.map(line => [line.id, line]));
+  const sourceById = new Map(plan.sources.map(source => [source.id, source]));
+  return plan.bundles.flatMap(bundle => {
+    const line = lineById.get(bundle.ProductionPlanningPoLineId);
+    const lane = laneById.get(line?.ProductionPlanningLaneId);
+    if (!lane) return [];
+    const source = sourceById.get(line.ProductionPlanningSourceId);
+    const generated = hasGeneratedQr(bundle);
+    return [{
+      id: bundle.id, bundleCode: bundle.bundleCode, laneId: lane.id, laneCode: lane.laneCode,
+      itemCode: source?.itemCodeSnapshot, orderCode: source?.orderCode, piecesCount: bundle.piecesCount,
+      generated, printable: generated && bundle.status !== "INVALID", printedAt: bundle.qrPrintedAt ?? null,
+    }];
+  });
+}
+
+const stockedOnce = bundle => bundle.hasBeenStockedIn || ["IN_STOCK", "STOCK_OUT"].includes(bundle.status);
+
+function preStockStatus(bundles) {
+  if (bundles.some(bundle => bundle.qrPrintedAt)) return "QR_PRINTED";
+  return bundles.some(hasGeneratedQr) ? "QR_GENERATED" : "QR_NOT_GENERATED";
+}
+
+export function deriveReport(p) {
+  const bundlesByLine = new Map();
+  for (const bundle of p.bundles) {
+    const bundles = bundlesByLine.get(bundle.ProductionPlanningPoLineId) ?? [];
+    bundles.push(bundle);
+    bundlesByLine.set(bundle.ProductionPlanningPoLineId, bundles);
+  }
+  const sourceById = new Map(p.sources.map(source => [source.id, source]));
+  const lanes = p.lanes.map(lane => {
+    const lines = p.poLines.filter(line => line.ProductionPlanningLaneId === lane.id);
+    const validation = validations.get(`${p.id}:${lane.id}`);
+    const sources = lines.map(line => {
+      const source = sourceById.get(line.ProductionPlanningSourceId);
+      const stocked = (bundlesByLine.get(line.id) ?? []).filter(stockedOnce);
+      const stockInPcs = stocked.reduce((sum, bundle) => sum + bundle.piecesCount, 0);
+      const gapPcs = line.allocatedQty - stockInPcs;
+      return {
+        ...source, itemCode: source.itemCodeSnapshot, productName: source.productNameSnapshot,
+        plannedBundles: line.bundleCount, plannedPcs: line.allocatedQty,
+        stockInBundles: stocked.length, stockInPcs, gapBundles: line.bundleCount - stocked.length, gapPcs,
+        returnedPcs: validation && source.sourceType === "SO" ? gapPcs : null,
+      };
+    });
+    const sum = key => sources.reduce((total, source) => total + source[key], 0);
+    const plannedBundles = sum("plannedBundles");
+    const stockInBundles = sum("stockInBundles");
+    const gapBundles = sum("gapBundles");
+    const bundles = lines.flatMap(line => bundlesByLine.get(line.id) ?? []);
+    let laneStatus = preStockStatus(bundles);
+    if (plannedBundles && gapBundles === 0) laneStatus = "COMPLETED";
+    else if (validation) laneStatus = "NOT_COMPLETED";
+    else if (stockInBundles > 0) laneStatus = "ON_CHECKING";
+    return {
+      ...lane, plannedBundles, plannedPcs: sum("plannedPcs"), stockInBundles, stockInPcs: sum("stockInPcs"),
+      gapBundles, gapPcs: sum("gapPcs"), laneStatus, reportStatus: laneStatus, canValidate: laneStatus === "ON_CHECKING",
+      validation, returnedPcs: validation ? sources.reduce((total, source) => total + (source.returnedPcs ?? 0), 0) : null,
+      sources,
+    };
+  }).sort((a, b) => a.laneCode.localeCompare(b.laneCode));
+  const sum = key => lanes.reduce((total, lane) => total + lane[key], 0);
+  const plannedBundles = sum("plannedBundles");
+  const stockInBundles = sum("stockInBundles");
+  const completed = lanes.filter(lane => lane.laneStatus === "COMPLETED").length;
+  const notCompleted = lanes.filter(lane => lane.laneStatus === "NOT_COMPLETED").length;
+  const onChecking = lanes.filter(lane => lane.laneStatus === "ON_CHECKING").length;
+  let status = preStockStatus(p.bundles);
+  if (stockInBundles > 0) {
+    if (completed === lanes.length) status = "FULL_STOCK_IN";
+    else if (completed + notCompleted === lanes.length) status = "PARTIAL_STOCK_IN";
+    else status = "ON_CHECKING";
+  }
+  return {
+    id: p.id, code: p.code, productionDueDate: p.productionDueDate, shift: p.shift ?? "DAY", yardCode: p.yardCode,
+    YardConfigurationId: p.YardConfigurationId, soCount: p.salesOrderCount, laneCount: lanes.length,
+    completed, notCompleted, onChecking, plannedBundles, stockInBundles, gapBundles: sum("gapBundles"),
+    percentageStockIn: plannedBundles ? stockInBundles / plannedBundles * 100 : null, status, lanes,
+  };
+}
+const filtered = (f = {}) => plannings.filter(p => p.status === "PROCESSED").map(deriveReport).filter(r => (!f.dueDateFrom || r.productionDueDate >= f.dueDateFrom) && (!f.dueDateTo || r.productionDueDate <= f.dueDateTo) && (!f.status || r.status === f.status) && (!f.yard || r.YardConfigurationId === f.yard) && (!f.search || r.code.toLowerCase().includes(f.search.toLowerCase()))).sort((a,b) => b.productionDueDate.localeCompare(a.productionDueDate));
+export const productionPlanReports = {
+  laneUsage({ productionDueDate, shift, yardId }) {
+    const yard = yards.find(yard => yard.id === yardId);
+    if (!yard) return fail("Select a valid yard.");
+    return delay(laneUsageForSlot(yard, productionDueDate, shift, { yardOnly: true }));
+  },
+  list: (f = {}) => delay(paginate(filtered(f), f)),
+  summary(f) { const rows = filtered(f), sum = key => rows.reduce((n,r) => n + r[key], 0), plannedBundles = sum("plannedBundles"), stockInBundles = sum("stockInBundles"); return delay({ plannedBundles, stockInBundles, gapBundles: sum("gapBundles"), percentageStockIn: plannedBundles ? stockInBundles / plannedBundles * 100 : null }); },
+  get: id => { const p = plannings.find(p => p.id === id && p.status === "PROCESSED"); return p ? delay({ ...deriveReport(p), qrBundles: reportQrBundles(p) }) : fail("Production plan report not found."); },
+  async markQrPrinted(id, bundleIds) {
+    const plan = plannings.find(plan => plan.id === id && plan.status === "PROCESSED");
+    if (!plan) throw new Error("Production plan report not found.");
+    const printable = new Set(reportQrBundles(plan).filter(bundle => bundle.printable).map(bundle => bundle.id));
+    const selected = new Set(bundleIds);
+    if (!selected.size || [...selected].some(bundleId => !printable.has(bundleId))) {
+      throw new Error("Bundle QR availability changed. Refresh the report.");
+    }
+    const printedAt = new Date().toISOString();
+    plan.bundles.forEach(bundle => { if (selected.has(bundle.id)) bundle.qrPrintedAt = printedAt; });
+    return delay({ printedAt, count: selected.size });
+  },
+  async validateLane(id, laneId, { note, expectedStockInBundles }) {
+    const p = plannings.find(p => p.id === id), lane = p && deriveReport(p).lanes.find(l => l.id === laneId);
+    if (!lane || !lane.canValidate || lane.stockInBundles !== expectedStockInBundles) throw Object.assign(new Error("Lane data has changed. Refresh the report."), { status: 409 });
+    if (!note?.trim() || note.trim().length > 1000) throw new Error("Required, up to 1,000 characters. Saved with your name and validation time.");
+    validations.set(`${id}:${laneId}`, { note: note.trim(), validatedAt: new Date().toISOString(), validatedBy: { id: auth.user?.id ?? 1, fullName: auth.user?.fullName ?? "Admin Joe Green" } });
+    for (const source of lane.sources.filter(s => s.sourceType === "SO")) { const line = salesOrders.flatMap(o => o.lines).find(l => l.id === source.OrderItemId); if (line) { line.qtyRemainingToPlan += source.gapPcs; line.qtyProductionPlanned -= source.gapPcs; } }
+    p.bundles.filter(b => p.poLines.find(l => l.id === b.ProductionPlanningPoLineId)?.ProductionPlanningLaneId === laneId).forEach(b => { b.validationLocked = true; if (!["IN_STOCK", "STOCK_OUT"].includes(b.status)) b.status = "INVALID"; });
+    return delay({ message: "Lane validated successfully." });
+  },
+};

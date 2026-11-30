@@ -26,8 +26,35 @@ function match(pathname) {
   return null;
 }
 
-let current = { layoutName: null, layout: null, cleanup: null };
+let current = { layoutName: null, layout: null, cleanup: null, pathname: null };
 let token = 0;
+
+function rememberFocus(outlet) {
+  const input = document.activeElement;
+  if (!input || !outlet?.contains(input) || !(["INPUT", "TEXTAREA", "SELECT"].includes(input.tagName) || input.tagName === "BUTTON" && input.getAttribute("role") === "combobox")) return null;
+  return { tagName: input.tagName, id: input.id, name: input.name, label: input.getAttribute("aria-label"), start: input.selectionStart, end: input.selectionEnd };
+}
+
+function restoreFocus(host, saved) {
+  if (!saved || !(saved.id || saved.name || saved.label)) return () => {};
+  let observer, timeout;
+  const stop = () => { observer?.disconnect(); clearTimeout(timeout); };
+  const apply = () => {
+    if (!host.isConnected) { stop(); return; }
+    const active = document.activeElement;
+    if (active && active !== document.body && active.isConnected) { stop(); return; }
+    const input = [...host.querySelectorAll('input, textarea, select, button[role="combobox"]')].find(el => !el.hidden && el.tagName === saved.tagName && (saved.id ? el.id === saved.id : saved.name ? el.name === saved.name : el.getAttribute("aria-label") === saved.label));
+    if (!input) return;
+    input.focus({ preventScroll: true });
+    if (typeof saved.start === "number") { try { input.setSelectionRange(saved.start, saved.end); } catch {} }
+    stop();
+  };
+  observer = new MutationObserver(apply);
+  observer.observe(host, { childList: true, subtree: true });
+  timeout = setTimeout(stop, 3000);
+  apply();
+  return stop;
+}
 
 async function render() {
   const my = ++token;
@@ -42,6 +69,7 @@ async function render() {
   if (route.layout === "auth" && user && m) return navigate(auth.home(), { replace: true });
   if (route.permission && !auth.has(route.permission)) return navigate("/403", { replace: true });
 
+  const savedFocus = current.pathname === pathname ? rememberFocus(current.layout?.outlet) : null;
   current.cleanup?.();
   current.cleanup = null;
 
@@ -67,10 +95,38 @@ async function render() {
   try {
     const page = (await route.page()).default;
     if (my !== token) return;
-    outlet.innerHTML = "";
+    // A route owns its host. Replacing only innerHTML left listeners attached to
+    // the persistent layout outlet, and pending page requests could overwrite a
+    // later route. Detached hosts make both lifetimes independent.
+    const host = document.createElement("div");
+    host.className = "min-w-0";
+    host.dataset.pageHost = "";
+    outlet.replaceChildren(host);
+    current.pathname = pathname;
     const ctx = { params: m.params, query: new URLSearchParams(search), path: pathname, navigate };
-    const cleanup = await page(outlet, ctx);
-    if (my === token) current.cleanup = typeof cleanup === "function" ? cleanup : null;
+    // Shared source-style pagination widgets use the route's existing query
+    // contract. Modal-local pagers remain owned by their modal controllers.
+    const updatePagination = patch => {
+      const q = new URLSearchParams(location.hash.split("?")[1] ?? "");
+      Object.entries(patch).forEach(([key, value]) => q.set(key, String(value)));
+      navigate(`${pathname}?${q}`);
+    };
+    host.addEventListener("change", e => {
+      if (e.defaultPrevented || !e.target.closest?.("[data-table-page-size]")) return;
+      const pageSize = Number(e.target.value);
+      if (Number.isInteger(pageSize) && pageSize > 0 && pageSize <= 100) updatePagination({ page: 1, pageSize });
+    });
+    host.addEventListener("keydown", e => {
+      if (e.defaultPrevented || e.key !== "Enter" || !e.target.closest?.("[data-table-go-page]")) return;
+      const page = Number(e.target.value), max = Number(e.target.max);
+      if (!Number.isInteger(page) || page < 1) return;
+      e.preventDefault(); updatePagination({ page: max > 0 ? Math.min(page, max) : page });
+    });
+    const cleanup = await page(host, ctx);
+    if (my === token) {
+      const stopFocus = restoreFocus(host, savedFocus);
+      current.cleanup = () => { stopFocus(); if (typeof cleanup === "function") cleanup(); };
+    }
     else cleanup?.();
   } catch (e) {
     console.error(e);
@@ -82,7 +138,7 @@ async function render() {
 export function resetLayout() {
   current.cleanup?.();
   current.layout?.destroy?.();
-  current = { layoutName: null, layout: null, cleanup: null };
+  current = { layoutName: null, layout: null, cleanup: null, pathname: null };
 }
 
 export const refresh = () => render();

@@ -8,7 +8,7 @@
 | Work package | WP-1 |
 | Depends on | WP-0 `filter-bar.js` (debounced search); existing `confirm.js`, `data-table.js`, `page-title.js`, `status-badge.js`, `lib/form.js`; `api.roles` (role-management, same WP) |
 | Size | 743 source LOC — Low |
-| Status | Not started |
+| Status | Implemented; API/logic/module checks PASS; browser NOT RUN (environment blocks Chrome). See [verification](../../testing/wp1-wp2-checks.md). |
 
 ## Routes
 

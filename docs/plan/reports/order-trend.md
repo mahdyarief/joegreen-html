@@ -8,7 +8,7 @@
 | Work package | WP-7 |
 | Depends on | WP-0 `components/charts.js` (`line`, `bar`), `lib/format.js` (dates); customer + product dropdown options (see Data) |
 | Size | 586 LOC, complexity Low-Med |
-| Status | Not started |
+| Status | Implemented; logic/API checks PASS; browser NOT RUN — see [verification](../../testing/wp7-wp8-checks.md) |
 
 Source root: `fe-feat-166/app/routes/_dashboard.reports.order-trend._index/`.
 
@@ -121,7 +121,7 @@ Plus `reportCustomers` (5) and `reportProducts` (8 PANEL, 4 ACCESSORY). Every AP
 - [ ] User without `reports.order_volume_trend.read` → 403.
 
 ## Out of scope / deviations / open questions
-- Column sorters are client-side on the current page only in source; implement only if `dataTable` gains sort support, else skip (deviation).
-- AntD quick-jumper / size changer not ported; `pageSize` still honored from URL.
+- Column sorters are implemented client-side on the current page, matching source.
+- Simple pagination, quick jumper and page-size chooser are implemented; `pageSize` is preserved in the URL.
 - `timezone` param exists in the SDK but the page never sends it.
 - Customer/product options are served by `api.reports` (local mock) to keep WP-7 independent of WP-1/WP-2; switch to `api.customers.dropdown` / `api.products.dropdown` later if they exist.

@@ -1,0 +1,19 @@
+import { customers as rows, bcCustomers } from "../mock/customers.js";
+import { projects } from "../mock/projects.js";
+import { accounts as accountRows } from "../mock/accounts.js";
+import { accounts } from "./accounts.js";
+import { delay, fail, paginate, nextId } from "./_util.js";
+let syncUntil = 0; const jobs = new Map();
+export const customers = {
+  list: (f = {}) => delay(paginate(rows.filter(r => (!f.status || f.status === "ALL" || r.status === f.status) && (!f.search || `${r.registrationNumber} ${r.name} ${r.company} ${r.email}`.toLowerCase().includes(f.search.toLowerCase()))), f)),
+  get(id) { const r = rows.find(r => String(r.id) === String(id)); const mine = projects.filter(p => String(p.customerId) === String(id)); return r ? delay({ ...r, projectCount: mine.length, accountCount: accountRows.filter(a => String(a.CustomerId) === String(id)).length, Projects: mine }) : fail("Customer not found"); },
+  update(id, body) { const r = rows.find(r => String(r.id) === String(id)); if (!r) return fail("Customer not found"); Object.assign(r, { otherDetails: body.otherDetails ?? "", status: body.status, updatedAt: new Date().toISOString() }); return delay(r); },
+  dropdown: ({ search = "" } = {}) => delay(rows.filter(r => r.status === "ACTIVE" && r.company.toLowerCase().includes(search.toLowerCase())).map(({ id, company, name, registrationNumber }) => ({ id, company, name, registrationNumber }))),
+  listUsers: (id, f = {}) => accounts.list({ ...f, CustomerId: id, RoleId: f.roleId }), getUser: id => accounts.get(id),
+  createUser: body => accounts.create(body), updateUser: (id, body) => accounts.update(id, body), removeUser: id => accounts.remove(id),
+  syncStatus: () => delay({ queueName: "BC_MASTER_PULL_SYNC", syncDomain: "CUSTOMER", isQueuedOrRunning: Date.now() < syncUntil, counts: { waiting: 0, active: Date.now() < syncUntil ? 1 : 0, delayed: 0 } }),
+  syncFromBc() { syncUntil = Date.now()+5000; return delay({ queueName: "BC_MASTER_PULL_SYNC", syncDomain: "CUSTOMER", triggerType: "MANUAL", deduplicationId: "customer-sync" }); },
+  bcSearch(f) { const items = bcCustomers.filter(r => (!f.customerNo || r.no.toLowerCase().startsWith(f.customerNo.toLowerCase())) && (!f.customerName || r.name.toLowerCase().includes(f.customerName.toLowerCase())) && (!f.businessRegistrationNumber || r.businessRegistrationNumber.toLowerCase().includes(f.businessRegistrationNumber.toLowerCase()))).slice(0, f.limit ?? 50).map(r => ({ ...r, localStatus: { isImported: rows.some(c => c.registrationNumber === r.no), customerId: rows.find(c => c.registrationNumber === r.no)?.id ?? null } })); return delay({ items, count: items.length, hasMore: false, limit: f.limit ?? 50 }); },
+  bcImport({ customerNos }) { const found=bcCustomers.filter(r=>customerNos.includes(r.no)),selected = found.filter(r => !rows.some(c => c.registrationNumber === r.no)); for (const r of selected) rows.push({ id: nextId(rows), registrationNumber: r.no, businessRegistrationNumber: r.businessRegistrationNumber, company: r.name, name: r.name, phone:r.phoneNo??null,fullAddress:r.address??null,postalCode:r.postCode??null,otherDetails:"",email:r.email??null,status:"ACTIVE",source:"BC",externalKey:r.no,createdAt:new Date().toISOString(),updatedAt:null }); const jobId = crypto.randomUUID(); jobs.set(jobId, { foundCustomerNos: found.map(r => r.no), synced: selected.length, merged: 0, missingCustomerNos: customerNos.filter(no=>!found.some(r=>r.no===no)), conflicted: 0, skipped: found.length-selected.length, failed: 0 }); return delay({ queueName: "BC_CUSTOMER_IMPORT", jobId, triggerType: "MANUAL", customerNos }); },
+  bcImportStatus: jobId => delay({ jobId, state: "completed", isFinished: true, result: { summary: jobs.get(jobId) } }),
+};

@@ -8,7 +8,7 @@
 | Work package | WP-2 |
 | Depends on | WP-0 `modal.js` (BC import), `filter-bar.js` (search + status), `lib/format.js` (date). Other APIs: `api.projects` (project-management doc, same group), `api.roles` (role-management, WP-1) |
 | Size | 2684 LOC source (≈2440 without the debug file), complexity Med |
-| Status | Not started |
+| Status | Implemented; API/logic/module checks PASS; browser NOT RUN (environment blocks Chrome). See [verification](../../testing/wp1-wp2-checks.md). |
 
 Source root below: `fe-feat-166/app/routes/` (abbreviated `cm.` = `_dashboard.master-data.customer-management.`).
 
@@ -176,7 +176,7 @@ Reuse:
 - Password with visibility toggle (`Input.Password`) → `input type=password`; toggle optional.
 - BC modal row selection → first column `<input type=checkbox class="input" data-no=...>` rendered by `dataTable` column `render`; client-side paging over the `items` array (render slice yourself, `paginate()` helper is fine).
 - `Tooltip` on header buttons → `title` attribute (or Basecoat `data-tooltip`).
-- Breadcrumb (`MASTER DATA / CUSTOMER MANAGEMENT / …`) is omitted, matching reference `truck-detail.js`.
+- Source Master Data breadcrumbs are implemented.
 - `Result status="info"` (add page) → `.empty` block with info icon.
 
 ## Acceptance checklist

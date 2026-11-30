@@ -8,7 +8,7 @@
 | Work package | WP-1 |
 | Depends on | WP-0 `upload.js`, `image-zoom.js`; existing `confirm.js`, `data-table.js`, `page-title.js`, `status-badge.js`, `lib/form.js` |
 | Size | 849 source LOC (list 337, add 322, detail 91, edit 127) — Low |
-| Status | List + detail exist (gaps below); add + edit Not started |
+| Status | Implemented; API/logic/module checks PASS; browser NOT RUN (environment blocks Chrome). See [verification](../../testing/wp1-wp2-checks.md). |
 
 ## Routes
 

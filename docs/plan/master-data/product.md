@@ -8,7 +8,7 @@
 | Work package | WP-1 |
 | Depends on | WP-0 `modal.js` (BC import), `filter-bar.js`, `upload.js`, `image-zoom.js`, `lib/format.js` (`formatNumber`), `status-badge.js` extension (PUBLISHED/DRAFT/INACTIVE); existing `data-table.js`, `page-title.js`, `lib/form.js` |
 | Size | 2448 source LOC (form 658, BC import modal 687, debug 304 skipped) — High (conditional form + BC import flow) |
-| Status | Not started |
+| Status | Implemented; API/logic/module checks PASS; browser NOT RUN (environment blocks Chrome). See [verification](../../testing/wp1-wp2-checks.md). |
 
 ## Routes
 

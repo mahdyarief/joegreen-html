@@ -10,7 +10,7 @@
 | Work package | WP-5 |
 | Depends on | WP-0 `modal.js`, `lib/format.js`. From `inventory-management.md`: `stock-list-view.js`, `movement-filter.js`, `scan-input.js`, `stock-logic.js` (incl. `resultModal`, `typeBadge`), `api.stock` |
 | Size | ~4.1k source LOC (of which ~400 is debug-only and ~430 is commented code in `modal-stock-out.tsx`). Complexity High |
-| Status | Not started |
+| Status | SKIPPED by owner decision |
 
 Read `fe-feat-166/docs/features/stock_movement/{scan-report,stock-report,undo}.md` for the rules behind each screen. This doc keeps only what the UI needs.
 

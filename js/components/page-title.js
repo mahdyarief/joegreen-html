@@ -7,7 +7,7 @@ export const pageTitle = ({ title, description, action = "", backUrl, backLabel 
     <div class="flex items-center gap-5">
       ${backUrl ? html`<a href="#${backUrl}" class="btn" data-variant="secondary" data-size="icon" aria-label="${backLabel}" title="${backLabel}">${icon("arrowLeft")}</a>` : ""}
       <div>
-        <h1 class="text-xl font-bold">${title}</h1>
+        <h1 class="text-[1.75rem] leading-[1.5] font-bold">${title}</h1>
         ${description ? html`<p class="text-sm text-muted-foreground">${description}</p>` : ""}
       </div>
     </div>

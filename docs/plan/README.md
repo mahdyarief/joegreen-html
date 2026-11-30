@@ -1,8 +1,8 @@
 # Per-menu implementation plans
 
 One doc per sidebar menu (sub-routes included). Read `../../PLAN.md` first (contracts, conventions, parallel rules),
-then the doc for your menu, then the source files it cites. Docs are source-derived plans: **nothing in them is built
-or browser-checked yet** unless the doc says so.
+then the doc for your menu, then the source files it cites. Docs are source-derived plans; their Status and execution
+notes distinguish implementation and logic/API checks from browser acceptance. See `../../PLAN.md` for the current execution summary. Browser checks for the new packages remain **NOT RUN** because this environment blocks Chromium startup.
 
 ## Index
 
@@ -22,7 +22,7 @@ or browser-checked yet** unless the doc says so.
 | | ~~Stock Management (Legacy)~~ | [inventory-stock/stock-management.md](inventory-stock/stock-management.md) | — | **Skipped** | Reference only |
 | | Adjustment | [inventory-stock/adjustment.md](inventory-stock/adjustment.md) | WP-5 | High | Backtracking fit check; owns `item-code-logic.js` |
 | | Broken Product (route only) | [inventory-stock/broken-product.md](inventory-stock/broken-product.md) | WP-5 | Low-Med | Wired to mock (filters, scan, create) |
-| Master Data | Truck | [master-data/truck.md](master-data/truck.md) | WP-1 | Low | **Existing list/detail has 13 gaps** (sizes `STANDARD/MEDIUM/LARGE`, `ImageUpload.url`, copy) |
+| Master Data | Truck | [master-data/truck.md](master-data/truck.md) | WP-1 | Low | Implemented with source sizes, image mapping, copy and read-only detail controls; browser QA pending |
 | | User Management | [master-data/user-management.md](master-data/user-management.md) | WP-1 | Low | Owns `api.accounts` (Customer Mgmt reuses) |
 | | Role Management | [master-data/role-management.md](master-data/role-management.md) | WP-1 | Med | Permission tree with all 91 real codes |
 | | Product | [master-data/product.md](master-data/product.md) | WP-1 | High | Conditional fields/locks, BC import modal |
@@ -31,7 +31,7 @@ or browser-checked yet** unless the doc says so.
 | | Yard Configuration | [master-data/yard-configuration.md](master-data/yard-configuration.md) | WP-2 | Med | Lane table totals must update without re-render |
 | Reports | Order Volume & Trend | [reports/order-trend.md](reports/order-trend.md) | WP-7 | Low-Med | Shared report mock shape |
 | | Product Contribution | [reports/product-contribution.md](reports/product-contribution.md) | WP-7 | Low-Med | Top-5 + "Others" doughnut |
-| | Customer Activity | [reports/customer-activity.md](reports/customer-activity.md) | WP-7 | Med | Customer filter only affects one chart (source behavior) |
+| | Customer Activity | [reports/customer-activity.md](reports/customer-activity.md) | WP-7 | Med | Customer filter scopes all sections (owner-approved source bug fix) |
 | | Customer Complaint / Panel Replacement | [reports/broken-products.md](reports/broken-products.md) | WP-7 | Med-High | 4 independent sections, date validation |
 | Settings | Delivery Calendar | [settings/setting-calendar.md](settings/setting-calendar.md) | WP-8 | Low-Med | First 100 blackouts, client paging |
 | | BC Integration Logs | [settings/bc-integration-logs.md](settings/bc-integration-logs.md) | WP-8 | Med | Every status in mock, exact detail mapping |

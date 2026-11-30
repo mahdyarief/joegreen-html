@@ -1,0 +1,111 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { html } from "../js/lib/dom.js";
+import { formatDate, formatNumber } from "../js/lib/format.js";
+import { icon } from "../js/lib/icons.js";
+import { labelize } from "../js/components/status-badge.js";
+import { dataTable } from "../js/components/data-table.js";
+import { imageZoom } from "../js/components/image-zoom.js";
+import { orderSteps } from "../js/pages/projects/order-form/order-steps.js";
+import { mountFilters, orderDate, orderDateTime } from "../js/pages/orders/order-ui.js";
+import * as logic from "../js/pages/projects/order-logic.js";
+
+const storage = new Map(); globalThis.localStorage = { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) };
+const { auth } = await import("../js/auth.js"), { users } = await import("../js/mock/users.js");
+const { orders } = await import("../js/api/orders.js");
+const { projects } = await import("../js/mock/projects.js");
+const { products } = await import("../js/mock/products.js");
+auth.save(users[0]);
+const first = projects.find(p => p.id === 1), other = projects.find(p => p.id === 4);
+const catalog = (await orders.availableProducts({ projectId: 1, pageSize: 100 })).data;
+assert(catalog.length >= 12 && catalog.every(p => p.status === "PUBLISHED" && products.some(real => real.id === p.id)));
+assert.equal((await orders.availableProducts({ projectId: other.id })).meta.total, 0);
+await assert.rejects(orders.availableProducts({}), /select a project/);
+const collection = (await orders.availableProducts({ projectId: 1, fulfillmentMethod: "SELF_COLLECTION", pageSize: 100 })).data;
+assert(collection.length > 0 && collection.length < catalog.length);
+assert(collection.every(p => first.allowedProducts.some(a => a.ProductMasterId === p.id && a.selfCollectionEnabled)));
+const product = catalog.find(p => p.category === "PANEL"), originalStatus = product.status;
+products.find(p => p.id === product.id).status = "INACTIVE";
+assert(!(await orders.availableProducts({ projectId: 1, pageSize: 100 })).data.some(p => p.id === product.id));
+products.find(p => p.id === product.id).status = originalStatus;
+const entry = first.allowedProducts.find(a => a.ProductMasterId === product.id), originalMapping = entry.bsoLineSummary;
+entry.bsoLineSummary = [];
+assert(!(await orders.availableProducts({ projectId: 1 })).data.some(p => p.id === product.id)); entry.bsoLineSummary = originalMapping;
+const mode = first.selfCollectionMode; first.selfCollectionMode = "ACCESSORY_ONLY";
+assert((await orders.availableProducts({ projectId: 1, fulfillmentMethod: "SELF_COLLECTION" })).data.every(p => p.category === "ACCESSORY")); first.selfCollectionMode = mode;
+auth.save(users[1], 1);
+await assert.rejects(orders.availableProducts({ projectId: 2 }), /Invalid project selection/);
+const payload = { ProjectId: 1, fulfillmentMethod: "SELF_COLLECTION", items: [{ ProductMasterId: product.id, lengthMm: 3000, quantity: 1 }] };
+const denied = first.allowedProducts.find(a => !a.selfCollectionEnabled && catalog.some(p => p.id === a.ProductMasterId));
+await assert.rejects(orders.create({ ...payload, items: [{ ProductMasterId: denied.ProductMasterId, lengthMm: 3000, quantity: 1 }] }), /Invalid order items/);
+const created = await orders.create({ ...payload, fulfillmentMethod: "DELIVERY", TruckId: "trk-02", truckCount: 1 });
+const saved = await orders.get(created.orders[0].id);
+assert.equal(saved.Items[0].ProductMasterId, product.id);
+assert.equal(saved.Items[0].totalWeightKg, logic.roundWeightKg(product.dryWeightPerM2 * product.widthMm / 1000 * 3));
+await assert.rejects(orders.update(saved.id, { items: [] }), /between 1 and 50/);
+const legacy = await orders.get(4), legacyItem = legacy.Items[0];
+await orders.update(legacy.id, { items: legacy.Items.map(i => ({ ProductMasterId: i.ProductMasterId, lengthMm: i.lengthMm, quantity: i.quantity, displayOrder: i.displayOrder })) });
+assert.equal((await orders.get(4)).Items[0].snapProductName, legacyItem.snapProductName);
+auth.save(users[0]);
+for (const direction of ["ASC", "DESC"]) {
+  const claims = (await orders.listReplacementClaims({ sortBy: "createdAt", sortOrder: direction, pageSize: 100 })).data;
+  const dates = claims.map(r => r.Order.createdAt);
+  assert.deepEqual(dates, [...dates].sort((a,b) => a.localeCompare(b) * (direction === "DESC" ? -1 : 1)));
+}
+console.log("PASS: canonical catalog, project isolation, live publication/BSO mapping, fulfillment eligibility, create weights, legacy edit, replacement ORDER DATE sort");
+
+// Dispatch real EventTarget events across repeated mounts on one persistent root.
+class Input extends EventTarget { constructor() { super(); this.tagName = "INPUT"; this.dataset = { filter: "search" }; this.value = "hello"; } }
+class Root extends EventTarget { constructor(inputs) { super(); this.inputs = inputs; this.button = { dataset: { page: "2" } }; } querySelectorAll() { return this.inputs; } closest(selector) { return selector === "[data-page]" ? this.button : null; } }
+const input = new Input(), root = new Root([input]), changes = [], state = { query: new URLSearchParams(), set: (...args) => changes.push(args) };
+let cleanup = mountFilters(root, state); root.dispatchEvent(new Event("click")); assert.equal(changes.length, 1);
+cleanup(); root.dispatchEvent(new Event("click")); assert.equal(changes.length, 1);
+input.dispatchEvent(new Event("input")); await new Promise(r => setTimeout(r, 550)); assert.equal(changes.length, 1);
+cleanup = mountFilters(root, state); root.dispatchEvent(new Event("click")); assert.equal(changes.length, 2);
+input.dispatchEvent(new Event("input")); cleanup(); await new Promise(r => setTimeout(r, 550)); assert.equal(changes.length, 2);
+console.log("PASS: delegated click/input handlers removed on cleanup, debounce cancelled, persistent root remount fires once");
+
+const config = { earliestDeliveryDate: "2026-12-03", earliestCollectionDate: "2026-12-01", deliveryLeadTimeDays: 3, collectionLeadTimeDays: 1, BlackoutDates: [{ startDate: "2026-12-05", endDate: "2026-12-06", type: "HOLIDAY", reason: "Holiday" }] };
+assert.equal(logic.getInformationDateErrors({ deliveryStartDate: "", deliveryEndDate: "" }, config).start, "Please select a valid delivery date.");
+assert.match(logic.getInformationDateErrors({ deliveryStartDate: "2026-12-02", deliveryEndDate: "2026-12-02" }, config).start, /^Earliest delivery date/);
+assert.match(logic.getInformationDateErrors({ deliveryStartDate: "2026-12-03", deliveryEndDate: "2026-12-09" }, config).start, /^Delivery period overlaps Holiday/);
+const oldDates = { selfCollection: false, deliveryStartDate: "2026-11-20", deliveryEndDate: "2026-11-21" };
+assert.deepEqual(logic.getInformationDateErrors(oldDates, config, { isEdit: true, initialInformation: oldDates }), { start: "", end: "" });
+assert.equal(logic.getInformationDateErrors({ ...oldDates, deliveryEndDate: "2026-11-19" }, config, { isEdit: true, initialInformation: oldDates }).end, "End date must be on or after start date");
+assert.deepEqual(logic.getOrderFormSteps(true, "ACCESSORY_ONLY").map(s => s.key), ["information", "accessories", "review"]);
+assert.deepEqual(logic.getOrderFormSteps(true, "PANEL_ONLY").map(s => s.key), ["information", "product", "review"]);
+assert.equal(orderDate("2026-11-02T03:15:00Z"), "02-11-2026"); assert.match(orderDateTime("2026-11-02T03:15:00Z"), /^02-11-2026 \d{2}:\d{2}$/);
+
+// Execute the actual template renderer with its closure values, without a DOM.
+const source = readFileSync(new URL("../js/pages/projects/order-form/order-form.js", import.meta.url), "utf8");
+const renderInfo = source.slice(source.indexOf("  function renderSelfCollection() {"), source.indexOf("  async function loadCatalog("));
+function informationMarkup(patch = {}) {
+  const defaults = { info: { numberOfTrucks: 1, orderCreationMode: "COMBINE", deliveryPeriod: "DAY", selfCollection: false, customerPO: "", deliveryStartDate: "2026-12-03" }, edit: false, truckReadOnly: false, bcReadOnly: false, initial: null, opts: {}, config, configError: null, trucks: [{ id: "truck", size: "STANDARD", maxLoadTon: 4 }], mode: () => "NONE", html, icon, labelize, formatDate, getOrderDeliveryEndDate: logic.getOrderDeliveryEndDate, getOrderPoPreview: logic.getOrderPoPreview, buttons: () => html`<button>NEXT</button>`, field: (label,name,body) => html`<div class="field"><label for="${name}">${label}</label>${body}</div>`, card: (label, body) => html`<div class="card"><h2>${label}</h2>${body}</div>` };
+  const values = { ...defaults, ...patch }; return Function(...Object.keys(values), `${renderInfo};return renderInformation().toString();`)(...Object.values(values));
+}
+let markup = informationMarkup(); assert(!markup.includes('name="selfCollection"')); assert(markup.includes('name="deliveryPeriod" value="DAY"')); assert(markup.includes('name="deliveryPeriod" value="WEEK"')); assert(!markup.includes('name="deliveryEndDate"')); assert(markup.includes('w-[313px]'));
+markup = informationMarkup({ info: { numberOfTrucks: 3, selfCollection: false, deliveryPeriod: "WEEK", orderCreationMode: "SPLIT", deliveryStartDate: "2026-12-03" } });
+assert(markup.includes("End Date (Read-only)") && markup.includes('value="2026-12-09"')); assert(markup.includes("Individual loads") && markup.includes("Duplicate loads") && markup.includes("Bulk Order") && markup.includes("3 orders"));
+markup = informationMarkup({ mode: () => "ACCESSORY_ONLY", info: { selfCollection: true, deliveryStartDate: "2026-12-01", numberOfTrucks: 1 } }); assert(markup.includes("Choose Collection Period") && !markup.includes("Choose Truck Capacity"));
+console.log("PASS: source date validation, unchanged edit dates, conditional steps, source date format, actual Information renderer DAY/WEEK/SPLIT/self-collection states");
+
+const reviewSource = source.slice(source.indexOf("  function renderReview() {"), source.indexOf("  function render() {"));
+function reviewMarkup({ selfCollection = false, creationMode = "COMBINE", loads = 1, quantity = 20, edit = false, acknowledged = false } = {}) {
+  const info = { selfCollection, orderCreationMode: creationMode, numberOfTrucks: loads, truckSize: "STANDARD", truckMaxLoadTon: 4, truckBelowToleranceTon: 0.5, truckAboveToleranceTon: 0.3, deliveryPeriod: "DAY", deliveryStartDate: "2026-12-20", deliveryEndDate: "2026-12-20", customerPO: "PO" };
+  const panels = [{ id: "product", key: "panel", category: "PANEL", code: "PANEL", name: "Panel", dryWeightPerM2: 100, widthMm: 600, length: 3000, quantity, totalWeight: 180 * quantity }];
+  const group = items => ({ items, totalWeight: items.reduce((sum,item) => sum + item.totalWeight,0) });
+  const values = { info, panels, accessories: [], edit, truckReadOnly: false, initial: { customerPoSuffix: "PID000001", customerPoNumber: "PO-PID000001" }, shipping: { shippingCompany: "Company", shippingProjectName: "Project", postalCode: "13920" }, acknowledged, submitting: false,
+    group, bounds: (total = group(panels).totalWeight, aggregate = false) => logic.getTruckWeightValidation({ maxLoadTon: 4, belowToleranceTon: 0.5, aboveToleranceTon: 0.3, truckCount: aggregate ? loads : logic.getEffectiveTruckCount(loads, creationMode, edit), totalWeightKg: total }), totalRows: () => 1, totalWeight: () => group(panels).totalWeight,
+    getOrderReviewProjection: logic.getOrderReviewProjection, getOrderPoPreview: logic.getOrderPoPreview, html, icon, labelize, formatDate, formatNumber, imageZoom, dataTable, card: (label,body,action = "") => html`<div class="card"><header><h2>${label}</h2>${action}</header><section>${body}</section></div>` };
+  return Function(...Object.keys(values), `${reviewSource};return renderReview().toString();`)(...Object.values(values));
+}
+markup = reviewMarkup(); assert(markup.includes("Shipping Address") && !markup.includes("ORDER TYPE"));
+markup = reviewMarkup({ selfCollection: true }); assert(!markup.includes("Shipping Address") && !markup.includes("SELECTED TRUCK") && !markup.includes("ORDERS TO CREATE") && markup.includes("COLLECTION DATE PERIOD"));
+markup = reviewMarkup({ edit: true }); assert(markup.includes("Number of Trucks") && markup.includes("Customer PO Number") && markup.includes("PO-PID000001") && !markup.includes("ORDERS TO CREATE"));
+markup = reviewMarkup({ creationMode: "REPEAT", loads: 3 }); assert(markup.includes("3 loads x 20 pcs") && markup.includes("10,800") && markup.includes("3 loads with identical items"));
+markup = reviewMarkup({ creationMode: "SPLIT", loads: 3 }); assert(markup.includes("Weight Per Order") && markup.includes("3 separate orders, 1 load each") && markup.includes("Nominal capacity per order"));
+markup = reviewMarkup({ quantity: 100 }); assert(/id="make-order"[^>]*disabled/.test(markup) && markup.includes("Order exceeds the truck upper bound"));
+markup = reviewMarkup({ quantity: 1 }); assert(/id="make-order"[^>]*disabled/.test(markup) && markup.includes("Additional charges may apply."));
+markup = reviewMarkup({ quantity: 1, acknowledged: true }); assert(!/id="make-order"[^>]*disabled/.test(markup));
+markup = orderSteps(logic.getOrderFormSteps(false), 1).toString(); assert(markup.includes('aria-current="step"') && markup.includes("Browse Product You Want") && !markup.includes(">1</span>"));
+console.log("PASS: actual Review renderer conditions, REPEAT/SPLIT, edit PO, overload lock, underload acknowledgement, source icon stepper");

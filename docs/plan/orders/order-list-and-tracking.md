@@ -8,7 +8,9 @@
 | Work package | WP-3 |
 | Depends on | WP-0: `modal.js`, `filter-bar.js`, `image-zoom.js`, `lib/format.js`, `status-badge.js` order + replacement statuses. WP-4 `projects/order-history-edit.js` (edit page, reused as is). `confirm()` (foundation) |
 | Size | 2,253 source LOC (list 501, detail 2,244 incl. 186 debug, edit 9). List Low, detail **High** (BC confirm polling, 3 error dialogs, replacement table with row spans) |
-| Status | Not started |
+| Status | Implemented; API/logic checks PASS; browser NOT RUN (local Chrome launch blocked by environment) |
+
+Implementation evidence (2026-11-30): routes, scoped API fixtures, list/detail, cancel/edit permissions, BC approval polling/error dialogs, grouped replacement proof/review and order logs are present. Run `node scripts/orders-check.mjs` and `node js/pages/projects/order-logic.test.js`. Browser acceptance below remains NOT RUN; implementation does not imply visual QA acceptance. Orders join current project/customer labels from the master-data mocks.
 
 This menu **owns the orders mock + API** (`js/api/orders.js`, `js/mock/orders.js`). The projects group (WP-4) only reads it and appends functions. The full contract is in "Data (mock API)" below.
 

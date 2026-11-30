@@ -8,7 +8,7 @@
 | Work package | WP-6 |
 | Depends on | WP-0 `modal.js`, `lib/format.js`, `status-badge.js` MAP extension. `planning-shared.js` (`formatPlanningCount`, `formatPlanningPercentage`, `headerHint`, `reportHints`) from `production-planning.md`. Stock-report period validators: reuse them if WP-5 ports `app/lib/stock-report.ts`, otherwise port them here |
 | Size | ~470 route LOC (without `debug/`) + 20 summary cards + 14 hints. Complexity **Medium** (one write: Validate Lane) |
-| Status | Not started |
+| Status | Implemented with mock API; browser NOT RUN |
 
 Background: `fe-feat-166/docs/production-plan-report/plan.md` is the original plan. **The shipped route differs from it.** The list has only a due-date range filter (no status, yard or search filter) and uses a lanes table rather than lane cards. Follow the route source, not the plan — **except the filters: Owner decision 2026-11-30 is to ADD the plan's status, yard and code-search filters** (see "Added filters" below).
 
@@ -23,7 +23,11 @@ Background: `fe-feat-166/docs/production-plan-report/plan.md` is the original pl
 
 ## Screens
 
-### List (`_index/route.tsx`)
+### Current mock list
+
+The main report now shows [Lane Usage by Shift](production-plan-report-lane-usage.md). The stock-in list behavior below is historical reference.
+
+### Previous stock-in list (`_index/route.tsx`)
 
 - Title "Production Plan Report". It has no description and no header action (`:121`).
 - Timezone: the source fetches `v1OrdersConfigGet` for the timezone (`:40-53`). In the mock, use the constant `"Asia/Singapore"` and make no request. Skip the "Loading application timezone" spinner.
@@ -179,3 +183,17 @@ Background: `fe-feat-166/docs/production-plan-report/plan.md` is the original pl
 - Uncertain-outcome lock (`InventoryWriteOutcomeUnknownError`, "Validation result is unconfirmed") cannot be mocked meaningfully. Implement only the 409 conflict lock.
 - Success toast description: the real copy comes from the backend. The mock text is an assumption.
 - Owner decision 2026-11-30: status, yard and search filters are added (see "Added filters").
+
+
+## Execution status — 2026-11-30
+
+Implemented period/status/yard/code filters and summaries, derived lane/source report, expansion and Validate Lane including note and expected-count conflict lock. Validation returns SO gap PCS to the shared planning/Monitor counters and prevents further Stock In on closed lanes.
+
+- **Executed / PASS:** JavaScript syntax checks and dynamic imports for all 13 inventory routes.
+- **Executed / PASS:** `node scripts/inventory-check.mjs` — pure allocation/QR/item-code/date logic, stock balances/history, adjustment mutations, Broken Product validation, planning Draft/Process/version behavior, report conflict/validation and Monitor quantity consistency.
+- **NOT RUN:** browser interaction, console, 390px layout and dark-mode visual acceptance. Host sandbox blocks Chrome/Chromium process startup; no browser PASS is implied. The acceptance checklist above remains the browser QA handoff.
+
+
+### Source parity correction pass — 2026-11-30
+
+Summary and table reads preserve independent error states. Period inputs expose the supported bounds and inline validation. Validate Lane includes the note counter, disabled controls during save, the locked conflict footer, and Refresh Report behavior. Browser visual acceptance remains NOT RUN; see [verification](../../testing/wp5-wp6-checks.md).

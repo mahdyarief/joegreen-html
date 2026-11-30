@@ -1,0 +1,32 @@
+// Port of production-plan-demo-summary.ts. Geometry is not concrete volume:
+// projected dry mass / confirmed concrete density supplies the volume.
+const positiveNumber = value => typeof value === "number" && Number.isFinite(value) && value > 0;
+const positiveInteger = value => Number.isSafeInteger(value) && value > 0;
+export function planningVolumeLine(source) {
+  return { ...source, quantity: source.plannedQty ?? source.quantity,
+    widthMm: source.widthMm ?? source.snapWidthMm,
+    dryWeightPerM2: source.dryWeightPerM2 ?? source.snapDryWeightPerM2,
+    concreteDensityKgPerM3: source.densityUsedKgPerM3 ?? source.concreteDensityKgPerM3 };
+}
+export function calculateLineVolume(line, estimateDensity = false) {
+  const unavailable = error => ({ line, volumeM3: null, error });
+  if (!positiveInteger(line.quantity)) return unavailable("Qty to Plan is missing or invalid.");
+  if (!positiveInteger(line.lengthMm)) return unavailable("Panel length is missing or invalid.");
+  if (!positiveInteger(line.widthMm)) return unavailable("Panel width is missing or invalid.");
+  if (!positiveNumber(line.dryWeightPerM2)) return unavailable("Dry weight is missing or invalid.");
+  const estimated = !positiveNumber(line.concreteDensityKgPerM3);
+  if (estimated && !estimateDensity) return unavailable("Concrete density is unavailable.");
+  const weightKg = line.dryWeightPerM2 * line.widthMm / 1000 * line.lengthMm / 1000 * line.quantity;
+  const volumeM3 = weightKg / (estimated ? 1000 : line.concreteDensityKgPerM3);
+  if (!positiveNumber(weightKg) || !positiveNumber(volumeM3)) return unavailable("Concrete volume exceeds the supported calculation range.");
+  return { line, volumeM3: estimateDensity ? Math.round(volumeM3 * 1e6) / 1e6 : volumeM3,
+    isDensityEstimated: estimated, error: estimated ? "Volume estimated using a density of 1,000 kg/m³ because the product density is not confirmed. Confirm the product density before processing this plan." : null };
+}
+export function summarizeConcreteVolume(lines, estimateDensity = false) {
+  const rows = lines.map(line => calculateLineVolume(line, estimateDensity));
+  const unavailableLines = rows.filter(row => row.volumeM3 == null || Boolean(row.error)).length;
+  const total = rows.reduce((sum, row) => sum == null || row.volumeM3 == null ? null : sum + row.volumeM3, 0);
+  const available = rows.reduce((sum, row) => row.volumeM3 == null ? sum : sum + row.volumeM3, 0);
+  return { rows, totalM3: estimateDensity ? lines.length > 0 && unavailableLines === 0 && total != null && Number.isFinite(total) ? total : null : positiveNumber(total) ? total : null,
+    availableM3: estimateDensity ? rows.some(row => row.volumeM3 != null) && Number.isFinite(available) ? available : null : positiveNumber(available) ? available : null, unavailableLines };
+}

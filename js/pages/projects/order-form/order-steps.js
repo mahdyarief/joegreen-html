@@ -1,0 +1,6 @@
+import { html } from "../../../lib/dom.js";
+import { icon } from "../../../lib/icons.js";
+const symbols = { information: "truck", product: "shapes", accessories: "box", review: "eye" };
+export function orderSteps(items, current) {
+  return html`<div class="rounded-xl border bg-card px-6 py-5 min-w-0 overflow-x-auto"><ol class="flex gap-10" aria-label="Progress">${items.map((step, index) => html`<li class="flex-1 min-w-40" aria-current="${index === current ? "step" : "false"}"><div class="flex items-center gap-3"><div class="flex items-center gap-2"><span class="flex size-10 shrink-0 items-center justify-center rounded-full border-2 ${index <= current ? "border-primary/20 bg-primary text-primary-foreground" : "border-border bg-muted text-muted-foreground"}">${icon(symbols[step.key], 'class="size-4"')}</span><div><h3 class="text-xs font-black uppercase ${index <= current ? "text-foreground" : "text-muted-foreground"}">${step.title}</h3><p class="text-xs font-medium text-muted-foreground whitespace-nowrap">${step.description}</p></div></div>${index < items.length - 1 ? html`<span class="flex flex-1 justify-center"><span class="flex size-5 items-center justify-center rounded-full ${current > index ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}">${icon("arrowRight", 'class="size-2.5"')}</span></span>` : ""}</div></li>`)}</ol></div>`;
+}

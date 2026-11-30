@@ -8,7 +8,11 @@
 | Work package | WP-4 |
 | Depends on | WP-0: `steps.js`, `modal.js`, `image-zoom.js`, `lib/format.js`. WP-3: `api.orders` (config, availableProducts, create). Foundation: `api.trucks` (dropdown), active project from `api.projects` |
 | Size | 3691 LOC source + 413 LOC `app/lib`; **High** (4-step wizard, conditional steps, live weight/tolerance math) |
-| Status | Not started |
+| Status | Implemented; math/API checks PASS; browser NOT RUN |
+
+Implementation evidence (2026-11-30): shared `mountOrderForm` in `order-form/order-form.js` contains the Information, Product, Accessories and Review steps, including conditional self-collection steps, live item/weight rules, date/blackout validation, repeat/split projection, shipping edit and underload confirmation. Pure helpers live in `projects/order-logic.js` and are re-exported from `orders/order-logic.js`. `node js/pages/projects/order-logic.test.js` and `node scripts/orders-check.mjs` PASS. Browser acceptance below remains NOT RUN because Chrome launch is denied by the environment. Step renderers are colocated in the shared form module rather than split into four files.
+
+Parity follow-up: catalog now joins the canonical Master Data products and live project allowed-products/BSO mappings, honors fulfillment eligibility, and retains existing saved snapshot items on edit. Information and Review markup now follow source field visibility, PO card, self-collection switch, truck cards, period radios and icon stepper. `scripts/orders-parity-check.mjs` executes actual Information/Review renderers for DAY/WEEK/SPLIT, delivery/self-collection, create/edit and overload/underload states, and checks catalog mutations and listener cleanup. These API/template checks pass; browser/mobile/dark-theme rendering is NOT RUN.
 
 The wizard is **shared**: `/projects/order-history/:id/edit` (order-history.md) mounts it in edit mode. `/orders/create-order` (WP-3) mounts it with `informationBefore` / `informationContext` / `shippingDefaults` / `selfCollectionMode` / `useProfileShippingDefaults=false`. Build it as a reusable module, not inline in the page.
 

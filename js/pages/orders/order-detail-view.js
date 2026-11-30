@@ -1,0 +1,45 @@
+import { html } from "../../lib/dom.js";
+import { icon } from "../../lib/icons.js";
+import { formatDate, formatNumber } from "../../lib/format.js";
+import { auth } from "../../auth.js";
+import { api } from "../../api.js";
+import { dataTable } from "../../components/data-table.js";
+import { statusBadge, labelize } from "../../components/status-badge.js";
+import { imageZoom, initImageZooms } from "../../components/image-zoom.js";
+import { openModal } from "../../components/modal.js";
+import { mountOrderApproval } from "./order-actions.js";
+import { replacementActions, mountReplacementActions } from "./replacement-actions.js";
+import { formatReplacementClaimReason } from "./replacement-claim-reasons.js";
+import { calculateOrderItemsTotalWeight } from "./order-logic.js";
+import { typeLabel, orderDate, orderDateTime } from "./order-ui.js";
+
+const info = (title, rows) => html`<div class="card min-w-0"><header><h2 class="flex items-center gap-2">${icon(title === "Order Detail" ? "folder" : "box")}${title}</h2></header><section><dl class="flex flex-col gap-3">${rows.map(([key, value]) => html`<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 border-b pb-3 min-w-0"><dt class="flex items-center gap-2 text-xs text-muted-foreground">${icon(key.includes("DATE") || key.includes("PERIOD") ? "calendar" : key.includes("TRUCK") ? "truck" : "note", 'class="size-4 shrink-0"')}${key}</dt><dd class="min-w-0 break-words">${value ?? "-"}</dd></div>`)}</dl></section></div>`;
+export async function renderOrderDetail(el, order, { onChanged, isBcProcessing = false } = {}) {
+  const self = order.fulfillmentMethod === "SELF_COLLECTION", internal = auth.user?.permissionType === "INTERNAL";
+  el.innerHTML = html`<div class="flex flex-col gap-6">${order.status.startsWith("order_rejected") ? html`<div class="alert" data-variant="destructive">${icon("alert")}${order.rejectNote}</div>` : ""}<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 min-w-0">${info("Order Detail", [
+    ["ORDER ID", order.orderCode], ["SO NUMBER", order.bcSalesOrderNo || "-"], ["ORDER TYPE", typeLabel(order)], ...(self ? [["COLLECTION PERIOD", `${formatDate(order.deliveryStartDate)} - ${formatDate(order.deliveryEndDate)}`]] : []),
+    ["PROJECT NAME", order.Project.name], ["PROJECT CODE", order.Project.code], ["CUSTOMER PO", order.customerPoNumber || "-"], ["ORDER DATE", orderDate(order.createdAt)],
+    ...(!self ? [["TRUCK CAPACITY", `${labelize(order.truckSize)} (${order.truckMaxLoadTon} tons)`], ["TRUCK TOLERANCE", `-${formatNumber(order.truckBelowToleranceTon)} / +${formatNumber(order.truckAboveToleranceTon)} tons`], ["NUMBER OF TRUCKS", order.truckCount]] : []),
+    ["ORDER STATUS", statusBadge(order.status, { label: internal && order.status === "order_sent" ? "Incoming Order" : undefined })],
+  ])}${!self ? info("Shipping Address", [["COMPANY", order.shippingCompany], ["REGISTRATION NUMBER", order.Project.Customer?.businessRegistrationNumber], ["PROJECT", order.Project.name], ["CONTACT", order.shippingName], ["FULL ADDRESS", order.shippingAddress], ["OTHER DETAILS", order.shippingOtherDetails || "-"], ["POSTAL CODE", order.postalCode], ["DELIVERY PERIOD", `${formatDate(order.deliveryStartDate)} - ${formatDate(order.deliveryEndDate)}`]]) : ""}</div><div id="claims" class="min-w-0 print:hidden"></div><div id="order-logs" class="min-w-0"></div>${["PANEL", "ACCESSORY"].map(category => {
+    const rows = order.Items.filter(i => i.category === category); return rows.length ? html`<section class="min-w-0"><h2 class="font-semibold text-lg mb-3">${category === "PANEL" ? "Panel List" : "Accessories List"}</h2>${dataTable({ rows: rows.map((r, i) => ({ ...r, n: i + 1 })), columns: [{ title: "#", render: r => r.n }, { title: "ITEM NAME", render: r => html`<div class="flex gap-3 items-center">${imageZoom({ src: r.ProductMaster?.ImageUpload?.url, alt: r.snapProductName })}<div>${r.snapProductName}<p class="text-primary">${r.itemCode ?? r.snapProductCode}</p></div></div>` }, { title: "DESCRIPTION", render: r => r.snapDisplaySpecification }, { title: "QUANTITY", className: "text-right", render: r => formatNumber(r.quantity) }, { title: "WEIGHT (KG)", className: "text-right font-semibold", render: r => formatNumber(r.totalWeightKg) }] })}</section>` : "";
+  })}<div class="card bg-primary/5"><section class="flex items-center gap-4"><span class="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">${icon("box")}</span><div><h2 class="uppercase font-semibold">Total Weight</h2><p class="text-2xl font-bold">${formatNumber(calculateOrderItemsTotalWeight(order.Items))} KG</p></div></section></div><div id="approval" class="print:hidden"></div></div>`;
+  const cleanImages = initImageZooms(el);
+  let cleanApproval, cleanClaims, modal;
+  if (order.permissions.canReview || isBcProcessing) cleanApproval = mountOrderApproval(el.querySelector("#approval"), order, { isBcProcessing, onChanged });
+  const [claims, logs] = await Promise.all([api.orders.listOrderReplacementClaims(order.id, { page: 1, pageSize: 100 }), api.orders.listLogs(order.id, { page: 1, pageSize: 100 })]);
+  el.querySelector("#order-logs").innerHTML = html`<h2 class="font-semibold text-lg mb-3">Order Log</h2>${dataTable({ rows: logs.data.map((r, i) => ({ ...r, n: i + 1 })), empty: "No log yet", columns: [{ title: "#", render: r => r.n }, { title: "DATE TIME", render: r => orderDateTime(r.createdAt) }, { title: "STATUS", render: r => r.toStatus ? statusBadge(r.toStatus, { label: internal && r.toStatus === "order_sent" ? "Incoming Order" : undefined }) : "-" }, { title: "NOTE", render: r => r.note || "-" }] })}`;
+  const target = el.querySelector("#claims");
+  if (claims.meta.total) {
+    const canApprove = auth.has("order.replacement_claim.approve");
+    target.innerHTML = html`<h2 class="font-semibold text-lg mb-3">Replacement Order</h2><div class="card p-0"><div class="table-container overflow-x-auto"><table class="table min-w-[1500px]"><thead class="bg-primary text-primary-foreground"><tr>${["#", "REPLACEMENT ID", "REPLACEMENT TYPE", "REPLACEMENT REQUEST DATE", "ITEM NAME", "CLAIM QUANTITY", "APPROVED QUANTITY", "STATUS", "PROOF", "CLAIM REASON", "REPLACEMENT APPROVED DATE", "REJECT REASON", ...(canApprove ? ["ACTIONS"] : [])].map(s => html`<th>${s}</th>`)}</tr></thead><tbody>${claims.data.map((claim, group) => claim.items.map((item, index) => html`<tr class="${group % 2 ? "bg-muted/40" : ""}">${index === 0 ? html`<td rowspan="${claim.items.length}">${group + 1}</td><td rowspan="${claim.items.length}">${claim.code}</td><td rowspan="${claim.items.length}">${labelize(claim.type)}</td><td rowspan="${claim.items.length}">${orderDate(claim.createdAt)}</td>` : ""}<td>${item.OrderItem?.snapProductName}<p class="text-primary">${item.OrderItem?.itemCode}</p></td><td>${item.claimQty}</td><td>${item.approvedQty}</td>${index === 0 ? html`<td rowspan="${claim.items.length}">${statusBadge(claim.status)}</td>` : ""}<td><button class="btn" data-variant="outline" data-size="sm" data-proof="${item.id}">Detail Proof</button></td><td>${formatReplacementClaimReason(item.reasonCode)}</td>${index === 0 ? html`<td rowspan="${claim.items.length}">${orderDate(claim.reviewedAt)}</td><td rowspan="${claim.items.length}">${claim.rejectReason || "-"}</td>${canApprove ? html`<td rowspan="${claim.items.length}"><div class="flex gap-2">${replacementActions(claim)}</div></td>` : ""}` : ""}</tr>`))}</tbody></table></div></div>`;
+    cleanClaims = mountReplacementActions(target, { onChanged });
+    target.addEventListener("click", e => {
+      const b = e.target.closest("[data-proof]"); if (!b) return;
+      const item = claims.data.flatMap(r => r.items).find(i => i.id === b.dataset.proof);
+      modal = openModal({ title: "PROOF OF REPLACEMENT", size: "lg", body: html`<div class="border rounded-lg p-3 mb-4">${item.OrderItem?.snapProductName}<p class="text-primary">${item.OrderItem?.itemCode}</p></div><h3>Proof of Replacement (${item.Photos?.length ?? 0})</h3><p class="text-xs text-muted-foreground">Click for preview</p><div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">${(item.Photos ?? []).map(file => /\.pdf(?:[?#]|$)/i.test(file.originalName || file.url) ? html`<a class="btn h-auto break-all p-4" data-variant="outline" href="${file.url}" target="_blank" rel="noopener noreferrer">${file.originalName}</a>` : imageZoom({ src: file.url, alt: file.originalName, className: "aspect-square w-full object-cover rounded border" }))}</div>`, footer: html`<button class="btn w-full" data-close>Close</button>` });
+      const currentProof = modal, cleanProofImages = initImageZooms(currentProof.body); currentProof.closed.then(() => cleanProofImages?.()); currentProof.footer.querySelector("[data-close]").onclick = () => currentProof.close();
+    });
+  }
+  return () => { cleanImages?.(); cleanApproval?.(); cleanClaims?.(); modal?.close(); };
+}
