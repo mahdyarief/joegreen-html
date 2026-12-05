@@ -232,6 +232,33 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
   Product and can be ordered.
 - [ ] **MD-01.5** Synced product fields stay read-only; only publish / unpublish is editable. Done when: unchanged.
 
+### Requirement changes — 2026-12-06 (MD-01 widened, MD-08 new)
+
+MD-01 now covers every hard-coded mapping rule (R1–R7 in the requirement), not only the wire letter. MD-01.1–01.4
+above still hold, read "mapping table" as the full table below.
+
+- [ ] **MD-01.6** Mock "BC mapping" setting seeded with today's backend values: prefix → panel type
+  (`BC_PANEL_PREFIX_TO_TYPE`), wire tail → wire type, wire thickness codes 30/45/54/60, accessory pattern
+  `2` + 7 digits, standard lengths 3000/3300/5200/6000. Where: `js/mock/settings.js` or a new `js/mock/bc-mapping.js`,
+  `js/api/products.js`. Done when: the page lists all five groups with those values.
+- [ ] **MD-01.7** Import preview shows the failed rule per skipped row ("R1: prefix QX not mapped"), with an
+  "Add mapping" action. Where: Product → Import from BC modal. Done when: a skipped mock row names its rule and the
+  action opens the mapping with the value filled.
+- [ ] **MD-01.8** Mock re-sync re-checks skipped rows against the mapping; BC Integration Logs list remaining skips
+  with their rule. Done when: adding the mapping drops the skip count to 0 for that row.
+
+### MD-08 Product no longer in BC becomes inactive — Gap
+
+- [ ] **MD-08.1** Mock: one BC-sourced product whose BC item is missing from the mock BC list. Mock item sync sets it
+  to INACTIVE and logs "code: PUBLISHED → INACTIVE" in the run. Where: `js/api/products.js`,
+  `js/api/settings.js` (BC logs). Done when: after the sync the product shows a red INACTIVE badge.
+- [ ] **MD-08.2** A failed mock sync run changes no status. Done when: forcing the run to fail leaves the product as is.
+- [ ] **MD-08.3** INACTIVE products are left out of the order product list and the planning product list. Done when:
+  the product does not appear in Create Order.
+- [ ] **MD-08.4** Item back in the mock BC list → next sync restores the old status. Done when: status is PUBLISHED again.
+- [ ] **MD-08.5** Backend (not mock): worker sets INACTIVE only after a complete successful pull; products without a
+  BC external key untouched. Listed as backend task B20.
+
 ### MD-02 BC master data clean-up — Data
 
 - [ ] **MD-02.1** No mockup work. Optionally set product 164 max length to 5,200 in mock data to match the BC fix.

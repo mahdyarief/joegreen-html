@@ -382,7 +382,7 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 
 ### PRD-11 Lane utilization — Later
 
-- [ ] **PRD-11.1** Lane bar shows metres used / left and a state: Under, Optimal, Over. **Blocked (Q9)** for the
-  Optimal range. Default: Optimal = 90–100 %.
+- [ ] **PRD-11.1** Lane bar shows metres used / left and a state: Under, Optimal, Over. Q9 decided 2026-12-06: Under < 95 %,
+  Optimal 95–100 %, Over > 100 %; lane length = net casting length from Yard Configuration (PRD-08.11).
   Where: lane cards in `production-planning-po-lanes.js`. Done when: an over-length lane shows Over and blocks
   submit or offers reduce.

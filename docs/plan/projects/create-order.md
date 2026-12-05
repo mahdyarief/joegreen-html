@@ -417,3 +417,19 @@ can be collected today.
 - [ ] **ORD-05.2** Q15 decided: keep the current behaviour. Check: under-load submits only after the summary
   checkbox is ticked; over-load blocks **Next** on Select Panel. Where: `order-form.js` (under-load checkbox and
   modal, over-load block). Done when: both cases behave so in the wizard.
+
+### Client feedback 2026-12-06 (`workflow/feedback/client#1.md`)
+
+- [ ] **ORD-04.4** **Decided 2026-12-06 (client feedback):** the load count is **red, bold and highlighted** (supersedes the info callout of
+  ORD-04.3): order-type cards, the "You are ordering N loads" notice, review "ORDERS TO CREATE", and the review TOTAL
+  WEIGHT line "N loads × X KG per load". Where: `order-form.js` (order-type cards, review totals, ~`:157`). Done when:
+  N ≥ 2 → red bold on a tinted background; N = 1 → normal.
+- [ ] **ORD-07.7** **Decided 2026-12-06 (client feedback):** date titles **Collection Period for Panel** and **Collection Period for Accessories**
+  (drop "Choose"). Where: `order-form.js` information step. Done when: both titles show with self collection on.
+- [ ] **ORD-08.1** Rename the section titles: "List of Panel" → **Select Panel Type**, "Chosen of Panel" → **Input
+  Order**, "List of Accessories" → **Select Accessories**, "Choose Accessories" → **Input Order**. Where:
+  `order-form.js:128` (`card(panel ? "List of Panel" : …)`), `order-logic.js:102` step descriptions. Done when: none of
+  the old titles appear in customer or admin Create / Edit Order.
+- [ ] **ORD-08.2** Empty states (decided 2026-12-06): "Select Panel Type First", "Select Accessories First". Where:
+  `order-form.js:132`.
+- [ ] **ORD-08.3** Update `scripts/orders-parity-check.mjs` if it asserts the old titles.

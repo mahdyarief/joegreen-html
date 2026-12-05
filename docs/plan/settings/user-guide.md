@@ -130,3 +130,19 @@ Inline in page / form module:
 - Real presigned upload cannot be mocked; object URLs are lost on reload (fine).
 - Mock users have no `RoleId`; visibility matches on `auth.user.roleName` vs role `name` (shortcut). Open question: add `roleId` to `mock/users.js` (foundation-owned → request in PLAN.md "Requests to foundation").
 - Role dropdown uses WP-1 `api.roles.dropdown({ permissionCode: "settings.user_guide.read" })`. Seeded guide roles resolve to the same registry ids; current guide roles are retained in the form options.
+
+## Requirement changes — 2026-12-06 (MD-07 User Guide for customers)
+
+From [workflow/requirement.md MD-07](../../../workflow/requirement.md). Client feedback 11:46: User Guide for
+customers, not under Settings.
+
+- [ ] **MD-07.1** Give Customer Creator and Customer Approver `settings.user_guide.read`. Source: user decision
+  2026-12-06 + client feedback (backend seed B19). Where: `js/mock/roles.js`; update the customer-role comment and the
+  `AGENTS.md` roles rule. Done when: the customer login shows **User Guide** as its own sidebar item
+  (`js/menu.js:12`, already there).
+- [ ] **MD-07.2** Customers see only guides visible to their role, read-only (open / watch / download; no Upload,
+  edit, delete). Where: `js/pages/settings/user-guide*.js`, `js/api` user-guide filter. Done when: Upload hidden for
+  customers.
+- [ ] ~~**MD-07.3** *(proposed)* Customer route outside `/settings` (e.g. `/user-guide`) so the URL matches the menu;
+  keep `/settings/user-guide` for admins. Only if the route change is cheap; the menu placement is what was asked.~~
+  Struck 2026-12-06: not needed; the client asked for the menu placement only (MD-07.1).

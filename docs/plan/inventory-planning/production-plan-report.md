@@ -283,6 +283,8 @@ never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
 
 ### Decisions 2026-12-05 (open questions 16, 24, 28)
 
-- [ ] **SYNC-03.3** QR labels print on **NIIMBOT** from the web as well as the app (Q28). The web has no NIIMBOT print
+- [ ] ~~**SYNC-03.3** QR labels print on **NIIMBOT** from the web as well as the app (Q28). The web has no NIIMBOT print
   today (`fe-feat-166`, `fe-html`). Where: label print action in `production-plan-report-detail.js`; backend / print
-  method B18. Done when: one plan bundle prints on NIIMBOT from the web and scans in the app.
+  method B18: Web Bluetooth (Chrome / Edge), porting the app's protocol from
+  `inventory-scanner/src/services/niimbot/blePlxAdapter.ts` and `labelRenderer.ts` (decided 2026-12-06). Done when: one plan bundle prints on NIIMBOT from the web and scans in the app.~~
+  Struck 2026-12-06 (user): NIIMBOT print is app-only; the web only monitors live quantities (SYNC-06).

@@ -132,3 +132,16 @@ There is no detail page. The eye button opens the **order** detail (`/orders/ord
 - There is no replacement-claim detail route in the admin source. The eye goes to the order detail. Keep that behaviour.
 - The approval actions on the order detail need `has("order.replacement_claim.approve")` for the column, while this list renders them from the flags only. The mock flags already include that permission check, so both views agree.
 - The customer create flow (`/projects/order-replacement/create`) is WP-4. It appends `createReplacementClaim` to `api/orders.js` and uses `replacementClaimReasonOptions` from `orders/order-logic.js`.
+
+## Requirement changes — 2026-12-06 (ORD-09, open question 1)
+
+From [workflow/requirement.md ORD-09 and §4 floor terms](../../../workflow/requirement.md). "Replacement" and
+"Repacking" come up often in the meeting, so each is covered under its own name.
+
+- [ ] **ORD-09.1** Menu, page title and claim status say **Replacement** (customer and admin). Where:
+  `js/menu.js`, `js/pages/orders/order-replacement*.js`, `js/pages/projects/order-replacement*.js`. Done when: no
+  screen calls it something else.
+- [ ] **ORD-09.2** A delivered order with a short-shipped piece (INV-04 S8) can get a replacement claim for it.
+  Where: `js/api/replacementClaims.js`. Done when: the claim is created and shows in the Customer Complaint / Panel
+  Replacement report.
+- [ ] **ORD-09.3** Verify the flow: customer creates → admin approves / rejects → report counts it.

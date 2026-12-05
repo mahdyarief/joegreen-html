@@ -215,3 +215,12 @@ never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
   app, scan the new QR in, web stock equals 5.
 - [ ] **SYNC-04.3** Reason on repack-to-fewer and crush, and missing pieces back to the SO (**Decided 2026-12-05:** Q26). Where: `mobile/screens/adjustment-create.js`,
   `adjustment-add-modal.js`.
+
+### Decision 2026-12-06 (open question 1): Repacking / Recutting by name
+
+- [ ] **INV-04.5** Show the adjustment type by name, **Repacking**, **Recutting** (or Crushing), in the Adjustment
+  list, detail and stock history on the web, as the app does. Today it is only in the API data
+  (`js/api/adjustments.js:19`). Where: `adjustment-list.js`, adjustment detail, `inventory-management-detail.js`.
+  Done when: each row shows its type; *(proposed)* the list filters by type.
+- [ ] **INV-04.6** A replacement at loading (S7) is recorded as a Repacking of the source bundle with a reason
+  (SYNC-04.3), so it can be found by "Replacement". Done when: searching the reason finds it.

@@ -212,8 +212,9 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 
 ### INV-02 Bundle quantity differs from QR — Gap
 
-- [ ] **INV-02.1** "Adjust quantity" action on a bundle (lower only, never above planned).
-  Where: `inventory-movement-modal.js` or `adjustment-add-modal.js`. Done when: 6 → 5 is allowed, 6 → 7 is not.
+- [ ] ~~**INV-02.1** "Adjust quantity" action on a bundle (lower only, never above planned).
+  Where: `inventory-movement-modal.js` or `adjustment-add-modal.js`. Done when: 6 → 5 is allowed, 6 → 7 is not.~~
+  Struck 2026-12-06: client feedback allows extra pieces; replaced by INV-02.6.
 - [ ] **INV-02.2** Reason required; history entry with who, when, from, to, reason *(proposed)*.
   Done when: no reason → blocked; history shows the entry.
 - [ ] **INV-02.3** The shortfall goes back to the SO line as quantity to plan.
@@ -252,7 +253,7 @@ never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
 
 - [ ] **SYNC-05.1** In mobile Stock In review, a user with the adjust permission can lower a bundle's pieces (6 → 5)
   with a reason; stock records 5. Where: `mobile/screens/review.js`, `mobile/data.js`; same API as INV-02.1
-  (`js/api/stock.js`). Done when: 6 → 7 blocked, no reason blocked.
+  (`js/api/stock.js`). Done when: ~~6 → 7 blocked,~~ (2026-12-06: up allowed, see INV-02.6) no reason blocked.
 - [ ] **SYNC-05.2** The shortfall returns to the SO line (INV-02.3) and the change shows in web movement history.
   Done when: the monitor shows 1 piece open; the web history row says who, from, to, reason.
 - [ ] **SYNC-05.3** ~~Blocked (Q5)~~ **Decided 2026-12-05:** both, one API.
@@ -273,3 +274,13 @@ never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
   app. Where: `inventory-management-detail.js`. Done when: a mobile scan row shows the app user.
 - [ ] **SYNC-08.3** Plan progress numbers (planned, stocked in, stocked out, invalid) are the same in Production Plan
   Report, mobile Planning and Stock Management. Done when: one scripted run shows equal counts on all three.
+
+### Client feedback 2026-12-06 (`workflow/feedback/client#1.md` 11:54)
+
+- [ ] **INV-02.6** **Decided 2026-12-06 (client feedback):** "Adjust quantity" on a bundle, **down or up** (6 → 5, 6 → 7), reason required,
+  up to the product's `maxPcsPerBundle` (decided 2026-12-06); extra adds stock only, SO unchanged. Where: `inventory-movement-modal.js` or
+  `adjustment-add-modal.js`, `js/api/stock.js`; app in SYNC-05.1. Done when: 6 → 5 and 6 → 7 allowed, 0 and above the
+  max blocked; under returns pieces to the SO (INV-02.3), extra adds stock only.
+- [ ] **INV-01.5** Stock-in screens (web scan modal, mobile Stock In) show the bundle's **packing instruction**
+  (Standard / Special) from the plan, so the packer bundles accordingly. Where: `scan-input.js`,
+  `mobile/screens/scanner.js`. Needs PRD-08.17.

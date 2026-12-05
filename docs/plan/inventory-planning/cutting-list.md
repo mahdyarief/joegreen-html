@@ -43,12 +43,14 @@ Check: `scripts/inventory-check.mjs`, `scripts/inventory-render-check.mjs`.
 
 ### Proposed 2026-12-05 from the Excel cutting list (reference only; build after review confirms)
 
-- [ ] **PRD-08.10** Matrix table: one row per order line (client, project, PO, SO, panel type, Product ID, length,
+- [ ] ~~**PRD-08.10** Matrix table: one row per order line (client, project, PO, SO, panel type, Product ID, length,
   thickness, diameter, wire, total pieces) × one column per lane of the yard (all lanes, empty ones shown). Total
-  pieces = sum of the lane cells. **Open (Q21)**; default is the meeting's row per lane, so this task waits.
+  pieces = sum of the lane cells. **Open (Q21)**; default is the meeting's row per lane, so this task waits.~~
+  Struck 2026-12-06: Q21 decided row per lane; show the mock to Akhma at the next review.
 - [ ] **PRD-08.11** Lane header rows from yard configuration: lane no., thickness, machine (BLOCK / W30 / W45 / 2IN1),
   net casting length, note. Where: `js/mock` yard data / `api/yards` (add `machine`, `netLengthM` if missing).
-  **Open (Q22)** who maintains net length.
+  Q22 decided 2026-12-06: net casting length per lane in Yard Configuration (today
+  `capacityMeters`), maintained by admin / planner.
 - [ ] **PRD-08.12** Per line: packing instruction from the bundle rule (e.g. "3 + 3 per bundle") and number of bundles;
   a line split across POs or stock lists each reference with its pieces (parts add up to the total).
 - [ ] **PRD-08.13** Footer per lane: metres used = Σ length/1000 × pieces, balance = net length − used (red if < 0);
@@ -66,3 +68,11 @@ Check: `scripts/inventory-check.mjs`, `scripts/inventory-render-check.mjs`.
   the MD-06 setting, not from code. Where: `production-planning-volume.js` takes density from the settings mock
   (`js/api/settings.js`) instead of `concreteDensityKgPerM3` on the product. Done when: changing a density in Settings
   changes the m³ of a new plan and its cutting list.
+
+## Client feedback 2026-12-06 (packing instruction)
+
+- [ ] **PRD-08.17** Packing list shows the **packing instruction** per line: **Standard** (pieces per bundle from the
+  bundle rule) or **Special** (text, e.g. "3 + 3 per bundle"). Q29 decided 2026-12-06: the planner enters Special on the plan
+  line. Where: packing list render in `js/pages/plans/cutting-list.js`, plan line field in
+  `js/mock/production-plannings.js` + planning wizard. Done when: a Special line prints its text; others print
+  "Standard: N pcs / bundle".

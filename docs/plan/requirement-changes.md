@@ -13,6 +13,60 @@ How to record a change:
 
 ## Log
 
+### 2026-12-06 — BC product sync: why it skips, configurable rules, inactive when gone from BC
+
+- Source: user request + code check of `backend-feat-166` and `fe-feat-166`.
+- Found: every rule that decides a skip is hard-coded (prefix → panel type, wire tail, wire thickness codes, accessory
+  pattern, standard lengths; `SearchBcItemsUseCase.ts`, `ProductWireHelper.ts`, `AppConstants.ts`). The pull-sync
+  worker itself is not in `backend-feat-166` (only the enqueue and schedule). Letter T is already mapped (twelve).
+  `ProductMaster.status` has INACTIVE but no sync sets it. The FE import modal gives one generic skip tooltip.
+- Changed: **MD-01** widened to "all mapping rules configurable, each skip names its rule". New **MD-08**: a BC-sourced
+  product missing after a complete successful sync becomes INACTIVE; restored when it returns.
+- Tasks: added MD-01.6–01.8, MD-08.1–08.5 in [master-data/product.md](master-data/product.md). Backend B20.
+
+### 2026-12-06 — NIIMBOT app only
+
+- Source: user, "untuk niimbot cukup di apps aja, gak perlu ke web, di web hanya untuk monitor hasil live qty /
+  monitoring data".
+- Requirement: PRD-07 / SYNC-03 / Q28 updated; the Web Bluetooth decision from earlier today is struck.
+- Tasks: SYNC-03.3 struck; backend B18 dropped.
+
+### 2026-12-06 — All remaining open questions decided (follow recommendation)
+
+- Source: user, "ya pertanyaan lainnya follow recommendation".
+- Decided: Q4 lead time + calendar enough; Q8 PRD-09 enough; Q9 Under < 95 %, Optimal 95–100 %, Over > 100 %;
+  Q17 no Repeat Delivery; Q18 keep M1 Extra + stock plans without SO; Q19 planned vs scanned in Production Plan
+  Report; Q20 Master Data own group; Q21 row per lane (mock to Akhma); Q22 net casting length per lane in Yard
+  Configuration; Q23 no manual entry of floor actuals now; Q29 planner enters Special packing instruction.
+- Feedback follow-ups: bundle qty up to `maxPcsPerBundle`; extra pieces add stock only; empty states renamed; MD-07.3
+  struck; web NIIMBOT via Web Bluetooth, porting the app's own BLE protocol code (B18).
+- Tasks: PRD-08.10 struck, PRD-08.11, PRD-08.17, PRD-11.1 unblocked, SYNC-03.3, INV-02.6, ORD-08.2, MD-07.3 struck.
+  §12 of `requirement.md` has no open question left.
+
+### 2026-12-06 — Open question 1: Replacement / Repacking covered by name
+
+- Source: user, "harus eksplisit mengcover replacement, repacking karena term itu cukup sering muncul di transcript".
+- Requirement: §4 "Floor terms" table (Replacement ×3 meanings, Repacking, Recutting → screens and requirement IDs);
+  new **ORD-09** Order Replacement (customer claim, Verify); INV-04 renamed and its acceptance asks for type names.
+- Tasks: ORD-09.1–09.3 (orders/order-replacement.md), INV-04.5–04.6 (inventory-stock/adjustment.md).
+
+### 2026-12-06 — Fix: decisions for open questions 3, 5, 6, 7 had landed in the wrong list
+
+- The 2026-12-05 edit matched the milestone acceptance steps 3, 5, 6, 7 (§0.3) instead of open questions 3, 5, 6, 7,
+  struck those steps and the sidebar table below them. Restored §0.3 (step 6 now says scan out without a DO number,
+  per Q6 / Q25) and struck Q2, 3, 5, 6, 7 in §12. No requirement content changed.
+
+### 2026-12-06 — Client feedback (`workflow/feedback/client#1.md`) checked against the requirement
+
+- Source: 8 WhatsApp messages (2026-12-05 11:23–12:03) + 5 screenshots; user decisions 2026-12-06 ("1 tambah, 2 merah
+  bold dan highlight, 3 ya follow, 4 follow feedback").
+- Already covered: collection dates (ORD-07), cutting list (PRD-08), lane rules (PRD-03/04), Chita ↔ Farzana (§10).
+- Changed: ORD-04 red + bold + highlighted incl. review TOTAL WEIGHT line (reverses the 2026-12-05 "not red");
+  ORD-07 date titles; INV-02 quantity up or down; packing instruction Standard / Special (PRD-08, INV-01; open
+  question 29). New: **ORD-08** section titles, **MD-07** User Guide for customers.
+- Tasks: ORD-04.4, ORD-07.7, ORD-08.1–08.3 (projects/create-order.md); MD-07.1–07.3 (settings/user-guide.md);
+  INV-02.6, INV-01.5, INV-02.1 struck (inventory-management.md); PRD-08.17 (cutting-list.md). Backend B19, B20.
+
 ### 2026-12-05 — Q2 decided; Warehouse role added to the web mock
 
 - Source: user, "ya lakukan, role yg ada di inventory-scan tambahkan ke web".
@@ -124,6 +178,8 @@ How to record a change:
 | ORD-04 Highlight load count | Done 2026-12-05 (info callout, not red) | same |
 | ORD-05 Order types | Done (verify) | same |
 | ORD-06 Length from master data | Done (verify) | same |
+| ORD-09 Order Replacement (customer claim) | Done (verify) | [orders/order-replacement.md](orders/order-replacement.md) |
+| ORD-08 Create Order section titles | Missing | [projects/create-order.md](projects/create-order.md#client-feedback-2026-12-06-workflowfeedbackclient1md) |
 | ORD-07 Self-collection dates | Done 2026-12-05 (Self Collection lead-time setting now unused; Q14 default: one order, two dates) | same + [orders/order-list-and-tracking.md](orders/order-list-and-tracking.md#requirement-changes--2026-12-05) |
 | PRD-01 "Order Line" | Done (verified 2026-12-05) | [inventory-planning/sales-order-planning-monitor.md](inventory-planning/sales-order-planning-monitor.md#requirement-changes--2026-12-05) |
 | PRD-02 Monitor follows BC | Done (verify) | same |
@@ -153,9 +209,11 @@ How to record a change:
 | SYNC-08 One stock and history | Missing (mock pages not shared) | inventory-management.md (SYNC) |
 | SYNC-09 Same users / permissions | Done (verify) | [inventory-stock/qr-authorization.md](inventory-stock/qr-authorization.md#requirement-changes--2026-12-05-sync-web--mobile) |
 | SYNC-10 BC from one path | Verify | production-plan-report.md (SYNC) |
-| MD-01 BC code mapping | Missing | [master-data/product.md](master-data/product.md#requirement-changes--2026-12-05) |
+| MD-01 BC mapping rules configurable | Missing | [master-data/product.md](master-data/product.md#requirement-changes--2026-12-05) |
 | MD-02 BC clean-up | Data | same |
 | MD-03 Project under Customer + cap | Partial | [master-data/project-management.md](master-data/project-management.md#requirement-changes--2026-12-05), [master-data/customer-management.md](master-data/customer-management.md#requirement-changes--2026-12-05) |
+| MD-08 Product gone from BC → INACTIVE | Missing | [master-data/product.md](master-data/product.md) |
+| MD-07 User Guide for customers | Missing (menu exists, customer roles lack the permission) | [settings/user-guide.md](settings/user-guide.md) |
 | MD-06 Concrete density setting | Missing | [settings/setting-calendar.md](settings/setting-calendar.md#requirement-changes--2026-12-05) |
 | MD-05 Auto-save interval | Done 2026-12-05 (on the Delivery Calendar settings page) | [settings/setting-calendar.md](settings/setting-calendar.md#requirement-changes--2026-12-05) |
 
@@ -249,10 +307,13 @@ live. One line per item; the task that depends on it is in brackets.
 | B11 | Mobile app: Stock In / Out look up and submit plan bundles (`/inventory-bundles/lookup`, `/inventory-movements/*`); keep QR-batch bundles scannable; Planning tab lists production plans (app change in `inventory-scanner`) | SYNC-01, 02 | SYNC-01.1, SYNC-02.1 |
 | B12 | `/adjustments` accepts plan bundles as sources; results are plan-path bundles | SYNC-04 | SYNC-04.2 |
 | B13 | Bundle quantity change (down, reason) callable from the app; shortfall back to the SO | SYNC-05, INV-02 | SYNC-05.1 |
+| B19 | Seed `settings.user_guide.read` for Customer Creator and Customer Approver | MD-07 | MD-07.1 |
+| B20 | Plan line packing instruction (Standard / Special text) in the plan, packing list and bundle lookup; bundle quantity change up or down (extends B13) | PRD-08, INV-01, INV-02 | PRD-08.17, INV-02.6 |
 | B15 | Concrete density per panel type stored as a setting (seeded from `CONCRETE_DENSITY_KG_PER_M3_BY_PANEL_TYPE`), read by planning volume | MD-06, PRD-08 | MD-06.1 |
 | B16 | Seed the Warehouse role (`ROLE_ID.WAREHOUSE`) with the app permissions | INV-06 | INV-06.3 |
 | B17 | BC sync sets SOs closed in BC (and their orders) to Closed; kept for audit | PRD-02 | PRD-02.3 |
-| B18 | NIIMBOT label print from the web | PRD-07, SYNC-03 | SYNC-03.3 |
+| B18 | ~~NIIMBOT label print from the web (Web Bluetooth, port of the app's protocol)~~ dropped 2026-12-06: NIIMBOT app only | PRD-07, SYNC-03 | ~~SYNC-03.3~~ |
+| B20 | BC item mapping rules from a setting (prefix, wire tail, thickness codes, accessory pattern, standard lengths) in preview and worker; each skip logged with its rule; product gone from BC after a full successful pull → INACTIVE, restored when back | MD-01, MD-08 | MD-01.6–01.8, MD-08.5 |
 | B14 | Stock in of a plan bundle posts BC production output against the lane's Production Order, with retry | SYNC-10 | SYNC-10.1 |
 
 Already in the backend (verify only): stock movement undo (`/stock-movements/:id/undo`), BC production entry retry
