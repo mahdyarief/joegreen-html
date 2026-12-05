@@ -19,6 +19,7 @@ export default function Login(ctx) {
       ${field("password", "Password", "password", "Enter your password", html`<button type="button" class="absolute inset-y-0 right-3 flex items-center text-neutral-40" data-eye aria-label="Show password">${icon("eye-outline", "text-2xl")}</button>`)}
       <div class="mt-4" data-submit>${button("Sign In", { attrs: 'type="submit"' })}</div>
       <p class="text-center text-xs text-neutral-50">Mock: admin@joegreen.test / password</p>
+      <a href="../#/auth/login" class="block text-center text-sm font-semibold text-green-600 md:hidden">← Back to web</a>
     </form>`,
     mount(root) {
       const form = root.querySelector("form");
