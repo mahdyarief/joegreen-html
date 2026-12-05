@@ -15,7 +15,7 @@ export default async function Calendar(el, ctx) {
   if (state.normalize()) return;
   let modal, rows = [], disposed = false, statusSaving = false;
   const can = action => auth.has(`settings.delivery_blackout.${action}`);
-  el.innerHTML = html`${pageTitle({ title: "Delivery Calendar", description: "Manage lead time and blackout dates for order deliveries." })}<div class="flex min-w-0 flex-col gap-8 p-4 lg:px-12 py-6"><div class="card"><header><h2>Lead Time Settings</h2></header><section id="lead-times">${loading()}</section></div>${can("read") ? html`<div class="card min-w-0"><header class="flex flex-wrap items-center justify-between gap-3"><div><h2>Blackout Dates</h2><p>Dates when delivery is not available</p></div>${can("create") ? html`<button class="btn" id="add-blackout">${icon("plus")}Add Blackout Date</button>` : ""}</header><section id="blackouts" class="min-w-0">${loading()}</section></div>` : ""}</div>`;
+  el.innerHTML = html`${pageTitle({ title: "Delivery Calendar", description: "Manage lead time, blackout dates and the planning auto-save interval." })}<div class="flex min-w-0 flex-col gap-8 p-4 lg:px-6 py-6"><div class="card"><header><h2>Lead Time Settings</h2></header><section id="lead-times">${loading()}</section></div><div class="card"><header><h2>Production Planning</h2></header><section id="planning-settings">${loading()}</section></div>${can("read") ? html`<div class="card min-w-0"><header class="flex flex-wrap items-center justify-between gap-3"><div><h2>Blackout Dates</h2><p>Dates when delivery is not available</p></div>${can("create") ? html`<button class="btn" id="add-blackout">${icon("plus")}Add Blackout Date</button>` : ""}</header><section id="blackouts" class="min-w-0">${loading()}</section></div>` : ""}</div>`;
   const table = el.querySelector("#blackouts");
   function renderRows() {
     if (disposed || !table) return;
@@ -74,20 +74,35 @@ export default async function Calendar(el, ctx) {
     }
     b.disabled = false;
   });
+  // One form per system setting; the lead times and the planning auto-save interval (MD-05) share this renderer.
+  const SETTING_FIELDS = {
+    "#lead-times": [
+      { key: "delivery.leadTimeDays", label: "Delivery", min: 0, hint: "Minimum number of days required between order date and delivery date", ok: "Leadtime updated successfully", fail: "Failed to update leadtime", missing: "Leadtime not found" },
+      { key: "collection.leadTimeDays", label: "Self Collection", min: 0, hint: "Minimum number of days required between order date and collection date", ok: "Leadtime updated successfully", fail: "Failed to update leadtime", missing: "Collection leadtime not found" },
+    ],
+    "#planning-settings": [
+      { key: "planning.autoSaveMinutes", label: "Draft auto-save (minutes)", min: 1, hint: "How often an open production planning is saved as a draft", ok: "Auto-save interval updated successfully", fail: "Failed to update auto-save interval", missing: "Auto-save setting not found" },
+    ],
+  };
   async function loadLeadTimes() {
-    const target = el.querySelector("#lead-times");
     try {
       const settings = await api.settings.leadTimes(); if (disposed) return;
       const manage = auth.has("settings.system_setting.manage");
-      target.innerHTML = html`<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">${[["delivery", "Delivery", "delivery"], ["collection", "Self Collection", "collection"]].map(([key, label, noun]) => html`<form data-key="${key}" class="flex flex-col gap-3" novalidate><label class="font-semibold" for="${key}-lead">${label}</label><div class="flex items-start gap-3"><div class="field flex-1 min-w-0"><input id="${key}-lead" aria-label="${label}" name="leadTime" type="number" min="0" step="1" required data-required="Required" value="${settings.find(r => r.key === `${key}.leadTimeDays`)?.value ?? ""}" ${manage ? "" : "disabled"}></div>${manage ? html`<button class="btn" type="submit">SAVE</button>` : ""}</div><p class="text-xs text-muted-foreground">Minimum number of days required between order date and ${noun} date</p></form>`)}</div>`;
-      target.querySelectorAll("form").forEach(form => form.addEventListener("submit", async e => {
-        e.preventDefault(); if (!manage || !validate(form)) return;
-        const setting = settings.find(r => r.key === `${form.dataset.key}.leadTimeDays`);
-        if (!setting) return toast("error", form.dataset.key === "delivery" ? "Leadtime not found" : "Collection leadtime not found");
-        const body = { key: setting.key, value: String(values(form).leadTime), valueType: setting.valueType ?? "STRING", status: setting.status ?? "ACTIVE" };
-        await busy(form, async () => { try { await api.settings.updateSystemSetting(setting.id, body); toast("success", "Leadtime updated successfully"); } catch (err) { toast("error", "Failed to update leadtime", err.message); } });
-      }));
-    } catch (err) { target.innerHTML = html`<p class="text-destructive">Failed to load lead times</p>`; toast("error", "Failed to load lead times", err.message); }
+      for (const [selector, fields] of Object.entries(SETTING_FIELDS)) {
+        const target = el.querySelector(selector);
+        target.innerHTML = html`<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">${fields.map((f, i) => html`<form data-field="${i}" class="flex flex-col gap-3" novalidate><label class="font-semibold" for="${f.key}">${f.label}</label><div class="flex items-start gap-3"><div class="field flex-1 min-w-0"><input id="${f.key}" aria-label="${f.label}" name="value" type="number" min="${f.min}" step="1" required data-required="Required" value="${settings.find(r => r.key === f.key)?.value ?? ""}" ${manage ? "" : "disabled"}></div>${manage ? html`<button class="btn" type="submit">SAVE</button>` : ""}</div><p class="text-xs text-muted-foreground">${f.hint}</p></form>`)}</div>`;
+        target.querySelectorAll("form").forEach(form => form.addEventListener("submit", async e => {
+          e.preventDefault(); if (!manage || !validate(form)) return;
+          const f = fields[form.dataset.field], setting = settings.find(r => r.key === f.key);
+          if (!setting) return toast("error", f.missing);
+          const body = { key: setting.key, value: String(values(form).value), valueType: setting.valueType ?? "STRING", status: setting.status ?? "ACTIVE" };
+          await busy(form, async () => { try { await api.settings.updateSystemSetting(setting.id, body); setting.value = body.value; toast("success", f.ok); } catch (err) { toast("error", f.fail, err.message); } });
+        }));
+      }
+    } catch (err) {
+      for (const selector of Object.keys(SETTING_FIELDS)) el.querySelector(selector).innerHTML = html`<p class="text-destructive">Failed to load settings</p>`;
+      toast("error", "Failed to load lead times", err.message);
+    }
   }
   void Promise.all([loadLeadTimes(), loadBlackouts()]);
   return () => { disposed = true; modal?.close(); };

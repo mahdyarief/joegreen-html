@@ -8,7 +8,7 @@ export default function PlaceholderPage(el, { path }) {
   document.title = `${title} | JOE Green`;
   el.innerHTML = html`
     ${pageTitle({ title })}
-    <div class="p-4 lg:px-12">
+    <div class="p-4 lg:px-6">
       <div class="empty">
         <img src="assets/empty.svg" alt="" class="h-32">
         <h2 class="text-lg font-semibold">Not ported yet</h2>

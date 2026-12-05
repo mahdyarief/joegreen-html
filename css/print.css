@@ -1,0 +1,14 @@
+/* Print rules for floor printouts (Cutting List, PRD-08): one A4 page, readable at arm's length. */
+@media print {
+  @page { size: A4; margin: 10mm; }
+  body { background: #fff; }
+  /* Basecoat offsets the content column by the sidebar width even when the sidebar is hidden. */
+  #app > div { margin-left: 0 !important; }
+  .cutting-list { padding: 0; }
+  .cutting-list .card { border: 0; box-shadow: none; }
+  .cutting-list .table-container { overflow: visible; }
+  .cutting-list table { font-size: 10pt; width: 100%; min-width: 0; table-layout: auto; }
+  .cutting-list th, .cutting-list td { padding: 3pt 4pt; white-space: normal !important; }
+  .cutting-list thead th, .cutting-list tbody tr { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .cutting-list tr { break-inside: avoid; }
+}

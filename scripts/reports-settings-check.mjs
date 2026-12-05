@@ -9,7 +9,7 @@ import { buildContributionSlices } from "../js/pages/reports/product-contributio
 
 const storage = new Map();
 globalThis.localStorage = { getItem: k => storage.get(k) ?? null, setItem: (k,v) => storage.set(k,v), removeItem: k => storage.delete(k) };
-auth.save({ roleName: "Super Admin", permissions: ["*"] });
+auth.save({ roleName: "Admin", permissions: ["*"] });
 const now = new Date(), start = new Date(now); start.setDate(start.getDate() - 30);
 const f = { dateFrom: todayInput(start), dateTo: todayInput(now), page: 1, pageSize: 10 };
 const [summary, history, trend, volume, productRows, top] = await Promise.all([reports.orderTrendSummary(f), reports.orderHistory(f), reports.orderTrendSeries(f), reports.volumeTrendSeries({ ...f, metric: "pieces" }), reports.productContributionList(f), reports.productContributionTop({ ...f, limit: 10 })]);
@@ -65,13 +65,13 @@ for (const status of ["PENDING", "PROCESSING", "SUCCESS", "PARTIAL_SUCCESS", "FA
 const superseded = logs.data.find(r => r.lastErrorCode === "RESOURCE_SYNC_SUPERSEDED"); assert((await settings.bcLogs({ status: "SKIPPED", search: superseded.id, searchField: "RUN_ID" })).meta.total === 1);
 await assert.rejects(settings.retryBcLog(superseded.id)); await settings.retryBcLog(failed.id); assert.equal((await settings.bcLogDetail(failed.id)).run.displayStatus, "RETRY_SCHEDULED"); await assert.rejects(settings.retryBcLog(failed.id));
 const counts = await settings.bcLogSummary({ status: "RETRY_SCHEDULED" }); assert.equal(counts.totalCount, counts.retryScheduledCount);
-auth.save({ roleName: "Customer Admin", permissions: ["settings.user_guide.read"] });
+auth.save({ roleName: "Customer Creator", permissions: ["settings.user_guide.read"] });
 const visible = await settings.userGuides({ pageSize: 100 }); assert(visible.meta.total > 0 && visible.meta.total < 25); assert(visible.data.every(r => r.VisibleToRoles.length === 0));
-auth.save({ roleName: "Super Admin", permissions: ["*"] });
+auth.save({ roleName: "Admin", permissions: ["*"] });
 const file = new File(["%PDF-1.4\n%%EOF"], "guide.pdf", { type: "application/pdf" }), controller = new AbortController();
 const aborted = settings.uploadGuideFile(file, "pdf", () => {}, { signal: controller.signal }); controller.abort(); await assert.rejects(aborted, { name: "AbortError" });
 const uploaded = await settings.uploadGuideFile(file, "pdf");
-const customerRole = (await settings.userGuideRoles()).find(r => r.name === "Customer Admin");
+const customerRole = (await settings.userGuideRoles()).find(r => r.name === "Admin"); // seeded: only Admin holds settings.user_guide.read
 const created = await settings.createUserGuide({ title: "QA guide", description: "Description", PdfUploadId: uploaded.id, VisibleToRoleIds: [customerRole.id] });
 assert.equal(created.VisibleToRoles[0].id, customerRole.id);
 assert.equal(created.PdfUpload.originalName, "guide.pdf"); const updated = await settings.patchUserGuide(created.id, { title: "Updated", description: "Description" }); assert.equal(updated.PdfUpload.id, uploaded.id);

@@ -12,6 +12,7 @@ menu must be updated.
 
 | Source | Date | What it contributed |
 |---|---|---|
+| Excel `Manual Yard - 05 Dec '26 (DAY).xlsx` (the cutting list in use today) | 2026-12-05 | **Reference only**, not a template: ideas for PRD-08 (marked *proposed*). See PRD-08 "What the current Excel shows" |
 | Review meeting transcript + `notes.md` | 2026-12-05 | Baseline for every requirement below |
 | Claude Doc "Joe Green — Requirements Document" | 2026-12-05 | Roles, packing list, re-cutting / re-packing list, lane colour legend, sync skip reasons. Merged into PRD-05, PRD-08, MD-02 |
 | Earlier per-module drafts (`docs/requirements/`, removed) | 2026-12-05 | IDs, current state in `fe-html`, acceptance criteria. Merged into this file |
@@ -449,18 +450,60 @@ moves only forward Not Generated → Generated → Printed.
 
 ### PRD-08 Cutting List (new) — Gap
 
-Source: `[1:01:41]–[1:20:11]`, notes ("Cutting List → Packing List"). The key missing output.
+Source: `[1:01:41]–[1:20:11]`, notes ("Cutting List → Packing List"), and the Excel cutting list in use today
+(`workflow/Manual Yard - 05 Dec '26 (DAY).xlsx`, reference only). The key missing output: the hand-over from **planning** to the
+**production** floor.
+
+#### What the current Excel shows
+
+The form is titled "Production Planning on Cutting / Packaging / Storing (Form)". One workbook per date and shift;
+one sheet per yard (`M1_Shift1`, `M2_Shift1`, `M3_Shift1`), printed A4 landscape, 1–2 pages per yard.
+
+| Part | What it holds |
+|---|---|
+| Header | Date, DAY / NIGHT, yard tick boxes (Manual Yard 1–4, Auto Yard), shift ("Morning Shift"), "page 1 of 2" |
+| Lane header (columns = lanes 1–30) | Per lane: lane number, **thickness** (75 / 100 / 150 / 200), **machine** (BLOCK, W30, W45, 2IN1), operator, and lane notes such as "SOLID", "X2 SOLID" |
+| One block per order line (rows) | Main con / client, location (project site), PO / ref no. (e.g. "# 21"), panel type (Block, Solid, Wire Kecil = small wire, Wire Besar = big wire), length (mm), thickness (mm), diameter (mm), wire R / none, **total qty**, and the pieces **per lane** in the lane columns |
+| Packing instruction per line | Free text in the lane cell: "*dipacking 2 pcs per bundle", "3+3 per bundle", "4+4 per bundle" |
+| Split notes | One line serves several POs or stock: "# 20 = 32, # STOCK = 10", "# 90 = 36, # 91 = 60, # 92 = 12"; client "STOCK" for stock production |
+| Floor feedback rows (4 under each line) | **Actual** (pieces cut), **Reject lifting**, **Reject storing**, **Storing (qty & row)**: filled by hand on the floor |
+| Footer per lane | Metres used (Σ length/1000 × pieces) and **balance** = lane casting length − used |
+| Footer totals | Pieces per thickness (150, 100, 90, 75, 200) and a thickness × qty total |
+| Lane length table ("jarak standar panjang line all yard") | Per lane: line length 102.8 m − extruder 2.5 − start 0.5 − break 0 or 1 − finish 0.5 = **net casting length** |
+| Sign-off | Planner, Production Leader, Marking, Cutting, Lifting, Packing, Storage, QA/QC Inspector, Administration; "prepared by" name |
+| Notes | The form is returned every day; filled in by the person responsible; ask the office if anything is unclear |
+
+Problems in the Excel that the web version removes:
+
+- Formulas are typed by hand and drift: on `M1_Shift1` the metres total adds lanes 2–19 only (lanes 1 and 20–30 are
+  left out); on `M2_Shift1` one term multiplies instead of adds (`(E*AK)*(+E*AL)`).
+- Lane lengths are typed per sheet and differ (99.25 on M1; 109.75–122.2 on M3), instead of coming from one yard setup.
+- Packing rules and PO splits are free text, so nothing checks them against the order.
+- Floor feedback (actual, rejects, storing row) stays on paper and never reaches stock or the planner.
+
+#### Required (meeting and notes)
 
 - One cutting list **per yard per shift** (M1 day, M1 night, M2 day, …), generated from processed plans.
 - Simple printable table on **A4**, large enough to read on the floor. No planner jargon.
 - Header: yard, shift, production date, **total concrete volume (m³)** for the yard/shift.
-- Rows, by lane (lane 1…20 on one page): lane, Product ID / product type, length, pieces to cut, customer
-  (optional, for special customers).
+- Rows, by lane: lane, Product ID / product type, length, pieces to cut, customer (optional, for special customers).
 - Blank columns for the cutter to write actual pieces cut / shortfall (paper feedback to the planner).
 - Who uses it: supervisor (m³, which product on which lane → deploys machines, decides overtime; ~80 m³/shift is the
   normal limit) and cutting operator (lane, length, pieces).
 - The **packing list** is the QR side: how many bundles/QR per lane, with customer name.
 - The planner can also issue a **re-cutting** or **re-packing** list.
+
+#### Ideas from the Excel *(reference only, proposed; confirm in review)*
+
+The Excel is not a template to copy. These ideas could make the hand-over to production clearer:
+
+- Show every lane of the yard, with its thickness and machine (BLOCK / W30 / W45 / 2IN1) from yard configuration.
+- Per lane: metres used, usable length, balance (metres left); flag a lane over length.
+- Per line: PO and SO next to the customer, and the packing instruction from the bundle rule (e.g. "3 + 3 per bundle").
+- A line split across POs or stock shown as separate references, not free text.
+- Totals: pieces per thickness, m³, number of bundles / QR.
+- More floor columns: reject at lifting, reject at storing, storing row.
+- Sign-off row (planner, production leader, QA/QC, …), "page x of y", print date and time, prepared by.
 
 Acceptance:
 
@@ -468,6 +511,7 @@ Acceptance:
 - It prints on one A4 page (print stylesheet) with the columns above, including the blank actual/shortfall columns.
 - The m³ total equals the plan's volume (reuse the existing `concreteVolumeCell` / `planningVolumeLine`
   calculation, `pages/inventories`).
+- Every number is calculated from the plan, never typed (the Excel's hand-typed totals miss lanes 1 and 20–30 on M1).
 - *(proposed)* No processed plan for that date/yard/shift → an empty state, not a blank page.
 - *(proposed)* The printout shows the print date and time, so a reprint after a plan change can be told apart.
 - Packing list (notes: "Cutting List → Packing List"; `[1:20:11]`): for the same yard and shift, it lists per lane the
@@ -805,6 +849,13 @@ supervisor owns finished goods, the production supervisor makes sure everything 
 20. MD-04: the meeting put customers, projects, users and product configuration under ordering ("e-ordering is all
     customer, project management, user management… product configuration") but also said master data can be its
     own group. This document keeps Master Data separate; confirm.
+21. PRD-08: the Excel is a matrix (order lines as rows, lanes as columns). Keep the matrix on the printout because the
+    floor knows it, or switch to one block per lane (easier to read, fewer empty cells)? This document assumes the
+    meeting's **row per lane** layout; the Excel is reference only.
+22. PRD-08 / MD: lane net casting length is 99.25 m on M1 but 109.75–122.2 m on M3. Is the net casting length set per
+    lane in Yard Configuration (line length − extruder − start − break − finish), and who maintains it?
+23. PRD-08: the floor fills in actual, reject lifting, reject storing and storing row by hand. Should the web also let
+    the planner or admin key these in from the returned form (until the mobile app captures them)?
 
 ---
 

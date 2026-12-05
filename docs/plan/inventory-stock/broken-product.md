@@ -125,3 +125,9 @@ Implemented the owner-approved mock-backed page: keyword/status/date filters, sc
 ### Source parity correction pass — 2026-11-30
 
 Broken Quantity uses minus/read-only quantity/plus controls bounded to 1..bundle pieces under the owner override. Reason choices follow the scanned PANEL/ACCESSORY category, and Approved uses the source blue badge. Browser QA remains NOT RUN; API/renderer verification is described in [verification](../../testing/wp5-wp6-checks.md).
+
+
+## Requirement changes — 2026-12-05
+
+- [x] **MENU.5** (2026-12-05) Add Broken Product to **Inventory Management** in `js/menu.js` with a permission (reuse `inventory.repacking.read` until a dedicated code exists) and add it to the route in `js/routes.js` (no `permission` today). Done when: visible to admin; 403 without the permission.
+- Broken flow tasks: INV-04.2 in [adjustment.md](adjustment.md#requirement-changes--2026-12-05).

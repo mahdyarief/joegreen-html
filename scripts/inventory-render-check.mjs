@@ -73,11 +73,11 @@ try {
     ["production-planning-detail",`/inventories/production-planning/${plannings[0].id}`,{id:plannings[0].id},"","#planning-tab",/PCS \/ BUNDLES/],
     ["production-planning-detail",`/inventories/production-planning/${plannings[0].id}`,{id:plannings[0].id},"tab=po-lane","#planning-tab",/PO TYPE/],
     ["production-planning-detail",`/inventories/production-planning/${plannings[0].id}`,{id:plannings[0].id},"tab=bundles","#planning-tab #bundle-table",/BUNDLE STATUS/],
-    ["so-planning-monitor-list","/inventories/sales-order-planning-monitor",{},"","#monitor-table",/PANEL LINES/],
+    ["so-planning-monitor-list","/inventories/sales-order-planning-monitor",{},"","#monitor-table",/ORDER LINES/],
     ["so-planning-monitor-detail","/inventories/sales-order-planning-monitor/1",{id:"1"},"","#monitor-lines",/REMAINING TO PLAN/],
-    ["production-plan-report-list","/inventories/production-plan-report",{},"","#lane-usage",/Select a yard/],
+    ["production-plan-report-list","/inventories/production-plan-report",{},"","#lane-usage",/lanes used/],
     ["production-plan-report-list","/inventories/production-plan-report",{},`productionDueDate=${plannings[0].productionDueDate}&shift=DAY&yard=${plannings[0].YardConfigurationId}`,"#lane-usage",new RegExp(plannings[0].code)],
-    ["production-plan-report-list","/inventories/production-plan-report",{},`productionDueDate=${plannings[0].productionDueDate}&shift=DAY&yard=${plannings[0].YardConfigurationId}&view=table`,"#lane-usage",/CAPACITY USAGE/],
+    ["production-plan-report-list","/inventories/production-plan-report",{},`productionDueDate=${plannings[0].productionDueDate}&shift=DAY&yard=${plannings[0].YardConfigurationId}&view=table`,"#lane-usage",/USED \/ CAP/],
     ["production-plan-report-detail",`/inventories/production-plan-report/${plannings[0].id}`,{id:plannings[0].id},"","#lanes",/STOCK-IN/],
   ];
   const sourceListPagers={"inventory-management-list":true,"adjustment-list":false,"broken-product-list":true,"production-planning-list":true,"so-planning-monitor-list":true};

@@ -9,17 +9,17 @@ const sidebarItem = (m) =>
   m.children
     ? html`<li>
         <details data-path="${m.path}">
-          <summary class="min-h-[52px] gap-4 px-9 text-base font-semibold" aria-controls="sub-${m.path.slice(1)}">${icon(m.icon, 'class="size-6 shrink-0"')}<span>${m.label}</span></summary>
+          <summary class="min-h-10 gap-3 px-4 text-sm font-semibold" aria-controls="sub-${m.path.slice(1)}">${icon(m.icon, 'class="size-5 shrink-0"')}<span>${m.label}</span></summary>
           <ul id="sub-${m.path.slice(1)}">${m.children.map(sidebarLink)}</ul>
         </details>
       </li>`
     : sidebarLink(m);
-const sidebarLink = (m) => html`<li><a href="#${m.path}" data-path="${m.path}" class="relative min-h-[52px] gap-4 whitespace-normal px-9 py-2.5 text-base font-semibold before:absolute before:inset-y-0 before:left-0 before:w-1.5 before:rounded-r-[10px] before:bg-primary before:opacity-0 aria-[current=page]:before:opacity-100">${icon(m.icon, 'class="size-6 shrink-0"')}<span>${m.label}</span></a></li>`;
+const sidebarLink = (m) => html`<li><a href="#${m.path}" data-path="${m.path}" class="relative min-h-9 gap-2.5 whitespace-normal px-3 py-1.5 text-sm font-medium [&>span]:whitespace-normal before:absolute before:inset-y-0 before:left-0 before:w-1.5 before:rounded-r-[10px] before:bg-primary before:opacity-0 aria-[current=page]:before:opacity-100">${icon(m.icon, 'class="size-4 shrink-0"')}<span>${m.label}</span></a></li>`;
 
 function notificationPopover() {
   return html`
     <div id="notif" class="popover">
-      <button type="button" id="notif-trigger" class="btn relative size-12" data-variant="outline" data-size="icon-lg" aria-label="Notifications" aria-expanded="false" aria-controls="notif-popover">
+      <button type="button" id="notif-trigger" class="btn relative size-9" data-variant="outline" data-size="icon-lg" aria-label="Notifications" aria-expanded="false" aria-controls="notif-popover">
         ${icon("bell")}<span id="notif-dot" class="absolute right-2 top-2 hidden size-2 rounded-full bg-destructive"></span>
       </button>
       <div id="notif-popover" data-popover aria-hidden="true" data-side="bottom" data-align="end" class="w-80 max-w-[calc(100vw-2rem)]">
@@ -34,7 +34,7 @@ function userMenu(user) {
   return html`
     <div class="dropdown-menu">
       <button type="button" id="user-trigger" class="btn h-auto gap-2.5 px-2" data-variant="ghost" aria-haspopup="menu" aria-controls="user-menu" aria-expanded="false">
-        <img src="${user.avatar}" alt="" class="avatar size-12 rounded-full object-cover">
+        <img src="${user.avatar}" alt="" class="avatar size-8 rounded-full object-cover">
         <span class="hidden min-w-0 max-w-44 flex-col text-left lg:flex">
           <span class="truncate text-base font-semibold">${user.fullName}</span>
           <span class="truncate text-xs text-muted-foreground">${user.roleName}</span>
@@ -95,15 +95,15 @@ export default async function mount(root) {
   root.innerHTML = html`
     <aside class="sidebar border-0 bg-background p-2" data-side="left" data-breakpoint="768" data-initial-open="true" data-initial-mobile-open="false">
       <nav aria-label="Sidebar navigation" class="h-full rounded-xl bg-sidebar text-sidebar-foreground">
-        <header class="flex justify-center py-14"><a href="#/"><img src="assets/logo.png" alt="JOE Green" class="h-12 w-auto"></a></header>
+        <header class="flex justify-center py-6"><a href="#/"><img src="assets/logo.png" alt="JOE Green" class="h-10 w-auto"></a></header>
         <section class="scrollbar scrollbar-thin">
           <div role="group"><ul>${menus(active).map(sidebarItem)}</ul></div>
         </section>
       </nav>
     </aside>
     <div class="flex min-h-svh min-w-0 flex-col">
-      <header class="sticky top-0 z-10 flex h-[76px] items-center justify-between gap-2 border-b bg-background px-2 sm:px-6 lg:px-12">
-        <button type="button" id="sidebar-toggle" class="btn" data-variant="ghost" data-size="icon-lg" aria-label="Toggle sidebar">${icon("menu", 'class="size-8"')}</button>
+      <header class="sticky top-0 z-10 flex h-14 items-center justify-between gap-2 border-b bg-background px-2 sm:px-6 lg:px-6">
+        <button type="button" id="sidebar-toggle" class="btn" data-variant="ghost" data-size="icon-lg" aria-label="Toggle sidebar">${icon("menu", 'class="size-6"')}</button>
         <div class="flex min-w-0 items-center justify-end gap-2 sm:gap-4">
           ${isExternal && user.company ? html`<span class="badge hidden max-w-60 truncate xl:inline-flex" data-variant="outline">${user.company}</span>` : ""}
           ${isExternal ? projectMenu(projects, active) : ""}

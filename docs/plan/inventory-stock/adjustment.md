@@ -184,3 +184,16 @@ Implemented list/detail and scan → configuration → offcut warning → save. 
 - **Executed / PASS:** JavaScript syntax checks and dynamic imports for all 13 inventory routes.
 - **Executed / PASS:** `node scripts/inventory-check.mjs` — pure allocation/QR/item-code/date logic, stock balances/history, adjustment mutations, Broken Product validation, planning Draft/Process/version behavior, report conflict/validation and Monitor quantity consistency.
 - **NOT RUN:** browser interaction, console, 390px layout and dark-mode visual acceptance. Host sandbox blocks Chrome/Chromium process startup; no browser PASS is implied. The acceptance checklist above remains the browser QA handoff.
+
+
+## Requirement changes — 2026-12-05
+
+From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` with the date when done; never delete a task, strike it (`~~…~~`) and say why. Log in [requirement-changes.md](../requirement-changes.md). Line numbers are from 2026-12-05.
+
+### INV-04 Adjustment: repack, recut, broken — Verify
+
+- [ ] **INV-04.1** Repack (out 6, in 5) and recut (old item out, new item in) leave stock equal to the physical count
+  with a history entry. Where: `adjustment-list.js`, `adjustment-add-modal.js`, `item-code-logic.js`.
+- [ ] **INV-04.2** Broken uses the Broken Product page and its reasons. Where: `broken-product-list.js`,
+  `broken-product-logic.js`. Done when: one broken piece deducts one from stock.
+- [ ] **INV-04.3** Broken Product in the menu with a permission (task MENU.5).

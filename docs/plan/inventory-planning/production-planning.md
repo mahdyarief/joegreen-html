@@ -314,3 +314,67 @@ Implemented list, four-step create/edit, source-line selection/quantity/refresh/
 ### Source parity correction pass — 2026-11-30
 
 Auto Bundle uses the shared non-empty renderer tested through the real Draft wizard. Concrete volume is projected dry mass divided by density, following `production-plan-demo-summary.ts`, including 1,000 kg/m³ estimates, partial totals and Process gating. Draft edit hydrates saved placements; selecting SO checkboxes does not refetch. Sources group by SO identity / Without SO / Extra with correct per-source lanes. PO & Lanes groups repeated item/length rows, computes distinct-lane capacity and uses one Extra PO. Summary separates regular sources and Extra Items, with regular/extra totals. See [verification](../../testing/wp5-wp6-checks.md). Browser visual parity is still NOT RUN.
+
+
+## Requirement changes — 2026-12-05
+
+From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` with the date when done; never delete a task, strike it (`~~…~~`) and say why. Log in [requirement-changes.md](../requirement-changes.md). Line numbers are from 2026-12-05.
+
+### PRD-03 One Product ID per lane — Change
+
+- [x] **PRD-03.1** (2026-12-05) Lane matching uses Product ID instead of thickness + diameter.
+  Where: `production-planning-logic.js:17` `allocateLanes` (filter `l.thicknessMm === … && l.diameterMm === …`).
+  Done when: two lines with the same thickness / diameter but different Product ID never share a lane.
+- [x] **PRD-03.2** (2026-12-05) Within a lane, bundles are ordered by length, longest first.
+  Where: same function, bundle sort. Done when: lane contents are length-descending.
+- [x] **PRD-03.3** (2026-12-05) Add an assert-based check: wire and non-wire of the same thickness go to different lanes.
+  Where: `scripts/inventory-check.mjs`. Done when: the check passes.
+
+### PRD-04 Lanes filled in selected order — Change
+
+- [x] **PRD-04.1** (2026-12-05) Keep the planner's lane selection order (not sorted by balance).
+  Where: `production-planning-form.js` `laneIds` (a `Set`, keeps insertion order) → pass ordered lanes to
+  `allocateLanes`. Done when: lanes reach the allocator in selection order.
+- [x] **PRD-04.2** (2026-12-05) Fill the current lane before moving to the next (no best-fit sort).
+  Where: `allocateLanes` lane `.sort((a, c) => a.balanceMm - c.balanceMm)`. Done when: with lanes 1–6 selected, the
+  occupied lanes are a contiguous prefix (subject to PRD-03).
+- [x] **PRD-04.3** (2026-12-05) Add an assert-based check for the prefix rule. Where: `scripts/inventory-check.mjs`.
+- Result 2026-12-05: `allocateLanes` (`production-planning-logic.js`) now matches lanes on Product ID
+  (`ProductMasterId`) plus thickness / diameter, fills lanes first-fit in the given order, and sorts bundles product by
+  product, longest first. The form passes lanes in selection order (`[...laneIds]`, both call sites) and the lane
+  dialog keeps that order when reopened. `inventory-check.mjs` asserts one product per lane, used lanes are a prefix
+  of the selection, the first selected lane fills first, longest first in a lane, overflow to the next lane.
+  Browser (:54316, Yard 1, lanes picked L07 → L04 → L01): filled L07, then L04, then L01; one product per lane.
+  Known limit (code `shortcut:` comment): a lane partly used by **other plans** is not checked for its product,
+  because the lane data does not carry it yet.
+
+### PRD-05 One yard per plan — Verify
+
+- [ ] **PRD-05.1** Check: one yard per plan; a lane used on the same date + shift cannot be selected; changing
+  products clears lanes; "reduce" lowers the quantity and the rest stays open on the SO line; legends show.
+  Where: `production-planning-form.js:17` (`yardId`), `production-planning-po-lanes.js`. Done when: all five hold.
+
+### PRD-06 Save draft and auto-save — Change
+
+- [ ] **PRD-06.1** Show "Save Draft" on every step, not only the summary.
+  Where: `production-planning-form.js:112` (summary only today). Done when: the button is on steps 1–4.
+- [ ] **PRD-06.2** Saving a draft stores date, shift, yard, selected SO lines with quantities, and lanes.
+  Where: `api/production-plannings.js` create / `update`. Done when: the draft holds all six.
+- [ ] **PRD-06.3** Reopening a draft restores the step data.
+  Where: `production-planning-form.js:20` (draft load). Done when: fill steps 1–3, leave, reopen → same state.
+- [ ] **PRD-06.4** Auto-save the wizard as a draft every N minutes (N from MD-05), only when something changed.
+  Done when: after N minutes a draft exists without pressing Save; the timer stops on leaving the page.
+- [ ] **PRD-06.5** Warn before leaving with unsaved changes (back button / close tab).
+  Done when: the browser prompt or an in-app confirm shows.
+
+### PRD-10 Debug tools hidden — Verify
+
+- [ ] **PRD-10.1** Confirm no Debug or plan-generator control in any planning page.
+  Done when: none found (already true on 2026-12-05).
+
+### PRD-11 Lane utilization — Later
+
+- [ ] **PRD-11.1** Lane bar shows metres used / left and a state: Under, Optimal, Over. **Blocked (Q9)** for the
+  Optimal range. Default: Optimal = 90–100 %.
+  Where: lane cards in `production-planning-po-lanes.js`. Done when: an over-length lane shows Over and blocks
+  submit or offers reduce.

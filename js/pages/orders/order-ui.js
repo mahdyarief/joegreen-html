@@ -32,7 +32,7 @@ export function orderDateTime(value) {
   return `${orderDate(value)} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 export const typeLabel = order => order.fulfillmentMethod === "SELF_COLLECTION" ? "Self Collection" : "Delivery";
-export const deliveryPeriod = r => r.deliveryStartDate && r.deliveryEndDate ? html`<div class="whitespace-nowrap"><p><span class="text-muted-foreground">Start:</span> ${date(r.deliveryStartDate)}</p><p><span class="text-muted-foreground">End:</span> ${date(r.deliveryEndDate)}</p></div>` : "-";
+export const deliveryPeriod = r => !(r.deliveryStartDate && r.deliveryEndDate) ? "-" : date(r.deliveryStartDate) === date(r.deliveryEndDate) ? html`<span class="whitespace-nowrap">${date(r.deliveryStartDate)}</span>` : html`<span class="whitespace-nowrap">${date(r.deliveryStartDate)} → ${date(r.deliveryEndDate)}</span>`;
 export const formField = (label, name, input) => html`<div class="field"><label for="${name}">${label}</label>${input}</div>`;
 export const sortHeader = (label, key) => html`<button class="inline-flex items-center gap-1" type="button" data-sort="${key}">${label} ↕</button>`;
 export function mountFilters(el, state) {
@@ -53,5 +53,5 @@ export function mountFilters(el, state) {
   el.addEventListener("click", click);
   return () => { disposed = true; clearTimeout(timer); el.removeEventListener("click", click); cleanup.forEach(fn => fn()); };
 }
-export const textFilter = (state, key, placeholder) => html`<div class="relative min-w-0">${icon("search", 'class="pointer-events-none absolute left-4 top-1/2 size-6 -translate-y-1/2 text-muted-foreground"')}<input class="input h-14 w-full min-w-0 rounded-lg bg-muted/30 pl-12" type="search" data-filter="${key}" aria-label="${placeholder}" placeholder="${placeholder}" value="${state.query.get(key) ?? ""}"></div>`;
-export const selectFilter = (state, key, placeholder, options) => html`<select class="select h-14 min-w-0 w-full rounded-lg bg-muted/30" data-filter="${key}" aria-label="${placeholder}"><option value="">${placeholder}</option>${options.map(([v, label]) => html`<option value="${v}" ${state.query.get(key) === v ? "selected" : ""}>${label}</option>`)}</select>`;
+export const textFilter = (state, key, placeholder) => html`<div class="relative min-w-0">${icon("search", 'class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"')}<input class="input h-9 w-full min-w-0 pl-9" type="search" data-filter="${key}" aria-label="${placeholder}" placeholder="${placeholder}" value="${state.query.get(key) ?? ""}"></div>`;
+export const selectFilter = (state, key, placeholder, options) => html`<select class="select h-9 min-w-0 w-full" data-filter="${key}" aria-label="${placeholder}"><option value="">${placeholder}</option>${options.map(([v, label]) => html`<option value="${v}" ${state.query.get(key) === v ? "selected" : ""}>${label}</option>`)}</select>`;

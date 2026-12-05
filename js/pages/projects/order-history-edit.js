@@ -11,7 +11,7 @@ export default async function EditOrder(el, ctx) {
   el = pageRoot(el);
   const internal = auth.user?.permissionType === "INTERNAL", back = internal ? "/orders/order-list-and-tracking" : "/projects/order-history";
   document.title = "Edit Order | JOE Green";
-  el.innerHTML = html`<div class="p-4 lg:px-12">${loading()}</div>`;
+  el.innerHTML = html`<div class="p-4 lg:px-6">${loading()}</div>`;
   let form, project, projectLoading = true, projectError = null, disposed = false, request = 0;
   try {
     const order = await api.orders.get(ctx.params.id);
@@ -25,7 +25,7 @@ export default async function EditOrder(el, ctx) {
       product: { items: order.Items.filter(r => r.category === "PANEL").map(map) }, accessories: { items: order.Items.filter(r => r.category === "ACCESSORY").map(map) },
       shippingAddress: { shippingName: order.shippingName, shippingCompany: order.shippingCompany, shippingProjectName: order.Project.name, shippingPhone: order.shippingPhone, shippingAddress: order.shippingAddress, postalCode: order.postalCode, shippingOtherDetails: order.shippingOtherDetails },
     };
-    el.innerHTML = html`${pageTitle({ title: "Edit Order", description: "Follow the steps below to update your order. You can navigate between completed steps at any time." })}<div class="p-4 lg:px-12 flex flex-col gap-6 min-w-0">${breadcrumb([{ label: internal ? "ORDER MANAGEMENT" : "ORDER HISTORY", href: back }, { label: "EDIT ORDER" }])}<div id="fulfillment-alert"></div><div id="order-form" class="min-w-0"></div></div>`;
+    el.innerHTML = html`${pageTitle({ title: "Edit Order", description: "Follow the steps below to update your order. You can navigate between completed steps at any time." })}<div class="p-4 lg:px-6 flex flex-col gap-4 min-w-0">${breadcrumb([{ label: internal ? "ORDER MANAGEMENT" : "ORDER HISTORY", href: back }, { label: "EDIT ORDER" }])}<div id="fulfillment-alert"></div><div id="order-form" class="min-w-0"></div></div>`;
     const fulfillmentOptions = () => ({ selfCollectionMode: project?.selfCollectionMode ?? (self ? "BOTH" : "NONE"), fulfillmentReadOnly: canBc && (projectLoading || Boolean(projectError)), informationNextDisabled: canBc && (projectLoading || Boolean(projectError)) });
     function renderProjectState() {
       if (disposed || !el.isConnected) return;

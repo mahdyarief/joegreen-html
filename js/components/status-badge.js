@@ -1,15 +1,16 @@
 import { html } from "../lib/dom.js";
-import { icon } from "../lib/icons.js";
 
 // Status is always variant + label (+ icon for positive states), never color alone.
 // Keys are the API enums; add new ones here instead of forking this component.
-const GREEN = html`class="badge border-chart-2/50 bg-chart-2/10 text-chart-2" data-variant="outline"`;
-const RED = html`class="badge border-destructive/40 bg-destructive/10 text-destructive" data-variant="outline"`;
-const AMBER = html`class="badge border-chart-3/50 bg-chart-3/10 text-chart-3" data-variant="outline"`;
-const BLUE = html`class="badge border-chart-4/50 bg-chart-4/10 text-chart-4" data-variant="outline"`;
-const PURPLE = html`class="badge border-chart-5/50 bg-chart-5/10 text-chart-5" data-variant="outline"`;
-const LIME = html`class="badge border-status-lime/50 bg-status-lime/10 text-status-lime" data-variant="outline"`;
-const GREY = html`class="badge" data-variant="secondary"`;
+// One badge vocabulary app-wide: soft tint + tone dot + label (styles in index.html `.status-badge`).
+const tone = name => html`class="badge status-badge" data-tone="${name}" style="--tone: var(--${name})"`;
+const GREEN = tone("chart-2");
+const RED = tone("destructive");
+const AMBER = tone("chart-3");
+const BLUE = tone("chart-4");
+const PURPLE = tone("chart-5");
+const LIME = tone("status-lime");
+const GREY = tone("muted-foreground");
 
 const MAP = {
   // generic
@@ -74,14 +75,6 @@ const MAP = {
   PENDING: AMBER,
 };
 
-const ICONS = {
-  ACTIVE: "check",
-  AT_RISK: "alert",
-  APPROVED: "check",
-  delivered: "check",
-  SUCCESS: "check",
-  IN_STOCK: "check",
-};
 
 // capitalize("order_created") -> "Order Created" (same as fe-feat-166/app/lib/utils.ts)
 export const labelize = (s) =>
@@ -93,5 +86,5 @@ export const labelize = (s) =>
 // options.inactive: "secondary" (truck, default) | "destructive" (user list)
 export const statusBadge = (status, { inactive = "secondary", label } = {}) => {
   const variant = status === "INACTIVE" && inactive === "destructive" ? RED : MAP[status] ?? GREY;
-  return html`<span ${variant}>${ICONS[status] ? icon(ICONS[status]) : ""}${label ?? (labelize(status) || "-")}</span>`;
+  return html`<span ${variant}>${label ?? (labelize(status) || "-")}</span>`;
 };

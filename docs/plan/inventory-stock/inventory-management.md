@@ -192,3 +192,40 @@ Implemented stock list/history and the shared scanner, normalization, movement g
 ### Source parity correction pass — 2026-11-30
 
 Initial item balances now include every seeded IN_STOCK bundle, and current area follows stock mutations. Movement Item List paginates at ten rows; pending lookup locks Summary. Closing a modal prevents late reads from recreating scanner listeners. History timestamps and bundle eligibility retain source behavior. See [verification](../../testing/wp5-wp6-checks.md); browser QA remains NOT RUN.
+
+
+## Requirement changes — 2026-12-05
+
+From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` with the date when done; never delete a task, strike it (`~~…~~`) and say why. Log in [requirement-changes.md](../requirement-changes.md). Line numbers are from 2026-12-05.
+
+### INV-01 Scan in = stock in — Verify / Change
+
+- [ ] **INV-01.1** Scanning a printed QR adds its quantity to live stock.
+  Where: `scan-input.js`, `js/api/stock.js`. Done when: stock goes up by the bundle quantity.
+- [ ] **INV-01.2** Scanning the same QR twice is rejected *(proposed)*; an unknown or cancelled QR shows an error and
+  changes nothing. Done when: both cases show an error.
+- [ ] **INV-01.3** Movement history shows an **Undo** for a wrong scan.
+  Where: `inventory-management-detail.js`, `js/api/stock.js` (add `undoMovement`). Done when: undo reverses stock
+  and adds a history entry.
+- [ ] **INV-01.4** A stock in whose BC production entry failed shows **Retry BC posting**.
+  Where: same files (add a mock failed entry and `retryBcProductionEntry`). Done when: retry flips it to posted.
+
+### INV-02 Bundle quantity differs from QR — Gap
+
+- [ ] **INV-02.1** "Adjust quantity" action on a bundle (lower only, never above planned).
+  Where: `inventory-movement-modal.js` or `adjustment-add-modal.js`. Done when: 6 → 5 is allowed, 6 → 7 is not.
+- [ ] **INV-02.2** Reason required; history entry with who, when, from, to, reason *(proposed)*.
+  Done when: no reason → blocked; history shows the entry.
+- [ ] **INV-02.3** The shortfall goes back to the SO line as quantity to plan.
+  Where: `js/api/stock.js` → `js/api/sales-order-planning-monitors.js`. Done when: the SO line shows 1 piece open
+  again in the monitor.
+- [ ] **INV-02.4** Only users with the adjust permission see the action. Done when: hidden without it.
+- [ ] **INV-02.5** **Blocked (Q5)** adjust in the mobile app vs cancel-and-reprint. Default: web adjust as above.
+
+### INV-05 DO → picking list → scan out — Verify
+
+- [ ] **INV-05.1** Scan out reduces live stock by the bundle quantity.
+  Where: `inventory-movement-modal.js`, `js/api/stock.js`. Done when: stock goes down.
+- [ ] **INV-05.2** A bundle never stocked in, or already stocked out, is rejected *(proposed)*.
+- [ ] **INV-05.3** Manual stock out (no scan) needs a reason and shows in history *(proposed)*.
+- [ ] **INV-05.4** **Blocked (Q6)** DO / picking list in BC or here. Default: not in the mockup.

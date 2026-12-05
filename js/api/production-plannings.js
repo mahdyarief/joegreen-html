@@ -3,7 +3,7 @@ import { items, bundles as stockBundles } from "../mock/stock.js";
 import { auth } from "../auth.js";
 import { delay, fail, paginate } from "./_util.js";
 import { html } from "../lib/dom.js";
-import { planningVolumeLine, summarizeConcreteVolume } from "../pages/inventories/production-planning-volume.js";
+import { calculateLineVolume, planningVolumeLine, summarizeConcreteVolume } from "../pages/inventories/production-planning-volume.js";
 const contains = (v, s) => String(v ?? "").toLowerCase().includes((s ?? "").toLowerCase());
 export { planningToday };
 
@@ -128,7 +128,39 @@ function save(input, existing) {
   if (existing) Object.assign(existing, detail); else plannings.unshift(detail);
   return delay({ id, code: detail.code, status, version: detail.version });
 }
+// Cutting List (PRD-08): one row per lane x product x length for one yard + date + shift, longest length first.
+export function buildCuttingList(plans, yardId, dueDate, shift) {
+  const rows = new Map();
+  for (const plan of plans) {
+    if (plan.status !== "PROCESSED" || plan.YardConfigurationId !== yardId || plan.productionDueDate !== dueDate || (plan.shift ?? "DAY") !== shift) continue;
+    const lanes = new Map(plan.lanes.map(lane => [lane.id, lane]));
+    const sources = new Map(plan.sources.map(source => [source.id, source]));
+    for (const line of plan.poLines) {
+      const lane = lanes.get(line.ProductionPlanningLaneId), source = sources.get(line.ProductionPlanningSourceId);
+      if (!lane || !source) continue;
+      const key = `${lane.laneCode}|${source.itemCodeSnapshot}|${source.lengthMm}`;
+      const row = rows.get(key) ?? { laneCode: lane.laneCode, itemCode: source.itemCodeSnapshot, productName: source.productNameSnapshot, lengthMm: source.lengthMm, pcs: 0, bundles: 0, volumeM3: 0, volumeMissing: false, customers: new Set(), plans: new Set() };
+      const volume = calculateLineVolume(planningVolumeLine({ ...source, quantity: line.allocatedQty })).volumeM3;
+      row.pcs += line.allocatedQty;
+      row.bundles += line.bundleCount;
+      if (volume == null) row.volumeMissing = true; else row.volumeM3 += volume;
+      if (source.Customer?.company) row.customers.add(source.Customer.company);
+      row.plans.add(plan.code);
+      rows.set(key, row);
+    }
+  }
+  const list = [...rows.values()].map(row => ({ ...row, customers: [...row.customers], plans: [...row.plans] }))
+    .sort((a, b) => a.laneCode.localeCompare(b.laneCode) || b.lengthMm - a.lengthMm);
+  const totalM3 = list.some(row => row.volumeMissing) ? null : list.reduce((sum, row) => sum + row.volumeM3, 0);
+  return { rows: list, totalPcs: list.reduce((sum, row) => sum + row.pcs, 0), totalBundles: list.reduce((sum, row) => sum + row.bundles, 0), totalM3 };
+}
+
 export const productionPlannings = {
+  cuttingList({ date, yardId, shift }) {
+    const yard = yards.find(yard => yard.id === yardId);
+    if (!yard) return fail("Select a valid yard.");
+    return delay({ yard, ...buildCuttingList(plannings, yardId, date, shift) });
+  },
   list: ({ search, itemCode, yardConfigurationId, sourceCategory, status, ...paging } = {}) => delay(paginate(plannings.filter(p => (!search || contains(p.code, search) || p.sources.some(s => contains(s.orderCode, search))) && (!itemCode || p.sources.some(s => contains(s.itemCodeSnapshot, itemCode))) && (!yardConfigurationId || p.YardConfigurationId === yardConfigurationId) && (!sourceCategory || p.sourceCategory === sourceCategory) && (!status || p.status === status)).map(planningRecord), paging)),
   get: id => { const p = plannings.find(p => p.id === id); return p ? delay(planningRecord(p)) : fail("Production planning not found."); },
   bundles(id, { search, sourceType, status, ...paging } = {}) { const p = plannings.find(p => p.id === id); if (!p) return fail("Production planning not found."); const rows = p.bundles.map(b => { const pl = p.poLines.find(l => l.id === b.ProductionPlanningPoLineId), source = p.sources.find(s => s.id === pl?.ProductionPlanningSourceId), lane = p.lanes.find(l => l.id === pl?.ProductionPlanningLaneId), po = p.pos.find(po => po.id === pl?.ProductionPlanningPoId); return { ...b, sourceType: source?.sourceType, orderCode: source?.orderCode, itemCode: source?.itemCodeSnapshot, laneCode: lane?.laneCode, yardCode: p.yardCode, bcProdOrderNo: po?.bcProdOrderNo }; }).filter(b => (!sourceType || b.sourceType === sourceType) && (!status || b.status === status) && (!search || [b.bundleCode, b.itemCode, b.orderCode, b.bcProdOrderNo].some(v => contains(v, search)))); return delay(paginate(rows, paging)); },

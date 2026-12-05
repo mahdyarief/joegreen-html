@@ -8,6 +8,10 @@ One doc per sidebar menu (sub-routes included). Read `../../PLAN.md` first (cont
 then the doc for your menu, then the source files it cites. Docs are source-derived plans; their Status and execution
 notes distinguish implementation and logic/API checks from browser acceptance. See `../../PLAN.md` for the current execution summary. Browser checks for the new packages remain **NOT RUN** because this environment blocks Chromium startup.
 
+## Requirement changes
+
+Every change from `workflow/requirement.md` and the tasks it causes: [requirement-changes.md](requirement-changes.md) (log, status by requirement, menu regrouping, backend assumptions). Each menu doc carries its own tasks under **"Requirement changes — <date>"**.
+
 ## Index
 
 | Group | Menu | Doc | WP | Complexity | Main dependency / risk |
@@ -20,11 +24,13 @@ notes distinguish implementation and logic/API checks from browser acceptance. S
 | | Order Replacement | [projects/order-replacement.md](projects/order-replacement.md) | WP-4 | Med | Uses `api.replacementClaims` from WP-3 |
 | Inventory | Production Planning | [inventory-planning/production-planning.md](inventory-planning/production-planning.md) | WP-6 | High | Wizard real code lives in `production-plan-demo/`; owns `mock/production-plannings.js` |
 | | Sales Order Planning Monitor | [inventory-planning/sales-order-planning-monitor.md](inventory-planning/sales-order-planning-monitor.md) | WP-6 | Low | Derived from planning mock |
+| | Cutting List (new, PRD-08) | [inventory-planning/cutting-list.md](inventory-planning/cutting-list.md) | — | Med | New page + print; data from processed plans |
 | | Production Plan Report | [inventory-planning/production-plan-report.md](inventory-planning/production-plan-report.md) | WP-6 | Med | Validate Lane write-back; added status/yard/search filters |
 | | ~~QR Generator (Legacy)~~ | [inventory-planning/qr-generator.md](inventory-planning/qr-generator.md) | — | **Skipped** | Reference only |
 | | Stock Management | [inventory-stock/inventory-management.md](inventory-stock/inventory-management.md) | WP-5 | Med | **Build first in WP-5**: shared list, scan input, `api.stock` |
 | | ~~Stock Management (Legacy)~~ | [inventory-stock/stock-management.md](inventory-stock/stock-management.md) | — | **Skipped** | Reference only |
 | | Adjustment | [inventory-stock/adjustment.md](inventory-stock/adjustment.md) | WP-5 | High | Backtracking fit check; owns `item-code-logic.js` |
+| | QR Authorization (new, INV-06) | [inventory-stock/qr-authorization.md](inventory-stock/qr-authorization.md) | — | Low | Pending open question 10 |
 | | Broken Product (route only) | [inventory-stock/broken-product.md](inventory-stock/broken-product.md) | WP-5 | Low-Med | Wired to mock (filters, scan, create) |
 | Master Data | Truck | [master-data/truck.md](master-data/truck.md) | WP-1 | Low | Implemented with source sizes, image mapping, copy and read-only detail controls; browser QA pending |
 | | User Management | [master-data/user-management.md](master-data/user-management.md) | WP-1 | Low | Owns `api.accounts` (Customer Mgmt reuses) |

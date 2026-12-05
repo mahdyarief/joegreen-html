@@ -29,7 +29,20 @@ const grouped=processAutoBundles([{id:"line",category:"PANEL",quantity:23,length
 assert.deepEqual(grouped.groups.flatMap(g=>Array(g.bundleCount).fill(g.pcsPerBundle)),[6,6,6,5]);
 assert.equal(allocateLanes(grouped,[{id:"lane",laneCode:"L01",capacityMm:70000,otherUsedMm:0,thicknessMm:100,diameterMm:7,ready:true}]).unallocated.length,0);
 assert(allocateLanes(grouped,[{id:"lane",laneCode:"L01",capacityMm:1000,otherUsedMm:0,thicknessMm:100,diameterMm:7,ready:true}]).unallocated.length>0);
-console.log("PASS: QR normalization, item code prefixes, month boundaries, exact panel allocation, auto bundles and lane capacities");
+// PRD-03 / PRD-04: one Product ID per lane, lanes filled in the given (selection) order, longest first in a lane.
+{const base={category:"PANEL",thicknessMm:100,diameterMm:7,minPcsPerBundle:4,maxPcsPerBundle:6};
+const wire=processAutoBundles([{...base,id:"w1",ProductMasterId:"WIRE",quantity:12,lengthMm:3000},{...base,id:"w2",ProductMasterId:"WIRE",quantity:6,lengthMm:4500}]);
+const mixed=processAutoBundles([{...base,id:"w",ProductMasterId:"WIRE",quantity:12,lengthMm:3000},{...base,id:"n",ProductMasterId:"NONWIRE",quantity:12,lengthMm:3000}]);
+const lane=(id)=>({id,laneCode:id,capacityMm:100000,otherUsedMm:0,thicknessMm:100,diameterMm:7,ready:true});
+const m=allocateLanes(mixed,[lane("L1"),lane("L2"),lane("L3"),lane("L4")]);
+assert(m.lanes.every(l=>new Set(l.bundles.map(b=>b.line.ProductMasterId)).size<=1),"a lane holds one Product ID");
+assert.deepEqual(m.lanes.map(l=>l.bundles.length>0),[true,true,false,false],"used lanes are a prefix of the selection");
+const o=allocateLanes(wire,[lane("L3"),lane("L1")]);
+assert.equal(o.lanes[0].laneCode,"L3");assert(o.lanes[0].bundles.length>0&&o.lanes[1].bundles.length===0,"first selected lane fills first");
+const lengths=o.lanes[0].bundles.map(b=>b.line.lengthMm);assert.deepEqual(lengths,[...lengths].sort((a,b)=>b-a),"longest first in a lane");
+const full=allocateLanes(mixed,[{...lane("L1"),capacityMm:18000},lane("L2"),lane("L3")]);
+assert.deepEqual(full.lanes.map(l=>l.bundles.map(b=>b.line.ProductMasterId)),[["WIRE"],["WIRE"],["NONWIRE","NONWIRE"]],"overflow goes to the next selected lane");}
+console.log("PASS: QR normalization, item code prefixes, month boundaries, exact panel allocation, auto bundles lane capacities, one product per lane and lane order (PRD-03/04)");
 const volumeLine={quantity:10,lengthMm:3000,widthMm:640,dryWeightPerM2:50,concreteDensityKgPerM3:2400};
 assert.equal(summarizeConcreteVolume([volumeLine]).totalM3,0.4);
 const estimated=summarizeConcreteVolume([{...volumeLine,concreteDensityKgPerM3:null}],true);

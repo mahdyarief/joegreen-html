@@ -29,7 +29,7 @@ export default async function RoleListPage(el, { query, navigate, path }) {
         : "",
     })}
     ${filterBar({ statuses: ["ALL", "INTERNAL", "EXTERNAL"], status: roleType, search, searchPlaceholder: "Search Role" })}
-    <div id="table" class="p-4 lg:px-12" aria-busy="true">
+    <div id="table" class="p-4 lg:px-6" aria-busy="true">
       ${[0, 1, 2, 3, 4].map(() => html`<div class="skeleton mb-2 h-12 w-full"></div>`)}
     </div>`;
 

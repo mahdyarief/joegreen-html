@@ -3,7 +3,7 @@ import { icon } from "../../lib/icons.js";
 import { observePopoverViewport } from "../../components/popover-viewport.js";
 import { breadcrumb } from "../../components/breadcrumb.js";
 export const masterBreadcrumb = (section,title,href) => breadcrumb([{label:"Master Data"},{label:section,href},{label:title}]);
-export const categoryBadge = value => html`<span class="badge rounded-full ${value === "PANEL" ? "border-chart-2/40 bg-chart-2/10 text-chart-2" : "border-chart-4/40 bg-chart-4/10 text-chart-4"}" data-variant="outline"><span class="size-1.5 rounded-full ${value === "PANEL" ? "bg-chart-2" : "bg-chart-4"}" aria-hidden="true"></span>${value === "PANEL" ? "Panel" : "Accessory"}</span>`;
+export const categoryBadge = value => html`<span class="badge status-badge" style="--tone: var(--${value === "PANEL" ? "chart-2" : "chart-4"})">${value === "PANEL" ? "Panel" : "Accessory"}</span>`;
 export const skeleton = () => html`<div class="p-5 flex flex-col gap-3" aria-busy="true">${[1,2,3].map(() => html`<div class="skeleton h-12 w-full"></div>`)}</div>`;
 export const SOURCE_FORM_LABEL = "pointer-events-none absolute left-[18px] top-3 z-10 max-w-[calc(100%_-_36px)] text-lg font-bold leading-[22px]";
 export function sourceControlClass({ size = "large", floating = true, type = "text" } = {}) {

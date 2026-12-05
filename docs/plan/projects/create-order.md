@@ -311,3 +311,81 @@ Number display: `formatNumber` = `Intl.NumberFormat("en-SG", {maximumFractionDig
 5. AntD's default required message (`'X' is required`) appears where the source gives no message (Company, Full Address, Contact, Postal Code, Delivery Period, `replacementType`). Use `Please enter {label}` unless the owner wants the AntD text.
 6. The edit-mode legacy logic (`savedPanelLengths` bypassing product rules, `preserveSavedWeights`) only matters for `/order-history/:id/edit`. Implement it in the shared form anyway; the mock needs one locked order to exercise it.
 7. The real backend recomputes weights and validates tolerance server-side. The mock trusts the payload.
+
+
+## Requirement changes — 2026-12-05
+
+From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` with the date when done; never delete a task, strike it (`~~…~~`) and say why. Log in [requirement-changes.md](../requirement-changes.md). Line numbers are from 2026-12-05.
+
+### ORD-01 Self-service ordering by day or week — Verify
+
+- [ ] **ORD-01.1** As a customer, create a Day order and a Week order end to end.
+  Done when: both submit; a Week order spans the week.
+- [ ] **ORD-01.2** Try a date before the Delivery lead time and a blackout date.
+  Where: `order-form.js:81`, Settings → Delivery Calendar. Done when: both cannot be picked.
+
+### ORD-02 Customer PO Number mandatory — Change
+
+- [ ] **ORD-02.1** Make the PO input required on create (customer and admin).
+  Where: `order-form.js:78` (input), `order-logic.js` (step validation). Done when: "Next" is blocked on an empty PO
+  and an inline error shows under the field.
+- [ ] **ORD-02.2** Change placeholder `e.g PO-2026-001` → `COMPANY-PROJECT-XXX`.
+  Where: `order-form.js:78`. Done when: the placeholder reads `COMPANY-PROJECT-XXX`. Keep `maxlength="25"`.
+- [ ] **ORD-02.3** Reject an empty PO in the mock API too.
+  Where: `js/api/orders.js` create. Done when: a create call without PO returns an error.
+- [ ] **ORD-02.4** Keep legacy orders without PO editable (read-only legacy field stays as is).
+  Done when: opening an old order without PO for edit does not block on the PO.
+
+### ORD-03 Number of loads capped per project — Change
+
+- [ ] **ORD-03.1** Add `maxLoadsPerOrder` to mock projects (e.g. 30 and 60 on the first two; leave one empty).
+  Where: `js/mock/projects.js`. Done when: projects expose the field.
+- [ ] **ORD-03.2** Wizard `max` for number of loads = active project's cap, fallback 20.
+  Where: `order-form.js` number-of-trucks input (`max="20"`); pass the cap in `opts` from
+  `pages/projects/create-order.js` and `pages/orders/create-order.js`. Done when: the input accepts up to the cap.
+- [ ] **ORD-03.3** Error message names the cap, e.g. "Maximum 30 loads for this project".
+  Done when: entering cap + 1 shows that text.
+- [ ] **ORD-03.4** Mock API checks the cap on create and on edit (replace the fixed `> 20`).
+  Where: `js/api/orders.js:96`. Done when: cap + 1 is rejected on both create and edit.
+- [ ] **ORD-03.5** Lowering the cap does not change submitted orders. Done when: an existing order above the new cap
+  still opens and displays.
+
+### ORD-04 Highlight the number of loads — Change
+
+- [ ] **ORD-04.1** Show the load / order count in destructive (red) style on the order-type cards when loads ≥ 2.
+  Where: order-type cards in `order-form.js`. Done when: "N orders" / "N loads" is red for N ≥ 2, normal for 1.
+- [ ] **ORD-04.2** Same on the review step.
+  Where: `order-form.js:157` ("ORDERS TO CREATE"). Done when: the row value is red for N ≥ 2.
+
+### ORD-05 Order types — Verify
+
+- [ ] **ORD-05.1** Test Individual (COMBINE), Duplicate (REPEAT) and Bulk (SPLIT) with N = 1, 2 and the project cap;
+  check under- and over-weight block "Next".
+  Where: `order-logic.js` `getOrderQuantityMultiplier`. Done when: results match the table in ORD-05.
+
+### ORD-06 Product length limited by master data — Verify
+
+- [ ] **ORD-06.1** Enter a length outside the product's min / max / step.
+  Done when: it cannot be submitted and the message names the range.
+
+### ORD-07 Self collection: separate dates for panels and accessories — Change
+
+Decided 2026-12-05: panels use the Delivery Calendar block date (Delivery lead time + Blackout Dates); accessories
+can be collected today.
+
+- [ ] **ORD-07.1** Mock config returns the earliest panel collection date = today + Delivery lead time, and earliest
+  accessory collection date = today.
+  Where: `js/api/orders.js:91` `config()`. Done when: both dates are in the config.
+- [ ] **ORD-07.2** Wizard shows a **Panel collection date** when the order has panels, using the panel earliest date
+  and disabling blackout days.
+  Where: `order-form.js:81-82`, `order-logic.js:83`. Done when: no panel date before the lead time or on a blackout.
+- [ ] **ORD-07.3** Wizard shows an **Accessory collection date** when the order has accessories; today is allowed.
+  Proposed: blackout days do not block it (requirement marks this *proposed*).
+  Done when: today can be picked.
+- [ ] **ORD-07.4** Review step and order detail show both dates.
+  Where: review in `order-form.js`, `pages/orders/order-detail-view.js`. Done when: both dates show when both exist.
+- [ ] **ORD-07.5** Mock API saves and validates both dates.
+  Where: `js/api/orders.js` create / update. Done when: a panel date before the lead time is rejected; an accessory
+  date of today is accepted.
+- [ ] **ORD-07.6** **Blocked (Q14)** one order with two dates, or two orders. Default for the mockup: **one order
+  with two dates**. Done when: Q14 answered and the mockup matches.

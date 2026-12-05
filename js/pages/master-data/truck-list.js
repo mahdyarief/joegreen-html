@@ -33,7 +33,7 @@ export default async function TruckListPage(el, { query, navigate, path }) {
         ? html`<a href="#/master-data/truck/add" class="btn">${icon("plus")}Add New Truck</a>`
         : "",
     })}
-    <div class="flex flex-col gap-5 border-b px-4 py-5 lg:px-12">
+    <div class="flex flex-col gap-5 border-b px-4 py-5 lg:px-6">
       <div class="button-group w-fit" role="group" aria-label="Status filter">
         ${STATUSES.map((s) => html`<button type="button" class="btn" data-size="sm" data-variant="${s === status ? "primary" : "outline"}" aria-pressed="${s === status}" data-status="${s}">${capitalize(s)}</button>`)}
       </div>
@@ -42,7 +42,7 @@ export default async function TruckListPage(el, { query, navigate, path }) {
         ${SIZES.map((s) => html`<option value="${s}" ${s === size ? "selected" : ""}>${capitalize(s)}</option>`)}
       </select>
     </div>
-    <div id="table" class="p-4 lg:px-12" aria-busy="true">
+    <div id="table" class="p-4 lg:px-6" aria-busy="true">
       <div class="flex flex-col gap-2">
         ${[0, 1, 2, 3, 4].map(() => html`<div class="skeleton h-12 w-full"></div>`)}
       </div>

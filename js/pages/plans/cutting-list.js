@@ -1,0 +1,83 @@
+// Cutting List (PRD-08): one printable A4 table per yard + date + shift for the yard supervisor and cutter.
+import { html } from "../../lib/dom.js";
+import { icon } from "../../lib/icons.js";
+import { api } from "../../api.js";
+import { planningToday } from "../../api/production-plannings.js";
+import { auth } from "../../auth.js";
+import { pageTitle } from "../../components/page-title.js";
+import { controls, input, select, table, loading, errorBlock } from "../inventories/inventory-ui.js";
+import { formatPlanningCount } from "../inventories/planning-shared.js";
+
+const SHIFT_LIMIT_M3 = 80; // normal shift concrete volume quoted in the 2026-12-05 meeting
+const m3 = value => value == null ? "—" : value.toFixed(2);
+const blank = () => html`<span class="block min-h-5 min-w-16 border-b border-dashed border-muted-foreground/40"></span>`;
+
+function printPage() {
+  // Same pattern as order print: hide the app shell only while printing.
+  const shell = [...document.querySelectorAll("#app > .sidebar, #app > div > header")].filter(node => !node.classList.contains("print:hidden"));
+  shell.forEach(node => node.classList.add("print:hidden"));
+  try { window.print(); } finally { shell.forEach(node => node.classList.remove("print:hidden")); }
+}
+
+export default async function CuttingList(el, ctx) {
+  if (auth.user?.permissionType !== "INTERNAL") return ctx.navigate("/403", { replace: true });
+  document.title = "Cutting List | JOE Green";
+  const yards = await api.productionPlannings.yards();
+  if (!el.isConnected) return;
+  const date = ctx.query.get("date") ?? planningToday();
+  const shift = ctx.query.get("shift") === "NIGHT" ? "NIGHT" : "DAY";
+  const yardId = yards.some(yard => yard.id === ctx.query.get("yard")) ? ctx.query.get("yard") : yards[0]?.id ?? "";
+  const q = new URLSearchParams({ date, shift, yard: yardId });
+
+  const action = html`<div class="ml-auto grid w-full min-w-0 max-w-2xl grid-cols-[minmax(0,1fr)_minmax(0,0.65fr)_minmax(0,1.3fr)_auto] items-end gap-2 sm:gap-3 print:hidden [&_input]:w-full [&_select]:w-full">
+    <div class="field min-w-0"><label>Production Date</label>${input(q, "date", "Production Date", "date")}</div>
+    <div class="field min-w-0"><label>Shift</label>${select(q, "shift", "Shift", [["DAY", "Day"], ["NIGHT", "Night"]])}</div>
+    <div class="field min-w-0"><label>Yard</label>${select(q, "yard", "Yard", yards.map(yard => [yard.id, `${yard.code} - ${yard.name}`]))}</div>
+    <button type="button" class="btn" data-print>${icon("printer")}Print</button>
+  </div>`;
+  el.innerHTML = html`${pageTitle({ title: "Cutting List", action })}<section class="cutting-list p-4 lg:px-6 min-w-0" aria-label="Cutting list"><div id="cutting-list">${loading()}</div></section>`;
+  const state = controls(el, ctx, { pagination: false });
+  const target = el.querySelector("#cutting-list");
+  el.querySelector("[data-print]").onclick = printPage;
+  if (!yardId) { target.innerHTML = html`<p class="text-muted-foreground">No yard configured. Add one in Master Data → Yard Configuration.</p>`; return state.cleanup; }
+
+  try {
+    const data = await api.productionPlannings.cuttingList({ date, yardId, shift });
+    if (!target.isConnected) return state.cleanup;
+    const over = data.totalM3 != null && data.totalM3 > SHIFT_LIMIT_M3;
+    const printed = new Date().toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" });
+    const summary = html`<header class="mb-3 flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm">
+      <h2 class="text-base font-bold">${data.yard.code} · ${shift === "NIGHT" ? "Night" : "Day"} shift · ${date}</h2>
+      <span>Concrete <strong class="tabular-nums">${m3(data.totalM3)} m³</strong> / ${SHIFT_LIMIT_M3} m³</span>
+      ${over ? html`<span class="badge" data-variant="destructive">Over ${SHIFT_LIMIT_M3} m³: overtime</span>` : ""}
+      <span><strong class="tabular-nums">${formatPlanningCount(data.totalPcs)}</strong> pcs · <strong class="tabular-nums">${formatPlanningCount(data.totalBundles)}</strong> bundles</span>
+      <span class="text-muted-foreground">Printed ${printed}</span>
+    </header>`;
+    if (!data.rows.length) {
+      target.innerHTML = html`${summary}<p class="text-muted-foreground">No processed production plan for ${data.yard.code}, ${shift === "NIGHT" ? "night" : "day"} shift on ${date}. Pick another date, shift or yard.</p>`;
+      return state.cleanup;
+    }
+    target.innerHTML = html`${summary}${table({
+      rows: data.rows,
+      striped: true,
+      columns: [
+        { title: "LANE", className: "font-bold whitespace-nowrap", render: row => row.laneCode },
+        { title: "PRODUCT ID", className: "whitespace-nowrap tabular-nums", render: row => row.itemCode },
+        { title: "PRODUCT", render: row => row.productName },
+        { title: "LENGTH (mm)", className: "text-right tabular-nums", render: row => formatPlanningCount(row.lengthMm) },
+        { title: "PCS", className: "text-right font-bold tabular-nums", render: row => formatPlanningCount(row.pcs) },
+        { title: "BUNDLES", className: "text-right tabular-nums", render: row => formatPlanningCount(row.bundles) },
+        { title: "m³", className: "text-right tabular-nums", render: row => row.volumeMissing ? "—" : m3(row.volumeM3) },
+        { title: "CUSTOMER", render: row => row.customers.join(", ") || "Stock" },
+        { title: "ACTUAL CUT", render: blank },
+        { title: "SHORT", render: blank },
+      ],
+    })}`;
+  } catch (error) {
+    if (target.isConnected) {
+      target.innerHTML = errorBlock(error.message);
+      target.querySelector("[data-reset]").onclick = () => ctx.navigate(ctx.path);
+    }
+  }
+  return state.cleanup;
+}

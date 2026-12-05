@@ -111,3 +111,16 @@
 - `useCalenderSearchParams` also parses `search`, `status`, `type`, `startDate`, `endDate` (`hooks/useCalenderSearchParams.tsx:8-12`) but no filter UI uses them — skip.
 - Source fetches only the first 100 blackouts and paginates in memory; keep that (mock fetch all, slice client-side). Open question: should server-side paging be used?
 - Mock admin has `*`; to test hidden states, temporarily edit mock permissions.
+
+
+## Requirement changes — 2026-12-05
+
+From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` with the date when done; never delete a task, strike it (`~~…~~`) and say why. Log in [requirement-changes.md](../requirement-changes.md). Line numbers are from 2026-12-05.
+
+### MD-05 Auto-save interval — Gap
+
+- [ ] **MD-05.1** Add mock setting `planning.autoSaveMinutes`, default 1.
+  Where: `js/api/settings.js` system settings. Done when: the value is readable.
+- [ ] **MD-05.2** Settings card to edit it (admin only).
+  Where: a card in `pages/settings/setting-calendar.js` or a new settings page. Done when: changing it changes the
+  planning auto-save cadence (PRD-06.4).

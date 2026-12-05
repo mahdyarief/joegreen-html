@@ -81,7 +81,7 @@ try {
   await dialog().getByLabel("Upload PDF", { exact: true }).setInputFiles({ name: "guide.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%%EOF") }); await wait();
   await clickDialog("Create Guide"); assert(await dialog().getByText("Title is required", { exact: true }).count());
   await dialog().getByLabel("Guide Title", { exact: true }).fill("QA Guide"); await dialog().getByLabel("Short Description", { exact: true }).fill("QA description");
-  await dialog().getByRole("combobox", { name: "Visible to roles", exact: true }).click(); await dialog().getByText("Customer Admin (EXTERNAL)", { exact: true }).click(); await clickDialog("Create Guide");
+  await dialog().getByRole("combobox", { name: "Visible to roles", exact: true }).click(); await dialog().getByText("Admin (INTERNAL)", { exact: true }).click(); await clickDialog("Create Guide");
   assert(await page.getByText("QA Guide", { exact: true }).count());
   await page.locator("#guides tbody tr").first().getByRole("button", { name: "More user guide actions" }).click();
   await page.getByRole("menuitem", { name: "Edit guide & files" }).first().click();

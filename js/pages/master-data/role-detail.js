@@ -9,7 +9,7 @@ export default async function RoleDetailPage(el, { params }) {
   document.title = "Role Detail | JOE Green";
   el.innerHTML = html`
     ${pageTitle({ title: "Role Detail", backUrl: "/master-data/role-management", backLabel: "Back to Role Management" })}
-    <div class="p-4 lg:px-12"><div class="skeleton h-96 w-full"></div></div>`;
+    <div class="p-4 lg:px-6"><div class="skeleton h-96 w-full"></div></div>`;
 
   try {
     const role = await api.roles.get(params.id);
@@ -17,7 +17,7 @@ export default async function RoleDetailPage(el, { params }) {
     document.title = `${title} | JOE Green`;
     el.innerHTML = html`
       ${pageTitle({ title, backUrl: "/master-data/role-management", backLabel: "Back to Role Management" })}
-      <div class="flex flex-col gap-4 px-4 py-5 lg:px-12">
+      <div class="flex flex-col gap-4 px-4 py-5 lg:px-6">
         ${breadcrumb([
           { label: "Master Data", href: "/master-data/role-management" },
           { label: "Role Management", href: "/master-data/role-management" },

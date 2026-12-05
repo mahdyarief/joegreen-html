@@ -12,7 +12,7 @@ export default async function TruckDetailPage(el, { params }) {
   document.title = "Truck Detail | JOE Green";
   el.innerHTML = html`
     ${pageTitle({ title: "Truck Detail", backUrl: "/master-data/truck", backLabel: "Back to Truck" })}
-    <div class="p-4 lg:px-12"><div class="skeleton h-72 w-full"></div></div>`;
+    <div class="p-4 lg:px-6"><div class="skeleton h-72 w-full"></div></div>`;
 
   try {
     const t = await api.trucks.get(params.id);
@@ -20,7 +20,7 @@ export default async function TruckDetailPage(el, { params }) {
     document.title = `${title} | JOE Green`;
     el.innerHTML = html`
       ${pageTitle({ title, backUrl: "/master-data/truck", backLabel: "Back to Truck" })}
-      <div class="flex flex-col gap-4 px-4 py-5 lg:px-12">
+      <div class="flex flex-col gap-4 px-4 py-5 lg:px-6">
         ${breadcrumb([{ label: "Master Data", href: "/master-data/truck" }, { label: "Truck", href: "/master-data/truck" }, { label: title }])}
         <div class="card"><section>${renderTruckForm({ initial: t, disabled: true, image: truckImage(t) })}</section></div>
       </div>`;

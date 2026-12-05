@@ -8,7 +8,7 @@ import { isUuid,isDateOnly,isStockReportTimezone,getStockReportPaginationError,t
 export default async function StockDetail(el,ctx) {
   if(!auth.has("inventory.item.read"))return ctx.navigate("/403",{replace:true});
   document.title="Stock Movement History | JOE Green"; const tz=Intl.DateTimeFormat().resolvedOptions().timeZone;
-  el.innerHTML=html`${pageTitle({title:"Stock Management - —",backUrl:"/inventories/inventory-management",action:html`<div class="card px-4 py-2">Current Stock: <strong id="current-stock">—</strong></div>`})}${renderMovementFilter(ctx.query)}<div id="movements" class="p-4 lg:px-12 min-w-0">${loading()}</div>`;
+  el.innerHTML=html`${pageTitle({title:"Stock Management - —",backUrl:"/inventories/inventory-management",action:html`<div class="card px-4 py-2">Current Stock: <strong id="current-stock">—</strong></div>`})}${renderMovementFilter(ctx.query)}<div id="movements" class="p-4 lg:px-6 min-w-0">${loading()}</div>`;
   const state=controls(el,ctx), target=el.querySelector("#movements");
   const date=ctx.query.get("createdAt"),search=(ctx.query.get("search")??"").trim();
   const error=!isUuid(ctx.params.id)?"Invalid Item ID.":!isStockReportTimezone(tz)?"Display timezone is unavailable.":date&&(!isDateOnly(date)||date<"1001-01-01"||date>"9998-12-31")?"Enter a valid movement date.":search.length>150?"Search must not exceed 150 characters.":getStockReportPaginationError(state.page,state.pageSize);

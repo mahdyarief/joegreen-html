@@ -1,5 +1,5 @@
 // Sidebar menus, mirrors fe-feat-166/app/routes/_dashboard/sidebar.tsx.
-import { auth } from "./auth.js";
+import { auth, hasPermission } from "./auth.js";
 
 const item = (label, path, permission, icon, children) => ({ label, path, permission, icon, children });
 
@@ -13,26 +13,32 @@ const customerMenus = [
 ];
 
 const adminMenus = [
-  item("Orders", "/orders", null, "history", [
+  item("Order Management", "/orders", null, "box", [
     item("Order List & Tracking", "/orders/order-list-and-tracking", "order.order.read_any", "box"),
     item("Create Order", "/orders/create-order", "order.order.create_any", "plus"),
     item("Order Replacement", "/orders/order-replacement", "order.replacement_claim.read_any", "shapes"),
   ]),
-  item("Inventory", "/inventories", null, "warehouse", [
-    item("Production Planning", "/inventories/production-planning", "inventory.production_planning.read", "calendarPlus"),
+  // Items follow the work: see what is open → plan → check the result → print for the floor.
+  item("Plan Management", "/plans", null, "calendarPlus", [
     item("Sales Order Planning Monitor", "/inventories/sales-order-planning-monitor", "inventory.sales_order_planning_monitor.read", "trend"),
-    item("Stock Management", "/inventories/inventory-management", "inventory.item.read", "chart"),
-    item("Production Plan Report", "/inventories/production-plan-report", "inventory.production_plan_report.read", "trend"),
-    // Legacy QR Generator + Stock Management (Legacy) are intentionally not ported (owner decision 2026-11-30).
-    item("Adjustment", "/inventories/adjustment", "inventory.repacking.read", "ruler"),
+    item("Production Planning", "/inventories/production-planning", "inventory.production_planning.read", "calendarPlus"),
+    item("Production Plan Report", "/inventories/production-plan-report", "inventory.production_plan_report.read", "chart"),
+    item("Cutting List", "/plans/cutting-list", "inventory.production_plan_report.read", "printer"),
   ]),
-  item("Master Data", "/master-data", null, "settings", [
-    item("Truck", "/master-data/truck", "master_data.truck.read", "truck"),
-    item("User Management", "/master-data/user-management", "master_data.account.read", "userSquare"),
+  // Legacy QR Generator + Stock Management (Legacy) are intentionally not ported (owner decision 2026-11-30).
+  item("Inventory Management", "/inventories", null, "warehouse", [
+    item("Stock Management", "/inventories/inventory-management", "inventory.item.read", "qr"),
+    item("Adjustment", "/inventories/adjustment", "inventory.repacking.read", "ruler"),
+    // No dedicated broken-product permission exists yet; repacking read is the closest.
+    item("Broken Product", "/inventories/broken-product", "inventory.repacking.read", "alert"),
+  ]),
+  item("Master Data", "/master-data", null, "book", [
     item("Customer Management", "/master-data/customer-management", "master_data.customer.read", "users"),
     item("Product", "/master-data/product", "master_data.product_master.read", "boxCheck"),
     item("Yard Configuration", "/master-data/yard-configuration", "master_data.yard_configuration.read", "layout"),
-    item("Project Management", "/master-data/project-management", "master_data.project.read", "boxCheck"),
+    item("Project Management", "/master-data/project-management", "master_data.project.read", "folder"),
+    item("Truck", "/master-data/truck", "master_data.truck.read", "truck"),
+    item("User Management", "/master-data/user-management", "master_data.account.read", "userSquare"),
     item("Role Management", "/master-data/role-management", "master_data.role.read", "shield"),
   ]),
   item("Reports", "/reports", null, "note", [
@@ -49,21 +55,28 @@ const adminMenus = [
 ];
 
 // Drop items without permission, then parents left with no children.
-const filter = (items) =>
+const filter = (items, user) =>
   items
-    .filter((i) => auth.has(i.permission))
-    .map((i) => (i.children ? { ...i, children: filter(i.children) } : i))
+    .filter((i) => hasPermission(user, i.permission))
+    .map((i) => (i.children ? { ...i, children: filter(i.children, user) } : i))
     .filter((i) => !i.children || i.children.length);
 
-export function menus(activeProject) {
-  if (auth.user?.permissionType === "INTERNAL") return filter(adminMenus);
+// user defaults to the signed-in one; the login page passes a role's demo user to preview its menu.
+export function menus(activeProject, user = auth.user) {
+  if (user?.permissionType === "INTERNAL") return filter(adminMenus, user);
   // Customer can only create orders on an orderable (IN_PROGRESS) project.
   const hideCreate = activeProject?.bsoStatus !== "IN_PROGRESS"; // isProjectBsoOrderable in project-bso-status.ts
   const strip = (items) =>
     items
       .filter((i) => !(hideCreate && i.path === "/projects/create-order"))
       .map((i) => (i.children ? { ...i, children: strip(i.children) } : i));
-  return filter(strip(customerMenus));
+  return filter(strip(customerMenus), user);
+}
+
+// Landing page: the first page in the user's own menu (a role without menus lands on Profile).
+export function homePath(user = auth.user) {
+  const first = menus({ bsoStatus: "IN_PROGRESS" }, user)[0];
+  return (first?.children?.[0] ?? first)?.path ?? "/settings/profile";
 }
 
 // Flat list of leaf paths, used to register placeholder routes.

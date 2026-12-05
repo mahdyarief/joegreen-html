@@ -133,3 +133,10 @@ Only the password pattern and the conditional password payload. No `app/lib` hel
 - Checkbox column has no bulk action in the source. Render it inert, or drop it and list that as a deviation. Ask the owner.
 - Mock passwords are not used for login (login uses `mock/users.js`). Unifying the two is out of scope.
 - Coordinate with the customer-management doc: it must call `api.accounts` (this file), not create its own accounts mock.
+
+
+## Mock data correction — 2026-12-05
+
+~~Spread internal accounts over Admin / Sales / Warehouse plus extras.~~ Struck 2026-12-05: those roles are not seeded.
+Internal accounts use Admin (the only seeded internal role); customer accounts alternate Customer Creator / Customer
+Approver. See [role-management.md](role-management.md#mock-data-correction--2026-12-05).

@@ -207,3 +207,19 @@ Customer data: reuse `api.customers.dropdown({ search })` and the customer-users
 - Remove User has no confirm in source; keep parity (open question: add `confirm()`?).
 - Source list page component is misnamed `MasterDataCustomerManagementPage` (`route.tsx:17`) — irrelevant.
 - Resolved with customer-management doc: customer users = `api.customers.listUsers(customerId, { search, status, roleId, page, pageSize })`; customer dropdown = `api.customers.dropdown({ search })`; "PT Bangun Hijau" = customer id 1.
+
+
+## Requirement changes — 2026-12-05
+
+From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` with the date when done; never delete a task, strike it (`~~…~~`) and say why. Log in [requirement-changes.md](../requirement-changes.md). Line numbers are from 2026-12-05.
+
+### MD-03 Project under Customer, with load cap — Change
+
+- [ ] **MD-03.1** Project form gets "Max number of loads per order" (number, ≥ 1, empty = 20).
+  Where: `pages/master-data/project-page.js`, `js/api/projects.js`, `js/mock/projects.js` (same field as ORD-03.1).
+  Done when: the value saves and shows on project detail.
+- [ ] **MD-03.2** The field is editable only by admin / sales (permission `master_data.project.update` or a new code).
+  Done when: hidden or read-only for other users.
+- [ ] **MD-03.3** Customer → Projects tab links to project detail / edit (tab exists at `customer-page.js:26`).
+  Done when: a project can be viewed and edited from its customer.
+- [ ] **MD-03.4** Project Management removed from the menu (task MENU.6).

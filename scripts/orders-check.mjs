@@ -2,12 +2,18 @@ import assert from "node:assert/strict";
 const storage = new Map(); globalThis.localStorage = { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) };
 const { auth } = await import("../js/auth.js");
 const { users } = await import("../js/mock/users.js");
+const { roles } = await import("../js/mock/roles.js");
+// Approving needs the Customer Approver role (seeded mapping); users[1] is a Customer Creator.
+const approver = { ...users[1], roleName: "Customer Approver", permissions: roles.find(r => r.name === "Customer Approver").PermissionIds };
 const { orders } = await import("../js/api/orders.js");
 auth.save(users[1], 1);
 assert.equal((await orders.list({ page: 1, pageSize: 100 })).meta.total, 13);
 await assert.rejects(orders.get(16), /Order not found/);
+assert.equal((await orders.get(2)).permissions.canReview, false);
+auth.save(approver, 1);
 assert.equal((await orders.get(2)).permissions.canReview, true);
 assert.equal((await orders.approval(2, { action: "approve" })).status, "order_sent");
+auth.save(users[1], 1);
 assert.equal((await orders.listReplacementClaims({ pageSize: 100 })).meta.total, 13);
 const catalog = await orders.availableProducts({ projectId: 1, category: "PANEL" });
 assert(catalog.data.length > 0);

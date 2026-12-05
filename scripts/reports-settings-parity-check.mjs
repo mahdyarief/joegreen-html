@@ -34,8 +34,8 @@ globalThis.getComputedStyle = () => ({ getPropertyValue: key => ({ "--chart-1": 
 const defaultTable = String(dataTable({ columns: [{ title: "NAME", render: r => r.name }], rows: [{ name: '<img src=x onerror="alert(1)">' }] }));
 assert(defaultTable.includes("bg-table-header") && defaultTable.includes("odd:bg-table-stripe"));
 assert(defaultTable.includes("&lt;img") && !defaultTable.includes("<img"));
-assert(String(statusBadge("SUBMITTED")).includes("text-status-lime"));
-assert(String(statusBadge("on_delivery")).includes("text-status-lime"));
+assert(String(statusBadge("SUBMITTED")).includes("var(--status-lime)"));
+assert(String(statusBadge("on_delivery")).includes("var(--status-lime)"));
 const state = { dateFrom: "2026-11-01", dateTo: "2026-11-30" };
 const { markup } = await filterMarkup(state, { product: true, status: true });
 for (const label of ["Customer", "Product", "Order Status", "Date Range"]) assert(String(markup).includes(label));

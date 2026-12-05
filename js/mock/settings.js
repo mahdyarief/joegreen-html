@@ -4,6 +4,8 @@ const createdAt = "2026-11-01T08:00:00.000Z";
 export const systemSettings = [
   { id: 1, key: "delivery.leadTimeDays", value: "3", valueType: "INT", status: "ACTIVE", description: null, createdAt, updatedAt: null },
   { id: 2, key: "collection.leadTimeDays", value: "1", valueType: "INT", status: "ACTIVE", description: null, createdAt, updatedAt: null },
+  // MD-05 (workflow/requirement.md: "Default: 1 minute"). Not in the backend yet; see docs/plan/requirement-changes.md B6.
+  { id: 3, key: "planning.autoSaveMinutes", value: "1", valueType: "INT", status: "ACTIVE", description: null, createdAt, updatedAt: null },
 ];
 export const deliveryBlackouts = Array.from({ length: 14 }, (_, i) => ({
   id: i + 1, type: i % 2 ? "OPERATIONAL" : "HOLIDAY",
@@ -11,11 +13,7 @@ export const deliveryBlackouts = Array.from({ length: 14 }, (_, i) => ({
   reason: i % 4 ? (i % 2 ? "Yard maintenance" : "Public holiday") : null,
   status: i % 3 ? "ACTIVE" : "INACTIVE", createdAt, updatedAt: null,
 }));
-export const guideRoles = [
-  { id: "mock-role-production", name: "Production Team", roleType: "INTERNAL" },
-  { id: "mock-role-loading", name: "Loading Team", roleType: "INTERNAL" },
-  { id: "mock-role-customer", name: "Customer Admin", roleType: "EXTERNAL" },
-].map(role => { const registered = roleRegistry.find(r => r.name === role.name); return registered ? { id: registered.id, name: registered.name, roleType: registered.roleType } : role; });
+export const guideRoles = roleRegistry.map(({ id, name, roleType }) => ({ id, name, roleType }));
 const titles = [
   "Maximum Length Guide Title — This title intentionally fills the complete one hundred and fifty character limit to verify truncation and table alignment behavior".slice(0, 150),
   "Getting Started with Joe Green Portal", "Create Order & Delivery Period", "QR Code Generator Manual", "Stock Adjustment & Reporting",

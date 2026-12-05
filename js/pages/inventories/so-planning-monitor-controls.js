@@ -6,4 +6,4 @@ export const monitorLineError = error => error.code === "PRODUCTION_PLANNING_MON
   ? "There is too much planning detail to display. Show fewer rows per page or narrow your filters."
   : error.code === "PRODUCTION_PLANNING_DATA_INCONSISTENT"
     ? "Planning quantities do not match this Sales Order. Contact your administrator for help."
-    : "Unable to load panel lines. Select Retry to try again.";
+    : "Unable to load order lines. Select Retry to try again.";

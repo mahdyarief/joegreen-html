@@ -3,14 +3,16 @@ import { html, toast } from "../../lib/dom.js";
 import { validate, values, busy } from "../../lib/form.js";
 import { api } from "../../api.js";
 import { auth } from "../../auth.js";
+import { homePath } from "../../menu.js";
 import { resetLayout } from "../../router.js";
+import { mountRoleSwitcher } from "./role-switcher.js";
 
 export default function LoginPage(el, { navigate }) {
   document.title = "Login | JOE Green";
   el.innerHTML = html`
     <div class="flex min-h-0 flex-col justify-center gap-8 sm:gap-14 px-4 py-6 sm:px-6 lg:px-8">
       <div class="flex flex-col gap-6 text-center">
-        <h1 class="text-4xl leading-[1.2] font-black tracking-tighter lg:text-[3.25rem]">Welcome to JOE Green</h1>
+        <h1 class="text-4xl leading-[1.15] font-extrabold tracking-[-0.01em] lg:text-[3.25rem]">Welcome to JOE Green</h1>
         <p class="text-xl leading-[1.5] font-medium text-muted-foreground">Producing sustainable wall panels for a better tomorrow - responsibly, efficiently, and without waste.</p>
       </div>
       <form class="flex flex-col gap-6 max-w-lg w-full" novalidate>
@@ -28,7 +30,15 @@ export default function LoginPage(el, { navigate }) {
         <button type="submit" class="btn mt-2 w-full bg-sidebar text-lg font-extrabold text-white hover:bg-sidebar/90" data-size="lg">SIGN IN</button>
         <p class="text-center text-xs text-muted-foreground">Mock: admin@joegreen.test / customer@joegreen.test, password <code>password</code></p>
       </form>
+      <div data-role-switcher></div>
     </div>`;
+
+  const signIn = (user) => {
+    auth.save(user);
+    resetLayout();
+    navigate(homePath(user), { replace: true });
+  };
+  mountRoleSwitcher(el.querySelector("[data-role-switcher]"), { onSignIn: signIn });
 
   const form = el.querySelector("form");
   form.addEventListener("submit", async (e) => {
@@ -37,10 +47,7 @@ export default function LoginPage(el, { navigate }) {
     const data = values(form); // read before busy(): disabled inputs are left out of FormData
     await busy(form, async () => {
       try {
-        const user = await api.auth.login(data);
-        auth.save(user);
-        resetLayout();
-        navigate(auth.home(), { replace: true });
+        signIn(await api.auth.login(data));
       } catch (err) {
         toast("error", "Login failed", err.message);
       }

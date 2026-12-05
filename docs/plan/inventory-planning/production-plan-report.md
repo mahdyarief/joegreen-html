@@ -197,3 +197,36 @@ Implemented period/status/yard/code filters and summaries, derived lane/source r
 ### Source parity correction pass — 2026-11-30
 
 Summary and table reads preserve independent error states. Period inputs expose the supported bounds and inline validation. Validate Lane includes the note counter, disabled controls during save, the locked conflict footer, and Refresh Report behavior. Browser visual acceptance remains NOT RUN; see [verification](../../testing/wp5-wp6-checks.md).
+
+
+## Requirement changes — 2026-12-05
+
+From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` with the date when done; never delete a task, strike it (`~~…~~`) and say why. Log in [requirement-changes.md](../requirement-changes.md). Line numbers are from 2026-12-05.
+
+### PRD-07 QR generated from the plan — Verify
+
+- [ ] **PRD-07.1** Confirm a processed plan generates one QR per bundle, status Not Generated → Generated → Printed,
+  and stock does not change before a scan.
+  Where: `api/production-plan-reports.js` (`hasGeneratedQr`), `lib/bundleQrSheet`. Done when: all three hold.
+
+### PRD-09 Production Plan Report: summary first — Change
+
+- [ ] **PRD-09.1** Default view shows all lanes of the yard as bars (occupied % / remaining), not one lane at a time.
+  Where: `production-plan-report-detail.js`. Done when: lanes 1–20 show on one screen.
+- [ ] **PRD-09.2** Add the yard's concrete m³ to the summary.
+  Where: same file, volume from `production-planning-volume.js`. Done when: m³ equals the cutting list total for the
+  same yard / shift.
+- [ ] **PRD-09.3** Lane detail opens on click (not the first thing shown).
+  Done when: clicking a bar shows that lane's bundles.
+- [ ] **PRD-09.4** Add a link to the Cutting List (task PRD-08.9). Done when: the link works.
+- [ ] **PRD-09.5** Planned vs scanned QR count per plan (shared with INV-03.1). Done when: both numbers show.
+
+### INV-03 Unused QR returned to the planner — Gap
+
+- [ ] **INV-03.1** Plan shows planned vs scanned QR counts and lists unscanned QR.
+  Where: `production-plan-report-detail.js`, `js/api/production-plan-reports.js`. Done when: 10 planned / 9 scanned
+  shows 1 unscanned QR.
+- [ ] **INV-03.2** Cancel an unscanned QR with a reason (broken / not produced); its quantity returns to the SO line.
+  Done when: the SO line shows the quantity open again.
+- [ ] **INV-03.3** A cancelled QR cannot be scanned in (links to INV-01.2).
+- [ ] **INV-03.4** **Blocked (Q2)** reuse next day vs cancel. Default: cancel and return.

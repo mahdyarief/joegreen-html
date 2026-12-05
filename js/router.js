@@ -1,6 +1,7 @@
 // Hash router: #/path?query. Works on any static server, no rewrite rules needed.
 import { routes } from "./routes.js";
 import { auth } from "./auth.js";
+import { homePath } from "./menu.js";
 import { html } from "./lib/dom.js";
 
 const layouts = {
@@ -61,12 +62,12 @@ async function render() {
   const [pathname = "/", search = ""] = location.hash.slice(1).split("?");
   const user = auth.user;
 
-  if (pathname === "/" || pathname === "") return navigate(user ? auth.home() : "/auth/login", { replace: true });
+  if (pathname === "/" || pathname === "") return navigate(user ? homePath() : "/auth/login", { replace: true });
 
   const m = match(pathname);
   const route = m?.route ?? { layout: user ? "dashboard" : "auth", page: null };
   if (route.layout === "dashboard" && !user) return navigate("/auth/login", { replace: true });
-  if (route.layout === "auth" && user && m) return navigate(auth.home(), { replace: true });
+  if (route.layout === "auth" && user && m) return navigate(homePath(), { replace: true });
   if (route.permission && !auth.has(route.permission)) return navigate("/403", { replace: true });
 
   const savedFocus = current.pathname === pathname ? rememberFocus(current.layout?.outlet) : null;

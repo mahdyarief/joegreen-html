@@ -151,3 +151,26 @@ Implemented list/overview/line filters, validated URL state, line pagination and
 - **Executed / PASS:** JavaScript syntax checks and dynamic imports for all 13 inventory routes.
 - **Executed / PASS:** `node scripts/inventory-check.mjs` — pure allocation/QR/item-code/date logic, stock balances/history, adjustment mutations, Broken Product validation, planning Draft/Process/version behavior, report conflict/validation and Monitor quantity consistency.
 - **NOT RUN:** browser interaction, console, 390px layout and dark-mode visual acceptance. Host sandbox blocks Chrome/Chromium process startup; no browser PASS is implied. The acceptance checklist above remains the browser QA handoff.
+
+
+## Requirement changes — 2026-12-05
+
+From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` with the date when done; never delete a task, strike it (`~~…~~`) and say why. Log in [requirement-changes.md](../requirement-changes.md). Line numbers are from 2026-12-05.
+
+### PRD-01 "Panel Line" → "Order Line" — Change
+
+- [x] **PRD-01.1** (2026-12-05, already in the code; verified on list and detail pages) Rename the column / label "Panel Lines" → "Order Lines".
+  Where: `so-planning-monitor-detail.js`. Done when: no "Panel Line" text on the detail page.
+- [x] **PRD-01.2** (2026-12-05, already in the code; verified on list and detail pages) Rename the hints ("Number of panel lines…" → "Number of order lines…", same for full / partial).
+  Where: `planning-shared.js:21` `monitorHints`. Done when: tooltips say "order lines".
+- [x] **PRD-01.3** (2026-12-05, already in the code; verified on list and detail pages) Rename list column, filters and any label built from `panelLines` (keep the data key).
+  Where: `so-planning-monitor-list.js`, `api/sales-order-planning-monitors.js:6`. Done when: a text search of the
+  rendered UI finds no "Panel Line".
+
+### PRD-02 Monitor follows BC — Verify
+
+- [ ] **PRD-02.1** Add one mock SO marked closed in BC.
+  Where: mock data behind `api/sales-order-planning-monitors.js`. Done when: the SO exists in mock data.
+- [ ] **PRD-02.2** Hide closed SOs from the monitor and from planning source selection.
+  Where: `api/sales-order-planning-monitors.js`, `api/production-plannings.js` `salesOrderCandidates`. Done when:
+  the closed SO appears in neither.

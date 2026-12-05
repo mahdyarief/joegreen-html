@@ -117,7 +117,7 @@ export const mapError = (message = "") =>
 
 const shell = ({ title, crumb, body, description = "" }) => html`
   ${pageTitle({ title, description, backUrl: "/master-data/truck", backLabel: "Back to Truck" })}
-  <div class="flex flex-col gap-4 px-4 py-5 lg:px-12">
+  <div class="flex flex-col gap-4 px-4 py-5 lg:px-6">
     ${breadcrumb([{ label: "Master Data", href: "/master-data/truck" }, { label: "Truck", href: "/master-data/truck" }, { label: crumb }])}
     <div class="card"><section>${body}</section></div>
   </div>`;

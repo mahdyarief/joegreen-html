@@ -13,7 +13,7 @@ export function filterBar({
   extra = "",
 } = {}) {
   return html`
-    <div class="flex flex-col gap-4 border-b px-4 py-5 lg:flex-row lg:items-center lg:gap-3 lg:px-12" data-filter-bar>
+    <div class="flex flex-col gap-4 border-b px-4 py-5 lg:flex-row lg:items-center lg:gap-3 lg:px-6" data-filter-bar>
       ${statuses?.length
         ? html`<div class="button-group w-fit shrink-0" role="group" aria-label="Status filter">
             ${statuses.map(

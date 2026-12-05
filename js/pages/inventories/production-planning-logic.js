@@ -14,11 +14,25 @@ export function processAutoBundles(lines) {
   if (totalBundles > 1000) throw new Error("Planning limit: 1,000 bundles");
   return { groups, totalPcs, totalBundles };
 }
+// PRD-03 / PRD-04 (workflow/requirement.md): a lane holds one Product ID; lanes fill in the order given (the planner's
+// selection order); bundles go product by product, longest first, so a lane's contents are length-descending.
+export const productKeyOf = line => line.ProductMasterId ?? line.productId ?? line.itemCode ?? line.id;
 export function allocateLanes(bundleResult, lanes) {
-  const states = lanes.map(l => ({ ...l, usedMm: 0, balanceMm: Math.max(0, l.capacityMm - (l.otherUsedMm ?? 0)), bundles: [] }));
-  const bundles = bundleResult.groups.flatMap(g => Array.from({ length: g.bundleCount }, (_, i) => ({ ...g, id: `${g.id}:${i}`, usedMm: g.pcsPerBundle * g.line.lengthMm }))).sort((a, b) => b.usedMm - a.usedMm || a.id.localeCompare(b.id));
+  const states = lanes.map(l => ({ ...l, usedMm: 0, balanceMm: Math.max(0, l.capacityMm - (l.otherUsedMm ?? 0)), bundles: [], productKey: null }));
+  const productOrder = [...new Set(bundleResult.groups.map(g => productKeyOf(g.line)))];
+  const bundles = bundleResult.groups
+    .flatMap(g => Array.from({ length: g.bundleCount }, (_, i) => ({ ...g, id: `${g.id}:${i}`, usedMm: g.pcsPerBundle * g.line.lengthMm })))
+    .sort((a, b) => productOrder.indexOf(productKeyOf(a.line)) - productOrder.indexOf(productKeyOf(b.line))
+      || b.line.lengthMm - a.line.lengthMm || b.usedMm - a.usedMm || a.id.localeCompare(b.id));
   const unallocated = [];
-  for (const b of bundles) { const lane = states.filter(l => l.ready !== false && l.thicknessMm === b.line.thicknessMm && l.diameterMm === b.line.diameterMm && l.balanceMm >= b.usedMm).sort((a, c) => a.balanceMm - c.balanceMm || a.laneCode.localeCompare(c.laneCode))[0]; if (!lane) unallocated.push(b); else { lane.usedMm += b.usedMm; lane.balanceMm -= b.usedMm; lane.bundles.push(b); } }
+  for (const b of bundles) {
+    const key = productKeyOf(b.line);
+    // shortcut: lanes partly used by other plans (otherUsedMm) are not checked for their product, upgrade when lane state carries it.
+    const lane = states.find(l => l.ready !== false && l.thicknessMm === b.line.thicknessMm && l.diameterMm === b.line.diameterMm
+      && (l.productKey === null || l.productKey === key) && l.balanceMm >= b.usedMm);
+    if (!lane) { unallocated.push(b); continue; }
+    lane.productKey = key; lane.usedMm += b.usedMm; lane.balanceMm -= b.usedMm; lane.bundles.push(b);
+  }
   return { lanes: states, unallocated };
 }
 export function getPanelLengthError(product, length) {

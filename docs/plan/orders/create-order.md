@@ -128,3 +128,8 @@ Seed: customer 1 needs at least 2 IN_PROGRESS projects with different `selfColle
 - The project dropdown filters `bsoStatus: "IN_PROGRESS"`. This needs the mock project `bsoStatus` fix from `master-data/project-management.md` (`OPEN/CLOSED` → `IN_PROGRESS/COMPLETED`), otherwise the list is empty.
 - `queries.users.profile()` is still fetched by the wizard in the source. In fe-html the profile is `auth.user`, so nothing needs to be fetched.
 - The Meta description in the source ("Create a new order for an active customer project.", `route.tsx:86-89`) is only an HTML meta tag. It is not needed.
+
+
+## Requirement changes — 2026-12-05
+
+The admin page mounts the shared wizard, so ORD-01 … ORD-07 tasks live in [projects/create-order.md](../projects/create-order.md#requirement-changes--2026-12-05). Admin-only extra: pass the selected project's `maxLoadsPerOrder` to the wizard (ORD-03.2) from `js/pages/orders/create-order.js`.

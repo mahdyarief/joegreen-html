@@ -204,3 +204,8 @@ Reuse:
 - Open: role ids — role-management mock must expose ≥2 EXTERNAL roles (e.g. "Customer Admin", "Customer Staff"); agree ids before seeding `customerUsers`.
 - Open: should `createUser` also make the new account able to log in (`mock/users.js`)? Proposed: no.
 - Open: route guard vs button permission mismatch (customer.* vs account.*) is source behavior — confirm with owner.
+
+
+## Requirement changes — 2026-12-05
+
+- [ ] **MD-03.3** Customer → Projects tab (exists, `customer-page.js:26`) links to project detail / edit; it becomes the only way to reach projects (MENU.6). Done when: a project can be viewed and edited from its customer. Cap field: MD-03.1 in [project-management.md](project-management.md#requirement-changes--2026-12-05).

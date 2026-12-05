@@ -305,3 +305,8 @@ No third-party libraries are needed. The PDF print becomes `window.print()`.
   - WP-4 appends `update` and `createReplacementClaim` to `api/orders.js` (append-only).
   - Customer mock user needs `order.order.update_own`, `order.order.approve_customer`, `order.order.print_detail`, `order.replacement_claim.create` for its flows (see `projects/order-history.md` open question 3).
 - Truck size enum mismatch: the order snapshot uses SDK `STANDARD|MEDIUM|LARGE`, while foundation `mock/trucks.js` uses `SMALL|MEDIUM|LARGE|TRAILER`. The create flow copies whatever the selected truck has. The master-data truck owner should decide whether to align it.
+
+
+## Requirement changes — 2026-12-05
+
+- [ ] **ORD-07.4** Order detail (`js/pages/orders/order-detail-view.js`) shows the panel collection date and the accessory collection date when both exist. Rule tasks: [projects/create-order.md](../projects/create-order.md#requirement-changes--2026-12-05).

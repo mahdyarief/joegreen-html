@@ -159,3 +159,14 @@ deletable roles. `get()` derives `permissions` from `mock/permissions.js`.
 - Selection reset on role-type change is a deliberate fix (see Add).
 - Detail tree is disabled (the source leaves it clickable, which has no effect).
 - The `label_` filter in `add/route.tsx:46-48` is dead code (keys use `key__`). Ignore it.
+
+
+## Mock data correction — 2026-12-05
+
+~~Seed Admin, Sales, Warehouse, Customer Creator, Customer Approver plus about 8 more roles (13 rows, 2 pages).~~
+Struck 2026-12-05: invented data. `js/mock/roles.js` now holds only the 3 roles a fresh backend seeds
+(`backend-feat-166/seeders/20260115000001-seed-roles.js`): Admin (every INTERNAL / BOTH permission, as
+`SyncPermissionsUseCase` grants), Customer Creator and Customer Approver (permissions from
+`SEEDED_ROLE_PERMISSION_CODE_MAP`, `tests/fixtures/rbac.ts`). Sales / Warehouse are `ROLE_ID` constants only. The
+role list is one page now; create roles in the screen to test paging. User-guide "Visible to roles" therefore lists
+Admin only (no seeded customer role holds `settings.user_guide.read`).

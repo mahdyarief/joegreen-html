@@ -5,30 +5,25 @@ import { auth } from "../../auth.js";
 import { pageTitle } from "../../components/page-title.js";
 import { openModal } from "../../components/modal.js";
 import { controls, input, select, table, loading, errorBlock, saveSearch } from "./inventory-ui.js";
-import { formatPlanningMeters, formatPlanningPercentage, sourceColorIndex } from "./planning-shared.js";
+import { formatPlanningMeters, sourceColorIndex } from "./planning-shared.js";
 import { getStockReportPeriodError } from "./stock-logic.js";
 
 const meter = value => value == null ? "N/A" : formatPlanningMeters(value);
-const usage = (length, capacity) => capacity > 0 ? formatPlanningPercentage(length / capacity * 100) : "N/A";
 const barWidth = (length, capacity) => Math.min(100, Math.max(0, length / capacity * 100));
 
-function laneBars(lane) {
+const percent = (length, capacity) => capacity > 0 ? Math.round(length / capacity * 100) : null;
+
+function usageCell(lane) {
   const { capacityMm, plannedMm, plans } = lane;
-  return html`<article class="min-w-0 rounded-lg border bg-background p-3">
-    <h3 class="flex flex-wrap items-center justify-between gap-2 font-semibold">
-      ${laneButton(lane)} <span class="text-sm font-normal text-muted-foreground">${lane.thicknessMm} × ${lane.diameterMm} mm</span>
-    </h3>
-    ${capacityMm > 0 ? html`
-      <div class="mt-3 flex flex-col gap-3 text-sm">
-        <div>
-          <p class="mb-1">Occupancy · ${meter(plannedMm)} / ${meter(capacityMm)} m (${usage(plannedMm, capacityMm)})</p>
-          <div class="flex h-6 w-full overflow-hidden rounded bg-muted" aria-hidden="true">
-            ${plans.map(plan => html`<span class="shrink-0" title="${plan.code} · ${meter(plan.plannedMm)} m" style="width:${barWidth(plan.plannedMm, capacityMm)}%;background:var(--chart-${sourceColorIndex(plan.id)})"></span>`)}
-          </div>
-          ${plans.length ? html`<ul class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">${plans.map(plan => html`<li class="flex items-center gap-1.5"><span class="size-2 rounded-sm" style="background:var(--chart-${sourceColorIndex(plan.id)})" aria-hidden="true"></span>${plan.code} · ${meter(plan.plannedMm)} m</li>`)}</ul>` : ""}
-        </div>
-      </div>` : html`<p class="mt-3 text-sm text-muted-foreground">Capacity not configured</p>`}
-  </article>`;
+  if (!(capacityMm > 0)) return html`<span class="text-muted-foreground">Capacity not configured</span>`;
+  const pct = percent(plannedMm, capacityMm);
+  return html`<div class="flex min-w-44 items-center gap-2">
+    <div class="flex h-2.5 w-32 shrink-0 overflow-hidden rounded bg-muted" aria-hidden="true">
+      ${plans.map(plan => html`<span class="shrink-0" title="${plan.code} · ${meter(plan.plannedMm)} m" style="width:${barWidth(plan.plannedMm, capacityMm)}%;background:var(--chart-${sourceColorIndex(plan.id)})"></span>`)}
+    </div>
+    <span class="tabular-nums">${pct}%</span>
+    ${pct > 100 ? html`<span class="badge" data-variant="destructive">Over</span>` : ""}
+  </div>`;
 }
 
 const laneButton = lane => html`<button type="button" class="cursor-pointer text-primary underline underline-offset-4" data-lane-detail="${lane.BcResourceId}" aria-haspopup="dialog" aria-label="View ${lane.laneCode} details">${lane.laneCode}</button>`;
@@ -64,10 +59,10 @@ export default async function PlanReports(el, ctx) {
 
   const productionDueDate = ctx.query.get("productionDueDate") ?? planningToday();
   const shift = ctx.query.get("shift") ?? "DAY";
-  const yardId = ctx.query.get("yard") ?? "";
-  const view = ctx.query.get("view") === "table" ? "table" : "visualization";
   const yards = await api.productionPlannings.yards();
   if (!el.isConnected) return;
+  // Default to the first yard so the report never opens empty.
+  const yardId = yards.some(yard => yard.id === ctx.query.get("yard")) ? ctx.query.get("yard") : yards[0]?.id ?? "";
 
   const q = new URLSearchParams({ productionDueDate, shift, yard: yardId });
   const action = html`<div class="ml-auto grid w-full min-w-0 max-w-lg grid-cols-[minmax(0,1fr)_minmax(0,0.65fr)_minmax(0,1.3fr)] items-end gap-2 sm:gap-3 [&_input]:w-full [&_select]:w-full">
@@ -75,15 +70,7 @@ export default async function PlanReports(el, ctx) {
     <div class="field min-w-0"><label>Shift</label>${select(q, "shift", "Select shift", [["DAY", "Day"], ["NIGHT", "Night"]])}</div>
     <div class="field min-w-0"><label>Yard</label>${select(q, "yard", "Select yard", yards.map(yard => [yard.id, `${yard.code} - ${yard.name}`]))}</div>
   </div>`;
-  const viewHref = value => {
-    const query = new URLSearchParams(q);
-    if (value === "table") query.set("view", value);
-    return `#${ctx.path}?${query}`;
-  };
-  el.innerHTML = html`${pageTitle({ title: "Production Plan Report", action })}<section class="p-4 lg:px-12 min-w-0" aria-label="Lane usage">
-    <nav class="mb-4 flex gap-2" aria-label="Lane usage views">
-      ${[["visualization", "Visualization"], ["table", "Table"]].map(([value, label]) => html`<a href="${viewHref(value)}" class="btn" data-variant="${view === value ? "default" : "outline"}" ${view === value ? html`aria-current="page"` : ""}>${label}</a>`)}
-    </nav>
+  el.innerHTML = html`${pageTitle({ title: "Production Plan Report", action })}<section class="p-4 lg:px-6 min-w-0" aria-label="Lane usage">
     <div id="lane-usage" aria-live="polite">${loading()}</div>
   </section>`;
   const state = controls(el, ctx, { pagination: false });
@@ -102,24 +89,40 @@ export default async function PlanReports(el, ctx) {
   }
   const yard = yards.find(yard => yard.id === yardId);
   if (!yard) {
-    target.innerHTML = html`<p class="text-muted-foreground">Select a yard to view lane usage.</p>`;
+    target.innerHTML = html`<p class="text-muted-foreground">No yard configured. Add one in Master Data → Yard Configuration.</p>`;
     return state.cleanup;
   }
   try {
-    const rows = await api.productionPlanReports.laneUsage({ productionDueDate, shift, yardId });
+    const [rows, cutting] = await Promise.all([
+      api.productionPlanReports.laneUsage({ productionDueDate, shift, yardId }),
+      api.productionPlannings.cuttingList({ date: productionDueDate, yardId, shift }),
+    ]);
     if (!target.isConnected) return state.cleanup;
-    const details = view === "table" ? table({
+    const byLane = new Map();
+    for (const row of cutting.rows) byLane.set(row.laneCode, [...(byLane.get(row.laneCode) ?? []), row]);
+    const laneM3 = lane => { const items = byLane.get(lane.laneCode) ?? []; return items.length ? items.some(row => row.volumeMissing) ? "—" : items.reduce((sum, row) => sum + row.volumeM3, 0).toFixed(2) : "—"; };
+    const used = rows.filter(lane => lane.plannedMm > 0).length, over = rows.filter(lane => percent(lane.plannedMm, lane.capacityMm) > 100).length;
+    const cuttingHref = `#/plans/cutting-list?${new URLSearchParams({ date: productionDueDate, shift, yard: yardId })}`;
+    const summary = html`<div class="mb-3 flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm">
+      <strong class="text-base">${yard.code} · ${shift === "NIGHT" ? "Night" : "Day"} shift</strong>
+      <span><strong class="tabular-nums">${used}</strong> / ${rows.length} lanes used</span>
+      <span>Concrete <strong class="tabular-nums">${cutting.totalM3 == null ? "—" : cutting.totalM3.toFixed(2)} m³</strong></span>
+      ${over ? html`<span class="badge" data-variant="destructive">${over} lane${over > 1 ? "s" : ""} over capacity</span>` : ""}
+      <a class="text-primary underline underline-offset-4" href="${cuttingHref}">Open cutting list</a>
+    </div>`;
+    const details = html`${summary}${table({
       rows,
       empty: "No lanes configured for this yard.",
       columns: [
-        { title: "LANE", render: laneButton },
-        { title: "CAPACITY (m)", render: lane => meter(lane.capacityMm > 0 ? lane.capacityMm : null) },
-        { title: "OCCUPANCY (m)", render: lane => meter(lane.plannedMm) },
-        { title: "CAPACITY USAGE", render: lane => usage(lane.plannedMm, lane.capacityMm) },
-        { title: "REMAINING (m)", render: lane => meter(lane.capacityMm > 0 ? Math.max(0, lane.capacityMm - lane.plannedMm) : null) },
-        { title: "PRODUCTION PLANS", render: lane => lane.plans.length ? html`<div class="flex flex-wrap gap-2">${lane.plans.map(plan => html`<a class="text-primary underline" href="#${ctx.path}/${plan.id}">${plan.code}</a>`)}</div>` : "—" },
+        { title: "LANE", className: "whitespace-nowrap", render: laneButton },
+        { title: "SIZE (mm)", className: "whitespace-nowrap tabular-nums", render: lane => `${lane.thicknessMm} × ${lane.diameterMm}` },
+        { title: "PRODUCT · LENGTH", render: lane => { const items = byLane.get(lane.laneCode) ?? []; return items.length ? html`<span class="text-xs">${items.map(row => `${row.itemCode} · ${row.lengthMm} mm × ${row.pcs}`).join(", ")}</span>` : "—"; } },
+        { title: "USED / CAP (m)", className: "whitespace-nowrap text-right tabular-nums", render: lane => `${meter(lane.plannedMm)} / ${meter(lane.capacityMm > 0 ? lane.capacityMm : null)}` },
+        { title: "USAGE", render: usageCell },
+        { title: "m³", className: "text-right tabular-nums", render: laneM3 },
+        { title: "PLANS", render: lane => lane.plans.length ? html`<div class="flex flex-wrap gap-2">${lane.plans.map(plan => html`<a class="text-primary underline" href="#${ctx.path}/${plan.id}">${plan.code}</a>`)}</div>` : "—" },
       ],
-    }) : rows.length ? html`<div class="grid grid-cols-1 gap-4 lg:grid-cols-2">${rows.map(laneBars)}</div>` : html`<p>No lanes configured for this yard.</p>`;
+    })}`;
     target.innerHTML = details;
     const byId = new Map(rows.map(lane => [lane.BcResourceId, lane]));
     let modal;

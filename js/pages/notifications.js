@@ -15,7 +15,7 @@ export default async function NotificationsPage(el, { query, navigate, path }) {
 
   el.innerHTML = html`
     ${pageTitle({ title: "Notification", description: "Track, manage, and process all orders in one place." })}
-    <div class="flex flex-col gap-3 px-4 py-6 lg:px-12">
+    <div class="flex flex-col gap-3 px-4 py-6 lg:px-6">
       <div id="list" class="flex flex-col gap-3" aria-busy="true">
         ${[0, 1, 2].map(() => html`<div class="skeleton h-14 w-full"></div>`)}
       </div>

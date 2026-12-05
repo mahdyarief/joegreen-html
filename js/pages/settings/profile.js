@@ -18,7 +18,7 @@ export default async function ProfilePage(el) {
   document.title = "My Profile | JOE Green";
   el.innerHTML = html`
     ${pageTitle({ title: "My Profile", description: "Manage your personal details and keep your information up to date." })}
-    <div class="flex justify-center px-4 py-8 lg:px-12">
+    <div class="flex justify-center px-4 py-8 lg:px-6">
       <div class="w-full max-w-3xl">
         <div class="card animate-pulse p-8" id="profile">
           <div class="mx-auto flex flex-col items-center gap-3">

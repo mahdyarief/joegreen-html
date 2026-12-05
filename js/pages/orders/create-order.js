@@ -9,7 +9,7 @@ import { pageRoot } from "./order-ui.js";
 export default async function CreateAdminOrder(el, ctx) {
   el = pageRoot(el);
   document.title = "Create Order | JOE Green";
-  el.innerHTML = html`${pageTitle({ title: "Create Order", description: "Follow the steps below to create your order. You can navigate between completed steps at any time." })}<div class="p-4 lg:px-12 flex flex-col gap-6 min-w-0"><div id="customer-project"></div><div id="admin-order-form" class="min-w-0"></div></div>`;
+  el.innerHTML = html`${pageTitle({ title: "Create Order", description: "Follow the steps below to create your order. You can navigate between completed steps at any time." })}<div class="p-4 lg:px-6 flex flex-col gap-4 min-w-0"><div id="customer-project"></div><div id="admin-order-form" class="min-w-0"></div></div>`;
   let wizard, selector, selection = {}, token = 0, disposed = false;
   async function mount(next) {
     if (disposed || !el.isConnected) return;

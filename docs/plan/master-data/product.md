@@ -214,3 +214,25 @@ Include at least 6 NEW (to test the 5-selection cap), one with `hasDimensionMism
 - The real BC queue and the presigned upload are simulated. The polling interval stays 5 s, but the mock job finishes on the first check.
 - There is no UI entry to `/add` in the source. Ask the owner whether to add an `Add New Product` button (default: no, parity).
 - Status badge needs PUBLISHED/DRAFT (and red INACTIVE) entries. Ask WP-0 to extend `status-badge.js` (shared file, one line per entry).
+
+
+## Requirement changes — 2026-12-05
+
+From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` with the date when done; never delete a task, strike it (`~~…~~`) and say why. Log in [requirement-changes.md](../requirement-changes.md). Line numbers are from 2026-12-05.
+
+### MD-01 Product code mapping for new BC products — Gap
+
+- [ ] **MD-01.1** Mock data: mapping table (W = wire, N = non-wire) and one skipped BC item "200 solid T45" with
+  letter T. Where: `js/mock/bcItems.js`, `js/api/products.js`. Done when: the item is listed as skipped.
+- [ ] **MD-01.2** Product page button "BC code mapping" opens a list of code letter → attributes (wire / non-wire,
+  type). Where: `pages/master-data/product-page.js`. Done when: the list shows W and N.
+- [ ] **MD-01.3** Add a mapping (T → attributes). Done when: it is saved and listed.
+- [ ] **MD-01.4** Mock re-sync imports the previously skipped item; BC Integration Logs no longer show it skipped.
+  Where: `js/api/products.js`, `pages/settings/bc-integration-logs.js`. Done when: "200 solid T45" appears in
+  Product and can be ordered.
+- [ ] **MD-01.5** Synced product fields stay read-only; only publish / unpublish is editable. Done when: unchanged.
+
+### MD-02 BC master data clean-up — Data
+
+- [ ] **MD-02.1** No mockup work. Optionally set product 164 max length to 5,200 in mock data to match the BC fix.
+  Where: `js/mock/products.js`.
