@@ -59,7 +59,7 @@ export function getOrderReviewProjection(information, product, accessories, isEd
 export function buildCreateOrderPayload(values, projectId) {
   const i = normalizeCreateOrderInformation(values.information), multiplier = getOrderQuantityMultiplier(i), self = i.selfCollection, shipping = values.shippingAddress;
   return { ...(projectId ? { ProjectId: projectId } : {}), fulfillmentMethod: self ? "SELF_COLLECTION" : "DELIVERY", TruckId: self ? null : i.TruckId, deliveryStartDate: i.deliveryStartDate, deliveryEndDate: i.deliveryEndDate,
-    lorryCrane: self ? null : i.isLorryCrane, customerPoBase: i.customerPO?.trim() || null, ...(!self ? { orderCreationMode: i.orderCreationMode, deliveryPeriod: i.deliveryPeriod } : {}), truckCount: self ? null : i.numberOfTrucks,
+    lorryCrane: self ? null : i.isLorryCrane, customerPoBase: i.customerPO?.trim() || null, ...(self && i.accessoryCollectionDate && values.accessories.items.length ? { accessoryCollectionDate: i.accessoryCollectionDate } : {}), ...(!self ? { orderCreationMode: i.orderCreationMode, deliveryPeriod: i.deliveryPeriod } : {}), truckCount: self ? null : i.numberOfTrucks,
     items: [...values.product.items.map(r => ({ ProductMasterId: r.id, lengthMm: r.length, quantity: r.quantity * multiplier })), ...values.accessories.items.map(r => ({ ProductMasterId: r.id, quantity: r.quantity * multiplier }))].map((r, index) => ({ ...r, displayOrder: index + 1 })),
     ...Object.fromEntries(["shippingName", "shippingCompany", "shippingPhone", "shippingAddress", "postalCode", "shippingOtherDetails"].map(k => [k, self ? null : shipping[k] || null])) };
 }
@@ -73,18 +73,21 @@ export function getCreateOrderErrorMessage(err) {
   return err?.message || "Failed to create order";
 }
 
-export function getInformationDateErrors(info, config, { isEdit = false, initialInformation } = {}) {
-  const errors = { start: "", end: "" };
+export function getInformationDateErrors(info, config, { isEdit = false, initialInformation, mode = "NONE" } = {}) {
+  const errors = { start: "", end: "", accessory: "" };
+  // ORD-07: panels follow the Delivery lead time + blackouts; accessory-only collection may start today, no blackout.
+  const accessoryOnly = info.selfCollection && mode === "ACCESSORY_ONLY";
   const isDate = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(+new Date(`${value}T12:00:00`)) && dateOnly(new Date(`${value}T12:00:00`)) === value;
   const createDelivery = !isEdit && !info.selfCollection;
   if (!isDate(info.deliveryStartDate)) errors.start = createDelivery ? "Please select a valid delivery date." : "Please enter delivery start date";
   if (!isDate(info.deliveryEndDate)) errors.end = "Please enter delivery end date";
   if (!config) { errors.start ||= "Delivery configuration is unavailable. Please retry."; return errors; }
-  const earliest = info.selfCollection ? config.earliestCollectionDate : config.earliestDeliveryDate;
+  const earliest = accessoryOnly ? config.currentDateBusiness : config.earliestDeliveryDate;
+  if (info.selfCollection && mode === "BOTH") errors.accessory = !isDate(info.accessoryCollectionDate) ? "Please select accessory collection date" : info.accessoryCollectionDate < config.currentDateBusiness ? "Accessory collection date cannot be in the past." : "";
   const changedStart = !isEdit || info.deliveryStartDate !== initialInformation?.deliveryStartDate;
   if (!errors.start && changedStart && info.deliveryStartDate < earliest) errors.start = `Earliest delivery date is ${new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(`${earliest}T12:00:00`))}.`;
   if (!errors.end && info.deliveryEndDate < info.deliveryStartDate) errors.end = "End date must be on or after start date";
-  if (!errors.start && !errors.end) {
+  if (!errors.start && !errors.end && !accessoryOnly) {
     const overlap = config.BlackoutDates.find(b => createDelivery
       ? info.deliveryStartDate <= b.endDate && info.deliveryEndDate >= b.startDate
       : (changedStart && info.deliveryStartDate >= b.startDate && info.deliveryStartDate <= b.endDate) || (info.deliveryEndDate !== initialInformation?.deliveryEndDate && info.deliveryEndDate >= b.startDate && info.deliveryEndDate <= b.endDate));

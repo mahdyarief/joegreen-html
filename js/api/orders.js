@@ -56,6 +56,20 @@ function validateItems(items, project, method, savedItems = []) {
     }
   }
 }
+// ORD-07: panel collection starts after the Delivery lead time, outside blackouts; accessories may be collected today.
+function collectionDateError(body, project) {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Singapore" }).format(new Date());
+  const lead = Number(systemSettings.find(r => r.key === "delivery.leadTimeDays")?.value ?? 2);
+  const panels = body.items.some(r => productById(r.ProductMasterId)?.category === "PANEL");
+  if (panels && project.selfCollectionMode !== "ACCESSORY_ONLY") {
+    if (body.deliveryStartDate < addDays(today, lead)) return `Earliest panel collection date is ${addDays(today, lead)}`;
+    if (deliveryBlackouts.some(b => b.status === "ACTIVE" && body.deliveryStartDate <= b.endDate && body.deliveryEndDate >= b.startDate)) return "Panel collection period overlaps a blackout date";
+  }
+  const accessoryDate = body.accessoryCollectionDate ?? (!panels ? body.deliveryStartDate : null);
+  if (accessoryDate && accessoryDate < today) return "Accessory collection date cannot be in the past";
+  return "";
+}
+
 export const orders = {
   list(f = {}) { const list = rows.filter(r => visible(r) && (!f.projectId || Number(f.projectId) === Number(r.ProjectId)) && (!f.search || match(r.orderCode, f.search) || match(r.customerPoNumber, f.search)) && match(projectView(r).Customer?.company, f.companyName) && match(projectView(r).name, f.projectName) && (!f.status || r.status === f.status) && (!f.fulfillmentMethod || r.fulfillmentMethod === f.fulfillmentMethod)).map(decorate); return delay(paginate(sort(list, f.sortBy, f.sortOrder), f)); },
   get(id) { const row = find(id); return row ? delay(decorate(row)) : fail("Order not found"); },
@@ -93,7 +107,10 @@ export const orders = {
     const projectId = Number(body.ProjectId ?? auth.activeProjectId), project = projects.find(r => Number(r.id) === projectId); if (!project || project.bsoStatus !== "IN_PROGRESS") return error("Project is not available for new orders");
     if (!body.items?.length || body.items.length > 50) return error("An order must contain between 1 and 50 panel and accessory rows combined.");
     try { catalogProject(projectId); validateItems(body.items, project, body.fulfillmentMethod); } catch (err) { return error(err.message); }
-    if (body.fulfillmentMethod !== "SELF_COLLECTION" && (!Number.isInteger(body.truckCount) || body.truckCount < 1 || body.truckCount > 20)) return error("Number of loads must be between 1 and 20");
+    if (!body.customerPoBase?.trim()) return error("Customer PO Number is required");
+    const cap = project.maxLoadsPerOrder ?? 20;
+    if (body.fulfillmentMethod !== "SELF_COLLECTION" && (!Number.isInteger(body.truckCount) || body.truckCount < 1 || body.truckCount > cap)) return error(`Maximum ${cap} loads for this project`);
+    if (body.fulfillmentMethod === "SELF_COLLECTION") { const dateError = collectionDateError(body, project); if (dateError) return error(dateError); }
     if (body.fulfillmentMethod !== "SELF_COLLECTION" && !trucks.some(t => t.id === body.TruckId && t.status === "ACTIVE")) return error("Please select truck capacity");
     const count = body.fulfillmentMethod !== "SELF_COLLECTION" && body.orderCreationMode === "SPLIT" ? body.truckCount : 1, created = [];
     for (let n = 0; n < count; n++) {
@@ -111,6 +128,8 @@ export const orders = {
     delete patch.isRevisionSubmit;
     if (!p.canEditBcRelevantFields) { delete patch.items; delete patch.fulfillmentMethod; delete patch.customerPoBase; }
     if (!p.canEditTruckFields) { delete patch.TruckId; delete patch.truckCount; }
+    // ORD-03.5: a lower cap never blocks an order that already has more loads; only an increase is checked.
+    if (Object.hasOwn(patch, "truckCount") && patch.truckCount !== r.truckCount) { const cap = projects.find(x => Number(x.id) === Number(r.ProjectId))?.maxLoadsPerOrder ?? 20; if (patch.truckCount > Math.max(cap, r.truckCount ?? 1)) return error(`Maximum ${cap} loads for this project`); }
     if (patch.items) {
       if (!patch.items.length || patch.items.length > 50) return error("An order must contain between 1 and 50 panel and accessory rows combined.");
       try { validateItems(patch.items, catalogProject(r.ProjectId), patch.fulfillmentMethod ?? r.fulfillmentMethod, r.Items); } catch (err) { return error(err.message); }

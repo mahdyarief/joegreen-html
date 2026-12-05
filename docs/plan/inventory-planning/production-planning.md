@@ -356,20 +356,28 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 
 ### PRD-06 Save draft and auto-save — Change
 
-- [ ] **PRD-06.1** Show "Save Draft" on every step, not only the summary.
+- [x] **PRD-06.1** (2026-12-05) Show "Save Draft" on every step, not only the summary.
   Where: `production-planning-form.js:112` (summary only today). Done when: the button is on steps 1–4.
-- [ ] **PRD-06.2** Saving a draft stores date, shift, yard, selected SO lines with quantities, and lanes.
+- [x] **PRD-06.2** (2026-12-05) Saving a draft stores date, shift, yard, selected SO lines with quantities, and lanes.
   Where: `api/production-plannings.js` create / `update`. Done when: the draft holds all six.
-- [ ] **PRD-06.3** Reopening a draft restores the step data.
+- [x] **PRD-06.3** (2026-12-05) Reopening a draft restores the step data.
   Where: `production-planning-form.js:20` (draft load). Done when: fill steps 1–3, leave, reopen → same state.
-- [ ] **PRD-06.4** Auto-save the wizard as a draft every N minutes (N from MD-05), only when something changed.
+- [x] **PRD-06.4** (2026-12-05) Auto-save the wizard as a draft every N minutes (N from MD-05), only when something changed.
   Done when: after N minutes a draft exists without pressing Save; the timer stops on leaving the page.
-- [ ] **PRD-06.5** Warn before leaving with unsaved changes (back button / close tab).
+- [ ] **PRD-06.5** *(partly done 2026-12-05: closing or reloading the tab with unsaved changes shows the browser prompt; moving to another page inside the app does not warn yet, auto-save covers it)* Warn before leaving with unsaved changes (back button / close tab).
   Done when: the browser prompt or an in-app confirm shows.
+
+- Result 2026-12-05 (PRD-06): footer has **Save Draft** on every step plus a "Draft saved / Auto-saved hh:mm" status.
+  The first save creates the draft and switches the URL to its edit link; later saves (button or auto) update the
+  same draft. Auto-save runs every `planning.autoSaveMinutes` (MD-05) and skips when nothing changed; the timer stops
+  when leaving the page. Browser (:54316): saved on step 1 and on step 3 (Yard 1, lanes L01 / L04 / L07); reopening
+  restored sources, quantities, bundles, yard and lanes; with the interval set to 3 s for the test, auto-save created
+  the draft, saved a shift change (version 2) and did not save again when idle. Mock limit: data lives in memory, so a
+  full page reload loses drafts (the real backend keeps them).
 
 ### PRD-10 Debug tools hidden — Verify
 
-- [ ] **PRD-10.1** Confirm no Debug or plan-generator control in any planning page.
+- [x] **PRD-10.1** (2026-12-05) Confirm no Debug or plan-generator control in any planning page.
   Done when: none found (already true on 2026-12-05).
 
 ### PRD-11 Lane utilization — Later

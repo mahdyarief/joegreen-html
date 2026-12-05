@@ -211,15 +211,21 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 
 ### PRD-09 Production Plan Report: summary first — Change
 
-- [ ] **PRD-09.1** Default view shows all lanes of the yard as bars (occupied % / remaining), not one lane at a time.
+- [x] **PRD-09.1** (2026-12-05, already in the code) Default view shows all lanes of the yard as bars (occupied % / remaining), not one lane at a time.
   Where: `production-plan-report-detail.js`. Done when: lanes 1–20 show on one screen.
-- [ ] **PRD-09.2** Add the yard's concrete m³ to the summary.
+- [x] **PRD-09.2** (2026-12-05, already in the code) Add the yard's concrete m³ to the summary.
   Where: same file, volume from `production-planning-volume.js`. Done when: m³ equals the cutting list total for the
   same yard / shift.
-- [ ] **PRD-09.3** Lane detail opens on click (not the first thing shown).
+- [x] **PRD-09.3** (2026-12-05, already in the code) Lane detail opens on click (not the first thing shown).
   Done when: clicking a bar shows that lane's bundles.
-- [ ] **PRD-09.4** Add a link to the Cutting List (task PRD-08.9). Done when: the link works.
-- [ ] **PRD-09.5** Planned vs scanned QR count per plan (shared with INV-03.1). Done when: both numbers show.
+- [x] **PRD-09.4** (2026-12-05, already in the code) Add a link to the Cutting List (task PRD-08.9). Done when: the link works.
+- [x] **PRD-09.5** (2026-12-05, already in the code) Planned vs scanned QR count per plan (shared with INV-03.1). Done when: both numbers show.
+
+- Result 2026-12-05 (PRD-09): no code change needed; verified on :54316. The report list
+  (`production-plan-report-list.js`) shows every lane of the yard with a usage bar (YARD-1, 5 Dec, Day: 9 lanes,
+  6 used), concrete 6.72 m³ (taken from `cuttingList`, so it always equals the Cutting List), lane detail in a dialog
+  on click, and an "Open cutting list" link. Plan detail shows planned vs stock-in (scanned) bundles, one QR per
+  bundle (PP-202612-023: 17 / 3). Listing the unscanned QR stays with INV-03.1.
 
 ### INV-03 Unused QR returned to the planner — Gap
 
@@ -229,4 +235,54 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 - [ ] **INV-03.2** Cancel an unscanned QR with a reason (broken / not produced); its quantity returns to the SO line.
   Done when: the SO line shows the quantity open again.
 - [ ] **INV-03.3** A cancelled QR cannot be scanned in (links to INV-01.2).
-- [ ] **INV-03.4** **Blocked (Q2)** reuse next day vs cancel. Default: cancel and return.
+- [ ] **INV-03.4** ~~Blocked (Q2)~~ **Proposed 2026-12-05:** cancel via Validate lane (built) + quantity change at scan; waiting for the user's OK.
+
+## Requirement changes — 2026-12-05 (SYNC: web ↔ mobile)
+
+From [workflow/requirement.md §3.2](../../../workflow/requirement.md#32-target-journey-and-web--mobile-sync-sync).
+The meeting's journey: the planner plans once on the web, the packer scans **the same QR** in the mobile app. The
+mobile mock is `mobile/` (mirrors `../inventory-scanner`); plan only, code later. Tick `[x]` with the date when done;
+never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
+
+### SYNC-01 One QR source: the web plan — Change
+
+- [ ] **SYNC-01.1** Mobile Planning tab lists **web plans**, not "BATCH-…" QR batches: plan code, production date,
+  yard, shift, lanes, bundles, Stock In / Stock Out progress.
+  Where: `mobile/data.js` (`batches`, `batchView`, `listBatches`), `mobile/screens/planning.js`. Today the mock
+  renames each processed plan `BATCH-<plan code>` and drops yard / shift / lane. Done when: the plan code and yard
+  match Production Plan Report.
+- [ ] **SYNC-01.2** Mobile plan detail groups bundles by lane (lane code, product, length, bundles, stocked in), with
+  the QR image and PDF actions kept. Where: `mobile/screens/batch.js`. Done when: lane totals equal the web report.
+- [ ] **SYNC-01.3** "Create Production Plan" in the app hidden from planners and packers; kept behind
+  `inventory.qr_batch.create` for admins as "plan B". ~~Blocked (Q16, Q24)~~ **Decided 2026-12-05:** hidden, admin-only plan B.
+  Where: `mobile/screens/planning.js`, `mobile/screens/create-plan.js`. Done when: the demo planner / packer login
+  sees no create button.
+
+### SYNC-03 Same label on web and app — Verify
+
+- [ ] **SYNC-03.1** A plan bundle code printed on the web QR label is accepted by the mobile scanner (manual entry and
+  demo chips). Where: `mobile/screens/scanner.js`, `mobile/data.js` (`findBundle`). Done when: every processed-plan
+  bundle code scans.
+- [ ] **SYNC-03.2** Label shows the customer *(proposed, `[1:20:11]`)*. Where: QR label render in
+  `production-plan-report-detail.js` and the mobile batch PDF preview.
+
+### SYNC-06 Unused QR handled once, seen on both — Verify / Change
+
+- [ ] **SYNC-06.1** After **Validate lane** on the web, the lane's unscanned bundles are `INVALID` in the app too
+  (needs SYNC-08.1). Where: `js/api/production-plan-reports.js` (`validateLane`, sets `INVALID`), `mobile/data.js`.
+- [ ] **SYNC-06.2** The app rejects an `INVALID` bundle at scan with a clear message and shows it under Invalid in the
+  plan detail. Where: `mobile/screens/scanner.js`, `mobile/screens/batch.js`. Done when: plan 10, scan 9, validate →
+  scanning the 10th fails.
+- [ ] **SYNC-06.3** ~~Blocked (Q2)~~ **Proposed 2026-12-05:** no "keep"; cancel only (existing validate).
+
+### SYNC-10 BC from one path — Verify (backend)
+
+- [ ] **SYNC-10.1** Stock in of a plan bundle shows the lane's BC Production Order and a BC output status (posted /
+  failed + retry), same as the QR-batch path. Where: `mobile/data.js` (`submitStock` uses `bcPo`), web Stock
+  Management detail. Backend B14. Done when: a failed post can be retried from the web.
+
+### Decisions 2026-12-05 (open questions 16, 24, 28)
+
+- [ ] **SYNC-03.3** QR labels print on **NIIMBOT** from the web as well as the app (Q28). The web has no NIIMBOT print
+  today (`fe-feat-166`, `fe-html`). Where: label print action in `production-plan-report-detail.js`; backend / print
+  method B18. Done when: one plan bundle prints on NIIMBOT from the web and scans in the app.

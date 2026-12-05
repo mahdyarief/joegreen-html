@@ -1,0 +1,28 @@
+# Module: free-use auto save (`js/mock/persist.js`)
+
+Part of [Guided journeys](README.md). Free use keeps what the user creates across reloads; a guided journey always
+starts from the seed and never saves (mode in sessionStorage `jg-mode`, set by the [engine](engine.md)).
+
+
+- **What:** the mutable mock exports (orders, plannings, stock bundles and movements, adjustments, broken products,
+  roles, accounts, customers, projects, settings, notifications); the exact list is task P-1.
+- **Restore:** at boot, before the first render, when mode is `free`: read `jg-proto-state`, and put each saved
+  value back **in place** (`array.splice(0, length, …saved)`, `Object.assign` for objects), so every module that
+  imported it sees the saved data.
+- **Save:** every mock API call resolves through `delay()` / `fail()` in `js/api/_util.js`; schedule one debounced
+  save (300 ms) there. Mobile `data.js` writes to the same shared mock arrays, so it saves the same way.
+- **Versioning:** the snapshot stores a `seed` version; when the mock seed changes (bumped by hand in
+  `persist.js`) the old snapshot is dropped, so new code never reads an old shape.
+- **Reset data:** on the entry page (Free use card), in the web user menu, and on mobile Profile; confirm dialog,
+  then clear `jg-proto-state` + `jg-mobile-*` and reload.
+- **Limits:** one browser only; two tabs = last save wins (no live sync); localStorage quota error → toast
+  "Changes can no longer be saved, reset data", saving stops.
+- Mobile derived lists (batches, `byCode`) are rebuilt from the shared arrays after restore, not saved twice.
+
+## Tasks
+
+- [ ] A-1 List the mutable mock exports and check they survive JSON (dates as ISO strings, no Map/Set/functions).
+- [ ] A-2 `js/mock/persist.js`: restore, debounced save from `_util.js`, seed version, quota handling.
+- [ ] A-3 Restore at boot in web `js/app.js` and `mobile/app.js` (free mode only); rebuild mobile derived lists.
+- [ ] A-4 Reset data: entry page, web user menu, mobile Profile.
+- [ ] A-5 Check: create an order in free use, reload, still there; Reset → gone; start a chapter → seed data.

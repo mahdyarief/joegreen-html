@@ -35,7 +35,7 @@ const mode = first.selfCollectionMode; first.selfCollectionMode = "ACCESSORY_ONL
 assert((await orders.availableProducts({ projectId: 1, fulfillmentMethod: "SELF_COLLECTION" })).data.every(p => p.category === "ACCESSORY")); first.selfCollectionMode = mode;
 auth.save(users[1], 1);
 await assert.rejects(orders.availableProducts({ projectId: 2 }), /Invalid project selection/);
-const payload = { ProjectId: 1, fulfillmentMethod: "SELF_COLLECTION", items: [{ ProductMasterId: product.id, lengthMm: 3000, quantity: 1 }] };
+const payload = { ProjectId: 1, fulfillmentMethod: "SELF_COLLECTION", customerPoBase: "ACME-TOWER-001", items: [{ ProductMasterId: product.id, lengthMm: 3000, quantity: 1 }] };
 const denied = first.allowedProducts.find(a => !a.selfCollectionEnabled && catalog.some(p => p.id === a.ProductMasterId));
 await assert.rejects(orders.create({ ...payload, items: [{ ProductMasterId: denied.ProductMasterId, lengthMm: 3000, quantity: 1 }] }), /Invalid order items/);
 const created = await orders.create({ ...payload, fulfillmentMethod: "DELIVERY", TruckId: "trk-02", truckCount: 1 });
@@ -70,7 +70,7 @@ assert.equal(logic.getInformationDateErrors({ deliveryStartDate: "", deliveryEnd
 assert.match(logic.getInformationDateErrors({ deliveryStartDate: "2026-12-02", deliveryEndDate: "2026-12-02" }, config).start, /^Earliest delivery date/);
 assert.match(logic.getInformationDateErrors({ deliveryStartDate: "2026-12-03", deliveryEndDate: "2026-12-09" }, config).start, /^Delivery period overlaps Holiday/);
 const oldDates = { selfCollection: false, deliveryStartDate: "2026-11-20", deliveryEndDate: "2026-11-21" };
-assert.deepEqual(logic.getInformationDateErrors(oldDates, config, { isEdit: true, initialInformation: oldDates }), { start: "", end: "" });
+assert.deepEqual(logic.getInformationDateErrors(oldDates, config, { isEdit: true, initialInformation: oldDates }), { start: "", end: "", accessory: "" });
 assert.equal(logic.getInformationDateErrors({ ...oldDates, deliveryEndDate: "2026-11-19" }, config, { isEdit: true, initialInformation: oldDates }).end, "End date must be on or after start date");
 assert.deepEqual(logic.getOrderFormSteps(true, "ACCESSORY_ONLY").map(s => s.key), ["information", "accessories", "review"]);
 assert.deepEqual(logic.getOrderFormSteps(true, "PANEL_ONLY").map(s => s.key), ["information", "product", "review"]);
@@ -78,10 +78,10 @@ assert.equal(orderDate("2026-11-02T03:15:00Z"), "02-11-2026"); assert.match(orde
 
 // Execute the actual template renderer with its closure values, without a DOM.
 const source = readFileSync(new URL("../js/pages/projects/order-form/order-form.js", import.meta.url), "utf8");
-const schedulingNotes = source.slice(source.indexOf("function renderSchedulingNotes("), source.indexOf("export async function mountOrderForm("));
+const schedulingNotes = source.slice(source.indexOf("function loadsNotice("), source.indexOf("export async function mountOrderForm("));
 const renderInfo = source.slice(source.indexOf("  function renderSelfCollection() {"), source.indexOf("  async function loadCatalog("));
 function informationMarkup(patch = {}) {
-  const defaults = { info: { numberOfTrucks: 1, orderCreationMode: "COMBINE", deliveryPeriod: "DAY", selfCollection: false, customerPO: "", deliveryStartDate: "2026-12-03" }, edit: false, truckReadOnly: false, bcReadOnly: false, initial: null, opts: {}, config, configError: null, trucks: [{ id: "truck", size: "STANDARD", maxLoadTon: 4 }], mode: () => "NONE", html, icon, labelize, formatDate, getOrderDeliveryEndDate: logic.getOrderDeliveryEndDate, getOrderPoPreview: logic.getOrderPoPreview, buttons: () => html`<button>NEXT</button>`, field: (label,name,body) => html`<div class="field"><label for="${name}">${label}</label>${body}</div>`, card: (label, body) => html`<div class="card"><h2>${label}</h2>${body}</div>` };
+  const defaults = { info: { numberOfTrucks: 1, orderCreationMode: "COMBINE", deliveryPeriod: "DAY", selfCollection: false, customerPO: "", deliveryStartDate: "2026-12-03" }, edit: false, truckReadOnly: false, bcReadOnly: false, initial: null, opts: {}, config, configError: null, trucks: [{ id: "truck", size: "STANDARD", maxLoadTon: 4 }], mode: () => "NONE", maxLoads: () => 20, accessoryOnly: () => false, accessoryDate: () => false, html, icon, labelize, formatDate, getOrderDeliveryEndDate: logic.getOrderDeliveryEndDate, getOrderPoPreview: logic.getOrderPoPreview, buttons: () => html`<button>NEXT</button>`, field: (label,name,body) => html`<div class="field"><label for="${name}">${label}</label>${body}</div>`, card: (label, body) => html`<div class="card"><h2>${label}</h2>${body}</div>` };
   const values = { ...defaults, ...patch }; return Function(...Object.keys(values), `${schedulingNotes}${renderInfo};return renderInformation().toString();`)(...Object.values(values));
 }
 let markup = informationMarkup(); assert(!markup.includes('name="selfCollection"')); assert(markup.includes('name="deliveryPeriod" value="DAY"')); assert(markup.includes('name="deliveryPeriod" value="WEEK"')); assert(!markup.includes('name="deliveryEndDate"')); assert(markup.includes('name="TruckId"'));
@@ -89,7 +89,10 @@ markup = informationMarkup({ config: { ...config, BlackoutDates: [{ type: "HOLID
 assert.match(markup, /Unavailable dates/); assert.match(markup, /03 Dec 2026 – 04 Dec 2026/); assert.match(markup, /Public holiday/);
 markup = informationMarkup({ info: { numberOfTrucks: 3, selfCollection: false, deliveryPeriod: "WEEK", orderCreationMode: "SPLIT", deliveryStartDate: "2026-12-03" } });
 assert(markup.includes("End Date (Read-only)") && markup.includes('value="2026-12-09"')); assert(markup.includes("Individual loads") && markup.includes("Duplicate loads") && markup.includes("Bulk Order") && markup.includes("3 orders"));
-markup = informationMarkup({ mode: () => "ACCESSORY_ONLY", info: { selfCollection: true, deliveryStartDate: "2026-12-01", numberOfTrucks: 1 } }); assert(markup.includes("Choose Collection Period") && !markup.includes("Choose Truck Capacity"));
+markup = informationMarkup({ mode: () => "ACCESSORY_ONLY", accessoryOnly: () => true, info: { selfCollection: true, deliveryStartDate: "2026-12-01", numberOfTrucks: 1 } }); assert(markup.includes("Accessory Collection Period") && !markup.includes("Choose Truck Capacity"));
+// ORD-07 both: panel period + separate accessory date; ORD-04 red load badge; ORD-03 cap in max.
+markup = informationMarkup({ mode: () => "BOTH", accessoryDate: () => true, info: { selfCollection: true, deliveryStartDate: "2026-12-10", numberOfTrucks: 1 } }); assert(markup.includes("Panel Collection Period") && markup.includes('name="accessoryCollectionDate"'));
+markup = informationMarkup({ maxLoads: () => 30, info: { numberOfTrucks: 3, selfCollection: false, deliveryPeriod: "DAY", orderCreationMode: "REPEAT", deliveryStartDate: "2026-12-03", customerPO: "" } }); assert(markup.includes('max="30"') && markup.includes('You are ordering <strong class="text-lg">3 loads</strong>') && !markup.includes('data-variant="destructive">3 loads') && markup.includes('placeholder="COMPANY-PROJECT-XXX"') && markup.includes("Customer PO Number is required"));
 console.log("PASS: source date validation, unchanged edit dates, conditional steps, source date format, actual Information renderer DAY/WEEK/SPLIT/self-collection states");
 
 const reviewSource = source.slice(source.indexOf("  function renderReview() {"), source.indexOf("  function render() {"));
@@ -99,13 +102,14 @@ function reviewMarkup({ selfCollection = false, creationMode = "COMBINE", loads 
   const group = items => ({ items, totalWeight: items.reduce((sum,item) => sum + item.totalWeight,0) });
   const values = { info, panels, accessories: [], edit, truckReadOnly: false, initial: { customerPoSuffix: "PID000001", customerPoNumber: "PO-PID000001" }, shipping: { shippingCompany: "Company", shippingProjectName: "Project", postalCode: "13920" }, acknowledged, submitting: false,
     group, bounds: (total = group(panels).totalWeight, aggregate = false) => logic.getTruckWeightValidation({ maxLoadTon: 4, belowToleranceTon: 0.5, aboveToleranceTon: 0.3, truckCount: aggregate ? loads : logic.getEffectiveTruckCount(loads, creationMode, edit), totalWeightKg: total }), totalRows: () => 1, totalWeight: () => group(panels).totalWeight,
+    accessoryOnly: () => false, accessoryDate: () => false, loadsNotice: Function("html", "icon", `return ${source.slice(source.indexOf("function loadsNotice("), source.indexOf("function renderSchedulingNotes("))}`)(html, icon),
     getOrderReviewProjection: logic.getOrderReviewProjection, getOrderPoPreview: logic.getOrderPoPreview, html, icon, labelize, formatDate, formatNumber, imageZoom, dataTable, card: (label,body,action = "") => html`<div class="card"><header><h2>${label}</h2>${action}</header><section>${body}</section></div>` };
   return Function(...Object.keys(values), `${reviewSource};return renderReview().toString();`)(...Object.values(values));
 }
 markup = reviewMarkup(); assert(markup.includes("Shipping Address") && !markup.includes("ORDER TYPE"));
-markup = reviewMarkup({ selfCollection: true }); assert(!markup.includes("Shipping Address") && !markup.includes("SELECTED TRUCK") && !markup.includes("ORDERS TO CREATE") && markup.includes("COLLECTION DATE PERIOD"));
+markup = reviewMarkup({ selfCollection: true }); assert(!markup.includes("Shipping Address") && !markup.includes("SELECTED TRUCK") && !markup.includes("ORDERS TO CREATE") && markup.includes("PANEL COLLECTION PERIOD"));
 markup = reviewMarkup({ edit: true }); assert(markup.includes("Number of Trucks") && markup.includes("Customer PO Number") && markup.includes("PO-PID000001") && !markup.includes("ORDERS TO CREATE"));
-markup = reviewMarkup({ creationMode: "REPEAT", loads: 3 }); assert(markup.includes("3 loads x 20 pcs") && markup.includes("10,800") && markup.includes("3 loads with identical items"));
+markup = reviewMarkup({ creationMode: "REPEAT", loads: 3 }); assert(markup.includes("3 loads x 20 pcs") && markup.includes("10,800") && markup.includes("3 loads with identical items") && markup.includes("You are ordering"));
 markup = reviewMarkup({ creationMode: "SPLIT", loads: 3 }); assert(markup.includes("Weight Per Order") && markup.includes("3 separate orders, 1 load each") && markup.includes("Nominal capacity per order"));
 markup = reviewMarkup({ quantity: 100 }); assert(/id="make-order"[^>]*disabled/.test(markup) && markup.includes("Order exceeds the truck upper bound"));
 markup = reviewMarkup({ quantity: 1 }); assert(/id="make-order"[^>]*disabled/.test(markup) && markup.includes("Additional charges may apply."));

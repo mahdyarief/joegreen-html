@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#FAFAFA">
+  <title>JOE Green Scanner</title>
+  <link rel="icon" href="../assets/favicon.ico">
+  <!-- Mock of the Expo app in ../../inventory-scanner. Tokens: its src/constants/palette.json and sizes.json. -->
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11/dist/index.global.js"></script>
+  <script type="module" src="https://cdn.jsdelivr.net/npm/ionicons@7.4.0/dist/ionicons/ionicons.esm.js"></script>
+  <style type="text/tailwindcss">
+    @theme {
+      --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      --color-neutral-0: #FFFFFF; --color-neutral-10: #FAFAFA; --color-neutral-20: #EBEBEB; --color-neutral-30: #D3D3D9;
+      --color-neutral-40: #B4B4BC; --color-neutral-50: #9999A4; --color-neutral-60: #777682; --color-neutral-70: #5F5F70;
+      --color-neutral-80: #454458; --color-neutral-90: #27273E; --color-neutral-100: #0C0C26;
+      --color-green-50: #EBF7ED; --color-green-100: #C2E7C7; --color-green-200: #A4DBAB; --color-green-300: #7BCA85;
+      --color-green-400: #61C06D; --color-green-500: #3BAD49; --color-green-600: #35A042; --color-green-700: #2F9D34;
+      --color-green-800: #206128; --color-green-900: #184A1F;
+      --color-lime-300: #C5DE74; --color-lime-500: #A9CD30;
+      --color-red-400: #F87171; --color-red-500: #EF4444; --color-red-600: #DC2626;
+      --color-blue-50: #EBF0FA; --color-blue-600: #2563EB; --color-blue-800: #1E40AF;
+      --color-amber-50: #FFF8E1; --color-amber-500: #F59E0B; --color-amber-800: #F57F17;
+    }
+    @layer base {
+      html, body { height: 100%; }
+      body { background: #e9e9ee; color: var(--color-neutral-90); -webkit-tap-highlight-color: transparent; }
+      ion-icon { flex: none; }
+      :focus-visible { outline: 2px solid var(--color-green-600); outline-offset: 2px; }
+      ::selection { background: color-mix(in oklab, var(--color-green-600) 25%, transparent); }
+      input[type=number]::-webkit-inner-spin-button { appearance: none; }
+    }
+  </style>
+  <script type="module" src="app.js"></script>
+</head>
+<body class="font-sans antialiased">
+  <!-- Phone frame on desktop, full screen on a phone. -->
+  <div id="frame" class="relative mx-auto flex h-dvh w-full max-w-[430px] flex-col overflow-hidden bg-white md:my-6 md:h-[860px] md:max-h-[calc(100dvh-3rem)] md:rounded-[2.25rem] md:border-[10px] md:border-neutral-100 md:shadow-2xl"></div>
+</body>
+</html>

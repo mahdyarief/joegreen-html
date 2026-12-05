@@ -129,5 +129,10 @@ const mixedLane={...lanes[0],bundles:[...lanes[0].bundles,{id:crypto.randomUUID(
 const mixedDraft=await productionPlannings.create({...inputPlan,sources:[inputSource,extraSource],lanes:[mixedLane]});const mixedDetail=await productionPlannings.get(mixedDraft.id);assert.equal(mixedDetail.pos.filter(po=>po.poType==="REGULAR").length,1);assert.equal(mixedDetail.pos.filter(po=>po.poType==="EXTRA").length,1);const extraPo=mixedDetail.pos.find(po=>po.poType==="EXTRA");assert.equal(mixedDetail.poLines.find(line=>line.ProductionPlanningSourceId===extraSource.id).ProductionPlanningPoId,extraPo.id);
 await productionPlannings.remove(mixedDraft.id,mixedDraft.version);
 assert.equal((await salesOrderPlanningMonitors.lines(1,{page:3,pageSize:10})).data.length,5);
-console.log("PASS: draft/create/edit/process/delete versions, processed SO counter write-through, bundle read, Monitor pagination");
+// PRD-08 packing list: same slot as the cutting list, bundle counts agree, "n × pcs" breakdown adds up, QR list matches.
+{const slot={date:inputPlan.productionDueDate,yardId:yards[0].id,shift:"DAY"},pk=await productionPlannings.packingList(slot),ct=await productionPlannings.cuttingList(slot);
+assert(pk.totalBundles>0);assert.equal(pk.totalBundles,ct.totalBundles,"packing and cutting list count the same bundles");
+assert(pk.rows.every(r=>r.packing.split(" + ").reduce((sum,part)=>{const [count,,pcs]=part.split(" ");return sum+Number(count)*Number(pcs);},0)===r.pcs),"packing breakdown adds up to PCS");
+assert.equal(pk.qrBundles.length,pk.totalQrReady);assert.equal(pk.totalQrReady,pk.rows.reduce((sum,r)=>sum+r.qrReady,0));}
+console.log("PASS: draft/create/edit/process/delete versions, processed SO counter write-through, bundle read, Monitor pagination, packing list (PRD-08)");
 console.log("PASS: WP5/WP6 API and pure logic regression checks; browser NOT RUN (host sandbox blocks browser processes)");

@@ -197,3 +197,21 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 - [ ] **INV-04.2** Broken uses the Broken Product page and its reasons. Where: `broken-product-list.js`,
   `broken-product-logic.js`. Done when: one broken piece deducts one from stock.
 - [ ] **INV-04.3** Broken Product in the menu with a permission (task MENU.5).
+
+## Requirement changes — 2026-12-05 (SYNC: web ↔ mobile)
+
+From [workflow/requirement.md §3.2](../../../workflow/requirement.md#32-target-journey-and-web--mobile-sync-sync).
+The meeting's journey: the planner plans once on the web, the packer scans **the same QR** in the mobile app. The
+mobile mock is `mobile/` (mirrors `../inventory-scanner`); plan only, code later. Tick `[x]` with the date when done;
+never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
+
+### SYNC-04 Adjustment works on plan bundles — Gap
+
+- [ ] **SYNC-04.1** Mobile Adjustment uses the web adjustments API and bundles (`js/api/adjustments.js`,
+  `js/mock/stock.js`) instead of its copies, so a repack in the app shows on the web Adjustment list.
+  Where: `mobile/data.js` (`adjustments`, `createAdjustment`, `listAdjustments`). Needs SYNC-08.1.
+- [ ] **SYNC-04.2** Plan bundles are accepted as sources (`QR_GENERATED`, `IN_STOCK`); sources become `INVALID`,
+  results get new QR that scan in through SYNC-02. Backend B12. Done when: repack a stocked plan bundle 6 → 5 in the
+  app, scan the new QR in, web stock equals 5.
+- [ ] **SYNC-04.3** Reason on repack-to-fewer and crush, and missing pieces back to the SO (**Decided 2026-12-05:** Q26). Where: `mobile/screens/adjustment-create.js`,
+  `adjustment-add-modal.js`.

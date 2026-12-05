@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "gray-on-color",
+        "value": "*",
+        "files": [
+          "mobile/screens/batch.js"
+        ],
+        "createdAt": "2026-12-05T10:32:03.128Z",
+        "reason": "Claude triage 2026-12-05: L16 toggles bg-green-600/text-white and bg-neutral-20/text-neutral-80 in one ternary; never rendered together. Actual pair #454458 on #EBEBEB is ~8.5:1 (passes AA)."
+      }
+    ]
+  }
+}

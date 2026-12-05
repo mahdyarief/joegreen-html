@@ -12,7 +12,10 @@ menu must be updated.
 
 | Source | Date | What it contributed |
 |---|---|---|
+| `backend-feat-166` routes and use cases (`QrBundle` vs `ProductionPlanning…Bundle`, `/stock-movements` vs `/inventory-movements`, Validate lane) and the `fe-html/mobile/` mock | 2026-12-05 | The two inventory paths and what must sync (§3.2 SYNC-01 to SYNC-10) |
+| Repo `inventory-scanner` (JOEGREEN Warehouse Mobile App = the QR app, Expo Android/iOS) and its `docs/features/` | 2026-12-05 | What the mobile app does today: §3.1 whole flow, §4 QR lifecycle, current state in INV-01 to INV-06, §7.1. Replaces the unreadable "joegreen mobile" artifact |
 | Excel `Manual Yard - 05 Dec '26 (DAY).xlsx` (the cutting list in use today) | 2026-12-05 | **Reference only**, not a template: ideas for PRD-08 (marked *proposed*). See PRD-08 "What the current Excel shows" |
+| User decisions on open questions 2–28 | 2026-12-05 | Q3, 5, 6, 7, 10, 11, 12, 14, 15, 16, 24–28 decided; Q2 proposed. New MD-06 (density setting), Warehouse role (INV-06) |
 | Review meeting transcript + `notes.md` | 2026-12-05 | Baseline for every requirement below |
 | Claude Doc "Joe Green — Requirements Document" | 2026-12-05 | Roles, packing list, re-cutting / re-packing list, lane colour legend, sync skip reasons. Merged into PRD-05, PRD-08, MD-02 |
 | Earlier per-module drafts (`docs/requirements/`, removed) | 2026-12-05 | IDs, current state in `fe-html`, acceptance criteria. Merged into this file |
@@ -22,13 +25,13 @@ menu must be updated.
 | Artifact "Skema Max Load Order" (internal) | 2026-10-15 | Three axes: items per truck, grouping, repeat. Loads counted as N × R. Global allowance with manual override (now per project, ORD-03) |
 | Artifact "Production Planning — Yard & Print" (prototype) | 2026-10-14 | Yard first, multi-lane select, **M1 Extra** yard for loose / spare pieces, **print all QR of one yard at once** (PRD-05, PRD-07) |
 | Artifact "Stock Management — Scan Report" (prototype) | 2026-10-14 | Planned (QR printed) vs scanned per yard / date / batch, end-of-day summary, export; scan history per user (INV-01, INV-03) |
-| Artifacts "JoeGreen Web Prototype", "joegreen web" ×2, "joegreen mobile" | 2026-09 to 10 | **Not checked:** compressed bundles, content not readable through the tools (only a page name "Order"). Open them in a browser to confirm nothing is missed. The `fe-html` code is the current UI |
+| Artifacts "JoeGreen Web Prototype", "joegreen web" ×2, "joegreen mobile" | 2026-09 to 10 | **Not checked:** compressed bundles, content not readable through the tools (only a page name "Order"). Open them in a browser to confirm nothing is missed. The `fe-html` code is the current web UI; the mobile side is now read from the `inventory-scanner` code |
 
 **How to read a requirement.** Each one has an ID, a source (`notes`, or a meeting timestamp `[h:mm:ss]` that marks
 the nearest action item or speaker turn), the current state in `fe-html`, the required behavior, and acceptance
 criteria.
 
-**Review order** (high level → detail): §0 problems, goals, milestone and its acceptance → §3 process per stage → §5–8 one
+**Review order** (high level → detail): §0 problems, goals, milestone and its acceptance → §3 process per stage (§3.1 web + app today, §3.2 target journey and sync) → §5–8 one
 requirement per menu → its acceptance criteria. Each requirement names its source. Acceptance criteria not stated in
 the meeting or notes are marked *(proposed)*: confirm or strike them in review.
 
@@ -58,6 +61,7 @@ Status:
 | P6 | Auto bundle mixes products in a lane and skips lanes | Plans that the machines cannot produce |
 | P7 | Planning work is lost on Back or browser close | Planner re-keys the plan |
 | P8 | Stock depends on manual entry; short bundles, spare QR, repacks and breakage are not traced | Stock is not live; SO shortfalls are not visible |
+| P9 | Web plans and the mobile app use different QR records (§3.2) | The packer cannot scan a QR printed from a web plan; stock on web and app differ |
 
 ### 0.2 Goals
 
@@ -66,12 +70,12 @@ Each goal is a business outcome. It is met when every requirement listed for it 
 | Goal | Outcome | Measure (how we know) | Requirements |
 |---|---|---|---|
 | **G1 Self-service ordering** | Customers and sales create orders in Joe Green; nothing is re-keyed in BC | An order created on the web appears in BC as an SO with its PO number | ORD-01, 02, 05, 06, 07 |
-| **G2 Controlled bulk orders** | Large repeat orders stay within what the factory agreed with each customer | Loads above the project cap are rejected; only admin/sales raise the cap; repeated loads are shown in red | ORD-03, 04, MD-03 |
+| **G2 Controlled bulk orders** | Large repeat orders stay within what the factory agreed with each customer | Loads above the project cap are rejected; only admin/sales raise the cap; repeated loads are highlighted so the customer is aware | ORD-03, 04, MD-03 |
 | **G3 Complete product data from BC** | Every product the business sells can be ordered | Zero products skipped without a visible reason; mapped codes (e.g. T) sync | MD-01, MD-02 |
-| **G4 One-step planning** | The planner turns open SO lines into a plan, closes the SO lines in BC and gets QR labels, with no QR Generator or Excel step | No re-entry anywhere after confirming a plan; the planner's 2–3 h of double work is gone | PRD-01, 02, 05, 06, 07, 10, MD-05 |
-| **G5 Producible plans** | Plans follow the way the yard produces | One Product ID per lane; lanes filled in the selected order; lane fill visible | PRD-03, 04, 09, 11 |
-| **G6 Clear yard instruction** | The yard supervisor and cutter run a shift from one printout | One A4 cutting list per yard and shift (with m³), plus packing list and QR labels | PRD-08 |
-| **G7 Live inventory** | Stock moves only by QR scan and recorded adjustment, so it matches the physical stock and gaps go back to the planner | Live stock = physical count after scan in, adjustment and scan out; shortfalls and unused QR show to the planner | INV-01 to 06, §7.0 |
+| **G4 One-step planning** | The planner turns open SO lines into a plan, closes the SO lines in BC and gets QR labels, with no QR Generator or Excel step | No re-entry anywhere after confirming a plan; the planner's 2–3 h of double work is gone | PRD-01, 02, 05, 06, 07, 10, MD-05, SYNC-01, 10 |
+| **G5 Producible plans** | Plans follow the way the yard produces | One Product ID per lane; lanes filled in the selected order; lane fill visible | PRD-03, 04, 09 (PRD-11 later) |
+| **G6 Clear yard instruction** | The yard supervisor and cutter run a shift from one printout | One A4 cutting list per yard and shift (with m³), plus packing list and QR labels | PRD-08, MD-06 |
+| **G7 Live inventory** | Stock moves only by QR scan and recorded adjustment, so it matches the physical stock and gaps go back to the planner | Live stock = physical count after scan in, adjustment and scan out; shortfalls and unused QR show to the planner | INV-01 to 06, §7.0, SYNC-02 to 09 |
 | **G8 Process-based menus** | Users find screens by process stage | Sidebar groups: Order / Plan / Inventory Management, plus supporting groups | MD-04 |
 | *G9 Plan vs actual (later)* | *Planner and management see plan vs output vs finished goods* | *After the milestone* | *INV-07* |
 
@@ -88,8 +92,8 @@ trial, pilot and customer rollout from 2027-01-02 (§10).
 | Order | Order Management | Order List & Tracking, Create Order, Order Replacement | An order with a mandatory PO, within the project's load cap, reaches BC as an SO; self collection uses split dates (ORD-01 to ORD-07) | Change: ORD-02, 03, 04, 07 · Verify: ORD-01, 05, 06 |
 | Planning | Plan Management | SO Planning Monitor, Production Planning, Production Plan Report | The planner plans one yard and shift from open SO lines with producible lanes; work is never lost; confirming closes those SO lines in BC and generates QR labels (PRD-01 to PRD-07, PRD-09, PRD-10) | Change: PRD-01, 03, 04, 06, 09, 10 · Verify: PRD-02, 05, 07 |
 | Operation | Plan Management | Cutting List (new), packing list / QR print | The planner prints one A4 cutting list per yard and shift, plus the packing list and QR labels (PRD-08) | Gap: PRD-08 |
-| Inventory | Inventory Management | Stock Management, Adjustment, QR authorization | Scans and adjustments from the QR app show as live stock; short bundles and unused QR go back to the planner (INV-01 to INV-06, §7.0, §7.1) | Gap: INV-02, 03 · Change: INV-06 · Verify: INV-01, 04, 05 |
-| Supporting | Master Data, Settings | Product (code mapping), Customer → Project (load cap), Settings (auto-save), sidebar | New BC codes sync; caps and auto-save are configurable; menus regrouped (MD-01 to MD-05) | Gap: MD-01, 05 · Change: MD-03, 04 · Data: MD-02 |
+| Inventory | Inventory Management (web) + mobile app | Stock Management, Adjustment; Role Management (Warehouse role); app Stock In / Out, Adjustment | The app scans QR from web plans; scans and adjustments show as one live stock on web and app; short bundles and unused QR go back to the planner (INV-01 to INV-06, §7.0, §7.1, §3.2) | Gap: INV-02, 03, SYNC-04, 05, 07 · Change: INV-06, SYNC-01, 02, 08 · Verify: INV-01, 04, 05, SYNC-03, 06, 09, 10 |
+| Supporting | Master Data, Settings | Product (code mapping), Customer → Project (load cap), Settings (auto-save, density), sidebar | New BC codes sync; caps and auto-save are configurable; menus regrouped (MD-01 to MD-06) | Gap: MD-01, 05, 06 · Change: MD-03, 04 · Data: MD-02 |
 
 **Milestone acceptance: one end-to-end run** *(proposed; run on the BC UAT environment and in the demo)*:
 
@@ -97,24 +101,26 @@ trial, pilot and customer rollout from 2027-01-02 (§10).
    (G2).
 2. A customer creates a Bulk Order of 3 loads with PO `ACME-TOWER-001`: 3 SOs appear in BC; 31 loads are rejected
    (G1, G2).
-3. The planner sees the SO lines as *Not planned* in the monitor, plans M1 day shift on lanes 1–n, closes the tab
+3. ~~The planner sees the SO lines as *Not planned* in the monitor, plans M1 day shift on lanes 1–n, closes the tab
    halfway and gets the draft back, confirms: each lane holds one Product ID, lanes fill in order, SO lines are closed
-   in BC, QR labels exist, and the monitor shows *Full* (G4, G5).
+   in BC, QR labels exist, and the monitor shows *Full* (G4, G5).~~ **Decided 2026-12-05 (user):** one cap per project, per order (ORD-03).
 4. The planner prints the A4 cutting list with m³, the packing list and the QR labels (G6).
-5. The packer scans the bundles in. One bundle is changed from 6 to 5, and the SO line shows 1 piece remaining. One QR
-   is never scanned, and the planner sees it and cancels it (G7).
-6. A repack and a broken-at-loading deduction leave stock equal to the physical count. Scanning out against a DO
-   lowers stock (G7).
-7. Nothing in steps 1–6 is keyed into BC, the old QR Generator or Excel. The sidebar shows the target groups (G8).
+5. ~~The packer scans the bundles in **with the mobile app** (SYNC-02). One bundle is changed from 6 to 5, and the SO line shows 1 piece remaining. One QR
+   is never scanned, and the planner sees it and cancels it (G7).~~ **Decided 2026-12-05 (user):** both: the app at scan and the web, one backend action (INV-02, SYNC-05).
+6. ~~A repack and a broken-at-loading deduction leave stock equal to the physical count. Scanning out against a DO
+   lowers stock (G7).~~ **Decided 2026-12-05 (user):** the DO and picking list come from BC (INV-05).
+7. ~~Nothing in steps 1–6 is keyed into BC, the old QR Generator or Excel. The sidebar shows the target groups (G8).
 
 **Dependencies:**
 
 - BC UAT environment and sync for SO create, SO line close and product sync (G1, G3, G4).
-- QR mobile app (Chita): scan in/out and the bundle quantity change (INV-02). The web and the app must agree on the
+- QR mobile app (Chita, repo `inventory-scanner`): must scan QR from web plans (§3.2, SYNC-02); today it only reads
+  QR batches. Scan in/out and adjustment exist (§7.1); the bundle quantity change
+  (INV-02), QR cancel (INV-03) and a DO-linked scan out (INV-05) do not. The web and the app must agree on the
   quantity-change and QR-cancel behaviour. Action item `[1:20:11]`.
-- Client decisions that **block** the milestone: open questions 2 (unused QR), 3 (cap per order or per month),
-  5 (quantity edit in the app), 6 (DO in BC or here), 7 (m³ formula), 10 (QR authorization screen), 11 (BC close
-  failure), 14 (self collection split), 15 (under/over-load rule). The rest have defaults.
+- Client decisions: all the blocking ones were decided on 2026-12-05 except open question 2 (unused QR: cancel is
+  proposed, waiting for the user's OK). Open question 27: the end-to-end flow comes first; the app's Production
+  environments are opened after it works, before the live trial.
 
 Operation happens in the yard, not on screen. The yard has no web screen of its own: its web side is the printout it
 receives (cutting list, QR labels) and the scans that come back through the QR app. Those screens therefore live in
@@ -128,9 +134,9 @@ Current sidebar (`js/menu.js`) vs target:
 | Inventory → Sales Order Planning Monitor, Production Planning, Production Plan Report | **Plan Management** (move) |
 | — | **Plan Management → Cutting List** (new) |
 | Inventory → Stock Management, Adjustment | Inventory Management (rename the group) |
-| — | **Inventory Management → QR authorization** (new) |
+| — | ~~Inventory Management → QR authorization (new)~~ not built: QR access stays in Role Management (decided 2026-12-05) |
 | Master Data → Project Management | Move under Customer Management (MD-03) |
-| Master Data, Reports, Settings | Kept as supporting groups |
+| Master Data, Reports, Settings | Kept as supporting groups |~~ **Decided 2026-12-05 (user):** volume = weight ÷ density; density configurable in Settings per panel type, not hard-coded (PRD-08, MD-06).
 
 ---
 
@@ -160,6 +166,10 @@ supervisors only read printouts. Machine allocation stays with the yard supervis
 | Repacking team | Repack, recut, broken adjustments | Live stock |
 | Coordinator (planner side) | Enters actual output from the returned cutting list (later, INV-07) | Planned vs actual |
 
+Tools: customer, sales/admin, planner and logistics use the **web**. Packer, forklift picker and repacking team use
+the **mobile app** (internal users only; log in needs the stock-in or stock-out permission). Printed QR labels come
+from the web plan (PDF) or the app (PDF, or NIIMBOT label printer over Bluetooth).
+
 ---
 
 ## 3. The process
@@ -188,10 +198,194 @@ flowchart LR
 | 2 | Planning | Plan | Planner | Open SO lines from BC | Production plan per yard + shift; SO lines closed in BC | §6 |
 | 3 | Operation | Instruct the yard | Planner → yard supervisor, cutting operator | Production plan | Printed cutting list (A4) + QR labels | §6 |
 | 4 | Operation | Produce & pack | Cutter, packer | Cutting list, QR labels | Bundles labelled with QR | — (shop floor) |
-| 5 | Inventory | Stock in | Packer (QR mobile app) | QR scan | Live stock | §7 |
-| 6 | Inventory | Adjust | Logistics / repacking team | Broken, short, recut, repack | Corrected stock and QR | §7 |
-| 7 | Inventory | Deliver | Logistics (DO) → forklift picker | DO, picking list | Scan out = stock out | §7 |
+| 5 | Inventory | Stock in | Packer (QR mobile app) | QR scan | Live stock | §7, §3.2 |
+| 6 | Inventory | Adjust | Logistics / repacking team | Broken, short, recut, repack | Corrected stock and QR | §7, §3.2 |
+| 7 | Inventory | Deliver | Logistics (DO) → forklift picker | DO, picking list | Scan out = stock out | §7, §3.2 |
 | — | (supporting) | Configure | Admin / sales / planner | Products from BC, project caps, settings | Rules the stages above use | §8 |
+
+### 3.1 Whole flow: web + mobile app
+
+Which tool runs each step today, and what is still missing. "App" = the mobile app in `inventory-scanner`; its
+screens are tabs **Home** (Stock In / Stock Out), **Planning**, **Adjustment**, **Profile**.
+
+| # | Step | Web (`fe-html` / `fe-feat-166`) | Mobile app today | Bundle status after | BC effect | Missing for the whole flow |
+|---|---|---|---|---|---|---|
+| 1 | Create order | Create Order | — | — | SO created | ORD-02, 03, 04, 07 |
+| 2 | Plan open SO lines | SO Planning Monitor, Production Planning (yard, shift, lanes, auto bundle) | — | — | SO lines closed | PRD-01 to 06 |
+| 3 | Generate QR | Plan processed → one QR per bundle | **Planning** tab: create a QR batch by hand (Product + Length + pieces per bundle + Due Date + BC Resource), no SO | `QR_GENERATED` | App batch creates a **BC Production Order** (async; status Pending / Syncing / Synced / Failed) | How the two paths relate: open question 24 |
+| 4 | Print | QR labels per yard (PDF), Cutting List, packing list | Batch PDF save / share / print; NIIMBOT direct label print | `QR_GENERATED` | — | Cutting List and packing list (PRD-08) |
+| 5 | Cast, cut, pack | (paper cutting list) | — | — | — | — |
+| 6 | Stock in | Inventory Management: scan modal for **plan** bundles (`/inventory-movements/stock-in`); Stock Management: list, undo, retry BC entry for **QR batch** bundles | **Stock In**: scan up to 100 bundles, review, submit; receipt per bundle | `IN_STOCK` | Production output posted (async) | Quantity change at scan (INV-02) |
+| 7 | Track plan vs scanned | Production Plan Report: planned vs stocked per lane; **Validate lane** marks unscanned bundles `INVALID` and returns their pieces to the SO | Planning list/detail: Valid / Invalid bundles, Stock In and Stock Out progress (Not Started / Partial / Full / N/A), filter by Stock In status | — | — | Same view for web plans; keep / cancel unused QR (INV-03) |
+| 8 | Adjust | Adjustment, Broken Product | **Adjustment**: scan source bundles, then repack (same length), recut (shorter) or crush (no result); new QR for results | Sources `INVALID`; results `QR_GENERATED` | — | Reason; shortfall back to the SO (INV-02, INV-04) |
+| 9 | Deliver | Inventory Management scan modal (`/inventory-movements/stock-out`) for plan bundles; DO / picking list: not in this system | **Stock Out**: scan `IN_STOCK` bundles, submit (manual stock out, no DO) | `STOCK_OUT` | — | DO / picking list link (INV-05) |
+| 10 | Access | Role Management (permissions) | Login checks stock-in / stock-out permission; each tab checks its own | — | — | Seeded Warehouse role (INV-06) |
+
+Environments: the app has Staging SG / MY / ID; **Production is locked** in the app until real endpoints are added
+(open question 27). Scan drafts are kept on the phone per flow, account and environment, and survive a restart;
+they are not an offline queue (submit needs network).
+
+### 3.2 Target journey and web ↔ mobile sync (SYNC)
+
+Source: transcript `[55:15]`–`[1:47:13]`. The meeting's journey is the **target**: the planner plans once on the
+web, and the **same QR** goes through the yard and the mobile app into one live stock. "Once you do the planning,
+the QR can generate … no need to do double job" `[1:42:42]`; scan in, scan out, adjustment and QR authorization are
+inventory, done with the QR app `[1:42:42]`; the app's scan in/out function does not change `[1:47:13]`.
+
+**Why sync is needed: the backend has two inventory paths today** (`backend-feat-166`, read 2026-12-05):
+
+| | Path A: QR batch (old QR Generator) | Path B: production plan (new) |
+|---|---|---|
+| Made by | App Planning tab (`POST /qr-batches`) | Web Production Planning (plan processed) |
+| QR records | `QrBatch` / `QrBundle` | `ProductionPlanning…Bundle` (per lane / PO line) |
+| Linked to SO, yard, lane, shift | No | Yes |
+| BC Production Order | One per batch | One per lane, plus one EXTRA PO |
+| Scan lookup | `GET /qr/bundle/:code` | `GET /inventory-bundles/lookup` |
+| Stock in / out | `/stock-movements/stock-in`, `/stock-out-manual` | `/inventory-movements/stock-in`, `/stock-out` |
+| BC output posted on stock in | Yes (retry on web) | Not seen in the code: verify |
+| Adjustment (repack, recut, crush) | Yes (`/adjustments`) | No |
+| Unused QR | Shown as progress only | Validate lane → `INVALID`, pieces back to the SO |
+| Used by | **Mobile app** | **Web** (Inventory Management scan modal, Production Plan Report) |
+
+So today a QR printed from a web plan **cannot be scanned by the mobile app**, and a bundle made in the app does not
+belong to any plan or SO. The requirements below close that gap; each one lists the side that changes.
+
+**Target journey** (one QR from plan to delivery):
+
+| # | Step (transcript) | Who, where | Must be true |
+|---|---|---|---|
+| J1 | Plan SO lines per yard and shift; QR generated with the plan `[55:15]` | Planner, web | SYNC-01 |
+| J2 | Print cutting list (A4) and QR labels `[1:01:41]` | Planner, web (PDF) or app (NIIMBOT) | PRD-08, SYNC-03 |
+| J3 | Pack, stick QR, **scan = stock in** `[55:15]` | Packer, app | SYNC-02 |
+| J4 | Short bundle: change 6 → 5 at scan, shortfall back to the SO `[1:20:11]` | Packer (authorised), app | SYNC-05 |
+| J5 | Unused QR back to the planner: keep or cancel `[1:20:11]` | Planner, web; app rejects cancelled QR | SYNC-06 |
+| J6 | Repack, recut, broken = inventory adjustment `[1:42:42]` | Repacking team, app (web also) | SYNC-04 |
+| J7 | DO → picking list → scan onto trailer = stock out `[1:42:42]` | Logistics, picker, app | SYNC-07 |
+| J8 | Live stock and plan progress the same on web and app | Everyone | SYNC-08 |
+| J9 | Same users and permissions on both (QR authorization) `[1:42:42]` | Admin, web | SYNC-09 |
+
+#### SYNC-01 One QR source: the web plan — Change (app, backend)
+
+The app's Planning tab lists the **web plans** (plan code, date, yard, shift, lanes, Stock In progress) and their
+bundles, read-only. "Create Production Plan" in the app (path A) is hidden from planners and packers; it stays only
+if the client keeps a manual "plan B" (open questions 16, 24; default: hidden, kept for admins).
+
+The plan detail in the app groups bundles by lane (lane, product, length, bundles, stocked in).
+
+Acceptance: a plan processed on the web appears in the app's Planning list with the same code, yard, shift and
+bundle count; lane totals in the app equal Production Plan Report; its bundle QR images and PDF open in the app; a
+planner account sees no create button in the app.
+
+#### SYNC-02 App scans plan QR for stock in and out — Change (app)
+
+App Stock In / Stock Out look up and submit plan bundles through the same endpoints the web uses
+(`/inventory-bundles/lookup`, `/inventory-movements/stock-in`, `/stock-out`). Old QR-batch bundles still scan
+(open question 12; default: both paths accepted until old stock is gone). The scan screens and drafts stay as they
+are `[1:47:13]`.
+
+Acceptance: a QR printed from a web plan scans in on the app → bundle `IN_STOCK`, the lane's stocked count goes up
+in Production Plan Report, and the item's live stock goes up on the web; the same bundle scanned again is rejected;
+an old QR-batch label still scans in.
+
+#### SYNC-03 Same label on web and app — Verify (app, backend)
+
+The QR payload and bundle code of a plan bundle follow the format the app parser accepts (`panel-item-code-contract`),
+so both the web PDF and the app's NIIMBOT print produce a label the app can scan. The label shows the customer
+`[1:20:11]`.
+
+Acceptance: print one plan bundle from the web (PDF) and from the app (NIIMBOT); both scan in the app and on the web.
+
+#### SYNC-04 Adjustment works on plan bundles — Gap (backend, app, web)
+
+Repack, recut and crush accept plan bundles as sources (today `/adjustments` reads only QR-batch bundles). Results
+get new QR in the same path, so they can be scanned and stocked out later. Web and app show the same adjustment
+records. A reason on repack-to-fewer and crush is *proposed* (open question 26).
+
+Acceptance: repack a stocked plan bundle 6 → 5 in the app; the source becomes `INVALID`, the new 5-pc QR scans in,
+live stock equals the physical count on web and app, and the record shows on the web Adjustment list.
+
+#### SYNC-05 Bundle quantity change at scan — Gap (backend, app)
+
+The packer with the adjust permission changes a plan bundle's quantity down at Stock In (6 → 5) with a reason; stock
+records 5; the missing piece goes back to the SO line as remaining to plan (INV-02). The web shows the same change.
+
+Acceptance: as INV-02, done from the app; the SO Planning Monitor shows 1 remaining; a packer without permission
+cannot change it.
+
+#### SYNC-06 Unused QR handled once, seen on both — Verify (web), Change (app)
+
+The planner closes a lane with **Validate lane** in Production Plan Report (exists: unscanned bundles become
+`INVALID`, their pieces go back to the SO). The app shows those bundles as invalid and rejects them at scan. "Keep for
+the next plan" is open question 2.
+
+Acceptance: plan 10 bundles, scan 9 in the app, validate the lane on the web → 1 bundle `INVALID`, SO line shows its
+pieces as remaining, scanning that QR in the app is rejected with a clear message.
+
+#### SYNC-07 Stock out against a DO — Gap (backend, app), decision open
+
+The picker scans bundles onto the trailer against a DO / picking list; stock goes down on web and app (INV-05). Until
+the DO source is decided (open questions 6, 25), the app scan out on plan bundles uses `/inventory-movements/stock-out`
+without a DO.
+
+Acceptance: scan out 2 plan bundles in the app → web live stock −2 bundles' pieces, lane Stock Out progress updates;
+a bundle never stocked in is rejected.
+
+#### SYNC-08 One live stock and one history — Change (backend, web)
+
+Stock Management (web) and the app read the same stock: for each item, pieces from plan bundles plus old QR-batch
+bundles, with one movement history that shows the source (plan / QR batch / adjustment) and who scanned. Plan
+progress (planned, stocked in, stocked out, invalid) is the same number on web and app.
+
+Acceptance: after the steps in SYNC-02 to SYNC-07, the web item stock, the web plan report and the app batch/plan
+detail show the same counts; every movement has one history row.
+
+#### SYNC-09 Same users and permissions — Verify (web)
+
+The app uses the web's users, roles and permission codes (`inventory.stock_movement.*`, `inventory.repacking.*`,
+`inventory.qr_batch.*`); Role Management on the web is where they are granted (INV-06, decided 2026-12-05), through the Warehouse role. A permission removed on the
+web takes effect in the app at its next permission load.
+
+Acceptance: remove `inventory.stock_movement.stock_in` from a role on the web → that user cannot log in to the app
+(if they also lack stock out) or sees no Stock In.
+
+#### SYNC-10 BC from one path — Verify (backend)
+
+A web plan creates the BC Production Orders (per lane, plus EXTRA) and stock in of its bundles posts the BC
+production output, as the QR-batch path does today. No production is posted twice when both paths exist.
+
+Acceptance: stock in one plan bundle → one BC output entry against the lane's Production Order; a failed post can be
+retried from the web.
+
+**Mockup (`fe-html`) today.** The mobile mock (`fe-html/mobile/`, mirrors `inventory-scanner`) already reads the
+web's processed plans and their bundles, but: it renames each plan `BATCH-<plan code>` and drops yard, shift and
+lane; it copies the bundles and adjustments, so its status changes stay on the phone; and the web (`/`) and mobile
+(`/mobile/`) are separate pages with in-memory data, so a scan on the phone never reaches the web. The mockup needs
+one shared store (localStorage, mock only) before any SYNC item can be shown end to end.
+
+**Status, side to change, and where the tasks are** (plan tasks in `docs/plan/`, log in
+`docs/plan/requirement-changes.md`):
+
+| Req | Status | Changes in | Backend item | Plan tasks |
+|---|---|---|---|---|
+| SYNC-01 | Change | App, backend | B11 | `inventory-planning/production-plan-report.md` SYNC-01.1–01.3 |
+| SYNC-02 | Change | App | B11 | `inventory-stock/inventory-management.md` SYNC-02.1–02.3 |
+| SYNC-03 | Verify | App, backend | — | `production-plan-report.md` SYNC-03.1–03.2 |
+| SYNC-04 | Gap | Backend, app, web | B12 | `inventory-stock/adjustment.md` SYNC-04.1–04.3 |
+| SYNC-05 | Gap | Backend, app | B13 | `inventory-management.md` SYNC-05.1–05.3 |
+| SYNC-06 | Verify (web) / Change (app) | App | — | `production-plan-report.md` SYNC-06.1–06.3 |
+| SYNC-07 | Gap, decision open | Backend, app | — | `inventory-management.md` SYNC-07.1–07.2 |
+| SYNC-08 | Change | Backend, web; mockup shared store | — | `inventory-management.md` SYNC-08.1–08.3 |
+| SYNC-09 | Verify | Web | — | `inventory-stock/qr-authorization.md` SYNC-09.1–09.2 |
+| SYNC-10 | Verify | Backend | B14 | `production-plan-report.md` SYNC-10.1 |
+
+Backend items (also in the plan log): **B11** app Stock In / Out and Planning use plan bundles and plans
+(`/inventory-bundles/lookup`, `/inventory-movements/*`), QR-batch bundles still scan; **B12** `/adjustments` accepts
+plan bundles; **B13** bundle quantity change callable from the app, shortfall back to the SO; **B14** plan-bundle
+stock in posts BC output against the lane's Production Order, with retry.
+
+**Delivery order** *(proposed)*: in the mockup, the shared store first (SYNC-08.1). Then SYNC-02 and SYNC-03 (the app
+can scan web-plan QR: the minimum for the journey), then SYNC-06, SYNC-08, SYNC-10, then SYNC-01, SYNC-04, SYNC-05,
+SYNC-07.
 
 ---
 
@@ -221,14 +415,17 @@ flowchart LR
 
 **QR and stock lifecycle**
 
-| Stage | Trigger | Stock effect |
-|---|---|---|
-| Generated | Plan processed | None |
-| Printed | Planner prints labels | None |
-| Stocked in | Packer scans the packed bundle | + bundle quantity |
-| Adjusted | Quantity changed, repack, recut, broken | ± pieces; shortfall returns to the SO |
-| Stocked out | Picker scans onto the trailer against a DO | − bundle quantity |
-| Unused | Never scanned after production | Kept for next plan or cancelled (INV-03) |
+| Stage | Bundle status (backend / app) | Trigger | Stock effect |
+|---|---|---|---|
+| Generated | `QR_GENERATED` | Plan processed (web) or QR batch created (app) | None |
+| Printed | `QR_GENERATED` | Planner prints labels (PDF or NIIMBOT) | None |
+| Stocked in | `IN_STOCK` | Packer scans the packed bundle (app Stock In accepts `QR_GENERATED` or `STOCK_OUT`) | + bundle quantity |
+| Adjusted | source → `INVALID`, results → new `QR_GENERATED` | App Adjustment: repack, recut, crush (sources may be `QR_GENERATED` or `IN_STOCK`) | Source out, results in once scanned; *required:* shortfall returns to the SO |
+| Stocked out | `STOCK_OUT` | Picker scans an `IN_STOCK` bundle (app Stock Out); *required:* against a DO | − bundle quantity |
+| Cancelled | `CANCELLED` | Exists in the app's status list; no screen sets it yet | None; *required:* pieces back to the SO (INV-03) |
+| Unused | (stays `QR_GENERATED`) | Never scanned after production | Kept for next plan or cancelled (INV-03) |
+
+A bundle that was stocked out can be stocked in again (e.g. returned); the batch keeps both milestones.
 
 ---
 
@@ -275,6 +472,8 @@ This replaces the October "Order Limit" design (one global cap of N loads per mo
 Delivery Calendar). The manual-override idea from that design stays: admin raises the cap temporarily for a trusted
 customer.
 
+**Decided 2026-12-05 (user):** one cap per project (not per month) (open question 3).
+
 Current: hard-coded `max="20"` on `numberOfTrucks` (`order-form.js:83`). Acceptance: the cap comes from the active
 project; a project without a cap falls back to 20; the error message names the cap; admin can change the cap and the
 new value applies to the next order. *(proposed)* The cap is checked on edit as well as on create; lowering the cap
@@ -285,11 +484,12 @@ does not change orders already submitted.
 Source: notes, `[27:51]`.
 
 When the order repeats items over many loads (Duplicate loads / Bulk Order), the number of loads and the resulting
-order count must be eye-catching (red) on the order-type cards and on the review step, so the customer knows they
-are ordering e.g. 20 loads of the same items.
+order count must be **highlighted** on the order-type step and on the review step, so the customer is aware they
+are ordering e.g. 20 loads of the same items. *(Clarified 2026-12-05: the point is awareness, not red; red stays for
+errors.)*
 
-Current: plain badge (`N orders` / `1 order`). Acceptance: load count shown in destructive (red) style on the
-order-type step and review step whenever loads ≥ 2.
+Current: plain badge (`N orders` / `1 order`). Acceptance: whenever loads ≥ 2, the order-type step and the review step
+show a highlighted notice with the number of loads and what it creates (one order, or N separate orders).
 
 ### ORD-05 Order types behave as agreed — Verify
 
@@ -309,15 +509,17 @@ Truck weight per load is checked against the truck's tolerance band. **The sourc
 | Claude Doc (2026-12-05) | Cannot submit | Flagged at review |
 | Current code | Allowed after ticking "Additional charges may apply" (`order-form.js:174`, `:228`) | Blocks moving on (`order-form.js:251`) |
 
-Default until decided: follow the meeting (under-load blocks submit; over-load may continue and is blocked at
-review).
+**Decided 2026-12-05 (user):** the current code is right (open question 15). **Under-load**: the order can be submitted after the
+customer ticks the confirmation checkbox on the summary (review) step. **Over-load**: blocked at the Select Panel
+step; the customer cannot press Next until the load is within the truck's tolerance. The meeting wording above is
+superseded.
 
 The October design ("Create Order — Trucks & Loads", "Skema Max Load Order") also had **Repeat Delivery**: the
 same delivery repeated every Day/Week × R under one PO, counted as N × R loads. Duplicate loads covers part of
 this; whether Repeat is still wanted is open question 17.
 
-Acceptance: each type tested with N = 1, 2 and the project cap; under-load and over-load behave as decided in open
-question 15.
+Acceptance: each type tested with N = 1, 2 and the project cap; an under-load order submits only after the summary
+checkbox is ticked; an over-load blocks Next on the Select Panel step.
 
 ### ORD-06 Product length limited by master data — Verify / Data
 
@@ -338,6 +540,9 @@ time; current behavior from `fe-html`.
 - **Accessories:** the collection date can be **today**: no lead time *(decided 2026-12-05)*. *(proposed)* Blackout
   Dates do not block accessory collection.
 - An order with both panels and accessories therefore has a separate collection date for each ("split date").
+- **Decided 2026-12-05 (user):** it stays **one order** with two dates (open question 14). Every order may hold panels and
+  accessories; only **self collection** lets the accessory date be today. Delivery orders use the block date
+  (lead time + Blackout Dates) for everything.
 - Unchanged: self collection is allowed per project (mode None / Panel only / Accessory only / Both) and per allowed
   product (switch in Project); it has no truck, number of loads or order type, so ORD-03, ORD-04 and ORD-05 do not
   apply.
@@ -358,7 +563,7 @@ Acceptance:
   step shows both.
 - A project with mode None still cannot turn self collection on.
 
-Open question 14 decides whether a split order becomes one or two orders.
+Open question 14 is decided: one order with two dates.
 
 ---
 
@@ -386,8 +591,14 @@ Source: notes, `[35:59]`. The monitor lists only open SO lines from BC. An SO cl
 monitor (and from planning source selection) on the next sync. Planning here closes the planned SO lines in BC; the
 planner no longer keys planning into BC.
 
+**Decided 2026-12-05 (user):** (open question 11) this is done by **sync**: when an SO is closed in BC, the next sync sets the SO and
+its order in this system to **Closed**. A closed SO is not shown for processing (monitor, planning source selection)
+but is **kept** and stays visible read-only (order list / detail with status Closed, history) for audit. Nothing is
+deleted.
+
 Acceptance: close a test SO in BC (UAT), run the sync → it is no longer listed in the monitor or in planning source
-selection. Confirm a plan → its SO lines show as closed in BC.
+selection; the order shows status Closed in the order list and its detail and history are still readable. Confirm a
+plan → its SO lines show as closed in BC.
 
 ### PRD-03 Bundling rule: one Product ID per lane — Change
 
@@ -438,12 +649,22 @@ steps 1–3, close the tab, reopen → state restored; auto-save fires at the co
 
 ### PRD-07 QR generated from the plan — Verify
 
+Sync with the app: SYNC-01 (one QR source), SYNC-03 (same label), SYNC-10 (BC) in §3.2.
+
 Source: `[55:15]–[1:01:41]`. The old separate QR Generator is merged into planning: once a plan is processed, QR labels
 (one per bundle) are generated and printable. QR generation is **not** stock in; stock in happens only when the
 packer scans (INV-01). Status flow: QR Not Generated → QR Generated → QR Printed (`planning-shared.js:8`).
 Printing is per yard: one action prints all QR of the yard's plan (prototype "Production Planning — Yard & Print":
 "Confirm & Print — Yard M1"). The meeting also called the old manual QR Generator "plan B" for lanes that do not
 follow the plan `[1:01:41]`; whether a manual QR path stays is open question 16.
+
+Mobile app today: the app's **Planning** tab ("Create Production Plan") is that manual path. It creates a QR batch
+from Product + Length + bundles, with no SO, yard, lane or shift, and starts a BC Production Order for it. Web plans
+and app batches must not double-count the same production (open question 24).
+
+**Decided 2026-12-05 (user):** the web plan is the only QR source; the app's manual create is hidden and kept only for admins as
+"plan B" (open questions 16, 24). QR labels are printed on **NIIMBOT** label printers, from the app and from the web
+(open question 28). The web has no NIIMBOT print today (not in `fe-feat-166` or `fe-html`): Gap, SYNC-03.
 
 Acceptance: confirming a plan creates one QR per bundle; stock for those items does not change until a scan; status
 moves only forward Not Generated → Generated → Printed.
@@ -510,7 +731,9 @@ Acceptance:
 - From a processed plan the planner opens Cutting List, picks date + yard + shift, and sees all lanes on one page.
 - It prints on one A4 page (print stylesheet) with the columns above, including the blank actual/shortfall columns.
 - The m³ total equals the plan's volume (reuse the existing `concreteVolumeCell` / `planningVolumeLine`
-  calculation, `pages/inventories`).
+  calculation, `pages/inventories`). **Decided 2026-12-05 (user):** formula (open question 7): weight (kg) = dry weight per m² ×
+  width (m) × length (m) × pieces; **volume (m³) = weight ÷ density (kg/m³)** of the panel type. Density comes from
+  the setting in MD-06, never from code.
 - Every number is calculated from the plan, never typed (the Excel's hand-typed totals miss lanes 1 and 20–30 on M1).
 - *(proposed)* No processed plan for that date/yard/shift → an empty state, not a blank page.
 - *(proposed)* The printout shows the print date and time, so a reprint after a plan change can be told apart.
@@ -557,10 +780,13 @@ blocks submit, or offers "reduce" (PRD-05).
 
 ## 7. Inventory Management
 
-Stages 5–7. Inventory is driven by **QR scans** (mobile app, developed by Chita) plus web screens for stock,
-adjustment and QR authorization. The QR app's scan in/out flow does **not** change in this release.
+Stages 5–7. Inventory is driven by **QR scans** (mobile app `inventory-scanner`, developed by Chita) plus web screens for
+stock, adjustment and QR authorization. The QR app's scan in/out flow does **not** change in this release. What the
+app does today is in §3.1 and §7.1.
 
 ### 7.0 Coverage: QR bundle, repack, recut, deduct (from the meeting)
+
+The web and the app must handle these on the **same QR records**: §3.2 SYNC-02 to SYNC-08.
 
 Source: transcript `[1:01:41]`–`[1:42:42]`; action item `[1:20:11]`: *verify QR repack/adjust flows with Chita, align
 with production planning*. What was said:
@@ -602,10 +828,28 @@ Acceptance for the whole set *(S5–S8 proposed: the meeting described the moves
 7. S7/S8: deduct 1 broken piece at loading → stock −1; the bundle label is unchanged.
 8. The app's existing scan in/out still passes unchanged.
 
-Open: is the S2 quantity edit in the app this release, or only S3? (open question 5). Is a repack one linked
-adjustment or two separate moves? (default: one linked adjustment).
+What the mobile app covers today, per situation:
+
+| # | App today | Gap |
+|---|---|---|
+| S1 | Yes: Stock In | — |
+| S2 | No quantity edit at scan | INV-02 |
+| S3 | Partly: Adjustment → repack the 6-pc bundle into one 5-pc bundle; a new QR is created and the old one becomes `INVALID` | The missing piece is not returned to the SO; no reason |
+| S4 | Partly: the batch shows Stock In progress (e.g. 9/10 Partial), so the unscanned QR is visible | Keep / cancel (INV-03) |
+| S5 | Yes: Adjustment repack (sources grouped by product, item and length; new QR for each result bundle) | — |
+| S6 | Yes: Adjustment recut, to a shorter length only | — |
+| S7 | Partly: repack the bundle the good piece came from into one bundle with one piece fewer | No "deduct 1, label unchanged"; no reason |
+| S8 | Partly: as S7, then Stock Out | DO note (INV-05) |
+| S9 | Partly: Stock Out by scan | Not linked to a DO / picking list (INV-05) |
+| S10 | — | PRD-08 |
+
+Open: is the S2 quantity edit in the app this release, or only S3 through Adjustment? (open question 5). Is a repack
+one linked adjustment or two separate moves? The app already does **one linked adjustment** (sources and results in
+one record).
 
 ### INV-01 Scan in = stock in — Verify
+
+Sync with the app: SYNC-02 (app scans plan QR), SYNC-08 (one stock) in §3.2.
 
 Source: `[55:15]`, `[1:20:11]–[1:42:42]`. After cutting, the packer bundles, sticks the QR, scans → stock in. Live stock
 in Stock Management updates. A QR printed but not scanned is not stock.
@@ -613,17 +857,31 @@ in Stock Management updates. A QR printed but not scanned is not stock.
 Scan history per user (prototype "Stock Management — Scan Report"): a worker sees only their own scans; an admin
 picks any user and date to trace a miscount vs a missed scan.
 
+Mobile app today: **Stock In** scans bundles in `QR_GENERATED` or `STOCK_OUT`, up to 100 per submit, blocks a
+duplicate in the same draft, then submits the bundle IDs; the receipt shows each bundle Completed or Failed with the
+reason. "Completed" means stock moved; the BC production output is posted afterwards. The app has no scan history or
+undo: those are on the web (§7.1).
+
 Acceptance: scanning a printed QR adds its quantity to live stock and posts a BC production entry (a failed post can
 be retried from Stock Management); scan history can be filtered by user and date; *(proposed)* scanning the same QR twice is rejected; an unknown or cancelled QR
 shows an error and changes nothing.
 
 ### INV-02 Bundle quantity differs from QR — Change / Gap
 
+Sync with the app: SYNC-05 (change at scan in the app) in §3.2.
+
 Source: `[1:01:41]–[1:20:11]`. A QR is planned for e.g. 6 pieces but only 5 are packed.
 
 - Preferred: an authorized user adjusts the QR quantity (6 → 5) at scan time; stock records 5.
 - Fallback: cancel the QR, print a new 5-piece QR.
+- **Decided 2026-12-05 (user):** the change can be made **in the app and on the web**, through one backend action (open question 5).
+  Today neither exists: no endpoint changes a bundle's pieces (`backend-feat-166`); the app can only repack into a new
+  QR through Adjustment, on QR-batch bundles. Gap (B13).
 - The shortfall flows back to the SO as remaining quantity to plan (shows again in the SO Planning Monitor).
+
+Mobile app today: no quantity edit. The fallback exists through **Adjustment → repack** (6-pc bundle in, one 5-pc
+bundle out with a new QR, old QR `INVALID`), but no reason is asked and the piece does not go back to the SO. Needs a
+backend endpoint and an app change.
 
 Acceptance:
 
@@ -634,9 +892,26 @@ Acceptance:
 
 ### INV-03 Unused QR returned to the planner — Gap
 
+Sync with the app: SYNC-06 (validated lane's unscanned QR rejected in the app) in §3.2.
+
 Source: `[1:01:41]–[1:20:11]`. Planned 10 bundles, packed 9: one QR is never scanned. The planner must see un-scanned QR
 per plan (plan vs scanned) and either keep it for the next plan or cancel it (reason: broken / not produced),
 returning the quantity to the SO. Pick one behavior — open question 2.
+
+**Proposed 2026-12-05** (open question 2, waiting for the user's OK): **cancel, not reuse.** Why it is easier: a QR
+is unused because the pieces changed. A fully unused QR is closed by **Validate lane** (already built): one action per
+lane, its pieces go back to the SO automatically, and the next plan makes fresh, correct labels. Reuse would make the
+planner track loose spare labels and match product, length, pieces and customer by hand. A bundle that is short
+(6 → 5) is not "unused": the packer changes its quantity at scan (INV-02), so no label is wasted.
+
+Web today: Production Plan Report → **Validate lane** (`/production-plan-reports/:id/lanes/:laneId/validate`, needs
+some stock in on the lane) marks the lane's unscanned bundles `INVALID` and returns their pieces to the SO line. That is
+the "cancel" behaviour; "keep" does not exist.
+
+Mobile app today: each QR batch shows **Valid / Invalid bundles** and **Stock In / Stock Out** progress against the
+valid bundles (Not Started, Partial, Full, N/A), and the Planning list filters by Stock In status. That is the
+planned-vs-scanned view for batches made in the app. There is no keep or cancel action; status `CANCELLED` exists
+but nothing sets it.
 
 The October prototype "Stock Management — Scan Report" shows the same gap as a report: per yard and production
 date, each batch with planned (QR printed), scanned, not scanned and progress; totals for planned, scanned, not
@@ -649,6 +924,8 @@ scanned in.
 
 ### INV-04 Adjustment: repack, recut, broken — Verify
 
+Sync with the app: SYNC-04 (adjustment on plan bundles) in §3.2.
+
 Source: `[1:20:11]–[1:42:42]`. Under Adjustment (inventory, not production):
 
 - **Repack**: take a piece from another bundle to complete one; stock out the source bundle, stock in the new
@@ -657,19 +934,37 @@ Source: `[1:20:11]–[1:42:42]`. Under Adjustment (inventory, not production):
 - **Broken at loading**: deduct one piece from inventory; the bundle may still ship (shortfall noted on the DO) or
   is completed from another bundle.
 
+Mobile app today: **Adjustment** = repack (same length), recut (shorter length; total result length cannot exceed
+the source) and **crush** (a source group with no result: all its pieces are written off). Sources are scanned
+(`QR_GENERATED` or `IN_STOCK`), become `INVALID`, and each result bundle gets a new QR. List, search and detail
+exist. No reason field; a single broken piece is handled by repacking to one piece fewer.
+
+**Decided 2026-12-05 (user):** repack to fewer pieces and crush need a **reason**, and the missing pieces go back to the SO
+(open question 26).
+
 Acceptance: each case leaves stock equal to the physical count and has a history entry. Broken uses the existing
 Broken Product screen and its reasons (`pages/inventories`, `brokenProductReasons`).
 
 ### INV-05 DO → picking list → scan out — Verify / Gap
 
+Sync with the app: SYNC-07 (app stock out on plan bundles) in §3.2.
+
 Source: `[1:20:11]–[1:42:42]`. Logistics prepares a DO from live stock; the DO produces a **picking list** for the forklift
 operator; each bundle scanned onto the trailer is stock out. Confirm where the DO/picking list is produced (BC or
 this system) and that scan out reduces live stock.
 
+**Decided 2026-12-05 (user):** the DO and picking list come from **BC** (open question 6). For the milestone the app scans out
+without a DO number (open question 25).
+
+Mobile app today: **Stock Out** scans only `IN_STOCK` bundles and submits them as a manual stock out
+(`/stock-movements/stock-out-manual`). No DO number or picking list is involved.
+
 Acceptance: scan out reduces live stock by the bundle quantity; *(proposed)* a bundle never stocked in, or already
 stocked out, is rejected; a manual stock out (no scan) needs a reason and shows in history.
 
-### INV-06 QR authorization under Inventory — Change
+### INV-06 QR access through Role Management — Change
+
+Sync with the app: SYNC-09 (same users and permissions) in §3.2.
 
 Source: `[1:42:42]`. User access for the QR app (who can scan, adjust, repack) is managed under Inventory Management.
 Only authorized users can adjust.
@@ -678,6 +973,20 @@ Acceptance: a user without the stock-in or stock-out permission cannot log in to
 `LoginMobileUseCase`); only users with the adjust permission can change a QR quantity or repack. Where this is
 managed (own screen or Role Management) is open question 10.
 
+**Decided 2026-12-05 (user):** use the existing **Role Management**; no separate QR Authorization screen (open question 10).
+
+Who can use the scanner today: only roles with `inventory.stock_movement.stock_in` or `.stock_out`. A fresh backend
+seeds three roles (Admin, Customer Creator, Customer Approver); only **Admin** has those permissions, so only admins
+can log in. `ROLE_ID.WAREHOUSE` exists in `AppConstants.ts` but is never seeded. Required: seed a **Warehouse** role
+for packers, pickers and the repacking team with `inventory.qr_batch.read`, `.print`, `.download`,
+`inventory.stock_movement.stock_in`, `.stock_out`, `inventory.repacking.read`, `.create` *(permission list proposed;
+confirm)*. Acceptance: a Warehouse user logs in to the app, sees Home, Planning (read only) and Adjustment, and cannot
+open web admin menus.
+
+App permissions in use today: `inventory.qr_batch.read`, `.create`, `.print`, `.download`;
+`inventory.stock_movement.stock_in`, `.stock_out`; `inventory.repacking.read`, `.create` (Adjustment). The NIIMBOT
+print button needs `inventory.qr_batch.print`.
+
 ### INV-07 Production report back to planner — Later
 
 Source: `[1:20:11]–[1:42:42]`. Plan vs output vs finished goods (e.g. 100 planned, 99 cast, 98 packed), reject %, raw
@@ -685,31 +994,37 @@ material used, un-produced lines → planner replans. Derivable from plans + sca
 
 ### 7.1 QR mobile app vs web: what the web must cover
 
-The "joegreen mobile" artifact is a compressed UI mockup with no readable rules. The list below therefore comes from
-the backend the app calls (`backend-feat-166/src/routes/v1`). The app is for **internal users only**, and only
-those with the stock-in or stock-out permission can log in (`LoginMobileUseCase`).
+Source: repo `inventory-scanner` (code and `docs/features/`), read 2026-12-05. The app is for **internal users only**;
+only users with the stock-in or stock-out permission can log in (`LoginMobileUseCase`).
 
-| Mobile app does today | Backend |
-|---|---|
-| Log in (internal user with stock-in or stock-out permission) | `POST /auth/mobile/login` |
-| Scan a bundle QR and see what it is | `GET /qr/bundle/:code`, `GET /qr/order/:code` |
-| Stock in a scanned bundle (also posts a BC production entry) | `POST /stock-movements/stock-in` |
-| Stock out a scanned bundle | `POST /stock-movements/stock-out` |
-| Stock out without a scan (manual) | `POST /stock-movements/stock-out-manual` |
-| See scan history | `GET /scan-reports/history` |
+| Mobile app does today | Screen | Backend |
+|---|---|---|
+| Log in, pick environment (Staging SG / MY / ID; Production locked) | Login | `POST /auth/mobile/login` |
+| List QR batches with Stock In progress; search; filter Not Started / Partial / Full / N/A | Planning | `GET /qr-batches` |
+| Create a QR batch: Product (published PANEL), Length, pieces per bundle (≤ product's max per bundle, ≤ 1,000 bundles), Due Date (default yesterday), BC Resource | Planning → Create Production Plan | `POST /qr-batches` (also starts a BC Production Order) |
+| Batch detail: bundles and QR, Valid / Invalid, Stock In / Stock Out, BC Production Order status and error | Planning → detail | `GET /qr-batches/:id` |
+| Batch PDF save / share / print; NIIMBOT direct label print (Android M2 verified, iOS not yet) | Planning → detail | signed PDF URL |
+| Stock in scanned bundles (posts BC production output) | Home → Stock In | `POST /stock-movements/stock-in` |
+| Stock out scanned bundles (no DO) | Home → Stock Out | `POST /stock-movements/stock-out-manual` |
+| Repack / recut / crush scanned bundles; history and detail | Adjustment | `/adjustments` |
+| Keep scan drafts on the phone (per flow, account, environment) | Stock In / Out, Adjustment | — |
+
+Not in the app: scan history, undo, stock report, yard / lane, cutting list, DO / picking list, QR cancel, bundle
+quantity edit, link from a QR batch to an SO.
 
 The web must cover what the app cannot, or what the meeting asked for and is not built anywhere:
 
 | # | Gap | Where on web | Requirement | Built? |
 |---|---|---|---|---|
-| G1 | See and undo a wrong scan | Inventory Management → Stock Management | INV-01 | Yes: list + undo (`/stock-movements/:id/undo`). Verify |
+| G1 | See and undo a wrong scan | Inventory Management → Stock Management | INV-01 | Yes: list + undo (`/stock-movements/:id/undo`). Verify. The app has neither |
 | G2 | Retry a failed BC production entry after stock in | Inventory Management → Stock Management | INV-01 | Yes: `/bc-production-entry/retry`. Verify |
-| G3 | Repack, recut, broken | Inventory Management → Adjustment | INV-04 | Yes: `/adjustments` (REPACKING, RECUTTING) and the Broken Product screen. Verify |
-| G4 | Change a bundle's quantity (6 → 5) and return the shortfall to the SO | App at scan time, or web Adjustment as fallback | INV-02 | **No endpoint.** Gap |
-| G5 | Planned vs scanned QR per plan; reuse or cancel unused QR | Plan Management → Production Plan Report | INV-03 | **No.** Gap |
+| G3 | Repack, recut, broken | Inventory Management → Adjustment | INV-04 | Yes, on both: web `/adjustments` + Broken Product; app Adjustment (repack, recut, crush). Verify they show the same records |
+| G4 | Change a bundle's quantity (6 → 5) and return the shortfall to the SO | App at scan time, or web Adjustment as fallback | INV-02 | **No endpoint.** Gap. App repack gives the new QR but not the SO return |
+| G5 | Planned vs scanned QR per plan; reuse or cancel unused QR | Plan Management → Production Plan Report | INV-03 | Partly: web Validate lane cancels unscanned bundles and returns pieces to the SO; the app shows progress per QR batch only. Keep: Gap |
 | G6 | Cutting list per yard and shift | Plan Management → Cutting List | PRD-08 | **No.** Gap |
-| G7 | Who can scan, adjust or repack | Inventory Management → QR authorization | INV-06 | Partly: done through role permissions in Role Management. Needs its own entry or a link |
-| G8 | DO and picking list for scan out | BC or web | INV-05 | **No DO or picking list in this system.** Confirm it stays in BC |
+| G7 | Who can scan, adjust or repack | Master Data → Role Management (decided) | INV-06 | Partly: permissions exist; a seeded **Warehouse** role is missing, so only Admin can use the app |
+| G8 | DO and picking list for scan out | BC (decided) | INV-05 | Stays in BC; the app scans out without a DO for the milestone |
+| G9 | One QR path | Plan Management → Production Planning | PRD-07 | **Two paths today:** web plan bundles vs app QR batches, with separate scan, stock and adjustment endpoints. §3.2 SYNC-01 to SYNC-10 |
 
 ---
 
@@ -758,7 +1073,7 @@ sidebar is in §0; this table is the full target.
 |---|---|
 | Order Management | Order List & Tracking, Create Order, Order Replacement |
 | Plan Management | Sales Order Planning Monitor, Production Planning, Production Plan Report, Cutting List (new) |
-| Inventory Management | Stock Management (QR scan in/out), Adjustment (repack, recut, broken), QR authorization |
+| Inventory Management | Stock Management (QR scan in/out), Adjustment (repack, recut, broken). QR access is set in Role Management (open question 10) |
 | Master Data | Customer (with its Projects inside), User, Role, Product (+ BC code mapping), Truck, Yard Configuration |
 | Reports | Order Volume & Trend, Product Contribution, Customer Activity, Customer Complaint / Panel Replacement (all kept) |
 | Settings | Delivery Calendar, BC Integration Logs, User Guide, auto-save interval (new) |
@@ -771,6 +1086,23 @@ reached from a customer; permissions and routes are unchanged (paths may stay th
 Source: notes. Settings holds the auto-save interval (minutes) used by Production Planning drafts (PRD-06).
 Default: 1 minute. Acceptance: changing it changes the planning auto-save cadence.
 
+### MD-06 Concrete density per panel type — Gap
+
+Source: user decision 2026-12-05 (open question 7). The m³ on plans, the plan report and the cutting list is
+weight ÷ density (PRD-08). Today the density is **hard-coded** in the backend
+(`PRODUCTION_PLANNING.CONCRETE_DENSITY_KG_PER_M3_BY_PANEL_TYPE`, `AppConstants.ts`): XS 2370, X1 900, X2 1300,
+X3 1600 (and their L / T shapes); waterproof and UL have none, so volume falls back to an estimated 1,000 kg/m³.
+
+- Settings holds a **density table**: panel type → kg/m³. Admin can add, edit or remove a row; a new panel type is
+  added there, not in code.
+- The backend reads density from this setting (seeded with today's values). A panel type with no row keeps the
+  current "estimated, confirm density" warning.
+- A changed density applies to new and edited plans; processed plans keep the density they were saved with
+  (`densityUsedKgPerM3`).
+
+Acceptance: add `XS_WATERPROOF = 2370` in Settings → a new plan with that product shows m³ without the estimate
+warning; change X2 to 1350 → the next plan uses 1350, an existing processed plan still shows its old m³.
+
 ---
 
 ## 9. Non-functional requirements
@@ -782,6 +1114,7 @@ Default: 1 minute. Acceptance: changing it changes the planning auto-save cadenc
 | Usability | Each role sees only what it needs; the cutting list is a plain table with no planner jargon. |
 | Access | Load cap, QR adjustment and QR authorization are limited to authorized roles. |
 | Consistency | The system matches BC after every sync; skipped records are logged with a reason. |
+| Web ↔ app | Web and mobile app read and write the same QR, stock and adjustment records; a count shown on one equals the other (§3.2 SYNC-08). |
 
 ---
 
@@ -797,7 +1130,9 @@ Default: 1 minute. Acceptance: changing it changes the planning auto-save cadenc
 | From 2027-01-02 | All new projects use e-ordering; customers educated | `[10:58]` |
 | After this meeting | Send outstanding-items summary (e-order, planning, inventory/QR) to Joe & Akhma; share mockups of planning UI and cutting list | `[1:52:51]` |
 
-Work concurrently with the QR mobile app developer (Chita) on inventory items. Farzana's earlier QR app feature
+Work concurrently with the QR mobile app developer (Chita) on inventory items: the app changes in §3.2 (B11–B13:
+scan plan QR, list plans, adjustment on plan bundles, quantity change) are part of the December milestone. The app's
+Production environments must be opened before the live trial (open question 27). Farzana's earlier QR app feature
 requests were put on hold until this web work is done; review them after the planning flow is final `[1:47:13]`.
 
 Before rollout, train the storemen, packers and logistics team on scan in / scan out discipline; the logistics
@@ -818,29 +1153,30 @@ supervisor owns finished goods, the production supervisor makes sure everything 
 
 1. Notes list "Replacement, Repacking" without detail: is anything new needed beyond Order Replacement and
    Adjustment → Repacking?
-2. Unused QR: reuse next day, or cancel and reissue? The meeting allowed either; pick one (INV-03).
+2. Unused QR: reuse next day, or cancel and reissue? The meeting allowed either; pick one (INV-03). **Proposed 2026-12-05:** cancel (Validate lane) plus quantity change at scan; see INV-03. Waiting for the user's OK.
 3. Bulk load cap: one number per project, or per month per project (e.g. 30–60 loads / month)? (ORD-03)
 4. "Block earlier date, configurable" (notes): is the existing lead time + Delivery Calendar enough, or is a
    per-project setting needed? (ORD-01)
-5. INV-02: is QR quantity edit in the mobile app in this release, or only cancel-and-reprint?
+5. INV-02: is QR quantity edit in the mobile app in this release, or only cancel-and-reprint? (Today the app can
+   only repack to a new QR through Adjustment.)
 6. INV-05: is the DO / picking list produced in BC or in this system?
 7. PRD-08: confirm the concrete volume formula (density per product) for the m³ total.
 8. "Production Plan Report" is empty in the notes: is PRD-09 enough?
 9. PRD-11: what % range counts as "Optimal"? Is lane length fixed at 100 m, or set per lane in Yard Configuration?
-10. INV-06: is QR authorization its own screen under Inventory Management, or a link to Role Management (where the
-    stock-in/out permissions already live)?
-11. Not discussed in the meeting: if closing SO lines in BC fails when a plan is confirmed, is the plan rolled back,
-    or kept and retried?
-12. Not discussed in the meeting: are QR labels printed by the old QR generator, and plans made before PRD-03, still
-    valid to scan?
+10. ~~INV-06: is QR authorization its own screen under Inventory Management, or a link to Role Management (where the
+    stock-in/out permissions already live)?~~ **Decided 2026-12-05 (user):** existing Role Management, plus a seeded Warehouse role for app users (INV-06).
+11. ~~Not discussed in the meeting: if closing SO lines in BC fails when a plan is confirmed, is the plan rolled back,
+    or kept and retried?~~ **Decided 2026-12-05 (user):** by sync: an SO closed in BC becomes Closed here, hidden from processing, kept for audit (PRD-02).
+12. ~~Not discussed in the meeting: are QR labels printed by the old QR generator, and plans made before PRD-03, still
+    valid to scan?~~ **Decided 2026-12-05 (user):** yes, old QR-batch labels still scan (SYNC-02).
 13. ~~ORD-07: which lead time for panels?~~ **Decided 2026-12-05:** panels use the Delivery Calendar block date
     (Delivery lead time + Blackout Dates); accessories in self collection can be collected today.
-14. ORD-07: an order with both panels and accessories has two collection dates. Is it one order with two dates, or
-    split into two orders (one per date), like Bulk Order?
-15. ORD-05: under-load and over-load. The meeting says under-load cannot be ordered and over-load continues to
-    review; the code does the opposite (under-load allowed with a charge warning, over-load blocked). Which is right?
-16. PRD-07: does a manual QR path ("plan B", the old QR Generator) stay for lanes that do not follow the plan, or is
-    it removed (owner decision 2026-11-30 skipped the legacy QR Generator)?
+14. ~~ORD-07: an order with both panels and accessories has two collection dates. Is it one order with two dates, or
+    split into two orders (one per date), like Bulk Order?~~ **Decided 2026-12-05 (user):** one order with two dates; only self collection may set accessories to today (ORD-07).
+15. ~~ORD-05: under-load and over-load. The meeting says under-load cannot be ordered and over-load continues to
+    review; the code does the opposite (under-load allowed with a charge warning, over-load blocked). Which is right?~~ **Decided 2026-12-05 (user):** the current code is right: under-load needs the summary checkbox, over-load blocks Next on Select Panel (ORD-05).
+16. ~~PRD-07: does a manual QR path ("plan B", the old QR Generator) stay for lanes that do not follow the plan, or is
+    it removed (owner decision 2026-11-30 skipped the legacy QR Generator)?~~ **Decided 2026-12-05 (user):** as proposed: hidden, admin-only plan B (PRD-07, SYNC-01).
 17. ORD-05: is Repeat Delivery (same delivery every Day/Week × R, one PO, from the October design) still needed, or
     do Duplicate loads + Bulk Order cover it?
 18. PRD-05: keep "M1 Extra" as a yard for loose / spare pieces? Related: can the planner plan standard sizes for
@@ -856,6 +1192,19 @@ supervisor owns finished goods, the production supervisor makes sure everything 
     lane in Yard Configuration (line length − extruder − start − break − finish), and who maintains it?
 23. PRD-08: the floor fills in actual, reject lifting, reject storing and storing row by hand. Should the web also let
     the planner or admin key these in from the returned form (until the mobile app captures them)?
+24. ~~PRD-07 / G9: there are two ways to make QR today. The web plan makes QR from SO lines (and closes them in BC);
+    the app's Planning tab makes a QR batch from Product + Length with no SO and creates a BC Production Order. Does
+    the web plan also create a BC Production Order? Do web plans show in the app's Planning list? Is the app's create
+    kept as "plan B" for stock / extra pieces, or removed? (Related: 16, 18.) *Default per the meeting: the web plan
+    is the only QR source; the app create is hidden (SYNC-01).*~~ **Decided 2026-12-05 (user):** as proposed: the web plan is the only QR source; app create hidden, admin-only (SYNC-01).
+25. ~~INV-05: the app's Stock Out is a manual scan with no DO. Keep it that way for the milestone (DO stays in BC), or
+    link each scan out to a DO number? *Default: no DO for the milestone (SYNC-07).*~~ **Decided 2026-12-05 (user):** yes, no DO for the milestone (SYNC-07).
+26. ~~INV-02 / INV-04: app Adjustment asks no reason and returns nothing to the SO. Are a reason and the SO return
+    needed for repack-to-fewer-pieces and crush?~~ **Decided 2026-12-05 (user):** as proposed: reason required, missing pieces back to the SO (INV-04, SYNC-04).
+27. ~~Rollout: the app's Production environments (SG / MY / ID) are locked. When are they opened for the live trial and
+    the 2027-01-02 rollout?~~ **Decided 2026-12-05 (user):** the end-to-end flow first; Production environments opened after it works, before the live trial.
+28. ~~PRD-07 / PRD-08: for web plans, are QR labels printed as an A4 PDF from the web, or on NIIMBOT label printers
+    from the app (Android M2 verified; iOS not yet)?~~ **Decided 2026-12-05 (user):** NIIMBOT first, from the app and the web (PRD-07, SYNC-03). The web has no NIIMBOT print yet.
 
 ---
 
@@ -874,7 +1223,7 @@ below restates each point, in order, and links it to its requirement.
 | 10:58 | The internal team should key in 1–2 real projects themselves, then hand the system to 2–3 customers. From 2 January, every new project uses it. | Live trial, then pilot, then rollout. | §10 |
 | 10:58–20:07 | Bulk order: with **duplicate**, you enter one load and every load is the same. With **individual**, each load can differ. The load count is stuck at 20, which is too low (a month of daily loads is 26–60). | The load cap is set per project at kickoff from the delivery pattern. Admin or sales raise it; otherwise the customer makes a new PO. | ORD-03, ORD-05 |
 | 20:07 | The cap lives under Customer Management → customer → project, not in a separate Project menu. | Move Project under Customer. | MD-03 |
-| 27:51 | Ordering 20 loads of the same item should be eye-catching. | Show the load count in red. | ORD-04 |
+| 27:51 | Ordering 20 loads of the same item should be eye-catching. | Highlight the load count so the customer is aware (clarified 2026-12-05: not red). | ORD-04 |
 | 27:51–33:21 | One product allowed lengths up to 7,710 mm when the real maximum is 5,200 mm. The value came from BC. | Fix it in BC and re-sync. Never edit it here. | ORD-06, MD-02 |
 | 33:21 | "Panel line" in the planning monitor is confusing. It means the lines of one SO (same item at different lengths, different products). | Rename to "Order line". Full = nothing left to plan; Partial = some left. | PRD-01 |
 | 35:59 | Producing standard sizes for stock. The monitor only shows open SOs from BC. An SO closed in BC disappears here after sync. Planning here closes the SO lines in BC, so nobody keys it into BC by hand. | BC owns SO status. | PRD-02 |
@@ -885,19 +1234,19 @@ below restates each point, in order, and links it to its requirement.
 | 51:33 | The cutter may cut in any order and may lose a metre to a defect. The plan is for the planner to see how full a lane is. | The planner sees lane fill. The cutter is free. | PRD-03, PRD-11 |
 | 51:36–54:44 | One plan covers one yard. The planner finishes M1, then plans the balance in M2 or M3 as a separate plan. | One yard per plan. | PRD-05 |
 | 55:15 | Pressing Back or closing the browser loses the whole plan. | Save draft on every step, plus auto-save at an interval set in Settings. | PRD-06, MD-05 |
-| 55:15–1:01:41 | QR labels are made right after planning but are not stock yet. Stock in happens only when the packer scans the packed bundle. The old QR generator is merged into planning, which saves 2–3 hours a day. | QR is generated on plan confirm. Scan = stock in. | PRD-07, INV-01 |
+| 55:15–1:01:41 | QR labels are made right after planning but are not stock yet. Stock in happens only when the packer scans the packed bundle. The old QR generator is merged into planning, which saves 2–3 hours a day. | QR is generated on plan confirm. Scan = stock in. | PRD-07, INV-01, SYNC-01, 02 |
 | 1:01:41–1:20:11 | The plan detail is "too messy" and shows one lane at a time. The yard needs one simple table per yard per shift: lane, product, length, pieces, and total m³ (so the supervisor can decide on overtime: about 80 m³ a shift is the limit). It must print on A4, readable on the floor. | New Cutting List. The plan report becomes a one-page summary. | PRD-08, PRD-09 |
-| 1:01:41–1:20:11 | 6 pieces planned in a bundle but only 5 packed. Best: the authorised scanner changes the QR to 5, and the missing piece returns to the SO. Fallback: cancel the QR and print a new 5-piece label. | Adjustable QR quantity. | INV-02 |
-| 1:01:41–1:20:11 | 10 QR planned, 9 used. The planner must know which QR was never scanned, then reuse it or cancel it. | The planner sees unused QR. | INV-03 |
+| 1:01:41–1:20:11 | 6 pieces planned in a bundle but only 5 packed. Best: the authorised scanner changes the QR to 5, and the missing piece returns to the SO. Fallback: cancel the QR and print a new 5-piece label. | Adjustable QR quantity. | INV-02, SYNC-05 |
+| 1:01:41–1:20:11 | 10 QR planned, 9 used. The planner must know which QR was never scanned, then reuse it or cancel it. | The planner sees unused QR. | INV-03, SYNC-06 |
 | 1:20:11–1:42:42 | Planned 100, cast 99, packed 98: the three numbers differ, and that is normal. Planners add 3–4 extra pieces for breakage. | Record plan, output and finished goods separately. | §4, INV-07 |
-| 1:20:11–1:42:42 | Repack (take a piece from another bundle), recut, and breakage at loading are inventory adjustments, not production. | Keep them under Inventory → Adjustment. | INV-04 |
-| 1:20:11–1:42:42 | Logistics creates a DO and a picking list. The forklift picker scans bundles onto the trailer, which is stock out. Without discipline in scanning, stock is wrong. | Scan out = stock out. | INV-05 |
+| 1:20:11–1:42:42 | Repack (take a piece from another bundle), recut, and breakage at loading are inventory adjustments, not production. | Keep them under Inventory → Adjustment. | INV-04, SYNC-04 |
+| 1:20:11–1:42:42 | Logistics creates a DO and a picking list. The forklift picker scans bundles onto the trailer, which is stock out. Without discipline in scanning, stock is wrong. | Scan out = stock out. | INV-05, SYNC-07 |
 | 1:01:41–1:20:11 | The old QR generator is called "plan B, the manual one", because lanes do not always come out as planned (e.g. 20 planned, 18 made). The worker marks the shortfall on paper and Akhma updates the system. | Manual QR path: open. Shortfall goes through INV-02 / INV-03. | PRD-07, Q16 |
 | 1:20:11 | Machine per lane and bundle location (C125, F403) are not needed now. | Out of scope. | §11 |
 | 1:20:11–1:42:42 | Storemen and logistics must be trained; the logistics supervisor manages finished goods, the production supervisor makes sure output is scanned. A report of planned m³, raw material used, output and reject % goes to Suryani; unproduced lines go back to Farzana. | Training before rollout. Report later. | §10, INV-07 |
-| 1:42:42 | Group the menus: Order Management (customers, projects, users, product config), Production/Plan (SO to QR), Inventory (QR, scan in/out, repack, recut, authorisation). | Three process groups. | §0, MD-04 |
+| 1:42:42 | Group the menus: Order Management (customers, projects, users, product config), Production/Plan (SO to QR), Inventory (QR, scan in/out, repack, recut, authorisation). | Three process groups. | §0, MD-04, SYNC-09 |
 | 1:46:12 | Concrete m³ can later feed CO2 and EPD reports for auditors, and wastage %. | Later. | §11 |
-| 1:47:13 | The QR app's scan in/out does not change now. Farzana's earlier QR app requests wait until the planning flow is final. | Review the app requests after this milestone. | §10, NFR |
+| 1:47:13 | The QR app's scan in/out does not change now. Farzana's earlier QR app requests wait until the planning flow is final. | Review the app requests after this milestone. | §10, NFR, SYNC-02 |
 | 1:47:13–1:53:08 | Three weeks to close. Wednesday progress update, Friday 4 pm SGT review (1 hour). Send the outstanding-items list and the planning and cutting-list mockups. | Weekly cadence. | §10 |
 
 ---

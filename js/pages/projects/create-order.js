@@ -16,7 +16,7 @@ export default async function CreateOrder(el, ctx) {
   if (!el.isConnected) return;
   document.title = "Create Order | JOE Green";
   el.innerHTML = html`${pageTitle({ title: "Create Order", description: "Follow the steps below to create your order. You can navigate between completed steps at any time." })}<div id="order-form" class="p-4 lg:px-6 min-w-0"></div>`;
-  const form = await mountOrderForm(el.querySelector("#order-form"), { availableProductsProjectId: project.id, selfCollectionMode: project.selfCollectionMode ?? "NONE", shippingDefaults: shippingDefaults(project), onSubmit: async values => {
+  const form = await mountOrderForm(el.querySelector("#order-form"), { availableProductsProjectId: project.id, selfCollectionMode: project.selfCollectionMode ?? "NONE", maxLoads: project.maxLoadsPerOrder ?? undefined, shippingDefaults: shippingDefaults(project), onSubmit: async values => {
     try { const result = await api.orders.create(buildCreateOrderPayload(values)); if (!el.isConnected) return; const n = result.orders.length; toast("success", n > 1 ? "Orders Created" : "Order Created", n > 1 ? `${n} orders have been created successfully` : "Your order has been created successfully"); ctx.navigate("/projects/order-history", { replace: true }); }
     catch (err) { toast("error", "Failed to create order", getCreateOrderErrorMessage(err)); }
   } });

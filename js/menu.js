@@ -79,6 +79,16 @@ export function homePath(user = auth.user) {
   return (first?.children?.[0] ?? first)?.path ?? "/settings/profile";
 }
 
+// Mobile scanner app (/mobile/): what each permission shows. Source: inventory-scanner src/constants/permissions.ts,
+// app/(tabs)/_layout.tsx (tabs) and app/(tabs)/index.tsx (Home cards).
+export const mobileMenus = [
+  { label: "Stock In", permission: "inventory.stock_movement.stock_in" },
+  { label: "Stock Out", permission: "inventory.stock_movement.stock_out" },
+  { label: "Planning", permission: "inventory.qr_batch.read" },
+  { label: "Adjustment", permission: "inventory.repacking.read" },
+];
+export const mobileMenusFor = (user) => (user?.permissionType === "EXTERNAL" ? [] : mobileMenus.filter((m) => hasPermission(user, m.permission)));
+
 // Flat list of leaf paths, used to register placeholder routes.
 export const allMenuPaths = [...new Set([...customerMenus, ...adminMenus].flatMap((i) => (i.children ?? [i]).map((c) => c.path)))];
 export const menuLabel = (path) =>

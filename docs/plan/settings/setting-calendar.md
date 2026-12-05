@@ -119,8 +119,22 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 
 ### MD-05 Auto-save interval — Gap
 
-- [ ] **MD-05.1** Add mock setting `planning.autoSaveMinutes`, default 1.
+- [x] **MD-05.1** (2026-12-05) Add mock setting `planning.autoSaveMinutes`, default 1.
   Where: `js/api/settings.js` system settings. Done when: the value is readable.
-- [ ] **MD-05.2** Settings card to edit it (admin only).
+- [x] **MD-05.2** (2026-12-05) Settings card to edit it (admin only).
   Where: a card in `pages/settings/setting-calendar.js` or a new settings page. Done when: changing it changes the
   planning auto-save cadence (PRD-06.4).
+- Result 2026-12-05 (MD-05): mock setting `planning.autoSaveMinutes` = 1 (`js/mock/settings.js`, source: requirement MD-05;
+  not in the backend yet, see backend item B6). New card **Production Planning → Draft auto-save (minutes)** on this
+  page, edit needs `settings.system_setting.manage`, minimum 1. The lead-time forms now share one renderer with it
+  (same labels and messages as before).
+
+### MD-06 Concrete density per panel type — Gap (decided 2026-12-05, open question 7)
+
+- [ ] **MD-06.1** Settings section **Concrete Density**: table panel type → kg/m³, add / edit / remove, seeded with
+  today's backend values (XS 2370, X1 900, X2 1300, X3 1600 and their L / T shapes;
+  `backend-feat-166/src/constants/AppConstants.ts`, `CONCRETE_DENSITY_KG_PER_M3_BY_PANEL_TYPE`).
+  Where: `js/pages/settings/` (same page as MD-05), `js/api/settings.js`, `js/mock/` settings. Backend B15.
+- [ ] **MD-06.2** Validation: positive number, one row per panel type; a type without a row keeps the "estimated
+  1,000 kg/m³" warning. Done when: duplicate type and 0 are rejected.
+- [ ] **MD-06.3** Processed plans keep `densityUsedKgPerM3`; only new or edited plans use a changed density.

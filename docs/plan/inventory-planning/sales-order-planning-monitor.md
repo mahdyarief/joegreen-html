@@ -174,3 +174,10 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 - [ ] **PRD-02.2** Hide closed SOs from the monitor and from planning source selection.
   Where: `api/sales-order-planning-monitors.js`, `api/production-plannings.js` `salesOrderCandidates`. Done when:
   the closed SO appears in neither.
+
+### Decision 2026-12-05 (open question 11): closed SO by sync, kept for audit
+
+- [ ] **PRD-02.3** An SO closed in BC becomes **Closed** at the next sync: hidden from the monitor and planning sources
+  (PRD-02.2), but the order stays in Order List with status Closed, detail and history read-only. Nothing is deleted.
+  Where: mock BC sync in `js/api/sales-order-planning-monitors.js`, `js/api/orders.js` status. Backend B17. Done when:
+  the closed mock SO is gone from the monitor and shows as Closed in Order List.

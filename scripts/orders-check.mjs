@@ -40,4 +40,11 @@ await assert.rejects(orders.reviewReplacementClaim("rc-1", { action: "reject", n
 const logs = await orders.listLogs(1, { pageSize: 100 }); assert(logs.data.some(r => r.toStatus === "order_confirmed"));
 const config = await orders.config(); assert(config.earliestDeliveryDate && config.BlackoutDates.length);
 assert((await orders.availableProducts({ projectId: 1, category: "PANEL" })).data.length >= 6); assert((await orders.availableProducts({ projectId: 1, category: "ACCESSORY" })).data.length >= 6);
-console.log("PASS: project scoping, permissions, customer approval, split create/update, replacement create/review, BC success/failure/errors, config/catalog");
+// ORD-02 PO required, ORD-03 project cap (project 1 = 30), ORD-07 panel collection follows the Delivery lead time.
+{ const base = { ProjectId: 1, fulfillmentMethod: "DELIVERY", TruckId: "trk-02", orderCreationMode: "COMBINE", deliveryStartDate: "2026-12-20", deliveryEndDate: "2026-12-20", items: [{ ProductMasterId: canonicalPanelId, lengthMm: 3000, quantity: 10 }], customerPoBase: "ACME-TOWER-001" };
+  await assert.rejects(orders.create({ ...base, truckCount: 1, customerPoBase: " " }), /Customer PO Number is required/);
+  await assert.rejects(orders.create({ ...base, truckCount: 31 }), /Maximum 30 loads for this project/);
+  assert.equal((await orders.create({ ...base, truckCount: 30 })).orders.length, 1);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Singapore" }).format(new Date());
+  await assert.rejects(orders.create({ ...base, fulfillmentMethod: "SELF_COLLECTION", TruckId: null, truckCount: null, deliveryStartDate: today, deliveryEndDate: today }), /Earliest panel collection date/); }
+console.log("PASS: PO required, project load cap, panel collection lead time, project scoping, permissions, customer approval, split create/update, replacement create/review, BC success/failure/errors, config/catalog");

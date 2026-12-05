@@ -6,6 +6,7 @@ Live demo: https://mahdyarief.github.io/joegreen-html/ (deployed by GitHub Pages
 
 ```sh
 python -m http.server 5599   # then open http://localhost:5599/#/auth/login
+# mobile scanner mock (inventory-scanner app): http://localhost:5599/mobile/ , or "Open mobile scanner" on the login role switcher
 ```
 
 Login: `admin@joegreen.test` or `customer@joegreen.test`, password `password` (prefilled with the admin account).

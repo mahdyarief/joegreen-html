@@ -220,7 +220,7 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
   Where: `js/api/stock.js` → `js/api/sales-order-planning-monitors.js`. Done when: the SO line shows 1 piece open
   again in the monitor.
 - [ ] **INV-02.4** Only users with the adjust permission see the action. Done when: hidden without it.
-- [ ] **INV-02.5** **Blocked (Q5)** adjust in the mobile app vs cancel-and-reprint. Default: web adjust as above.
+- [ ] **INV-02.5** ~~Blocked (Q5)~~ **Decided 2026-12-05:** both app and web, one backend action (B13).
 
 ### INV-05 DO → picking list → scan out — Verify
 
@@ -228,4 +228,48 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
   Where: `inventory-movement-modal.js`, `js/api/stock.js`. Done when: stock goes down.
 - [ ] **INV-05.2** A bundle never stocked in, or already stocked out, is rejected *(proposed)*.
 - [ ] **INV-05.3** Manual stock out (no scan) needs a reason and shows in history *(proposed)*.
-- [ ] **INV-05.4** **Blocked (Q6)** DO / picking list in BC or here. Default: not in the mockup.
+- [ ] **INV-05.4** ~~Blocked (Q6)~~ **Decided 2026-12-05:** DO / picking list from BC; not in the mockup.
+
+## Requirement changes — 2026-12-05 (SYNC: web ↔ mobile)
+
+From [workflow/requirement.md §3.2](../../../workflow/requirement.md#32-target-journey-and-web--mobile-sync-sync).
+The meeting's journey: the planner plans once on the web, the packer scans **the same QR** in the mobile app. The
+mobile mock is `mobile/` (mirrors `../inventory-scanner`); plan only, code later. Tick `[x]` with the date when done;
+never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
+
+### SYNC-02 App scans plan QR for stock in and out — Change
+
+- [ ] **SYNC-02.1** Mobile Stock In / Stock Out look up and submit through the web stock API instead of the mobile
+  copy: `stock.submitMovement("IN" | "OUT", ids)` in `js/api/stock.js` (real: `/inventory-bundles/lookup`,
+  `/inventory-movements/stock-in`, `/stock-out`). Where: `mobile/data.js` (`findBundle`, `submitStock`, `ACCEPT`).
+  Done when: the same bundle object changes status on both sides.
+- [ ] **SYNC-02.2** Old QR-batch labels still scan (Q12 decided 2026-12-05: yes). Where: `mobile/data.js`; keep the
+  non-plan fixture bundles in `js/mock/stock.js`. Done when: `Batch-A003-B001` still scans in.
+- [ ] **SYNC-02.3** Scan screens, drafts, review and receipt stay as they are `[1:47:13]`. Done when: existing mobile
+  flows behave the same apart from the data source.
+
+### SYNC-05 Bundle quantity change at scan — Gap
+
+- [ ] **SYNC-05.1** In mobile Stock In review, a user with the adjust permission can lower a bundle's pieces (6 → 5)
+  with a reason; stock records 5. Where: `mobile/screens/review.js`, `mobile/data.js`; same API as INV-02.1
+  (`js/api/stock.js`). Done when: 6 → 7 blocked, no reason blocked.
+- [ ] **SYNC-05.2** The shortfall returns to the SO line (INV-02.3) and the change shows in web movement history.
+  Done when: the monitor shows 1 piece open; the web history row says who, from, to, reason.
+- [ ] **SYNC-05.3** ~~Blocked (Q5)~~ **Decided 2026-12-05:** both, one API.
+
+### SYNC-07 Stock out against a DO — Gap, decision open
+
+- [ ] **SYNC-07.1** Mobile Stock Out on plan bundles goes through SYNC-02.1 and lowers web live stock and the plan's
+  Stock Out progress. Done when: scan out 2 bundles → web stock and report update.
+- [ ] **SYNC-07.2** ~~Blocked (Q6, Q25)~~ **Decided 2026-12-05:** DO from BC; app scans out without a DO for the milestone.
+
+### SYNC-08 One live stock and one history — Change
+
+- [ ] **SYNC-08.1** Mock only: web (`/`) and mobile (`/mobile/`) are separate pages with in-memory mocks, so a scan
+  in one never reaches the other. Persist bundle status, pieces and movements in one `localStorage` store read by
+  both (`js/mock/stock.js`, `js/api/stock.js`, `mobile/data.js`), with a reset action. Mark it `// Mock only:`.
+  Done when: scan in on the phone frame, reload the web Stock Management → stock and history show it.
+- [ ] **SYNC-08.2** Movement history shows the source (plan / QR batch / adjustment) and the scanning user from the
+  app. Where: `inventory-management-detail.js`. Done when: a mobile scan row shows the app user.
+- [ ] **SYNC-08.3** Plan progress numbers (planned, stocked in, stocked out, invalid) are the same in Production Plan
+  Report, mobile Planning and Stock Management. Done when: one scripted run shows equal counts on all three.

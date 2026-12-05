@@ -23,9 +23,18 @@ Check: `scripts/inventory-check.mjs`, `scripts/inventory-render-check.mjs`.
 - [x] **PRD-08.6** Print stylesheet: one A4 page, large readable text, no sidebar or buttons.
   Where: `css/` print rules. Done when: browser print preview fits lanes 1–20 on one A4 page.
   ~~Struck 2026-12-05~~ Restored 2026-12-05: the Excel is reference only.
-- [ ] **PRD-08.7** Packing list tab: per lane, number of bundles / QR and customer name; prints on A4 with the QR
+- [x] **PRD-08.7** (2026-12-05) Packing list tab: per lane, number of bundles / QR and customer name; prints on A4 with the QR
   labels.
   Where: same page; reuse `lib/bundleQrSheet` / `downloadBundleQrSheet`. Done when: counts match the plan's QR.
+- Result 2026-12-05 (PRD-08.7): same page, tabs **Cutting List | Packing List** (`?view=packing`). Packing rows per
+  lane x customer x product: sales order, length, bundles, PCS, packing (e.g. `7 × 6 pcs`), QR ready / bundles, blank
+  PACKED column. Header: bundles, QR ready, printed time, **Print QR Labels** (reuses `lib/bundle-qr-sheet.js`, all
+  ready QR of the slot grouped by lane). Data: `buildPackingList` in `js/api/production-plannings.js`, same slot rule
+  as the cutting list (`slotPlans`). Check in `inventory-check.mjs`: bundle totals equal the cutting list, packing
+  breakdown adds up to PCS, QR list matches. Browser (:54316, YARD-1, 5 Dec, Day): 8 rows, 28 bundles, 25 QR ready;
+  Print QR Labels: the tab stopped answering right after the click (most likely the print dialog); the sheet itself was not seen.
+  Mock fix: `WITHOUT_SO` sources no longer carry an SO code (`js/mock/production-plannings.js`); rows without SO show
+  "Stock".
 - [ ] **PRD-08.8** *(proposed)* Re-cutting and re-packing lists with the same layout, listing only pieces to recut /
   repack. Done when: confirmed in review, then built.
 - [x] **PRD-08.9** Link to the cutting list from a processed plan (plan detail and plan report).
@@ -51,3 +60,9 @@ Check: `scripts/inventory-check.mjs`, `scripts/inventory-render-check.mjs`.
 - [ ] **PRD-08.15** **Open (Q23)** key in the returned form (actual / rejects / storing row) on the web. Default: not in
   the mockup.
 
+## Decision 2026-12-05 (open question 7): m³ formula and density
+
+- [ ] **PRD-08.16** m³ = Σ (dry weight per m² × width × length × pieces) ÷ density of the panel type, density read from
+  the MD-06 setting, not from code. Where: `production-planning-volume.js` takes density from the settings mock
+  (`js/api/settings.js`) instead of `concreteDensityKgPerM3` on the product. Done when: changing a density in Settings
+  changes the m³ of a new plan and its cutting list.

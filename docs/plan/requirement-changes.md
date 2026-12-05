@@ -13,6 +13,52 @@ How to record a change:
 
 ## Log
 
+### 2026-12-05 — Open questions decided (user)
+
+- Source: user answers to open questions 2–28.
+- Decided: Q3 cap per project; Q5 quantity change in app and web (one action); Q6 DO / picking list from BC; Q7 m³ =
+  weight ÷ density, density configurable (new **MD-06**); Q10 Role Management + seeded **Warehouse** role (no QR
+  Authorization page); Q11 SO closed in BC → Closed by sync, hidden, kept for audit; Q12 old QR labels still scan;
+  Q14 one order, two dates; Q15 current under/over-load behaviour is right; Q16 / Q24 app create hidden, admin-only;
+  Q25 no DO for the milestone; Q26 reason + pieces back to the SO; Q27 end-to-end flow first; Q28 NIIMBOT first on app
+  and web. **Q2 proposed** (cancel via Validate lane + quantity change at scan), waiting for the user's OK.
+- Found in code: no bundle quantity-change endpoint anywhere; density hard-coded in `AppConstants.ts`; only Admin
+  can log in to the app (Warehouse role never seeded); no NIIMBOT print on the web.
+- Tasks: struck INV-06.1, MENU.4; decided INV-02.5, INV-05.4, SYNC-01.3, SYNC-02.2, SYNC-04.3, SYNC-05.3, SYNC-07.2,
+  ORD-07.6; proposed INV-03.4, SYNC-06.3; added ORD-03.6, ORD-05.2, PRD-02.3, PRD-08.16, SYNC-03.3, INV-06.3,
+  MD-06.1–06.3. Backend B15–B18.
+
+### 2026-12-05 — ORD-04 clarified: highlight, not red
+
+- User: "bukan angka load merah, tapi mau di highlight supaya user aware".
+- `workflow/requirement.md` ORD-04, goal G2 and the transcript row reworded from "red" to "highlighted".
+- Plan: ORD-04.1 / 04.2 struck, ORD-04.3 added (info callout on the order-type step and review). Code: red badge and
+  red review text removed; `loadsNotice()` in `order-form.js`.
+
+### 2026-12-05 — Requirement cross-links checked
+
+- Change (no new requirement, no new task): SYNC linked from goals G4 / G7, new problem P9, PRD-07, INV-01 to INV-06,
+  §7.0, §9 (web ↔ app consistency), §10 (app work in the milestone; Q27 blocks the live trial) and Appendix A.
+  Check: every requirement ID is defined, in a goal, and in the status table below; every § and open question
+  reference exists. PRD-11 and INV-07 stay out of the milestone (Later).
+
+### 2026-12-05 — SYNC: web and mobile use the same QR (§3.2)
+
+- Source: transcript `[55:15]`–`[1:47:13]` (plan once on the web, packer scans the same QR in the app); user: "mobile
+  memang belum diimprove", plan first, code later.
+- Finding: the backend has two inventory paths. The app reads QR batches (`/qr/bundle`, `/stock-movements`,
+  `/adjustments`); web plans write plan bundles (`/inventory-bundles/lookup`, `/inventory-movements`). A web-plan QR
+  cannot be scanned by the app today. In the mockup, `mobile/data.js` copies the web bundles and the two pages keep
+  separate in-memory data, so nothing a phone does reaches the web.
+- Requirement: `workflow/requirement.md` §3.2, SYNC-01 … SYNC-10; open questions 24–28.
+- Tasks added (plan only): SYNC-01, 03, 06, 10 in
+  [inventory-planning/production-plan-report.md](inventory-planning/production-plan-report.md#requirement-changes--2026-12-05-sync-web--mobile);
+  SYNC-02, 05, 07, 08 in [inventory-stock/inventory-management.md](inventory-stock/inventory-management.md#requirement-changes--2026-12-05-sync-web--mobile);
+  SYNC-04 in [inventory-stock/adjustment.md](inventory-stock/adjustment.md#requirement-changes--2026-12-05-sync-web--mobile);
+  SYNC-09 in [inventory-stock/qr-authorization.md](inventory-stock/qr-authorization.md#requirement-changes--2026-12-05-sync-web--mobile).
+  Backend B11 … B14 below. Suggested order: SYNC-08.1 (shared mock store) → SYNC-02, 03 → SYNC-06, 10 → SYNC-01, 04,
+  05, 07.
+
 ### 2026-12-05 — Login role switcher; mock roles made real
 
 - Source: user request (switch role on login and see its menu; mock data must follow reality).
@@ -62,36 +108,47 @@ How to record a change:
 
 | Req | Status (2026-12-05) | Tasks in |
 |---|---|---|
-| §0 / MD-04 Menu groups | Done except MENU.4 (QR Authorization) and MENU.6 (Project Management) | [Menu](#menu--0-md-04) below |
+| §0 / MD-04 Menu groups | Done except MENU.6 (MENU.4 struck: no QR Authorization page) (Project Management) | [Menu](#menu--0-md-04) below |
 | ORD-01 Day / Week, lead time, blackout | Done (verify) | [projects/create-order.md](projects/create-order.md#requirement-changes--2026-12-05) |
-| ORD-02 PO mandatory | Partial | same |
-| ORD-03 Load cap per project | Partial | same; admin bit in [orders/create-order.md](orders/create-order.md#requirement-changes--2026-12-05) |
-| ORD-04 Red load count | Partial | same |
+| ORD-02 PO mandatory | Done 2026-12-05 | same |
+| ORD-03 Load cap per project | Done 2026-12-05 (admin edit of the cap = MD-03) | same; admin bit in [orders/create-order.md](orders/create-order.md#requirement-changes--2026-12-05) |
+| ORD-04 Highlight load count | Done 2026-12-05 (info callout, not red) | same |
 | ORD-05 Order types | Done (verify) | same |
 | ORD-06 Length from master data | Done (verify) | same |
-| ORD-07 Self-collection dates | Partial | same + [orders/order-list-and-tracking.md](orders/order-list-and-tracking.md#requirement-changes--2026-12-05) |
+| ORD-07 Self-collection dates | Done 2026-12-05 (Self Collection lead-time setting now unused; Q14 default: one order, two dates) | same + [orders/order-list-and-tracking.md](orders/order-list-and-tracking.md#requirement-changes--2026-12-05) |
 | PRD-01 "Order Line" | Done (verified 2026-12-05) | [inventory-planning/sales-order-planning-monitor.md](inventory-planning/sales-order-planning-monitor.md#requirement-changes--2026-12-05) |
 | PRD-02 Monitor follows BC | Done (verify) | same |
 | PRD-03 One Product ID per lane | Done (2026-12-05; lanes used by other plans not checked) | [inventory-planning/production-planning.md](inventory-planning/production-planning.md#requirement-changes--2026-12-05) |
 | PRD-04 Lanes in selected order | Done (2026-12-05) | same |
 | PRD-05 One yard per plan | Done (verify) | same |
-| PRD-06 Save draft + auto-save | Partial | same |
+| PRD-06 Save draft + auto-save | Done 2026-12-05 (no warning on in-app navigation) | same |
 | PRD-07 QR from plan | Done (verify) | [inventory-planning/production-plan-report.md](inventory-planning/production-plan-report.md#requirement-changes--2026-12-05) |
-| PRD-08 Cutting / packing list | Missing | [inventory-planning/cutting-list.md](inventory-planning/cutting-list.md) (new) |
-| PRD-09 Plan report summary + m³ | Partial | [inventory-planning/production-plan-report.md](inventory-planning/production-plan-report.md#requirement-changes--2026-12-05) |
-| PRD-10 Debug hidden | Done (verify) | [inventory-planning/production-planning.md](inventory-planning/production-planning.md#requirement-changes--2026-12-05) |
+| PRD-08 Cutting / packing list | Done for the meeting scope (2026-12-05); Excel ideas PRD-08.10–15 and re-cut / re-pack lists still proposed | [inventory-planning/cutting-list.md](inventory-planning/cutting-list.md) (new) |
+| PRD-09 Plan report summary + m³ | Done (verified 2026-12-05; was already built) | [inventory-planning/production-plan-report.md](inventory-planning/production-plan-report.md#requirement-changes--2026-12-05) |
+| PRD-10 Debug hidden | Done (verified 2026-12-05) | [inventory-planning/production-planning.md](inventory-planning/production-planning.md#requirement-changes--2026-12-05) |
 | PRD-11 Lane utilization | Partial (later) | same |
 | INV-01 Scan in | Partial | [inventory-stock/inventory-management.md](inventory-stock/inventory-management.md#requirement-changes--2026-12-05) |
 | INV-02 Adjust QR quantity | Missing | same |
 | INV-03 Unused QR | Missing | [inventory-planning/production-plan-report.md](inventory-planning/production-plan-report.md#requirement-changes--2026-12-05) |
 | INV-04 Repack / recut / broken | Done (verify) | [inventory-stock/adjustment.md](inventory-stock/adjustment.md#requirement-changes--2026-12-05), [inventory-stock/broken-product.md](inventory-stock/broken-product.md#requirement-changes--2026-12-05) |
 | INV-05 Scan out | Partial | [inventory-stock/inventory-management.md](inventory-stock/inventory-management.md#requirement-changes--2026-12-05) |
-| INV-06 QR authorization | Partial | [inventory-stock/qr-authorization.md](inventory-stock/qr-authorization.md) (new) |
+| INV-06 QR access via Role Management + Warehouse role | Partial (no Warehouse role) | [inventory-stock/qr-authorization.md](inventory-stock/qr-authorization.md) (new) |
 | INV-07 Production report | Later | — |
+| SYNC-01 Web plan is the only QR source (app lists plans) | Missing | [inventory-planning/production-plan-report.md](inventory-planning/production-plan-report.md#requirement-changes--2026-12-05-sync-web--mobile) |
+| SYNC-02 App scans plan QR | Missing | [inventory-stock/inventory-management.md](inventory-stock/inventory-management.md#requirement-changes--2026-12-05-sync-web--mobile) |
+| SYNC-03 Same label web / app | Verify | production-plan-report.md (SYNC) |
+| SYNC-04 Adjustment on plan bundles | Missing | [inventory-stock/adjustment.md](inventory-stock/adjustment.md#requirement-changes--2026-12-05-sync-web--mobile) |
+| SYNC-05 Quantity change at scan (app) | Missing | inventory-management.md (SYNC) |
+| SYNC-06 Unused QR seen on both | Partial (web validate exists) | production-plan-report.md (SYNC) |
+| SYNC-07 Stock out (DO open) | Partial | inventory-management.md (SYNC) |
+| SYNC-08 One stock and history | Missing (mock pages not shared) | inventory-management.md (SYNC) |
+| SYNC-09 Same users / permissions | Done (verify) | [inventory-stock/qr-authorization.md](inventory-stock/qr-authorization.md#requirement-changes--2026-12-05-sync-web--mobile) |
+| SYNC-10 BC from one path | Verify | production-plan-report.md (SYNC) |
 | MD-01 BC code mapping | Missing | [master-data/product.md](master-data/product.md#requirement-changes--2026-12-05) |
 | MD-02 BC clean-up | Data | same |
 | MD-03 Project under Customer + cap | Partial | [master-data/project-management.md](master-data/project-management.md#requirement-changes--2026-12-05), [master-data/customer-management.md](master-data/customer-management.md#requirement-changes--2026-12-05) |
-| MD-05 Auto-save interval | Missing | [settings/setting-calendar.md](settings/setting-calendar.md#requirement-changes--2026-12-05) |
+| MD-06 Concrete density setting | Missing | [settings/setting-calendar.md](settings/setting-calendar.md#requirement-changes--2026-12-05) |
+| MD-05 Auto-save interval | Done 2026-12-05 (on the Delivery Calendar settings page) | [settings/setting-calendar.md](settings/setting-calendar.md#requirement-changes--2026-12-05) |
 
 Suggested order: Menu → Production Planning → Cutting List → Create Order → Stock / Plan Report → Master data.
 
@@ -141,7 +198,8 @@ Group ids (`details data-path`): `/orders`, `/plans` (new), `/inventories`, `/ma
   Plan Management.
 - [x] **MENU.3** (2026-12-05) Rename "Inventory" → **Inventory Management**; items Stock Management, Adjustment. Done when: sidebar
   shows "Inventory Management" with those items.
-- [ ] **MENU.4** QR Authorization under Inventory Management (`/inventories/qr-authorization`) once INV-06.1 exists.
+- [ ] ~~**MENU.4** QR Authorization under Inventory Management (`/inventories/qr-authorization`) once INV-06.1 exists.~~
+  Struck 2026-12-05: Q10 decided, QR access stays in Role Management.
   ~~Cutting List part~~ done before 2026-12-05 (page and route exist); it only moves group in MENU.2.
 - [x] **MENU.5** (2026-12-05) Broken Product (`/inventories/broken-product`, icon `alert`) under Inventory Management after
   Adjustment, permission `inventory.repacking.read` (no dedicated code in `js/mock/permissions.js`); add the same
@@ -179,6 +237,14 @@ live. One line per item; the task that depends on it is in brackets.
 | B8 | QR quantity adjust (down only, reason) with shortfall back to the SO | INV-02 | INV-02.3 |
 | B9 | Cancel unused QR with reason, quantity back to the SO; cancelled QR rejected on scan | INV-03 | INV-03.2 |
 | B10 | BC product code mapping and re-sync of skipped items | MD-01 | MD-01.4 |
+| B11 | Mobile app: Stock In / Out look up and submit plan bundles (`/inventory-bundles/lookup`, `/inventory-movements/*`); keep QR-batch bundles scannable; Planning tab lists production plans (app change in `inventory-scanner`) | SYNC-01, 02 | SYNC-01.1, SYNC-02.1 |
+| B12 | `/adjustments` accepts plan bundles as sources; results are plan-path bundles | SYNC-04 | SYNC-04.2 |
+| B13 | Bundle quantity change (down, reason) callable from the app; shortfall back to the SO | SYNC-05, INV-02 | SYNC-05.1 |
+| B15 | Concrete density per panel type stored as a setting (seeded from `CONCRETE_DENSITY_KG_PER_M3_BY_PANEL_TYPE`), read by planning volume | MD-06, PRD-08 | MD-06.1 |
+| B16 | Seed the Warehouse role (`ROLE_ID.WAREHOUSE`) with the app permissions | INV-06 | INV-06.3 |
+| B17 | BC sync sets SOs closed in BC (and their orders) to Closed; kept for audit | PRD-02 | PRD-02.3 |
+| B18 | NIIMBOT label print from the web | PRD-07, SYNC-03 | SYNC-03.3 |
+| B14 | Stock in of a plan bundle posts BC production output against the lane's Production Order, with retry | SYNC-10 | SYNC-10.1 |
 
 Already in the backend (verify only): stock movement undo (`/stock-movements/:id/undo`), BC production entry retry
 (`/stock-movements/:id/bc-production-entry/retry`), adjustments repack / recut (`/adjustments`), mobile login limited

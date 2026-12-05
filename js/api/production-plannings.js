@@ -128,11 +128,14 @@ function save(input, existing) {
   if (existing) Object.assign(existing, detail); else plannings.unshift(detail);
   return delay({ id, code: detail.code, status, version: detail.version });
 }
+export const hasGeneratedQr = bundle => Boolean(bundle.bundleCode) && bundle.qrGenerated !== false && bundle.status !== "PENDING_QR";
+// Processed plans of one yard + production date + shift: the slot both printouts (cutting / packing) cover.
+const slotPlans = (plans, yardId, dueDate, shift) => plans.filter(plan => plan.status === "PROCESSED" && plan.YardConfigurationId === yardId && plan.productionDueDate === dueDate && (plan.shift ?? "DAY") === shift);
+
 // Cutting List (PRD-08): one row per lane x product x length for one yard + date + shift, longest length first.
 export function buildCuttingList(plans, yardId, dueDate, shift) {
   const rows = new Map();
-  for (const plan of plans) {
-    if (plan.status !== "PROCESSED" || plan.YardConfigurationId !== yardId || plan.productionDueDate !== dueDate || (plan.shift ?? "DAY") !== shift) continue;
+  for (const plan of slotPlans(plans, yardId, dueDate, shift)) {
     const lanes = new Map(plan.lanes.map(lane => [lane.id, lane]));
     const sources = new Map(plan.sources.map(source => [source.id, source]));
     for (const line of plan.poLines) {
@@ -155,11 +158,44 @@ export function buildCuttingList(plans, yardId, dueDate, shift) {
   return { rows: list, totalPcs: list.reduce((sum, row) => sum + row.pcs, 0), totalBundles: list.reduce((sum, row) => sum + row.bundles, 0), totalM3 };
 }
 
+// Packing List (PRD-08, notes "Cutting List → Packing List"): per lane x customer x product, the bundles / QR issued
+// and how they are packed (pieces per bundle). qrBundles feed the QR label sheet.
+export function buildPackingList(plans, yardId, dueDate, shift) {
+  const rows = new Map(), qrBundles = [];
+  for (const plan of slotPlans(plans, yardId, dueDate, shift)) {
+    const lanes = new Map(plan.lanes.map(lane => [lane.id, lane]));
+    const lines = new Map(plan.poLines.map(line => [line.id, line]));
+    const sources = new Map(plan.sources.map(source => [source.id, source]));
+    for (const bundle of plan.bundles) {
+      const line = lines.get(bundle.ProductionPlanningPoLineId), lane = lanes.get(line?.ProductionPlanningLaneId), source = sources.get(line?.ProductionPlanningSourceId);
+      if (!lane || !source) continue;
+      const fromOrder = source.sourceType === "SO", customer = fromOrder ? source.Customer?.company ?? "—" : "Stock";
+      const key = `${lane.laneCode}|${customer}|${source.itemCodeSnapshot}|${source.lengthMm}`;
+      const row = rows.get(key) ?? { laneCode: lane.laneCode, customer, orderCodes: new Set(), itemCode: source.itemCodeSnapshot, lengthMm: source.lengthMm, bundles: 0, pcs: 0, qrReady: 0, sizes: new Map() };
+      row.bundles += 1; row.pcs += bundle.piecesCount;
+      row.sizes.set(bundle.piecesCount, (row.sizes.get(bundle.piecesCount) ?? 0) + 1);
+      if (fromOrder && source.orderCode) row.orderCodes.add(source.orderCode);
+      if (hasGeneratedQr(bundle)) { row.qrReady += 1; qrBundles.push({ bundleCode: bundle.bundleCode, laneCode: lane.laneCode, itemCode: source.itemCodeSnapshot, piecesCount: bundle.piecesCount }); }
+      rows.set(key, row);
+    }
+  }
+  const list = [...rows.values()].map(row => ({ ...row, orderCodes: [...row.orderCodes],
+    packing: [...row.sizes].sort((a, b) => b[0] - a[0]).map(([pcs, count]) => `${count} × ${pcs} pcs`).join(" + ") }))
+    .sort((a, b) => a.laneCode.localeCompare(b.laneCode) || a.customer.localeCompare(b.customer) || b.lengthMm - a.lengthMm);
+  qrBundles.sort((a, b) => a.laneCode.localeCompare(b.laneCode) || a.bundleCode.localeCompare(b.bundleCode));
+  return { rows: list, totalBundles: list.reduce((sum, row) => sum + row.bundles, 0), totalQrReady: qrBundles.length, qrBundles };
+}
+
 export const productionPlannings = {
   cuttingList({ date, yardId, shift }) {
     const yard = yards.find(yard => yard.id === yardId);
     if (!yard) return fail("Select a valid yard.");
     return delay({ yard, ...buildCuttingList(plannings, yardId, date, shift) });
+  },
+  packingList({ date, yardId, shift }) {
+    const yard = yards.find(yard => yard.id === yardId);
+    if (!yard) return fail("Select a valid yard.");
+    return delay({ yard, ...buildPackingList(plannings, yardId, date, shift) });
   },
   list: ({ search, itemCode, yardConfigurationId, sourceCategory, status, ...paging } = {}) => delay(paginate(plannings.filter(p => (!search || contains(p.code, search) || p.sources.some(s => contains(s.orderCode, search))) && (!itemCode || p.sources.some(s => contains(s.itemCodeSnapshot, itemCode))) && (!yardConfigurationId || p.YardConfigurationId === yardConfigurationId) && (!sourceCategory || p.sourceCategory === sourceCategory) && (!status || p.status === status)).map(planningRecord), paging)),
   get: id => { const p = plannings.find(p => p.id === id); return p ? delay(planningRecord(p)) : fail("Production planning not found."); },

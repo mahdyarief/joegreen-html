@@ -49,6 +49,7 @@ Every change from `workflow/requirement.md` and the tasks it causes: [requiremen
 | | Profile (route only) | [settings/profile.md](settings/profile.md) | WP-0 | Low | Shows logged-in user from mock |
 | | Notifications | [settings/notifications.md](settings/notifications.md) | WP-0 | Low | Title "Notification"; add paged API, keep bell API |
 | | Auth (login/forgot/reset) | [settings/auth.md](settings/auth.md) | WP-0 | Low-Med | Reset password; no select-project modal |
+| Prototype | Guided journeys + free-use auto save | [guided-journey/README.md](guided-journey/README.md) | — | Med | Showcase layer only; chapter list to confirm (G-1) |
 
 ## Ownership decisions (settled across docs)
 

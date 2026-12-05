@@ -326,36 +326,40 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 
 ### ORD-02 Customer PO Number mandatory — Change
 
-- [ ] **ORD-02.1** Make the PO input required on create (customer and admin).
+- [x] **ORD-02.1** (2026-12-05) Make the PO input required on create (customer and admin).
   Where: `order-form.js:78` (input), `order-logic.js` (step validation). Done when: "Next" is blocked on an empty PO
   and an inline error shows under the field.
-- [ ] **ORD-02.2** Change placeholder `e.g PO-2026-001` → `COMPANY-PROJECT-XXX`.
+- [x] **ORD-02.2** (2026-12-05) Change placeholder `e.g PO-2026-001` → `COMPANY-PROJECT-XXX`.
   Where: `order-form.js:78`. Done when: the placeholder reads `COMPANY-PROJECT-XXX`. Keep `maxlength="25"`.
-- [ ] **ORD-02.3** Reject an empty PO in the mock API too.
+- [x] **ORD-02.3** (2026-12-05) Reject an empty PO in the mock API too.
   Where: `js/api/orders.js` create. Done when: a create call without PO returns an error.
-- [ ] **ORD-02.4** Keep legacy orders without PO editable (read-only legacy field stays as is).
+- [x] **ORD-02.4** (2026-12-05) Keep legacy orders without PO editable (read-only legacy field stays as is).
   Done when: opening an old order without PO for edit does not block on the PO.
 
 ### ORD-03 Number of loads capped per project — Change
 
-- [ ] **ORD-03.1** Add `maxLoadsPerOrder` to mock projects (e.g. 30 and 60 on the first two; leave one empty).
+- [x] **ORD-03.1** (2026-12-05) Add `maxLoadsPerOrder` to mock projects (e.g. 30 and 60 on the first two; leave one empty).
   Where: `js/mock/projects.js`. Done when: projects expose the field.
-- [ ] **ORD-03.2** Wizard `max` for number of loads = active project's cap, fallback 20.
+- [x] **ORD-03.2** (2026-12-05) Wizard `max` for number of loads = active project's cap, fallback 20.
   Where: `order-form.js` number-of-trucks input (`max="20"`); pass the cap in `opts` from
   `pages/projects/create-order.js` and `pages/orders/create-order.js`. Done when: the input accepts up to the cap.
-- [ ] **ORD-03.3** Error message names the cap, e.g. "Maximum 30 loads for this project".
+- [x] **ORD-03.3** (2026-12-05) Error message names the cap, e.g. "Maximum 30 loads for this project".
   Done when: entering cap + 1 shows that text.
-- [ ] **ORD-03.4** Mock API checks the cap on create and on edit (replace the fixed `> 20`).
+- [x] **ORD-03.4** (2026-12-05) Mock API checks the cap on create and on edit (replace the fixed `> 20`).
   Where: `js/api/orders.js:96`. Done when: cap + 1 is rejected on both create and edit.
-- [ ] **ORD-03.5** Lowering the cap does not change submitted orders. Done when: an existing order above the new cap
+- [x] **ORD-03.5** (2026-12-05) Lowering the cap does not change submitted orders. Done when: an existing order above the new cap
   still opens and displays.
 
 ### ORD-04 Highlight the number of loads — Change
 
-- [ ] **ORD-04.1** Show the load / order count in destructive (red) style on the order-type cards when loads ≥ 2.
+- [x] ~~**ORD-04.1** (2026-12-05) Show the load / order count in destructive (red) style on the order-type cards when loads ≥ 2.~~ *(struck 2026-12-05: user clarified the goal is awareness, not red; replaced by ORD-04.3)*
   Where: order-type cards in `order-form.js`. Done when: "N orders" / "N loads" is red for N ≥ 2, normal for 1.
-- [ ] **ORD-04.2** Same on the review step.
+- [x] ~~**ORD-04.2** (2026-12-05) Same on the review step.~~ *(struck 2026-12-05, same reason)*
   Where: `order-form.js:157` ("ORDERS TO CREATE"). Done when: the row value is red for N ≥ 2.
+- [x] **ORD-04.3** (2026-12-05) Loads ≥ 2: an info callout "You are ordering **N loads**" plus what it creates
+  (shared across loads / same items every load / N separate orders) under the order-type cards and on top of the
+  review step. Neutral alert with info icon, number larger; no red (DESIGN.md: red = errors).
+  Where: `loadsNotice()` in `order-form.js`.
 
 ### ORD-05 Order types — Verify
 
@@ -373,19 +377,43 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 Decided 2026-12-05: panels use the Delivery Calendar block date (Delivery lead time + Blackout Dates); accessories
 can be collected today.
 
-- [ ] **ORD-07.1** Mock config returns the earliest panel collection date = today + Delivery lead time, and earliest
+- [x] **ORD-07.1** (2026-12-05) Mock config returns the earliest panel collection date = today + Delivery lead time, and earliest
   accessory collection date = today.
   Where: `js/api/orders.js:91` `config()`. Done when: both dates are in the config.
-- [ ] **ORD-07.2** Wizard shows a **Panel collection date** when the order has panels, using the panel earliest date
+- [x] **ORD-07.2** (2026-12-05) Wizard shows a **Panel collection date** when the order has panels, using the panel earliest date
   and disabling blackout days.
   Where: `order-form.js:81-82`, `order-logic.js:83`. Done when: no panel date before the lead time or on a blackout.
-- [ ] **ORD-07.3** Wizard shows an **Accessory collection date** when the order has accessories; today is allowed.
+- [x] **ORD-07.3** (2026-12-05) Wizard shows an **Accessory collection date** when the order has accessories; today is allowed.
   Proposed: blackout days do not block it (requirement marks this *proposed*).
   Done when: today can be picked.
-- [ ] **ORD-07.4** Review step and order detail show both dates.
+- [x] **ORD-07.4** (2026-12-05) Review step and order detail show both dates.
   Where: review in `order-form.js`, `pages/orders/order-detail-view.js`. Done when: both dates show when both exist.
-- [ ] **ORD-07.5** Mock API saves and validates both dates.
+- [x] **ORD-07.5** (2026-12-05) Mock API saves and validates both dates.
   Where: `js/api/orders.js` create / update. Done when: a panel date before the lead time is rejected; an accessory
   date of today is accepted.
-- [ ] **ORD-07.6** **Blocked (Q14)** one order with two dates, or two orders. Default for the mockup: **one order
+- Result 2026-12-05 (ORD-02/03/04/07), verified on :54316 as Customer Creator, project 1:
+  - ORD-02: PO required on create (inline "Customer PO Number is required"), placeholder `COMPANY-PROJECT-XXX`, API
+    rejects an empty PO. Edit keeps the PO optional, so legacy orders still open.
+  - ORD-03: mock `projects[0].maxLoadsPerOrder = 30` (source: requirement milestone G2 "sets the project cap to 30");
+    projects without a cap fall back to today's 20. Form `max` = cap, error "Maximum 30 loads for this project",
+    API checks create and edit; edit allows max(cap, current loads) so lowering a cap never blocks an old order.
+    Admin cannot set the cap yet: that is MD-03 (Project Management field).
+  - ORD-04: first built in red, then changed the same day to an info callout (ORD-04.3) after the user clarified
+    the goal is awareness.
+  - ORD-07: done in the form and API instead of new config fields (07.1): panel collection uses
+    `earliestDeliveryDate` (Delivery lead time) + blackouts; accessory date min = `currentDateBusiness`, no blackout.
+    Project mode Both → "Panel Collection Period" + "Accessory Collection Date" (default today); Accessory only → the
+    period starts today. Review and order detail show both dates. API rejects a panel date before the lead time or on
+    a blackout, and an accessory date in the past. Field name `accessoryCollectionDate` is a backend assumption.
+  - Open: the Settings value "Self Collection lead time" (`collection.leadTimeDays`) is no longer used by the form.
+  - Checks: `orders-check.mjs` (PO, cap 30/31, panel lead time), `orders-parity-check.mjs` (renderer: cap, red badge,
+    placeholder, panel / accessory dates).
+- [x] **ORD-07.6** (2026-12-05, Q14 decided: one order, two dates; only self collection lets accessories be today) ~~Blocked (Q14)~~ one order with two dates, or two orders. Default for the mockup: **one order
   with two dates**. Done when: Q14 answered and the mockup matches.
+
+### Decisions 2026-12-05 (open questions 3, 15)
+
+- [x] **ORD-03.6** (2026-12-05) Q3 decided: one cap per project, per order. Already built (ORD-03.1–03.5).
+- [ ] **ORD-05.2** Q15 decided: keep the current behaviour. Check: under-load submits only after the summary
+  checkbox is ticked; over-load blocks **Next** on Select Panel. Where: `order-form.js` (under-load checkbox and
+  modal, over-load block). Done when: both cases behave so in the wizard.

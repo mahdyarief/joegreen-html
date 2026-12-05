@@ -1,9 +1,8 @@
-import { laneUsageForSlot } from "./production-plannings.js";
+import { laneUsageForSlot, hasGeneratedQr } from "./production-plannings.js";
 import { plannings, salesOrders, yards } from "../mock/production-plannings.js";
 import { validations } from "../mock/production-plan-reports.js";
 import { auth } from "../auth.js";
 import { delay, fail, paginate } from "./_util.js";
-const hasGeneratedQr = bundle => Boolean(bundle.bundleCode) && bundle.qrGenerated !== false && bundle.status !== "PENDING_QR";
 
 function reportQrBundles(plan) {
   const laneById = new Map(plan.lanes.map(lane => [lane.id, lane]));
