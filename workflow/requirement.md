@@ -1,0 +1,877 @@
+# Joe Green — Requirement Document
+
+Baseline agreed in the review meeting of **2026-12-05**. Sources: `workflow/notes.md` and the meeting transcript
+`workflow/transcript.md` ([recording](https://fathom.video/share/x_eETpaWkjJJZYzZA2ccSjiYP3hyitRD), 114 min).
+
+This document is the **single source of truth (SSOT)** for requirements: what the system must do. It is synced
+from the raw inputs in `workflow/` (notes, feedback, transcripts). `docs/plan/` is the **detailed plan** used to
+brief development and build the mock app. When the two disagree, this document wins and the plan doc for that
+menu must be updated.
+
+**Sources merged here** (newest first; a newer source overrides an older one):
+
+| Source | Date | What it contributed |
+|---|---|---|
+| Review meeting transcript + `notes.md` | 2026-12-05 | Baseline for every requirement below |
+| Claude Doc "Joe Green — Requirements Document" | 2026-12-05 | Roles, packing list, re-cutting / re-packing list, lane colour legend, sync skip reasons. Merged into PRD-05, PRD-08, MD-02 |
+| Earlier per-module drafts (`docs/requirements/`, removed) | 2026-12-05 | IDs, current state in `fe-html`, acceptance criteria. Merged into this file |
+| Artifact "Lane Utilization" (prototype) | 2026-10-15 | Lane fill formula and under / optimal / over states (PRD-11) |
+| Artifact "Delivery Calendar — Order Limit" (prototype) | 2026-10-14 | Lead time defaults (ORD-01). Its global monthly limit is **replaced** by the per-project cap (ORD-03) |
+| Artifact "Create Order — Trucks & Loads" (prototype) | 2026-10-15 | Combine / Split per delivery, **Repeat Delivery** (every Day/Week × R, one PO), monthly allowance counter. Superseded by ORD-03 / ORD-05; Repeat is open question 17 |
+| Artifact "Skema Max Load Order" (internal) | 2026-10-15 | Three axes: items per truck, grouping, repeat. Loads counted as N × R. Global allowance with manual override (now per project, ORD-03) |
+| Artifact "Production Planning — Yard & Print" (prototype) | 2026-10-14 | Yard first, multi-lane select, **M1 Extra** yard for loose / spare pieces, **print all QR of one yard at once** (PRD-05, PRD-07) |
+| Artifact "Stock Management — Scan Report" (prototype) | 2026-10-14 | Planned (QR printed) vs scanned per yard / date / batch, end-of-day summary, export; scan history per user (INV-01, INV-03) |
+| Artifacts "JoeGreen Web Prototype", "joegreen web" ×2, "joegreen mobile" | 2026-09 to 10 | **Not checked:** compressed bundles, content not readable through the tools (only a page name "Order"). Open them in a browser to confirm nothing is missed. The `fe-html` code is the current UI |
+
+**How to read a requirement.** Each one has an ID, a source (`notes`, or a meeting timestamp `[h:mm:ss]` that marks
+the nearest action item or speaker turn), the current state in `fe-html`, the required behavior, and acceptance
+criteria.
+
+**Review order** (high level → detail): §0 problems, goals, milestone and its acceptance → §3 process per stage → §5–8 one
+requirement per menu → its acceptance criteria. Each requirement names its source. Acceptance criteria not stated in
+the meeting or notes are marked *(proposed)*: confirm or strike them in review.
+
+Status:
+
+| Status | Meaning |
+|---|---|
+| **Gap** | Not built |
+| **Change** | Built, must change |
+| **Verify** | Probably built, must be tested against this requirement |
+| **Data** | Fix in BC / master data, no code |
+| **Later** | After the December milestone |
+
+---
+
+## 0. Goals and milestone
+
+### 0.1 Business problem today
+
+| # | Problem | Effect |
+|---|---|---|
+| P1 | Orders are keyed into BC by staff; customers cannot order themselves | Re-keying, slow order intake |
+| P2 | New BC products with an unknown code letter (e.g. **T**) are skipped at sync | Orders for them never arrive; nobody sees why |
+| P3 | Bulk orders are capped at a fixed 20 loads for everyone | Too low for a month of daily loads, and no control per customer |
+| P4 | The planner plans, then re-enters the plan in the QR Generator and Excel | 2–3 hours of double work per planning day `[55:15]` |
+| P5 | The yard has no clear instruction from the system; the plan report is "too messy" | Cutting list still made by hand in Excel |
+| P6 | Auto bundle mixes products in a lane and skips lanes | Plans that the machines cannot produce |
+| P7 | Planning work is lost on Back or browser close | Planner re-keys the plan |
+| P8 | Stock depends on manual entry; short bundles, spare QR, repacks and breakage are not traced | Stock is not live; SO shortfalls are not visible |
+
+### 0.2 Goals
+
+Each goal is a business outcome. It is met when every requirement listed for it is accepted.
+
+| Goal | Outcome | Measure (how we know) | Requirements |
+|---|---|---|---|
+| **G1 Self-service ordering** | Customers and sales create orders in Joe Green; nothing is re-keyed in BC | An order created on the web appears in BC as an SO with its PO number | ORD-01, 02, 05, 06, 07 |
+| **G2 Controlled bulk orders** | Large repeat orders stay within what the factory agreed with each customer | Loads above the project cap are rejected; only admin/sales raise the cap; repeated loads are shown in red | ORD-03, 04, MD-03 |
+| **G3 Complete product data from BC** | Every product the business sells can be ordered | Zero products skipped without a visible reason; mapped codes (e.g. T) sync | MD-01, MD-02 |
+| **G4 One-step planning** | The planner turns open SO lines into a plan, closes the SO lines in BC and gets QR labels, with no QR Generator or Excel step | No re-entry anywhere after confirming a plan; the planner's 2–3 h of double work is gone | PRD-01, 02, 05, 06, 07, 10, MD-05 |
+| **G5 Producible plans** | Plans follow the way the yard produces | One Product ID per lane; lanes filled in the selected order; lane fill visible | PRD-03, 04, 09, 11 |
+| **G6 Clear yard instruction** | The yard supervisor and cutter run a shift from one printout | One A4 cutting list per yard and shift (with m³), plus packing list and QR labels | PRD-08 |
+| **G7 Live inventory** | Stock moves only by QR scan and recorded adjustment, so it matches the physical stock and gaps go back to the planner | Live stock = physical count after scan in, adjustment and scan out; shortfalls and unused QR show to the planner | INV-01 to 06, §7.0 |
+| **G8 Process-based menus** | Users find screens by process stage | Sidebar groups: Order / Plan / Inventory Management, plus supporting groups | MD-04 |
+| *G9 Plan vs actual (later)* | *Planner and management see plan vs output vs finished goods* | *After the milestone* | *INV-07* |
+
+### 0.3 December milestone
+
+**Scope:** the **web app** runs the flow **Order → Planning → Operation → Inventory** end to end, and the sidebar
+uses the three process groups. Goals G1–G8 are in the milestone; G9 and §11 are not.
+
+**Target:** close within about three weeks of the 2026-12-05 meeting, before Christmas 2026 `[1:47:13]`. Then live
+trial, pilot and customer rollout from 2027-01-02 (§10).
+
+| Stage | Menu group | Web screens | Done when | Open work |
+|---|---|---|---|---|
+| Order | Order Management | Order List & Tracking, Create Order, Order Replacement | An order with a mandatory PO, within the project's load cap, reaches BC as an SO; self collection uses split dates (ORD-01 to ORD-07) | Change: ORD-02, 03, 04, 07 · Verify: ORD-01, 05, 06 |
+| Planning | Plan Management | SO Planning Monitor, Production Planning, Production Plan Report | The planner plans one yard and shift from open SO lines with producible lanes; work is never lost; confirming closes those SO lines in BC and generates QR labels (PRD-01 to PRD-07, PRD-09, PRD-10) | Change: PRD-01, 03, 04, 06, 09, 10 · Verify: PRD-02, 05, 07 |
+| Operation | Plan Management | Cutting List (new), packing list / QR print | The planner prints one A4 cutting list per yard and shift, plus the packing list and QR labels (PRD-08) | Gap: PRD-08 |
+| Inventory | Inventory Management | Stock Management, Adjustment, QR authorization | Scans and adjustments from the QR app show as live stock; short bundles and unused QR go back to the planner (INV-01 to INV-06, §7.0, §7.1) | Gap: INV-02, 03 · Change: INV-06 · Verify: INV-01, 04, 05 |
+| Supporting | Master Data, Settings | Product (code mapping), Customer → Project (load cap), Settings (auto-save), sidebar | New BC codes sync; caps and auto-save are configurable; menus regrouped (MD-01 to MD-05) | Gap: MD-01, 05 · Change: MD-03, 04 · Data: MD-02 |
+
+**Milestone acceptance: one end-to-end run** *(proposed; run on the BC UAT environment and in the demo)*:
+
+1. Admin maps code letter **T**, re-syncs: "200 solid T45" becomes orderable (G3). Admin sets the project cap to 30
+   (G2).
+2. A customer creates a Bulk Order of 3 loads with PO `ACME-TOWER-001`: 3 SOs appear in BC; 31 loads are rejected
+   (G1, G2).
+3. The planner sees the SO lines as *Not planned* in the monitor, plans M1 day shift on lanes 1–n, closes the tab
+   halfway and gets the draft back, confirms: each lane holds one Product ID, lanes fill in order, SO lines are closed
+   in BC, QR labels exist, and the monitor shows *Full* (G4, G5).
+4. The planner prints the A4 cutting list with m³, the packing list and the QR labels (G6).
+5. The packer scans the bundles in. One bundle is changed from 6 to 5, and the SO line shows 1 piece remaining. One QR
+   is never scanned, and the planner sees it and cancels it (G7).
+6. A repack and a broken-at-loading deduction leave stock equal to the physical count. Scanning out against a DO
+   lowers stock (G7).
+7. Nothing in steps 1–6 is keyed into BC, the old QR Generator or Excel. The sidebar shows the target groups (G8).
+
+**Dependencies:**
+
+- BC UAT environment and sync for SO create, SO line close and product sync (G1, G3, G4).
+- QR mobile app (Chita): scan in/out and the bundle quantity change (INV-02). The web and the app must agree on the
+  quantity-change and QR-cancel behaviour. Action item `[1:20:11]`.
+- Client decisions that **block** the milestone: open questions 2 (unused QR), 3 (cap per order or per month),
+  5 (quantity edit in the app), 6 (DO in BC or here), 7 (m³ formula), 10 (QR authorization screen), 11 (BC close
+  failure), 14 (self collection split), 15 (under/over-load rule). The rest have defaults.
+
+Operation happens in the yard, not on screen. The yard has no web screen of its own: its web side is the printout it
+receives (cutting list, QR labels) and the scans that come back through the QR app. Those screens therefore live in
+Plan Management.
+
+Current sidebar (`js/menu.js`) vs target:
+
+| Current group → item | Target group |
+|---|---|
+| Orders → Order List & Tracking, Create Order, Order Replacement | Order Management (rename the group) |
+| Inventory → Sales Order Planning Monitor, Production Planning, Production Plan Report | **Plan Management** (move) |
+| — | **Plan Management → Cutting List** (new) |
+| Inventory → Stock Management, Adjustment | Inventory Management (rename the group) |
+| — | **Inventory Management → QR authorization** (new) |
+| Master Data → Project Management | Move under Customer Management (MD-03) |
+| Master Data, Reports, Settings | Kept as supporting groups |
+
+---
+
+## 1. Overview
+
+The system takes a concrete panel order from the customer through production planning, the yard (M1, M2, M3, each
+with day and night shifts), and into live inventory, with Business Central (BC) as the source of truth for products
+and sales orders. Goals, milestone and acceptance are in §0. Reports are fine-tuned after the milestone.
+
+---
+
+## 2. Users and roles
+
+Only two roles touch the system on the floor: the **planner** (plans, prints) and the **packer** (scans). Cutters and
+supervisors only read printouts. Machine allocation stays with the yard supervisor, off-system.
+
+| Role | Uses the system for | Gets from the system |
+|---|---|---|
+| Customer | Creates orders for their projects (self-service, Projects menu) | Order status |
+| Sales / Admin | Creates orders on behalf of customers; sets per-project load cap | Order list, monitors |
+| Planner (Farzana / Akhma) | Plans SO lines by yard, shift, lane; generates QR; handles unused QR | Cutting list, packing list, plan report |
+| Yard supervisor | — | Cutting list: yard, lane, product, m³; deploys machines, decides overtime |
+| Cutting operator | — (writes shortfall on paper) | Cutting list: lane, length, pieces |
+| Packer | Scans QR on packed bundles (stock in); adjusts bundle quantity | QR labels |
+| Logistics (David Chong) | Prepares DO from live stock | Live stock, picking list |
+| Forklift picker | Scans bundles onto the trailer (stock out) | Picking list |
+| Repacking team | Repack, recut, broken adjustments | Live stock |
+| Coordinator (planner side) | Enters actual output from the returned cutting list (later, INV-07) | Planned vs actual |
+
+---
+
+## 3. The process
+
+```mermaid
+flowchart LR
+    A[Create order<br/>customer / sales] --> B[(BC sales order)]
+    B -->|sync| C[SO Planning Monitor<br/>what is left to plan]
+    C --> D[Production Planning<br/>one yard · one shift · lanes · auto bundle]
+    D -->|closes SO lines| B
+    D --> E[QR labels<br/>not stock yet]
+    D --> F[Cutting List<br/>per yard per shift, A4]
+    F --> G[Yard: cast and cut]
+    G --> H[Pack + scan QR<br/>= stock in]
+    E --> H
+    H --> I[(Live stock)]
+    I <--> J[Adjustment<br/>repack / recut / broken]
+    I --> K[DO + picking list]
+    K --> L[Scan out<br/>= stock out]
+    H -.->|short bundle| C
+```
+
+| # | Flow stage (§0) | Step | Who | Input | Output | Section |
+|---|---|---|---|---|---|---|
+| 1 | Order | Create order | Customer (self-service) or sales/admin on behalf | Project, truck, number of loads, delivery dates, products, Customer PO | Order → BC sales order | §5 |
+| 2 | Planning | Plan | Planner | Open SO lines from BC | Production plan per yard + shift; SO lines closed in BC | §6 |
+| 3 | Operation | Instruct the yard | Planner → yard supervisor, cutting operator | Production plan | Printed cutting list (A4) + QR labels | §6 |
+| 4 | Operation | Produce & pack | Cutter, packer | Cutting list, QR labels | Bundles labelled with QR | — (shop floor) |
+| 5 | Inventory | Stock in | Packer (QR mobile app) | QR scan | Live stock | §7 |
+| 6 | Inventory | Adjust | Logistics / repacking team | Broken, short, recut, repack | Corrected stock and QR | §7 |
+| 7 | Inventory | Deliver | Logistics (DO) → forklift picker | DO, picking list | Scan out = stock out | §7 |
+| — | (supporting) | Configure | Admin / sales / planner | Products from BC, project caps, settings | Rules the stages above use | §8 |
+
+---
+
+## 4. Rules that hold across stages
+
+**BC is the source of truth** `[35:59]`
+
+- Products and sales orders come from BC. The system does not edit synced product data (only publish/unpublish).
+- SOs are not closed by hand here: an SO closed in BC disappears on the next sync; an SO line planned here is closed
+  in BC by the system.
+- A product with no master or code mapping is **skipped** at sync, and so are orders for it.
+
+**Plan ≠ actual** `[1:20:11]`
+
+- Plan quantity, production output and finished goods can all differ (crack, broken at lifting): e.g. 100 planned,
+  99 cast, 98 packed.
+- The difference is captured by QR scans and adjustments, never by editing the plan.
+- Planners may plan 3–4 extra pieces to cover expected breakage; the extra is kept aside for replacement/repacking.
+
+**Lane and bundling rules** `[48:20]–[51:33]`
+
+1. A lane holds **one Product ID only**. Product ID fixes product type (PC, PS, XC…), thickness, diameter,
+   hollow/solid and wire/non-wire, so none of these can mix.
+2. Lengths **may differ** within a lane: group by length, **longest first, then shorter** to fill the balance.
+3. Lanes fill in the order the planner selected them; the next lane starts only when the current one is full.
+4. Lane length is used to compute the balance so the planner can add pieces; the cutter may cut in any order.
+
+**QR and stock lifecycle**
+
+| Stage | Trigger | Stock effect |
+|---|---|---|
+| Generated | Plan processed | None |
+| Printed | Planner prints labels | None |
+| Stocked in | Packer scans the packed bundle | + bundle quantity |
+| Adjusted | Quantity changed, repack, recut, broken | ± pieces; shortfall returns to the SO |
+| Stocked out | Picker scans onto the trailer against a DO | − bundle quantity |
+| Unused | Never scanned after production | Kept for next plan or cancelled (INV-03) |
+
+---
+
+## 5. Order Management
+
+Stage 1. Actors: customer (self-service, Projects menu) and sales/admin (Orders menu, on behalf of the customer).
+Both use the same order wizard (`js/pages/projects/order-form/`).
+
+### ORD-01 Self-service ordering by day or week — Verify
+
+Source: notes. The customer creates their own order; the order reaches BC through the integration.
+
+- Delivery period **Day** → one order for one date. **Week** → many loads/orders across that week.
+- Dates earlier than the allowed lead time, and blackout dates from Delivery Calendar, cannot be picked.
+- Lead time is set in Settings → Delivery Calendar: **Delivery** minimum days between order and delivery date
+  (prototype default 7), **Self Collection** minimum days to collection (default 0). Self collection dates are
+  split by panels and accessories (ORD-07).
+
+Current: `deliveryPeriod` DAY/WEEK, lead time and blackout dates exist in the wizard (`order-form.js`). Acceptance:
+test both periods end to end as a customer; earlier/blackout dates are rejected. Open question 4 decides whether the
+lead time must be configurable per project.
+
+### ORD-02 Customer PO Number is mandatory — Change
+
+Source: notes.
+
+- Customer PO Number is required on create (customer and admin).
+- Placeholder: `COMPANY-PROJECT-XXX`.
+
+Current: optional (empty shows `-` in review), placeholder `e.g PO-2026-001`, max 25 chars (`order-form.js:78`).
+Acceptance: the wizard cannot go past the step with an empty PO and shows an inline error; the placeholder reads
+`COMPANY-PROJECT-XXX`; a legacy order without a PO still opens for edit.
+
+### ORD-03 Number of loads capped per project — Change
+
+Source: notes, `[10:58]`–`[20:07]`.
+
+- The maximum number of loads in one order is set **per project** by admin/sales, agreed at project kickoff from
+  the customer's delivery pattern (e.g. 1–2 loads/day for a month ≈ 30–60 loads).
+- Customers cannot exceed the cap. To order more they create a new PO, or admin raises the cap ("open up").
+- The setting lives on the project, reached from Customer Management → the customer → project (MD-03).
+
+This replaces the October "Order Limit" design (one global cap of N loads per month or week for all customers, in
+Delivery Calendar). The manual-override idea from that design stays: admin raises the cap temporarily for a trusted
+customer.
+
+Current: hard-coded `max="20"` on `numberOfTrucks` (`order-form.js:83`). Acceptance: the cap comes from the active
+project; a project without a cap falls back to 20; the error message names the cap; admin can change the cap and the
+new value applies to the next order. *(proposed)* The cap is checked on edit as well as on create; lowering the cap
+does not change orders already submitted.
+
+### ORD-04 Highlight the number of loads on multi-load orders — Change
+
+Source: notes, `[27:51]`.
+
+When the order repeats items over many loads (Duplicate loads / Bulk Order), the number of loads and the resulting
+order count must be eye-catching (red) on the order-type cards and on the review step, so the customer knows they
+are ordering e.g. 20 loads of the same items.
+
+Current: plain badge (`N orders` / `1 order`). Acceptance: load count shown in destructive (red) style on the
+order-type step and review step whenever loads ≥ 2.
+
+### ORD-05 Order types behave as agreed — Verify
+
+Source: `[10:58]`–`[20:07]`. With N loads:
+
+| Type | Customer enters | Result |
+|---|---|---|
+| Individual loads | Items for all N loads (each load can differ) | 1 order |
+| Duplicate loads | Items for one load | 1 order, same items every load |
+| Bulk Order | Items for one load | N orders, one per load, same items |
+
+Truck weight per load is checked against the truck's tolerance band. **The sources disagree** (open question 15):
+
+| Source | Under-load | Over-load |
+|---|---|---|
+| Meeting `[3:53]–[10:58]` | "Under bound, make order, cannot" | "When this is overload, it still can be next. The final happens on the review" |
+| Claude Doc (2026-12-05) | Cannot submit | Flagged at review |
+| Current code | Allowed after ticking "Additional charges may apply" (`order-form.js:174`, `:228`) | Blocks moving on (`order-form.js:251`) |
+
+Default until decided: follow the meeting (under-load blocks submit; over-load may continue and is blocked at
+review).
+
+The October design ("Create Order — Trucks & Loads", "Skema Max Load Order") also had **Repeat Delivery**: the
+same delivery repeated every Day/Week × R under one PO, counted as N × R loads. Duplicate loads covers part of
+this; whether Repeat is still wanted is open question 17.
+
+Acceptance: each type tested with N = 1, 2 and the project cap; under-load and over-load behave as decided in open
+question 15.
+
+### ORD-06 Product length limited by master data — Verify / Data
+
+Source: `[27:51]`–`[33:21]`. Length input is limited to the product's min/max from master data (e.g. max 5,200 mm).
+The wrong 7,710 mm maximum came from BC data and is fixed in BC, then re-synced (MD-02).
+
+Current: wizard validates against `maxLengthMm` (`order-logic.js:17`). Acceptance: an out-of-range length cannot be
+submitted; after the BC fix, product 164 shows max 5,200.
+
+### ORD-07 Self collection: separate dates for panels and accessories — Change
+
+Source: notes ("Self Collection", lines 36–38). Also: Delivery Calendar artifact (2026-10-14) for the collection lead
+time; current behavior from `fe-html`.
+
+- **Panels:** the collection date follows the "block date" in **Settings → Delivery Calendar**, the same as e-order
+  delivery: the earliest date is the **Delivery** lead time, and dates in **Blackout Dates** (Holiday / Operational
+  Issue) cannot be picked. *(Decided 2026-12-05.)*
+- **Accessories:** the collection date can be **today**: no lead time *(decided 2026-12-05)*. *(proposed)* Blackout
+  Dates do not block accessory collection.
+- An order with both panels and accessories therefore has a separate collection date for each ("split date").
+- Unchanged: self collection is allowed per project (mode None / Panel only / Accessory only / Both) and per allowed
+  product (switch in Project); it has no truck, number of loads or order type, so ORD-03, ORD-04 and ORD-05 do not
+  apply.
+
+Current: one collection period for the whole order, using the Self Collection lead time (default 0) and
+blackout dates (`order-form.js:81`, `order-logic.js:83`). Both are configurable but global, in Settings → Delivery
+Calendar: Lead Time Settings (`delivery.leadTimeDays`, `collection.leadTimeDays`) and Blackout Dates. The backend
+rejects any order, delivery or self collection, panel or accessory, whose dates overlap an active blackout, when
+blackout validation is on (`OrderValidationHelper.ts:128`). So today accessories cannot be collected on a blackout
+date either; the Product step shows for Panel only / Both and the
+Accessories step for Accessory only / Both.
+
+Acceptance:
+
+- With self collection on, panels cannot get a collection date earlier than the lead time, or on a blackout date.
+- With self collection on, accessories can be given today's date.
+- An order with both shows and saves two collection dates, one for panels and one for accessories, and the review
+  step shows both.
+- A project with mode None still cannot turn self collection on.
+
+Open question 14 decides whether a split order becomes one or two orders.
+
+---
+
+## 6. Plan Management
+
+Stages 2–3 (Planning and Operation): from open sales orders to the paper the yard works from. Actor: planner. Readers of the output: yard
+supervisor, cutting operator, packer.
+
+Flow: **SO Planning Monitor** (what is left) → **Production Planning** (date, shift, one yard, pick SO lines, auto
+bundle, lanes) → submit → **SO lines closed in BC**, **QR generated**, **Cutting List** printed.
+
+### PRD-01 Monitor: "Panel Line" → "Order Line" — Change
+
+Source: notes, `[33:21]`. The notes say "Production Line", but the meeting's action item says **"Order Line"**
+(`[33:21]`). The meeting is newer, so this document uses Order Line; confirm in review. One SO has many order lines (same item different length, different product, …). Rename
+everywhere in the monitor: Panel Lines → Order Lines (column, filters, detail, `panelLines` label). Status meanings
+stay: Full = no quantity left to plan, Partial = some planned, Not planned.
+
+Current: `so-planning-monitor-detail.js:9`, `api/sales-order-planning-monitors.js:6`. Acceptance: no "Panel Line"
+text in the UI.
+
+### PRD-02 Monitor follows BC — Verify
+
+Source: notes, `[35:59]`. The monitor lists only open SO lines from BC. An SO closed in BC disappears from the
+monitor (and from planning source selection) on the next sync. Planning here closes the planned SO lines in BC; the
+planner no longer keys planning into BC.
+
+Acceptance: close a test SO in BC (UAT), run the sync → it is no longer listed in the monitor or in planning source
+selection. Confirm a plan → its SO lines show as closed in BC.
+
+### PRD-03 Bundling rule: one Product ID per lane — Change
+
+Source: notes, `[48:20]–[51:33]`. Implements the lane rules in §4.
+
+Current: lanes match on thickness + diameter only (`production-planning-logic.js:21`), so wire and non-wire of the
+same thickness were mixed in the demo. Acceptance: two lines with the same thickness/diameter but different Product
+ID never share a lane; within a lane, bundles are ordered by length descending.
+
+### PRD-04 Lanes filled in priority order — Change
+
+Source: `[35:59]–[48:20]`. The planner selects lanes 1, 2, 3, 4…; auto bundle fills them **in that sequence** and
+moves to the next lane only when the current one is full. It must not skip lanes 2–3 and start at lane 4.
+
+Current: candidate lanes are sorted by smallest balance (best fit), which causes skipping
+(`production-planning-logic.js:21`). Acceptance: with lanes 1–6 selected, occupied lanes are a contiguous prefix of
+the selection (subject to PRD-03).
+
+### PRD-05 One yard per plan, lanes not reused — Verify
+
+Source: `[51:36]–[54:44]`.
+
+- Source SO lines: those due on or before the production date, so earlier SOs are included (`[35:59]`: "whatever
+  due to date, it can be earlier SO").
+- A plan runs in one yard (M1, M2 or M3). To split an SO across yards the planner makes another plan for the next
+  yard with the balance.
+- The October prototype also had **M1 Extra**, a virtual yard for loose / spare pieces (the extra pieces planned for
+  breakage, §4). Whether it is kept is open question 18.
+- A lane already used by a plan (same date/shift) cannot be selected again.
+- Going back and changing products clears selected lanes.
+- Insufficient capacity offers "reduce" to fit (e.g. 430 → 220), then re-applies.
+- Lane colours show product type, with a legend; another legend shows the SO.
+
+Acceptance *(proposed)*: a plan cannot hold lanes from two yards; a lane used in the same date + shift cannot be
+selected; changing products clears the selected lanes; "reduce" lowers the quantity to the available capacity and
+the reduced part stays open on the SO line (visible in the monitor).
+
+### PRD-06 Save draft and auto-save — Change
+
+Source: notes, `[55:15]`. The planner must not lose work by pressing back or closing the browser.
+
+- Save Draft is available on every step, not only the summary.
+- Auto-save the wizard as a draft every N minutes; N is set in Settings (MD-05).
+- Reopening the plan restores date, shift, yard, selected SO lines/quantities and lanes.
+
+Current: Save Draft only on the summary step (`production-planning-form.js:112`); no auto-save. Acceptance: fill
+steps 1–3, close the tab, reopen → state restored; auto-save fires at the configured interval.
+
+### PRD-07 QR generated from the plan — Verify
+
+Source: `[55:15]–[1:01:41]`. The old separate QR Generator is merged into planning: once a plan is processed, QR labels
+(one per bundle) are generated and printable. QR generation is **not** stock in; stock in happens only when the
+packer scans (INV-01). Status flow: QR Not Generated → QR Generated → QR Printed (`planning-shared.js:8`).
+Printing is per yard: one action prints all QR of the yard's plan (prototype "Production Planning — Yard & Print":
+"Confirm & Print — Yard M1"). The meeting also called the old manual QR Generator "plan B" for lanes that do not
+follow the plan `[1:01:41]`; whether a manual QR path stays is open question 16.
+
+Acceptance: confirming a plan creates one QR per bundle; stock for those items does not change until a scan; status
+moves only forward Not Generated → Generated → Printed.
+
+### PRD-08 Cutting List (new) — Gap
+
+Source: `[1:01:41]–[1:20:11]`, notes ("Cutting List → Packing List"). The key missing output.
+
+- One cutting list **per yard per shift** (M1 day, M1 night, M2 day, …), generated from processed plans.
+- Simple printable table on **A4**, large enough to read on the floor. No planner jargon.
+- Header: yard, shift, production date, **total concrete volume (m³)** for the yard/shift.
+- Rows, by lane (lane 1…20 on one page): lane, Product ID / product type, length, pieces to cut, customer
+  (optional, for special customers).
+- Blank columns for the cutter to write actual pieces cut / shortfall (paper feedback to the planner).
+- Who uses it: supervisor (m³, which product on which lane → deploys machines, decides overtime; ~80 m³/shift is the
+  normal limit) and cutting operator (lane, length, pieces).
+- The **packing list** is the QR side: how many bundles/QR per lane, with customer name.
+- The planner can also issue a **re-cutting** or **re-packing** list.
+
+Acceptance:
+
+- From a processed plan the planner opens Cutting List, picks date + yard + shift, and sees all lanes on one page.
+- It prints on one A4 page (print stylesheet) with the columns above, including the blank actual/shortfall columns.
+- The m³ total equals the plan's volume (reuse the existing `concreteVolumeCell` / `planningVolumeLine`
+  calculation, `pages/inventories`).
+- *(proposed)* No processed plan for that date/yard/shift → an empty state, not a blank page.
+- *(proposed)* The printout shows the print date and time, so a reprint after a plan change can be told apart.
+- Packing list (notes: "Cutting List → Packing List"; `[1:20:11]`): for the same yard and shift, it lists per lane the
+  number of bundles / QR issued and the customer name, and prints on A4 together with the QR labels.
+- *(proposed)* Re-cutting and re-packing lists (`[1:20:11]`) use the same layout, listing only the pieces to recut or
+  repack.
+
+### PRD-09 Production Plan Report: summary first — Change
+
+Source: `[1:01:41]–[1:20:11]`. The current report is "too messy" and shows one lane at a time.
+
+- Show all lanes (1–20) of a yard on one page as the bar summary (occupied % / remaining).
+- Add **concrete volume (m³) per yard** to the summary.
+- Remove jargon-heavy detail from the default view; detail stays reachable but is not the first thing.
+
+This is the planner's view; the shop-floor view is PRD-08.
+
+Acceptance: one page shows all lanes of the yard with occupied % / remaining and the yard's m³; the m³ matches the
+Cutting List for the same yard and shift; lane-by-lane detail is reached by a click, not shown first.
+
+### PRD-10 Debug / plan generator tools hidden — Change
+
+Source: `[35:59]`. "Debug" and the ready-plan generator are not for the planner. Hide them from production users
+(permission or remove).
+
+Acceptance: a planner account sees no Debug or plan generator control *(proposed: an admin/dev permission still
+sees them)*.
+
+### PRD-11 Lane utilization — Verify / Later
+
+Source: artifact "Lane Utilization" (idea from Mr. Desmond), `[51:36]`. While the planner assigns panels, each lane
+shows how full it is, so nobody calculates by hand.
+
+- Utilization = (panel length × pieces) ÷ lane length. Example: a 100 m lane fits 100 ÷ 2.2 ≈ 45 pieces of 2.2 m.
+- Each lane shows metres used, metres left (or over), percent, and a state: **Under** (room left), **Optimal**
+  (near 100%), **Over** (cut down).
+- Yard summary: lanes planned (e.g. 7 / 20), yard fill %, number of lanes over capacity, total pieces.
+
+The bar summary in PRD-09 covers part of this. Acceptance: a lane planned past its length is flagged Over and
+blocks submit, or offers "reduce" (PRD-05).
+
+---
+
+## 7. Inventory Management
+
+Stages 5–7. Inventory is driven by **QR scans** (mobile app, developed by Chita) plus web screens for stock,
+adjustment and QR authorization. The QR app's scan in/out flow does **not** change in this release.
+
+### 7.0 Coverage: QR bundle, repack, recut, deduct (from the meeting)
+
+Source: transcript `[1:01:41]`–`[1:42:42]`; action item `[1:20:11]`: *verify QR repack/adjust flows with Chita, align
+with production planning*. What was said:
+
+- **One QR = one bundle**, generated from the plan before production (product, length, pieces, customer). Printing a
+  QR is not stock.
+- The **cutter ignores bundles and QR**: they cut pieces per the cutting list. The **packer** bundles what was cut,
+  sticks the QR, scans.
+- **Only scans move stock.** "If they don't scan in and scan out, how does the system know?" Missing scans are a
+  discipline issue (production supervisor: everything produced is scanned; logistics supervisor: finished goods).
+- Plan ≠ output ≠ finished goods (100 → 99 → 98). Extra planned pieces are kept aside for replacement and repacking.
+- Repack, recut and broken are **inventory**, not production.
+
+Every situation raised in the meeting, and the requirement that covers it:
+
+| # | Situation | What the user does | Stock effect | SO / plan effect | Covered by |
+|---|---|---|---|---|---|
+| S1 | Bundle packed as planned (6 pcs) | Packer scans the QR | +6 | Bundle realised | INV-01 |
+| S2 | **Short bundle**: QR says 6, only 5 packed | Authorised user scans and changes the QR quantity 6 → 5 in the app ("from six to five to three") | +5 | 1 piece back to the SO as remaining | INV-02 |
+| S3 | Short bundle, quantity edit not available | Cancel the 6-pc QR, print a 5-pc QR (yard has a printer), stick it over the old one, scan | +5; old QR void | 1 piece back to the SO | INV-02 fallback |
+| S4 | **Spare QR**: planned 10 bundles, packed 9 | Planner sees the unscanned QR; **keeps** it for the next plan (no new QR) or **cancels** it with a reason (broken / not produced / error) | none | Cancelled pieces back to the SO; planner replans | INV-03 |
+| S5 | **Repack**: bundle short or a piece broken in storage | Take a piece from another (standard or extra) bundle: stock out the source bundle (6), stock it in again as 5; the target bundle is completed | Source −1, target +1 | none | INV-04 |
+| S6 | **Recut**: change a panel's length to fill a short line | Stock out the original item, stock in the recut item (new item code) | −1 old item, +1 new item | Can fill a short SO line | INV-04 |
+| S7 | **Broken at loading, replaced**: logistics takes the broken piece out and puts in a good one; the label stays, the bundle still has 6 | **Deduct 1 piece** from inventory (the replacement came from stock) | −1 | none | INV-04 |
+| S8 | **Broken at loading, no time**: ship short | Note the shortfall on the DO; deduct the broken piece | −1 | Customer gets 5; may become a replacement claim | INV-04, INV-05 |
+| S9 | Delivery | DO → picking list → forklift scans each bundle onto the trailer | − bundle qty | Delivered | INV-05 |
+| S10 | Planner re-issues work | Planner prints a **re-cutting** or **re-packing list** for the yard | per S5 / S6 when done | Short lines covered | PRD-08 |
+
+Acceptance for the whole set *(S5–S8 proposed: the meeting described the moves, not the checks)*:
+
+1. S1/S9: scan in 10 bundles of 6 → live stock +60; scan out 2 on a DO → −12.
+2. S2: change one bundle 6 → 5 → stock shows 5; the SO line shows 1 remaining in the monitor; history records who,
+   when, from, to and why; a user without the adjust permission cannot do it.
+3. S3: the cancelled 6-pc QR is rejected on scan; the new 5-pc QR scans in as 5.
+4. S4: plan 10, scan 9 → the planner sees 1 unused QR; *cancel* returns its pieces to the SO; *keep* lets the next
+   plan reuse it without a new QR.
+5. S5: one repack adjustment links the source and target bundles; stock equals the physical count.
+6. S6: recut 1 × 3,000 mm to 1 × 2,500 mm → old item −1, new item +1.
+7. S7/S8: deduct 1 broken piece at loading → stock −1; the bundle label is unchanged.
+8. The app's existing scan in/out still passes unchanged.
+
+Open: is the S2 quantity edit in the app this release, or only S3? (open question 5). Is a repack one linked
+adjustment or two separate moves? (default: one linked adjustment).
+
+### INV-01 Scan in = stock in — Verify
+
+Source: `[55:15]`, `[1:20:11]–[1:42:42]`. After cutting, the packer bundles, sticks the QR, scans → stock in. Live stock
+in Stock Management updates. A QR printed but not scanned is not stock.
+
+Scan history per user (prototype "Stock Management — Scan Report"): a worker sees only their own scans; an admin
+picks any user and date to trace a miscount vs a missed scan.
+
+Acceptance: scanning a printed QR adds its quantity to live stock and posts a BC production entry (a failed post can
+be retried from Stock Management); scan history can be filtered by user and date; *(proposed)* scanning the same QR twice is rejected; an unknown or cancelled QR
+shows an error and changes nothing.
+
+### INV-02 Bundle quantity differs from QR — Change / Gap
+
+Source: `[1:01:41]–[1:20:11]`. A QR is planned for e.g. 6 pieces but only 5 are packed.
+
+- Preferred: an authorized user adjusts the QR quantity (6 → 5) at scan time; stock records 5.
+- Fallback: cancel the QR, print a new 5-piece QR.
+- The shortfall flows back to the SO as remaining quantity to plan (shows again in the SO Planning Monitor).
+
+Acceptance:
+
+- Adjusting a bundle to 5 records 5 in stock and leaves 1 piece open on the SO line.
+- Only a user with the adjust permission can change the quantity (INV-06).
+- *(proposed)* The quantity can only go down, never above the planned quantity; a reason is required; the change has
+  a history entry (who, when, from, to, reason).
+
+### INV-03 Unused QR returned to the planner — Gap
+
+Source: `[1:01:41]–[1:20:11]`. Planned 10 bundles, packed 9: one QR is never scanned. The planner must see un-scanned QR
+per plan (plan vs scanned) and either keep it for the next plan or cancel it (reason: broken / not produced),
+returning the quantity to the SO. Pick one behavior — open question 2.
+
+The October prototype "Stock Management — Scan Report" shows the same gap as a report: per yard and production
+date, each batch with planned (QR printed), scanned, not scanned and progress; totals for planned, scanned, not
+scanned and batches short; end-of-day summary; export. §7.1 G5 puts it in Production Plan Report; the prototype
+puts it in Stock Management (open question 19).
+
+Acceptance *(proposed, pending open question 2)*: the plan shows planned vs scanned QR counts and lists the
+unscanned QR; cancelling one requires a reason and returns its quantity to the SO line; a cancelled QR cannot be
+scanned in.
+
+### INV-04 Adjustment: repack, recut, broken — Verify
+
+Source: `[1:20:11]–[1:42:42]`. Under Adjustment (inventory, not production):
+
+- **Repack**: take a piece from another bundle to complete one; stock out the source bundle, stock in the new
+  counts (e.g. out 6, in 5).
+- **Recut**: cut a panel to another length; old item out, new item in (`item-code-logic.js`).
+- **Broken at loading**: deduct one piece from inventory; the bundle may still ship (shortfall noted on the DO) or
+  is completed from another bundle.
+
+Acceptance: each case leaves stock equal to the physical count and has a history entry. Broken uses the existing
+Broken Product screen and its reasons (`pages/inventories`, `brokenProductReasons`).
+
+### INV-05 DO → picking list → scan out — Verify / Gap
+
+Source: `[1:20:11]–[1:42:42]`. Logistics prepares a DO from live stock; the DO produces a **picking list** for the forklift
+operator; each bundle scanned onto the trailer is stock out. Confirm where the DO/picking list is produced (BC or
+this system) and that scan out reduces live stock.
+
+Acceptance: scan out reduces live stock by the bundle quantity; *(proposed)* a bundle never stocked in, or already
+stocked out, is rejected; a manual stock out (no scan) needs a reason and shows in history.
+
+### INV-06 QR authorization under Inventory — Change
+
+Source: `[1:42:42]`. User access for the QR app (who can scan, adjust, repack) is managed under Inventory Management.
+Only authorized users can adjust.
+
+Acceptance: a user without the stock-in or stock-out permission cannot log in to the QR app (already enforced in
+`LoginMobileUseCase`); only users with the adjust permission can change a QR quantity or repack. Where this is
+managed (own screen or Role Management) is open question 10.
+
+### INV-07 Production report back to planner — Later
+
+Source: `[1:20:11]–[1:42:42]`. Plan vs output vs finished goods (e.g. 100 planned, 99 cast, 98 packed), reject %, raw
+material used, un-produced lines → planner replans. Derivable from plans + scans; build after the December milestone.
+
+### 7.1 QR mobile app vs web: what the web must cover
+
+The "joegreen mobile" artifact is a compressed UI mockup with no readable rules. The list below therefore comes from
+the backend the app calls (`backend-feat-166/src/routes/v1`). The app is for **internal users only**, and only
+those with the stock-in or stock-out permission can log in (`LoginMobileUseCase`).
+
+| Mobile app does today | Backend |
+|---|---|
+| Log in (internal user with stock-in or stock-out permission) | `POST /auth/mobile/login` |
+| Scan a bundle QR and see what it is | `GET /qr/bundle/:code`, `GET /qr/order/:code` |
+| Stock in a scanned bundle (also posts a BC production entry) | `POST /stock-movements/stock-in` |
+| Stock out a scanned bundle | `POST /stock-movements/stock-out` |
+| Stock out without a scan (manual) | `POST /stock-movements/stock-out-manual` |
+| See scan history | `GET /scan-reports/history` |
+
+The web must cover what the app cannot, or what the meeting asked for and is not built anywhere:
+
+| # | Gap | Where on web | Requirement | Built? |
+|---|---|---|---|---|
+| G1 | See and undo a wrong scan | Inventory Management → Stock Management | INV-01 | Yes: list + undo (`/stock-movements/:id/undo`). Verify |
+| G2 | Retry a failed BC production entry after stock in | Inventory Management → Stock Management | INV-01 | Yes: `/bc-production-entry/retry`. Verify |
+| G3 | Repack, recut, broken | Inventory Management → Adjustment | INV-04 | Yes: `/adjustments` (REPACKING, RECUTTING) and the Broken Product screen. Verify |
+| G4 | Change a bundle's quantity (6 → 5) and return the shortfall to the SO | App at scan time, or web Adjustment as fallback | INV-02 | **No endpoint.** Gap |
+| G5 | Planned vs scanned QR per plan; reuse or cancel unused QR | Plan Management → Production Plan Report | INV-03 | **No.** Gap |
+| G6 | Cutting list per yard and shift | Plan Management → Cutting List | PRD-08 | **No.** Gap |
+| G7 | Who can scan, adjust or repack | Inventory Management → QR authorization | INV-06 | Partly: done through role permissions in Role Management. Needs its own entry or a link |
+| G8 | DO and picking list for scan out | BC or web | INV-05 | **No DO or picking list in this system.** Confirm it stays in BC |
+
+---
+
+## 8. Master Data & Settings
+
+Configuration the process depends on. Actors: admin, sales, planner.
+
+### MD-01 Product code mapping for new BC products — Gap
+
+Source: notes, `[3:53]`. BC products whose item code uses a letter the system does not know (e.g. **T** in
+`…SX45`/T45, besides **W** = wire, **N** = non-wire) are **skipped** at sync, so orders for them never arrive.
+
+- The product page gets a new button opening a **mapping** setup: map a code letter/segment (e.g. T) to its
+  attributes (wire/non-wire, type, …).
+- After mapping, the next BC sync imports those products instead of skipping them.
+- Synced product fields stay read-only; the only editable field remains publish/unpublish.
+
+Acceptance: add mapping T → attributes; re-sync; the "200 solid T45" product appears and is orderable; BC Integration
+Logs no longer show it as skipped. First real use: create the missing 200 solid T45 master.
+
+### MD-02 BC master data clean-up — Data
+
+Source: `[27:51]`–`[33:21]`. Wrong product limits in BC (e.g. max length 7,710 instead of 5,200) are fixed in BC, then
+re-synced; out-of-range items are removed in BC. Review skipped records (and their reason) in BC Integration Logs
+regularly.
+
+Acceptance: after the BC fix and a re-sync, product 164 shows max 5,200 mm; every skipped record in BC Integration
+Logs shows a reason.
+
+### MD-03 Project under Customer, with load cap — Change
+
+Source: `[20:07]`, `[1:42:42]`.
+
+- Projects are managed from the customer (Customer Management → customer → projects), not as a top-level menu.
+- Each project has **Max number of loads per order** (ORD-03), editable by admin/sales only.
+
+Acceptance: a project is created and edited from Customer → its projects; the cap field is visible and editable only
+to admin/sales; Project Management no longer appears as its own Master Data menu item.
+
+### MD-04 Menu regrouping — Change
+
+Source: `[1:42:42]`. Group menus by the process, not by screen type (`js/menu.js`). The move from the current
+sidebar is in §0; this table is the full target.
+
+| Group | Menus |
+|---|---|
+| Order Management | Order List & Tracking, Create Order, Order Replacement |
+| Plan Management | Sales Order Planning Monitor, Production Planning, Production Plan Report, Cutting List (new) |
+| Inventory Management | Stock Management (QR scan in/out), Adjustment (repack, recut, broken), QR authorization |
+| Master Data | Customer (with its Projects inside), User, Role, Product (+ BC code mapping), Truck, Yard Configuration |
+| Reports | Order Volume & Trend, Product Contribution, Customer Activity, Customer Complaint / Panel Replacement (all kept) |
+| Settings | Delivery Calendar, BC Integration Logs, User Guide, auto-save interval (new) |
+
+Acceptance: the sidebar shows these groups; Project Management is no longer a top-level Master Data item but is
+reached from a customer; permissions and routes are unchanged (paths may stay the same).
+
+### MD-05 Auto-save interval — Gap
+
+Source: notes. Settings holds the auto-save interval (minutes) used by Production Planning drafts (PRD-06).
+Default: 1 minute. Acceptance: changing it changes the planning auto-save cadence.
+
+---
+
+## 9. Non-functional requirements
+
+| Area | Requirement |
+|---|---|
+| Printing | Cutting list and packing list print on A4, readable on the yard floor; lanes 1–20 on one page. |
+| Data safety | Planning drafts survive back navigation and browser close (PRD-06). |
+| Usability | Each role sees only what it needs; the cutting list is a plain table with no planner jargon. |
+| Access | Load cap, QR adjustment and QR authorization are limited to authorized roles. |
+| Consistency | The system matches BC after every sync; skipped records are logged with a reason. |
+
+---
+
+## 10. Delivery plan
+
+| When | What | Source |
+|---|---|---|
+| Week of 2026-12-08 | Wednesday: progress update. Friday: review. | `[1:47:13]` |
+| Every Friday, 16:00 SGT, 1 h | Weekly review with Joe, Akhma, Farzana until closed | `[1:53:08]` |
+| December 2026 | **Milestone:** Order → Planning → Operation → Inventory flow complete on the web (§0). Reports fine-tuned after. | `[1:42:42]` |
+| ~1 week after changes | Live trial: internal team keys in 1–2 real projects, logs issues | `[10:58]` |
+| Then | Pilot with 2–3 customers, collect feedback | `[10:58]` |
+| From 2027-01-02 | All new projects use e-ordering; customers educated | `[10:58]` |
+| After this meeting | Send outstanding-items summary (e-order, planning, inventory/QR) to Joe & Akhma; share mockups of planning UI and cutting list | `[1:52:51]` |
+
+Work concurrently with the QR mobile app developer (Chita) on inventory items. Farzana's earlier QR app feature
+requests were put on hold until this web work is done; review them after the planning flow is final `[1:47:13]`.
+
+Before rollout, train the storemen, packers and logistics team on scan in / scan out discipline; the logistics
+supervisor owns finished goods, the production supervisor makes sure everything produced is scanned
+`[1:20:11]–[1:42:42]`.
+
+---
+
+## 11. Out of scope (later)
+
+- CO2 / EPD reporting from concrete volume; wastage % from weighed waste `[1:46:12]`
+- Machine allocation per lane, bundle storage location (C125, F403) `[1:20:11]`
+- Production output feedback screen for the coordinator (paper first; the difference is seen from QR scans)
+
+---
+
+## 12. Open questions
+
+1. Notes list "Replacement, Repacking" without detail: is anything new needed beyond Order Replacement and
+   Adjustment → Repacking?
+2. Unused QR: reuse next day, or cancel and reissue? The meeting allowed either; pick one (INV-03).
+3. Bulk load cap: one number per project, or per month per project (e.g. 30–60 loads / month)? (ORD-03)
+4. "Block earlier date, configurable" (notes): is the existing lead time + Delivery Calendar enough, or is a
+   per-project setting needed? (ORD-01)
+5. INV-02: is QR quantity edit in the mobile app in this release, or only cancel-and-reprint?
+6. INV-05: is the DO / picking list produced in BC or in this system?
+7. PRD-08: confirm the concrete volume formula (density per product) for the m³ total.
+8. "Production Plan Report" is empty in the notes: is PRD-09 enough?
+9. PRD-11: what % range counts as "Optimal"? Is lane length fixed at 100 m, or set per lane in Yard Configuration?
+10. INV-06: is QR authorization its own screen under Inventory Management, or a link to Role Management (where the
+    stock-in/out permissions already live)?
+11. Not discussed in the meeting: if closing SO lines in BC fails when a plan is confirmed, is the plan rolled back,
+    or kept and retried?
+12. Not discussed in the meeting: are QR labels printed by the old QR generator, and plans made before PRD-03, still
+    valid to scan?
+13. ~~ORD-07: which lead time for panels?~~ **Decided 2026-12-05:** panels use the Delivery Calendar block date
+    (Delivery lead time + Blackout Dates); accessories in self collection can be collected today.
+14. ORD-07: an order with both panels and accessories has two collection dates. Is it one order with two dates, or
+    split into two orders (one per date), like Bulk Order?
+15. ORD-05: under-load and over-load. The meeting says under-load cannot be ordered and over-load continues to
+    review; the code does the opposite (under-load allowed with a charge warning, over-load blocked). Which is right?
+16. PRD-07: does a manual QR path ("plan B", the old QR Generator) stay for lanes that do not follow the plan, or is
+    it removed (owner decision 2026-11-30 skipped the legacy QR Generator)?
+17. ORD-05: is Repeat Delivery (same delivery every Day/Week × R, one PO, from the October design) still needed, or
+    do Duplicate loads + Bulk Order cover it?
+18. PRD-05: keep "M1 Extra" as a yard for loose / spare pieces? Related: can the planner plan standard sizes for
+    stock without an SO (`[35:59]`: Akhma produces standard 2.5 / 2.6 m)?
+19. INV-03: planned vs scanned QR report: in Production Plan Report (planner) or Stock Management (prototype)?
+20. MD-04: the meeting put customers, projects, users and product configuration under ordering ("e-ordering is all
+    customer, project management, user management… product configuration") but also said master data can be its
+    own group. This document keeps Master Data separate; confirm.
+
+---
+
+## Appendix A. What the meeting said, in plain words
+
+The transcript (`transcript.md`) is an automatic recording of mixed English, Malay and Indonesian, and many words are
+misheard. Common mishearings: "bug order" = bulk order, "qubit" = cubic metre (m³) of concrete, "yacht" = yard,
+"E4" = A4 paper, "PC" / "VC" = BC (Business Central), "SIF" / "sieve" = shift, "lane" / "land" = lane. The table
+below restates each point, in order, and links it to its requirement.
+
+| Time | What was said (plain words) | Decision | Req |
+|---|---|---|---|
+| 0:19–3:53 | A new BC product (200 solid, code T45) cannot be added. The system only knows W (wire) and N (non-wire), so sync skips anything else. | Add a config page to map new code letters, then re-sync. Create the missing masters. | MD-01 |
+| 3:53–10:58 | Products are locked because they come from BC. The only edit allowed here is publish/unpublish. | Keep products read-only. | MD-01 |
+| 3:53–10:58 | Testing the order: an over-loaded order "still can be next, the final happens on the review"; an under-loaded order "cannot" be made. A missing postal code in an address was put down to development data. | Under/over-load rule; conflicts with the code. Postal code: check in UAT data. | ORD-05, Q15 |
+| 10:58 | The internal team should key in 1–2 real projects themselves, then hand the system to 2–3 customers. From 2 January, every new project uses it. | Live trial, then pilot, then rollout. | §10 |
+| 10:58–20:07 | Bulk order: with **duplicate**, you enter one load and every load is the same. With **individual**, each load can differ. The load count is stuck at 20, which is too low (a month of daily loads is 26–60). | The load cap is set per project at kickoff from the delivery pattern. Admin or sales raise it; otherwise the customer makes a new PO. | ORD-03, ORD-05 |
+| 20:07 | The cap lives under Customer Management → customer → project, not in a separate Project menu. | Move Project under Customer. | MD-03 |
+| 27:51 | Ordering 20 loads of the same item should be eye-catching. | Show the load count in red. | ORD-04 |
+| 27:51–33:21 | One product allowed lengths up to 7,710 mm when the real maximum is 5,200 mm. The value came from BC. | Fix it in BC and re-sync. Never edit it here. | ORD-06, MD-02 |
+| 33:21 | "Panel line" in the planning monitor is confusing. It means the lines of one SO (same item at different lengths, different products). | Rename to "Order line". Full = nothing left to plan; Partial = some left. | PRD-01 |
+| 35:59 | Producing standard sizes for stock. The monitor only shows open SOs from BC. An SO closed in BC disappears here after sync. Planning here closes the SO lines in BC, so nobody keys it into BC by hand. | BC owns SO status. | PRD-02 |
+| 35:59 | "Debug" and the plan generator mean nothing to the planner. | Hide them. | PRD-10 |
+| 35:59 | Production date due: the planner can pick any SO due by that date, including earlier ones. Akhma usually produces standard sizes (2.5, 2.6 m) too. | Source SO lines include earlier due dates. Planning for stock without an SO is unclear. | PRD-05, Q18 |
+| 35:59–48:20 | Lanes 1 to 6 were selected, but the system filled lane 4 first and skipped lanes 2–3. | Fill lanes in the order selected. | PRD-04 |
+| 48:20–51:33 | Wire and non-wire panels landed in the same lane, which is impossible on the machine. Type, thickness, hollow/solid and wire cannot mix. | One product ID per lane. Lengths may differ: same length together, longest first. | PRD-03 |
+| 51:33 | The cutter may cut in any order and may lose a metre to a defect. The plan is for the planner to see how full a lane is. | The planner sees lane fill. The cutter is free. | PRD-03, PRD-11 |
+| 51:36–54:44 | One plan covers one yard. The planner finishes M1, then plans the balance in M2 or M3 as a separate plan. | One yard per plan. | PRD-05 |
+| 55:15 | Pressing Back or closing the browser loses the whole plan. | Save draft on every step, plus auto-save at an interval set in Settings. | PRD-06, MD-05 |
+| 55:15–1:01:41 | QR labels are made right after planning but are not stock yet. Stock in happens only when the packer scans the packed bundle. The old QR generator is merged into planning, which saves 2–3 hours a day. | QR is generated on plan confirm. Scan = stock in. | PRD-07, INV-01 |
+| 1:01:41–1:20:11 | The plan detail is "too messy" and shows one lane at a time. The yard needs one simple table per yard per shift: lane, product, length, pieces, and total m³ (so the supervisor can decide on overtime: about 80 m³ a shift is the limit). It must print on A4, readable on the floor. | New Cutting List. The plan report becomes a one-page summary. | PRD-08, PRD-09 |
+| 1:01:41–1:20:11 | 6 pieces planned in a bundle but only 5 packed. Best: the authorised scanner changes the QR to 5, and the missing piece returns to the SO. Fallback: cancel the QR and print a new 5-piece label. | Adjustable QR quantity. | INV-02 |
+| 1:01:41–1:20:11 | 10 QR planned, 9 used. The planner must know which QR was never scanned, then reuse it or cancel it. | The planner sees unused QR. | INV-03 |
+| 1:20:11–1:42:42 | Planned 100, cast 99, packed 98: the three numbers differ, and that is normal. Planners add 3–4 extra pieces for breakage. | Record plan, output and finished goods separately. | §4, INV-07 |
+| 1:20:11–1:42:42 | Repack (take a piece from another bundle), recut, and breakage at loading are inventory adjustments, not production. | Keep them under Inventory → Adjustment. | INV-04 |
+| 1:20:11–1:42:42 | Logistics creates a DO and a picking list. The forklift picker scans bundles onto the trailer, which is stock out. Without discipline in scanning, stock is wrong. | Scan out = stock out. | INV-05 |
+| 1:01:41–1:20:11 | The old QR generator is called "plan B, the manual one", because lanes do not always come out as planned (e.g. 20 planned, 18 made). The worker marks the shortfall on paper and Akhma updates the system. | Manual QR path: open. Shortfall goes through INV-02 / INV-03. | PRD-07, Q16 |
+| 1:20:11 | Machine per lane and bundle location (C125, F403) are not needed now. | Out of scope. | §11 |
+| 1:20:11–1:42:42 | Storemen and logistics must be trained; the logistics supervisor manages finished goods, the production supervisor makes sure output is scanned. A report of planned m³, raw material used, output and reject % goes to Suryani; unproduced lines go back to Farzana. | Training before rollout. Report later. | §10, INV-07 |
+| 1:42:42 | Group the menus: Order Management (customers, projects, users, product config), Production/Plan (SO to QR), Inventory (QR, scan in/out, repack, recut, authorisation). | Three process groups. | §0, MD-04 |
+| 1:46:12 | Concrete m³ can later feed CO2 and EPD reports for auditors, and wastage %. | Later. | §11 |
+| 1:47:13 | The QR app's scan in/out does not change now. Farzana's earlier QR app requests wait until the planning flow is final. | Review the app requests after this milestone. | §10, NFR |
+| 1:47:13–1:53:08 | Three weeks to close. Wednesday progress update, Friday 4 pm SGT review (1 hour). Send the outstanding-items list and the planning and cutting-list mockups. | Weekly cadence. | §10 |
+
+---
+
+## Appendix B. notes.md → requirement
+
+Every line of `notes.md` and where it is covered.
+
+| notes.md (line) | Covered by | Note |
+|---|---|---|
+| User self create order (1) | ORD-01 | |
+| Day = order 1x, Week = many orders that week (2–3) | ORD-01 | |
+| Block earlier date, configurable (4) | ORD-01 | Per-project setting or not: open question 4 |
+| 1. Customer PO mandatory, placeholder `COMPANY-PROJECT-XXX` (10–11) | ORD-02 | |
+| 2. Configuration to handle new BC products (12) | MD-01 | |
+| 3. Number of loads configured per project, now limited to 20 (13) | ORD-03, MD-03 | |
+| 4. Highlight number of orders on bulk (14) | ORD-04 | |
+| 5. Rule: same Product ID per lane, group by length, longest first (15) | §4, PRD-03 | |
+| SO monitor 1. Panel Line → Production Line (18) | PRD-01 | **Differs:** meeting said "Order Line". Document uses Order Line |
+| SO monitor 2. SO closed in BC must disappear (19) | PRD-02 | |
+| SO monitor 3. Auto-save as draft, duration in Settings (20) | PRD-06, MD-05 | |
+| Production Plan Report 1. (empty) (22–23) | PRD-09 | Content taken from the meeting; open question 8 |
+| Replacement, Repacking (25) | INV-04 (repacking) | Replacement unclear: open question 1 |
+| Cutting List → Packing List (27) | PRD-08 | |
+| Flow: Order → Planning → Operation → Inventory (29) | §0 | |
+| Menu grouping: Order / Plan / Inventory Management (31–34) | §0, MD-04 | |
+| Self Collection 1. Split date for panels, using the block date / lead time like e-order (37) | ORD-07 | Decided: Delivery Calendar block date |
+| Self Collection 2. Accessory date can be today (38) | ORD-07 | |

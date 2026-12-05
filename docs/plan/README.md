@@ -1,5 +1,9 @@
 # Per-menu implementation plans
 
+Upstream requirement: [workflow/requirement.md](../../workflow/requirement.md) (synced from the raw notes, feedback
+and transcripts in `workflow/`). These plans turn it into the development brief and the mock app in this repo; when
+they disagree, the requirement wins and the plan is updated.
+
 One doc per sidebar menu (sub-routes included). Read `../../PLAN.md` first (contracts, conventions, parallel rules),
 then the doc for your menu, then the source files it cites. Docs are source-derived plans; their Status and execution
 notes distinguish implementation and logic/API checks from browser acceptance. See `../../PLAN.md` for the current execution summary. Browser checks for the new packages remain **NOT RUN** because this environment blocks Chromium startup.
