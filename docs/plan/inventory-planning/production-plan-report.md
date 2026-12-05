@@ -235,7 +235,7 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 - [ ] **INV-03.2** Cancel an unscanned QR with a reason (broken / not produced); its quantity returns to the SO line.
   Done when: the SO line shows the quantity open again.
 - [ ] **INV-03.3** A cancelled QR cannot be scanned in (links to INV-01.2).
-- [ ] **INV-03.4** ~~Blocked (Q2)~~ **Proposed 2026-12-05:** cancel via Validate lane (built) + quantity change at scan; waiting for the user's OK.
+- [ ] **INV-03.4** ~~Blocked (Q2)~~ **Decided 2026-12-05:** cancel via Validate lane (built) + quantity change at scan.
 
 ## Requirement changes — 2026-12-05 (SYNC: web ↔ mobile)
 
@@ -273,7 +273,7 @@ never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
 - [ ] **SYNC-06.2** The app rejects an `INVALID` bundle at scan with a clear message and shows it under Invalid in the
   plan detail. Where: `mobile/screens/scanner.js`, `mobile/screens/batch.js`. Done when: plan 10, scan 9, validate →
   scanning the 10th fails.
-- [ ] **SYNC-06.3** ~~Blocked (Q2)~~ **Proposed 2026-12-05:** no "keep"; cancel only (existing validate).
+- [ ] **SYNC-06.3** ~~Blocked (Q2)~~ **Decided 2026-12-05:** no "keep"; cancel only (existing validate).
 
 ### SYNC-10 BC from one path — Verify (backend)
 

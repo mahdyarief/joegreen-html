@@ -15,7 +15,7 @@ menu must be updated.
 | `backend-feat-166` routes and use cases (`QrBundle` vs `ProductionPlanning…Bundle`, `/stock-movements` vs `/inventory-movements`, Validate lane) and the `fe-html/mobile/` mock | 2026-12-05 | The two inventory paths and what must sync (§3.2 SYNC-01 to SYNC-10) |
 | Repo `inventory-scanner` (JOEGREEN Warehouse Mobile App = the QR app, Expo Android/iOS) and its `docs/features/` | 2026-12-05 | What the mobile app does today: §3.1 whole flow, §4 QR lifecycle, current state in INV-01 to INV-06, §7.1. Replaces the unreadable "joegreen mobile" artifact |
 | Excel `Manual Yard - 05 Dec '26 (DAY).xlsx` (the cutting list in use today) | 2026-12-05 | **Reference only**, not a template: ideas for PRD-08 (marked *proposed*). See PRD-08 "What the current Excel shows" |
-| User decisions on open questions 2–28 | 2026-12-05 | Q3, 5, 6, 7, 10, 11, 12, 14, 15, 16, 24–28 decided; Q2 proposed. New MD-06 (density setting), Warehouse role (INV-06) |
+| User decisions on open questions 2–28 | 2026-12-05 | Q2, 3, 5, 6, 7, 10, 11, 12, 14, 15, 16, 24–28 decided. New MD-06 (density setting), Warehouse role (INV-06) |
 | Review meeting transcript + `notes.md` | 2026-12-05 | Baseline for every requirement below |
 | Claude Doc "Joe Green — Requirements Document" | 2026-12-05 | Roles, packing list, re-cutting / re-packing list, lane colour legend, sync skip reasons. Merged into PRD-05, PRD-08, MD-02 |
 | Earlier per-module drafts (`docs/requirements/`, removed) | 2026-12-05 | IDs, current state in `fe-html`, acceptance criteria. Merged into this file |
@@ -118,8 +118,7 @@ trial, pilot and customer rollout from 2027-01-02 (§10).
   QR batches. Scan in/out and adjustment exist (§7.1); the bundle quantity change
   (INV-02), QR cancel (INV-03) and a DO-linked scan out (INV-05) do not. The web and the app must agree on the
   quantity-change and QR-cancel behaviour. Action item `[1:20:11]`.
-- Client decisions: all the blocking ones were decided on 2026-12-05 except open question 2 (unused QR: cancel is
-  proposed, waiting for the user's OK). Open question 27: the end-to-end flow comes first; the app's Production
+- Client decisions: all the blocking ones were decided on 2026-12-05. Open question 27: the end-to-end flow comes first; the app's Production
   environments are opened after it works, before the live trial.
 
 Operation happens in the yard, not on screen. The yard has no web screen of its own: its web side is the printout it
@@ -898,7 +897,7 @@ Source: `[1:01:41]–[1:20:11]`. Planned 10 bundles, packed 9: one QR is never s
 per plan (plan vs scanned) and either keep it for the next plan or cancel it (reason: broken / not produced),
 returning the quantity to the SO. Pick one behavior — open question 2.
 
-**Proposed 2026-12-05** (open question 2, waiting for the user's OK): **cancel, not reuse.** Why it is easier: a QR
+**Decided 2026-12-05 (user)** (open question 2): **cancel, not reuse.** Why it is easier: a QR
 is unused because the pieces changed. A fully unused QR is closed by **Validate lane** (already built): one action per
 lane, its pieces go back to the SO automatically, and the next plan makes fresh, correct labels. Reuse would make the
 planner track loose spare labels and match product, length, pieces and customer by hand. A bundle that is short
@@ -979,8 +978,8 @@ Who can use the scanner today: only roles with `inventory.stock_movement.stock_i
 seeds three roles (Admin, Customer Creator, Customer Approver); only **Admin** has those permissions, so only admins
 can log in. `ROLE_ID.WAREHOUSE` exists in `AppConstants.ts` but is never seeded. Required: seed a **Warehouse** role
 for packers, pickers and the repacking team with `inventory.qr_batch.read`, `.print`, `.download`,
-`inventory.stock_movement.stock_in`, `.stock_out`, `inventory.repacking.read`, `.create` *(permission list proposed;
-confirm)*. Acceptance: a Warehouse user logs in to the app, sees Home, Planning (read only) and Adjustment, and cannot
+`inventory.stock_movement.stock_in`, `.stock_out`, `inventory.repacking.read`, `.create` (confirmed 2026-12-05: the codes the scanner checks, minus
+`inventory.qr_batch.create`). Added to the web mock roles. Acceptance: a Warehouse user logs in to the app, sees Home, Planning (read only) and Adjustment, and cannot
 open web admin menus.
 
 App permissions in use today: `inventory.qr_batch.read`, `.create`, `.print`, `.download`;
@@ -1153,7 +1152,7 @@ supervisor owns finished goods, the production supervisor makes sure everything 
 
 1. Notes list "Replacement, Repacking" without detail: is anything new needed beyond Order Replacement and
    Adjustment → Repacking?
-2. Unused QR: reuse next day, or cancel and reissue? The meeting allowed either; pick one (INV-03). **Proposed 2026-12-05:** cancel (Validate lane) plus quantity change at scan; see INV-03. Waiting for the user's OK.
+2. Unused QR: reuse next day, or cancel and reissue? The meeting allowed either; pick one (INV-03). **Decided 2026-12-05 (user):** cancel (Validate lane) plus quantity change at scan; see INV-03.
 3. Bulk load cap: one number per project, or per month per project (e.g. 30–60 loads / month)? (ORD-03)
 4. "Block earlier date, configurable" (notes): is the existing lead time + Delivery Calendar enough, or is a
    per-project setting needed? (ORD-01)

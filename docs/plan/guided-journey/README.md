@@ -61,7 +61,8 @@ Journey 1 · Order to delivery
 
 Source for every chapter: `workflow/requirement.md` §2 (roles), §3 (process), §3.2 (target journey J1–J9). Personas
 (Planner, Packer, Picker) are the §2 role names, shown as text only; the user signed in is a seeded role
-(`js/mock/roles.js`: Admin, Customer Creator, Customer Approver), so internal chapters run as **Admin**.
+(`js/mock/roles.js`: Admin, Warehouse, Customer Creator, Customer Approver): scanner chapters run as
+**Warehouse**, other internal chapters as **Admin**. Chapter list (data only) is in `js/tour/journeys.js`.
 
 - J4 (quantity change at scan) and DO / picking list (INV-05) are **not in the prototype** (no endpoint, open
   question 25): no chapter. Add one when the screen exists.
@@ -73,6 +74,8 @@ Source for every chapter: `workflow/requirement.md` §2 (roles), §3 (process), 
 
 - [ ] G-1 Confirm the chapter list (all journey docs) with the user.
 - [ ] G-2 Entry page `#/journeys` (`js/pages/journeys.js`), default when signed out; "Guided journeys" link on login.
+  Done 2026-12-05: page (Start disabled until the engine exists) + map icon on login, top right. Still open: default
+  when signed out.
 - [ ] G-3 `scripts/journeys-check.mjs` (Playwright): run every chapter by doing each step; fails if a target is
   missing or a step never completes.
 - [ ] G-4 Existing checks still pass (fresh browser context = empty localStorage); `check-modules --complete`, smoke.

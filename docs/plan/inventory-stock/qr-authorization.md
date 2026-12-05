@@ -28,9 +28,9 @@ never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
 
 ### Decision 2026-12-05 (open question 10): Role Management + Warehouse role
 
-- [ ] **INV-06.3** Add a **Warehouse** role to the mock roles for app users (packer, picker, repacking team):
+- [x] **INV-06.3** (2026-12-05: `js/mock/roles.js`, `js/mock/users.js` warehouse@joegreen.test, `AGENTS.md`; web menu = Adjustment, Broken Product; mobile tabs Home, Planning, Adjustment, no create) Add a **Warehouse** role to the mock roles for app users (packer, picker, repacking team):
   `inventory.qr_batch.read`, `.print`, `.download`, `inventory.stock_movement.stock_in`, `.stock_out`,
-  `inventory.repacking.read`, `.create` *(list proposed)*. Source: `ROLE_ID.WAREHOUSE` in
+  `inventory.repacking.read`, `.create` (confirmed by the user). Source: `ROLE_ID.WAREHOUSE` in
   `backend-feat-166/src/constants/AppConstants.ts` + user decision 2026-12-05 (backend B16 seeds it). Update the
   "3 seeded roles" rule in `AGENTS.md` when done. Where: `js/mock/roles.js`, `js/mock/users.js` (one Warehouse login),
   `mobile/data.js`. Done when: the Warehouse login opens the mobile app (Home, Planning read-only, Adjustment) and the

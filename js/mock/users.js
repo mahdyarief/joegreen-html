@@ -14,4 +14,11 @@ export const users = [
     permissions: roles.find((r) => r.name === "Customer Creator").PermissionIds, // seeded mapping, see mock/roles.js
     projectIds: [1, 2],
   },
+  // Scanner app user (packer / picker / repacking team), Warehouse role: see mock/roles.js.
+  {
+    id: 3, email: "warehouse@joegreen.test", password: "password", fullName: "Warehouse Joe Green",
+    roleName: "Warehouse", permissionType: "INTERNAL", avatar: "assets/default-avatar.png",
+    company: "JOE Green", phone: "6221 5550 100", address: "Jl. Industri Hijau No. 8, Jakarta", postalCode: "13920", landmark: "Gate 2",
+    permissions: roles.find((r) => r.name === "Warehouse").PermissionIds,
+  },
 ];

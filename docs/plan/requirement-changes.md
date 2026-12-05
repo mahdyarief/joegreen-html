@@ -13,6 +13,15 @@ How to record a change:
 
 ## Log
 
+### 2026-12-05 — Q2 decided; Warehouse role added to the web mock
+
+- Source: user, "ya lakukan, role yg ada di inventory-scan tambahkan ke web".
+- Q2 decided: cancel unused QR via Validate lane + quantity change at scan (INV-03.4, SYNC-06.3).
+- Done: INV-06.3. `js/mock/roles.js` gets **Warehouse** (`ROLE_ID.WAREHOUSE`) with the scanner's codes minus
+  `inventory.qr_batch.create`; `js/mock/users.js` gets `warehouse@joegreen.test`; `AGENTS.md` roles rule updated.
+  The scanner has no roles of its own, only permission checks (`inventory-scanner/src/constants/permissions.ts`).
+  Checks: check-modules, smoke, orders, orders-parity, master-data, master-data-render, inventory: PASS.
+
 ### 2026-12-05 — Open questions decided (user)
 
 - Source: user answers to open questions 2–28.
@@ -132,7 +141,7 @@ How to record a change:
 | INV-03 Unused QR | Missing | [inventory-planning/production-plan-report.md](inventory-planning/production-plan-report.md#requirement-changes--2026-12-05) |
 | INV-04 Repack / recut / broken | Done (verify) | [inventory-stock/adjustment.md](inventory-stock/adjustment.md#requirement-changes--2026-12-05), [inventory-stock/broken-product.md](inventory-stock/broken-product.md#requirement-changes--2026-12-05) |
 | INV-05 Scan out | Partial | [inventory-stock/inventory-management.md](inventory-stock/inventory-management.md#requirement-changes--2026-12-05) |
-| INV-06 QR access via Role Management + Warehouse role | Partial (no Warehouse role) | [inventory-stock/qr-authorization.md](inventory-stock/qr-authorization.md) (new) |
+| INV-06 QR access via Role Management + Warehouse role | Partial (Warehouse role in mock; backend seed B16) | [inventory-stock/qr-authorization.md](inventory-stock/qr-authorization.md) (new) |
 | INV-07 Production report | Later | — |
 | SYNC-01 Web plan is the only QR source (app lists plans) | Missing | [inventory-planning/production-plan-report.md](inventory-planning/production-plan-report.md#requirement-changes--2026-12-05-sync-web--mobile) |
 | SYNC-02 App scans plan QR | Missing | [inventory-stock/inventory-management.md](inventory-stock/inventory-management.md#requirement-changes--2026-12-05-sync-web--mobile) |
