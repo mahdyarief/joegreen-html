@@ -214,7 +214,7 @@ How to record a change:
 | SYNC-08 One stock and history | Missing (mock pages not shared) | inventory-management.md (SYNC) |
 | SYNC-09 Same users / permissions | Done (verify) | [inventory-stock/qr-authorization.md](inventory-stock/qr-authorization.md#requirement-changes--2026-12-05-sync-web--mobile) |
 | SYNC-10 BC from one path | Verify | production-plan-report.md (SYNC) |
-| MD-01 BC mapping rules configurable | Missing | [master-data/product.md](master-data/product.md#requirement-changes--2026-12-05) |
+| MD-01 BC mapping rules configurable | Done 2026-12-06 (BC Integration Logs of item skips still open) | [master-data/product.md](master-data/product.md#requirement-changes--2026-12-05) |
 | MD-02 BC clean-up | Data | same |
 | MD-03 Project under Customer + cap | Partial | [master-data/project-management.md](master-data/project-management.md#requirement-changes--2026-12-05), [master-data/customer-management.md](master-data/customer-management.md#requirement-changes--2026-12-05) |
 | MD-08 Product gone from BC → INACTIVE | Missing | [master-data/product.md](master-data/product.md) |

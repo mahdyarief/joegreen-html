@@ -1,9 +1,17 @@
 import { products as rows } from "../mock/products.js";
 import { bcItems } from "../mock/bc-items.js";
 import { delay, fail, paginate } from "./_util.js";
+import { checkBcItem } from "./bc-mapping.js";
 import { generatePanelCode, panelSpecification, mapBcItemToProduct } from "../pages/master-data/product-logic.js";
 const identities = ["panelType", "thicknessMm", "diameterMm", "hollowCount", "widthMm", "wireType", "wiredCode"];
 const jobs = new Map(); let syncUntil = 0;
+// MD-01: rows not yet linked are re-checked against the current BC mapping on every search / import.
+function withRules(r) {
+  if (["IMPORTED", "CONFLICT"].includes(r.localStatus.status)) return r;
+  const c = checkBcItem(r);
+  return { ...r, ...(c.status === "NEW" ? { category: c.category, panelType: c.panelType, wireType: c.wireType, wiredCode: c.wiredCode } : {}),
+    localStatus: { ...r.localStatus, status: c.status, skipRule: c.rule ?? null, skipReason: c.reason ?? null, skipFix: c.fix ?? null } };
+}
 function save(id, body) {
   const row = rows.find(r => r.id === id);
   if (row?.status === "INACTIVE" && Object.keys(body).some(k => k !== "status")) return fail("Inactive product can only have status updated");
@@ -25,10 +33,10 @@ export const products = {
   dropdown: async (f = {}) => (await products.list({ ...f, page: 1, pageSize: f.pageSize ?? 100 })).data,
   bcSyncStatus: () => delay({ queueName: "BC_ITEM_PULL_SYNC", syncDomain: "ITEM", isQueuedOrRunning: Date.now() < syncUntil, counts: { waiting: 0, active: Date.now() < syncUntil ? 1 : 0, delayed: 0 } }),
   bcSync() { syncUntil = Date.now()+5000; return delay({ ok: true }); },
-  bcSearch(f) { return delay({ items: bcItems.filter(r => (!f.no || r.no.toLowerCase().startsWith(f.no.toLowerCase())) && (!f.description || r.description.toLowerCase().includes(f.description.toLowerCase())) && ["thickness", "hollow", "diameter", "width", "length", "wiredNonWired"].every(k => !f[k] || String(r[k]) === String(f[k]))).slice(0,50) }); },
+  bcSearch(f) { return delay({ items: bcItems.map(withRules).filter(r => (!f.no || r.no.toLowerCase().startsWith(f.no.toLowerCase())) && (!f.description || r.description.toLowerCase().includes(f.description.toLowerCase())) && ["thickness", "hollow", "diameter", "width", "length", "wiredNonWired"].every(k => !f[k] || String(r[k]) === String(f[k]))).slice(0,50) }); },
   bcImport({ itemNos }) {
-    const selected = bcItems.filter(r => itemNos.includes(r.no) && r.localStatus.status === "NEW");
-    for (const item of selected) { const p = { ...mapBcItemToProduct(item), id: crypto.randomUUID(), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }; rows.push(p); item.localStatus = { ...item.localStatus, status: "IMPORTED", productMasterId: p.id }; }
+    const selected = bcItems.filter(r => itemNos.includes(r.no) && withRules(r).localStatus.status === "NEW");
+    for (const item of selected) { const p = { ...mapBcItemToProduct(withRules(item)), id: crypto.randomUUID(), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }; rows.push(p); item.localStatus = { ...item.localStatus, status: "IMPORTED", productMasterId: p.id }; }
     const jobId = crypto.randomUUID(); jobs.set(jobId, { foundItemNos: selected.map(r => r.no), missingItemNos: itemNos.filter(no => !bcItems.some(r => r.no === no)), synced: selected.length, merged: 0, conflicted: 0, skipped: itemNos.length-selected.length, failed: 0 }); return delay({ jobId });
   },
   bcImportStatus: jobId => delay({ jobId, state: "completed", isFinished: true, result: { summary: jobs.get(jobId) } }),

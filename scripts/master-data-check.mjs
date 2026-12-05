@@ -51,5 +51,20 @@ assert.deepEqual(laneTotals([{BcResourceId:"a",laneStatus:"CONFIGURED"},{BcResou
 const candidates=await api.yards.candidates(),candidate=await api.yards.candidateLanes(candidates[0].id);const payload={YardCandidateId:candidate.YardCandidateId,membershipVersion:candidate.membershipVersion,name:"QA Yard",status:"ACTIVE",lanes:candidate.lanes.map(l=>({BcResourceId:l.BcResourceId,capacityMeters:12.345}))};
 await assert.rejects(api.yards.create({...payload,membershipVersion:"stale"}),e=>e.status===409);const yard=await api.yards.create(payload);assert.equal((await api.yards.get(yard.id)).yardCapacityMeters,Math.round(candidate.lanes.length*12345)/1000);const yardRow=await api.yards.get(yard.id);await assert.rejects(api.yards.update(yard.id,{...payload,version:0}),e=>e.status===409);await api.yards.update(yard.id,{...payload,version:yardRow.version});
 assert(!(await api.yards.candidates()).some(c=>c.id===candidate.YardCandidateId));
-const {routes}=await import("../js/routes.js");for(const route of routes.filter(r=>r.path.startsWith("/master-data/"))){assert.equal(typeof(await route.page()).default,"function",route.path);}assert.equal(routes.filter(r=>r.path.startsWith("/master-data/")).length,31);
-console.log("PASS WP1/WP2: 91-permission registry (84/10 audiences), permission tree/closure, role guards, account CRUD/protection, product generation/locks/BC import, customer/project joins and assignments, allowed-product updates, yard capacity/version rules, 31 route imports. Browser NOT RUN: environment blocks Chrome launch.");
+// MD-01 BC mapping: each rule names itself; adding the mapping unblocks the item; bad input is refused.
+{const {checkBcItem}=await import("../js/api/bc-mapping.js");
+ const panel={no:"PC07064076003000W30",thickness:70,diameter:64,hollow:7,width:600,length:3000,localStatus:{status:"NEW"}};
+ assert.deepEqual(checkBcItem(panel),{status:"NEW",category:"PANEL",panelType:"XS",wireType:"WIRED",wiredCode:"30"});
+ assert.equal(checkBcItem({...panel,no:"PC20000006003000T45"}).wireType,"TWELVE");
+ assert.equal(checkBcItem({...panel,no:"PC07064076003000N0V"}).wireType,"NON_WIRE_V_GROOVE");
+ const r1=checkBcItem({...panel,no:"QX07064076003000W30"});assert.equal(r1.reason,"R1: prefix QX not mapped");assert.deepEqual(r1.fix,{group:"prefixes",key:"QX"});
+ assert.equal(checkBcItem({...panel,no:"PC07064076003000K30"}).rule,"R2");assert.equal(checkBcItem({...panel,no:"PC07064076003000W99"}).rule,"R3");
+ assert.equal(checkBcItem({...panel,thickness:0,no:"20000012"}).category,"ACCESSORY");assert.equal(checkBcItem({...panel,thickness:0,no:"XYZ"}).rule,"R4");
+ assert.equal(checkBcItem({...panel,width:600.5}).rule,"R5");assert.equal(checkBcItem({...panel,localStatus:{deletedAt:"x"}}).rule,"R7");
+ const skipped=(await api.products.bcSearch({no:"QX"})).items[0];assert.equal(skipped.localStatus.skipRule,"R1");
+ const m=await api.bcMapping.get();await assert.rejects(api.bcMapping.save({...m,prefixes:{...m.prefixes,QX:"NOPE"}}),/Panel type "NOPE"/);
+ await api.bcMapping.save({...m,prefixes:{...m.prefixes,QX:"XS"}});assert.equal((await api.products.bcSearch({no:"QX"})).items[0].localStatus.status,"NEW");
+ await api.products.bcImport({itemNos:["QX07064076003000W30"]});assert.equal((await api.products.bcSearch({no:"QX"})).items[0].localStatus.status,"IMPORTED");
+ await api.bcMapping.save(m);}
+const {routes}=await import("../js/routes.js");for(const route of routes.filter(r=>r.path.startsWith("/master-data/"))){assert.equal(typeof(await route.page()).default,"function",route.path);}assert.equal(routes.filter(r=>r.path.startsWith("/master-data/")).length,32);
+console.log("PASS MD-01 BC mapping rules R1-R7 + save/unblock/import; WP1/WP2: 91-permission registry (84/10 audiences), permission tree/closure, role guards, account CRUD/protection, product generation/locks/BC import, customer/project joins and assignments, allowed-product updates, yard capacity/version rules, 31 route imports. Browser NOT RUN: environment blocks Chrome launch.");

@@ -222,31 +222,43 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 
 ### MD-01 Product code mapping for new BC products — Gap
 
-- [ ] **MD-01.1** Mock data: mapping table (W = wire, N = non-wire) and one skipped BC item "200 solid T45" with
+- [x] **MD-01.1** (2026-12-06; "200 solid T45" is added but imports, because T is already mapped in the backend; the skipped example is prefix QX, the requirement's own) Mock data: mapping table (W = wire, N = non-wire) and one skipped BC item "200 solid T45" with
   letter T. Where: `js/mock/bcItems.js`, `js/api/products.js`. Done when: the item is listed as skipped.
-- [ ] **MD-01.2** Product page button "BC code mapping" opens a list of code letter → attributes (wire / non-wire,
+- [x] **MD-01.2** (2026-12-06) Product page button "BC code mapping" opens a list of code letter → attributes (wire / non-wire,
   type). Where: `pages/master-data/product-page.js`. Done when: the list shows W and N.
-- [ ] **MD-01.3** Add a mapping (T → attributes). Done when: it is saved and listed.
+- [x] **MD-01.3** (2026-12-06) Add a mapping (T → attributes). Done when: it is saved and listed.
 - [ ] **MD-01.4** Mock re-sync imports the previously skipped item; BC Integration Logs no longer show it skipped.
   Where: `js/api/products.js`, `pages/settings/bc-integration-logs.js`. Done when: "200 solid T45" appears in
   Product and can be ordered.
-- [ ] **MD-01.5** Synced product fields stay read-only; only publish / unpublish is editable. Done when: unchanged.
+- [x] **MD-01.5** (2026-12-06) Synced product fields stay read-only; only publish / unpublish is editable. Done when: unchanged.
 
 ### Requirement changes — 2026-12-06 (MD-01 widened, MD-08 new)
 
 MD-01 now covers every hard-coded mapping rule (R1–R7 in the requirement), not only the wire letter. MD-01.1–01.4
 above still hold, read "mapping table" as the full table below.
 
-- [ ] **MD-01.6** Mock "BC mapping" setting seeded with today's backend values (decided 2026-12-06: the hard-coded
+- [x] **MD-01.6** (2026-12-06) Mock "BC mapping" setting seeded with today's backend values (decided 2026-12-06: the hard-coded
   values are the seeder's initial data, source comment per group): prefix → panel type
   (`BC_PANEL_PREFIX_TO_TYPE`), wire tail → wire type, wire thickness codes 30/45/54/60, accessory pattern
   `2` + 7 digits, standard lengths 3000/3300/5200/6000. Where: `js/mock/settings.js` or a new `js/mock/bc-mapping.js`,
   `js/api/products.js`. Done when: the page lists all five groups with those values.
-- [ ] **MD-01.7** Import preview shows the failed rule per skipped row ("R1: prefix QX not mapped"), with an
+- [x] **MD-01.7** (2026-12-06) Import preview shows the failed rule per skipped row ("R1: prefix QX not mapped"), with an
   "Add mapping" action. Where: Product → Import from BC modal. Done when: a skipped mock row names its rule and the
   action opens the mapping with the value filled.
 - [ ] **MD-01.8** Mock re-sync re-checks skipped rows against the mapping; BC Integration Logs list remaining skips
   with their rule. Done when: adding the mapping drops the skip count to 0 for that row.
+
+- Result 2026-12-06 (MD-01): `js/mock/bc-mapping.js` (seed = backend constants, source per group),
+  `js/api/bc-mapping.js` (`checkBcItem` names R1–R7, `save` validates and needs System Setting Manage), page
+  **Master Data → Product → BC Mapping** (`/master-data/product/bc-mapping`). Import preview: skipped rows show the
+  rule ("R1: prefix QX not mapped") and **Add mapping** (R1–R3) opens the page with the row pre-added. Search /
+  import re-check rows against the current mapping. Browser (:54316, Admin): QX skipped → Add mapping → XS → saved →
+  QX is New. Checks: `master-data-check` (each rule, save refuses bad values, unblock + import),
+  `master-data-render-check` (skip note + link).
+  Still open: MD-01.4 / 01.8 BC Integration Logs do not list item skips yet; R6 standard lengths are stored but the
+  mock items' codes are fixed data.
+  Fixed on the way: the Import From BC modal crashed on open (`form.elements.length` is the field count, not the
+  Length field), so Search reloaded the page.
 
 ### MD-08 Product no longer in BC becomes inactive — Gap
 

@@ -56,6 +56,7 @@ const explicit = [
   { path: "/master-data/role-management/:id", layout: "dashboard", permission: "master_data.role.read", page: () => import("./pages/master-data/role-page.js") },
   { path: "/master-data/role-management/:id/edit", layout: "dashboard", permission: "master_data.role.update", page: () => import("./pages/master-data/role-page.js") },
   { path: "/master-data/product", layout: "dashboard", permission: "master_data.product_master.read", page: () => import("./pages/master-data/product-page.js") },
+  { path: "/master-data/product/bc-mapping", layout: "dashboard", permission: "master_data.product_master.read", page: () => import("./pages/master-data/bc-mapping-page.js") },
   { path: "/master-data/product/add", layout: "dashboard", permission: "master_data.product_master.create", page: () => import("./pages/master-data/product-page.js") },
   { path: "/master-data/product/:id", layout: "dashboard", permission: "master_data.product_master.read", page: () => import("./pages/master-data/product-page.js") },
   { path: "/master-data/product/:id/edit", layout: "dashboard", permission: "master_data.product_master.update", page: () => import("./pages/master-data/product-page.js") },

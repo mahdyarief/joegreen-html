@@ -14,6 +14,7 @@ import { accounts } from "./api/accounts.js";
 import { roles } from "./api/roles.js";
 import { permissions } from "./api/permissions.js";
 import { products } from "./api/products.js";
+import { bcMappingApi as bcMapping } from "./api/bc-mapping.js";
 import { customers } from "./api/customers.js";
 import { yards } from "./api/yards.js";
 import { stock } from "./api/stock.js";
@@ -37,6 +38,7 @@ export const api = {
   roles,
   permissions,
   products,
+  bcMapping,
   customers,
   yards,
   stock,
