@@ -138,3 +138,7 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 - [ ] **MD-06.2** Validation: positive number, one row per panel type; a type without a row keeps the "estimated
   1,000 kg/m³" warning. Done when: duplicate type and 0 are rejected.
 - [ ] **MD-06.3** Processed plans keep `densityUsedKgPerM3`; only new or edited plans use a changed density.
+- [ ] **MD-06.4** (2026-12-06) Mock seed = today's backend values with a source comment
+  (`CONCRETE_DENSITY_KG_PER_M3_BY_PANEL_TYPE`, `AppConstants.ts:584`) plus a **Default density** row 1000
+  (`ESTIMATED_DENSITY_KG_PER_M3`, `ProductionPlanningConstants.ts:30`), used for a type without a row (with the
+  estimate warning). Done when: the table shows the 12 seeded types and the default.

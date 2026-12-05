@@ -1138,9 +1138,15 @@ Notes from the code check:
   which rule failed.
 
 Required:
-- **One mapping setting** (Master Data → Product → "BC mapping"), seeded with today's values, editable by Admin:
-  R1 prefix → panel type, R2 tail → wire type, R3 wire thickness codes, R4 accessory Item No pattern, R6 standard
-  lengths. Preview and worker both read it; nothing stays in code.
+- **One mapping setting** (Master Data → Product → "BC mapping"), editable by Admin: R1 prefix → panel type, R2 tail
+  → wire type, R3 wire thickness codes, R4 accessory Item No pattern, R6 standard lengths. Preview and worker both
+  read it; nothing stays in code.
+- **Decided 2026-12-06 (user): today's hard-coded values become the seeder's initial data.** A backend seeder (B20)
+  fills the setting with exactly the values in the table above (`BC_PANEL_PREFIX_TO_TYPE`,
+  `BC_PANEL_PATTERN_WIRE_PREFIX_TO_TYPE` + the `N0V` / `N00` / `NV` tails, `PANEL_WIRE_THICKNESS_CODES`,
+  `BC_ACCESSORY_ITEM_NO_PATTERN`, `ITEM.PX_STANDARD_LENGTHS`), so a fresh install syncs the same as today; the
+  constants are then removed from code (both copies of the thickness codes). The seeder only inserts missing rows,
+  never overwrites what Admin changed.
 - A BC item that still fails is **not dropped silently**: it is listed with the **rule that failed** and the value
   (e.g. "R1: prefix QX not mapped") in the import preview and in BC Integration Logs (MD-02), and the Admin can add
   the mapping from there.
@@ -1203,13 +1209,20 @@ X3 1600 (and their L / T shapes); waterproof and UL have none, so volume falls b
 
 - Settings holds a **density table**: panel type → kg/m³. Admin can add, edit or remove a row; a new panel type is
   added there, not in code.
-- The backend reads density from this setting (seeded with today's values). A panel type with no row keeps the
-  current "estimated, confirm density" warning.
+- The backend reads density from this setting. A panel type with no row keeps the current "estimated, confirm
+  density" warning.
+- **Decided 2026-12-06 (user), same as MD-01: today's hard-coded values become the seeder's initial data.** A backend
+  seeder (B15) fills the table with `PRODUCTION_PLANNING.CONCRETE_DENSITY_KG_PER_M3_BY_PANEL_TYPE`
+  (`AppConstants.ts:584`): XS / XS_L_SHAPE / XS_T_SHAPE 2370, X1 (+ L / T) 900, X2 (+ L / T) 1300, X3 (+ L / T) 1600.
+  The fallback for a type with no row, `ESTIMATED_DENSITY_KG_PER_M3` = 1000 (`ProductionPlanningConstants.ts:30`), is
+  seeded as the **fallback density** setting (confirmed by the user 2026-12-06), editable like the rest.
+  The seeder only inserts missing rows, never overwrites Admin's values; the constants are then removed from code.
 - A changed density applies to new and edited plans; processed plans keep the density they were saved with
   (`densityUsedKgPerM3`).
 
 Acceptance: add `XS_WATERPROOF = 2370` in Settings → a new plan with that product shows m³ without the estimate
-warning; change X2 to 1350 → the next plan uses 1350, an existing processed plan still shows its old m³.
+warning; change X2 to 1350 → the next plan uses 1350, an existing processed plan still shows its old m³. Change the fallback density to 1100 → a
+plan with a UL product (no row) uses 1100 and still shows the estimate warning.
 
 ---
 
@@ -1238,7 +1251,9 @@ Source: user 2026-12-06. Today nothing happens to a product that BC no longer ha
 - A sync that failed or stopped part-way changes no status (a BC outage must not disable the catalogue).
 - Each change is listed in the run's BC Integration Log (product code, old status → INACTIVE).
 - INACTIVE products cannot be ordered or planned; existing orders, plans and stock keep them.
-- If the item comes back in BC, the next sync sets the product back to the status it had before.
+- If the item comes back in BC, the next sync sets the product back to the status it had before (**decided
+  2026-12-06, user**). The old status is kept with the product when it is set to INACTIVE, so an Admin's own
+  INACTIVE (set by hand) is not undone by a sync.
 
 Acceptance: remove an item in BC UAT (or filter it out) → after the next full sync the product shows INACTIVE and is
 not in the order product list; a failed sync run changes nothing; the item returns in BC → the product is back to

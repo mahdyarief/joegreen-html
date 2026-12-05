@@ -237,7 +237,8 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 MD-01 now covers every hard-coded mapping rule (R1–R7 in the requirement), not only the wire letter. MD-01.1–01.4
 above still hold, read "mapping table" as the full table below.
 
-- [ ] **MD-01.6** Mock "BC mapping" setting seeded with today's backend values: prefix → panel type
+- [ ] **MD-01.6** Mock "BC mapping" setting seeded with today's backend values (decided 2026-12-06: the hard-coded
+  values are the seeder's initial data, source comment per group): prefix → panel type
   (`BC_PANEL_PREFIX_TO_TYPE`), wire tail → wire type, wire thickness codes 30/45/54/60, accessory pattern
   `2` + 7 digits, standard lengths 3000/3300/5200/6000. Where: `js/mock/settings.js` or a new `js/mock/bc-mapping.js`,
   `js/api/products.js`. Done when: the page lists all five groups with those values.
@@ -255,7 +256,8 @@ above still hold, read "mapping table" as the full table below.
 - [ ] **MD-08.2** A failed mock sync run changes no status. Done when: forcing the run to fail leaves the product as is.
 - [ ] **MD-08.3** INACTIVE products are left out of the order product list and the planning product list. Done when:
   the product does not appear in Create Order.
-- [ ] **MD-08.4** Item back in the mock BC list → next sync restores the old status. Done when: status is PUBLISHED again.
+- [ ] **MD-08.4** Item back in the mock BC list → next sync restores the old status (decided 2026-12-06). A product
+  set INACTIVE by hand stays INACTIVE. Done when: status is PUBLISHED again; the hand-set one is unchanged.
 - [ ] **MD-08.5** Backend (not mock): worker sets INACTIVE only after a complete successful pull; products without a
   BC external key untouched. Listed as backend task B20.
 

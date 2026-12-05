@@ -23,6 +23,11 @@ How to record a change:
 - Changed: **MD-01** widened to "all mapping rules configurable, each skip names its rule". New **MD-08**: a BC-sourced
   product missing after a complete successful sync becomes INACTIVE; restored when it returns.
 - Tasks: added MD-01.6–01.8, MD-08.1–08.5 in [master-data/product.md](master-data/product.md). Backend B20.
+- Decided (user, same day): today's hard-coded mapping values become the **seeder's initial data** (insert missing
+  rows only, constants removed from code); a product back in BC returns to its **previous status**, and a hand-set
+  INACTIVE is not undone by sync.
+- Same rule applied to **MD-06** (density): hard-coded densities and the 1,000 kg/m³ fallback become seeder initial
+  data (B15 updated).
 
 ### 2026-12-06 — NIIMBOT app only
 
@@ -308,8 +313,8 @@ live. One line per item; the task that depends on it is in brackets.
 | B12 | `/adjustments` accepts plan bundles as sources; results are plan-path bundles | SYNC-04 | SYNC-04.2 |
 | B13 | Bundle quantity change (down, reason) callable from the app; shortfall back to the SO | SYNC-05, INV-02 | SYNC-05.1 |
 | B19 | Seed `settings.user_guide.read` for Customer Creator and Customer Approver | MD-07 | MD-07.1 |
-| B20 | Plan line packing instruction (Standard / Special text) in the plan, packing list and bundle lookup; bundle quantity change up or down (extends B13) | PRD-08, INV-01, INV-02 | PRD-08.17, INV-02.6 |
-| B15 | Concrete density per panel type stored as a setting (seeded from `CONCRETE_DENSITY_KG_PER_M3_BY_PANEL_TYPE`), read by planning volume | MD-06, PRD-08 | MD-06.1 |
+| B20 | Seeder fills the BC item mapping setting with today's hard-coded values (insert missing rows only), constants removed; preview and worker read the setting; each skip logged with its rule; product gone from BC after a full successful pull → INACTIVE, previous status kept and restored when back (hand-set INACTIVE untouched) | MD-01, MD-08 | MD-01.6–01.8, MD-08.5 |
+| B15 | Concrete density per panel type stored as a setting; seeder inserts today's `CONCRETE_DENSITY_KG_PER_M3_BY_PANEL_TYPE` values + default 1000 (`ESTIMATED_DENSITY_KG_PER_M3`) as initial data, missing rows only; constants removed; read by planning volume | MD-06, PRD-08 | MD-06.1 |
 | B16 | Seed the Warehouse role (`ROLE_ID.WAREHOUSE`) with the app permissions | INV-06 | INV-06.3 |
 | B17 | BC sync sets SOs closed in BC (and their orders) to Closed; kept for audit | PRD-02 | PRD-02.3 |
 | B18 | ~~NIIMBOT label print from the web (Web Bluetooth, port of the app's protocol)~~ dropped 2026-12-06: NIIMBOT app only | PRD-07, SYNC-03 | ~~SYNC-03.3~~ |
