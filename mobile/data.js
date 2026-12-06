@@ -1,6 +1,6 @@
 // Mock backend for the scanner app. Reuses the web mock (plans, bundles, adjustments, products) so the same
 // bundle codes and batches appear on web and mobile. In-memory: a page reload resets statuses.
-import { bundles as stockBundles } from "../js/mock/stock.js";
+import { bundles as stockBundles, items as stockItems, inventoryMovements, persistStock } from "../js/mock/stock.js";
 import { plannings, products, yards } from "../js/mock/production-plannings.js";
 import { generateItemCode } from "../js/pages/inventories/item-code-logic.js";
 import { adjustments as webAdjustments } from "../js/mock/adjustments.js";
@@ -18,6 +18,8 @@ const bundles = stockBundles.map(b => ({
   planId: b.ProductionPlanning?.id, createdAt: plannings.find(p => p.id === b.ProductionPlanning?.id)?.createdAt ?? today(),
 }));
 const byCode = new Map(bundles.map(b => [b.bundleCode.toUpperCase(), b]));
+const stockBundleById = new Map(stockBundles.map(b => [b.id, b]));
+const stockItem = b => stockItems.find(i => i.id === stockBundleById.get(b.id)?.Item?.id);
 
 const BC = plan => plan.pos?.[0] ?? {};
 const batches = plannings.filter(p => p.status === "PROCESSED").map(p => ({
@@ -39,6 +41,16 @@ const progress = (list, done) => {
   return { count: `${n}/${valid.length}`, status: n === 0 ? "NOT_STARTED" : n === valid.length ? "FULL" : "PARTIAL" };
 };
 const stockedIn = b => ["IN_STOCK", "STOCK_OUT"].includes(b.status) || b.stockedIn;
+const syncStock = (b, direction, user) => {
+  const row = stockBundleById.get(b.id), item = stockItem(b);
+  if (!row || !item) return;
+  const qtyBefore = item.stockPcs;
+  item.stockPcs += (direction === "IN" ? 1 : -1) * b.piecesCount;
+  if (item.ProductMaster.category === "PANEL") item.totalAreaM2 = Number((item.stockPcs * item.lengthMm / 1000 * item.ProductMaster.widthMm / 1000).toFixed(4));
+  row.status = b.status; row.hasBeenStockedIn = b.stockedIn;
+  const now = today();
+  inventoryMovements.unshift({ id: inventoryMovements.length + 1, movementCode: `MV-${Date.now()}-${b.id.slice(-4)}`, ItemId: item.id, movementType: direction, qty: b.piecesCount, qtyBefore, qtyAfter: item.stockPcs, refType: "PRODUCTION_PLANNING", refId: row.ProductionPlanning.id, refCode: row.ProductionPlanning.code, createdAt: now, CreatedByAccount: { id: 1, fullName: user?.fullName ?? "Admin Joe Green" } });
+};
 function batchView(batch) {
   const list = batchBundles(batch);
   return {
@@ -86,6 +98,9 @@ export async function submitStock(flow, codes) {
     if (!ACCEPT[flow].includes(b.status)) return { bundleCode: code, status: "FAILED", reason: flow === "stock-in" ? "INVALID_STATUS" : "INVALID_BUNDLE_STATUS" };
     if (flow === "stock-in" && !b.bcPo) return { bundleCode: code, status: "FAILED", reason: "BC_MAPPING_INCOMPLETE" };
     b.status = flow === "stock-in" ? "IN_STOCK" : "STOCK_OUT";
+    b.stockedIn = true;
+    syncStock(b, flow === "stock-in" ? "IN" : "OUT", session.user);
+    persistStock();
     return { bundleCode: code, status: "SUCCESS" };
   });
 }

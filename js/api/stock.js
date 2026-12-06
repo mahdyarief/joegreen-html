@@ -1,4 +1,4 @@
-import { items, bundles, inventoryMovements } from "../mock/stock.js";
+import { items, bundles, inventoryMovements, persistStock } from "../mock/stock.js";
 import { auth } from "../auth.js";
 import { delay, fail, paginate } from "./_util.js";
 export const stock = {
@@ -20,6 +20,7 @@ export const stock = {
       return { bundleId: id, status: "SUCCESS" };
     });
     const successCount = results.filter(r => r.status === "SUCCESS").length;
+    if (successCount) persistStock();
     return delay({ total: ids.length, successCount, failedCount: ids.length - successCount, results });
   },
   inventoryMovements({ itemId, search = "", createdAt, timezone = "Asia/Jakarta", page = 1, pageSize = 10 }) {

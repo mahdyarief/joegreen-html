@@ -48,13 +48,13 @@ export default async function BcMapping(el, ctx) {
 
   function render() {
     el.innerHTML = html`${pageTitle({ title: "BC Mapping", description: "Rules that turn a BC Item No into a product. A BC item that fails a rule is skipped at import and sync, with the rule named.", backUrl: BASE })}
-    <form novalidate class="p-4 lg:px-6 flex flex-col gap-4 min-w-0">${breadcrumb([{ label: "Master Data" }, { label: "Product", href: BASE }, { label: "BC Mapping" }])}
+    <form novalidate class="p-4 lg:px-6 flex flex-col gap-4 min-w-0" data-tour="bc-mapping-rules">${breadcrumb([{ label: "Master Data" }, { label: "Product", href: BASE }, { label: "BC Mapping" }])}
       ${added ? html`<div class="alert" role="note"><h2>Added ${added.key} from the import preview</h2><section>${added.group === "thicknessCodes" ? "Save to accept this wire code." : "Choose what it maps to, then save."} Then search or sync BC items again to import what it unblocks.</section></div>` : ""}
       ${!editable ? html`<div class="alert"><h2>Read only</h2><section>Only users with System Setting Manage can change the BC mapping.</section></div>` : ""}
       <div class="grid gap-4 xl:grid-cols-2">${MAPS.map(mapCard)}<div class="flex flex-col gap-4">${LISTS.map(listCard)}
         <section class="card min-w-0"><header><h2>Accessory Item No pattern <span class="text-xs font-normal text-muted-foreground">R4</span></h2></header><section class="field"><input class="input max-w-xl font-mono" data-pattern value="${m.accessoryPattern}" aria-label="Accessory Item No pattern" ${dis}><p class="text-xs text-muted-foreground">A BC item without thickness is an accessory only if its Item No matches this pattern. Today: 2 followed by 7 digits.</p></section></section>
         <section class="card min-w-0"><header><h2>Fixed rules</h2></header><section class="text-sm"><p><strong>R5</strong> Panel dimensions (thickness, diameter, hollow, width, length) must be whole mm in BC: fix bad data in BC (MD-02).</p><p class="mt-2"><strong>R7</strong> A product deleted in E-Ordering is not imported again: restore it instead.</p></section></section></div></div>
-      ${editable ? html`<div class="flex justify-end gap-2"><a class="btn" data-variant="outline" href="#${BASE}">Cancel</a><button class="btn" type="submit">Save mapping</button></div>` : ""}
+      ${editable ? html`<div class="flex justify-end gap-2"><a class="btn" data-variant="outline" href="#${BASE}">Cancel</a><button class="btn" type="submit" data-tour="bc-mapping-save">Save mapping</button></div>` : ""}
     </form>`;
     const form = el.querySelector("form");
     // Keep edits in `m` on every change so add / remove re-renders never lose typed values.

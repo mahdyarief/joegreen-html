@@ -5,6 +5,7 @@ import { bcMapping } from "../mock/bc-mapping.js";
 import { PANEL_PREFIX, wireOptions } from "../pages/master-data/product-logic.js";
 import { auth } from "../auth.js";
 import { delay, fail } from "./_util.js";
+import { emit } from "../tour/events.js";
 
 const PANEL_TYPES = Object.keys(PANEL_PREFIX), WIRE_TYPES = wireOptions.map(o => o.value);
 const whole = v => v !== null && v !== "" && Number.isInteger(Number(v));
@@ -51,6 +52,7 @@ export const bcMappingApi = {
     const errors = validate(next);
     if (errors.length) return fail(`Not saved: ${errors.join(", ")}.`);
     Object.assign(bcMapping, structuredClone(next));
+    emit("mapping:saved");
     return delay(structuredClone(bcMapping));
   },
 };

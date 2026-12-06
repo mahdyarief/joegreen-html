@@ -3,6 +3,7 @@ import { bcItems } from "../mock/bc-items.js";
 import { delay, fail, paginate } from "./_util.js";
 import { checkBcItem } from "./bc-mapping.js";
 import { generatePanelCode, panelSpecification, mapBcItemToProduct } from "../pages/master-data/product-logic.js";
+import { emit } from "../tour/events.js";
 const identities = ["panelType", "thicknessMm", "diameterMm", "hollowCount", "widthMm", "wireType", "wiredCode"];
 const jobs = new Map(); let syncUntil = 0;
 // MD-01: rows not yet linked are re-checked against the current BC mapping on every search / import.
@@ -24,6 +25,7 @@ function save(id, body) {
   if (target.status === "PUBLISHED") target.everPublished = true;
   if (body.ImageUploadId === null) target.ImageUpload = null;
   if (!row) rows.push(target);
+  if (target.status === "PUBLISHED") emit("product:published");
   return delay(target);
 }
 export const products = {
@@ -33,10 +35,11 @@ export const products = {
   dropdown: async (f = {}) => (await products.list({ ...f, page: 1, pageSize: f.pageSize ?? 100 })).data,
   bcSyncStatus: () => delay({ queueName: "BC_ITEM_PULL_SYNC", syncDomain: "ITEM", isQueuedOrRunning: Date.now() < syncUntil, counts: { waiting: 0, active: Date.now() < syncUntil ? 1 : 0, delayed: 0 } }),
   bcSync() { syncUntil = Date.now()+5000; return delay({ ok: true }); },
-  bcSearch(f) { return delay({ items: bcItems.map(withRules).filter(r => (!f.no || r.no.toLowerCase().startsWith(f.no.toLowerCase())) && (!f.description || r.description.toLowerCase().includes(f.description.toLowerCase())) && ["thickness", "hollow", "diameter", "width", "length", "wiredNonWired"].every(k => !f[k] || String(r[k]) === String(f[k]))).slice(0,50) }); },
+  bcSearch(f) { emit("bc:searched"); return delay({ items: bcItems.map(withRules).filter(r => (!f.no || r.no.toLowerCase().startsWith(f.no.toLowerCase())) && (!f.description || r.description.toLowerCase().includes(f.description.toLowerCase())) && ["thickness", "hollow", "diameter", "width", "length", "wiredNonWired"].every(k => !f[k] || String(r[k]) === String(f[k]))).slice(0,50) }); },
   bcImport({ itemNos }) {
     const selected = bcItems.filter(r => itemNos.includes(r.no) && withRules(r).localStatus.status === "NEW");
     for (const item of selected) { const p = { ...mapBcItemToProduct(withRules(item)), id: crypto.randomUUID(), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }; rows.push(p); item.localStatus = { ...item.localStatus, status: "IMPORTED", productMasterId: p.id }; }
+    emit("product:imported", { itemNos: selected.map(r => r.no) });
     const jobId = crypto.randomUUID(); jobs.set(jobId, { foundItemNos: selected.map(r => r.no), missingItemNos: itemNos.filter(no => !bcItems.some(r => r.no === no)), synced: selected.length, merged: 0, conflicted: 0, skipped: itemNos.length-selected.length, failed: 0 }); return delay({ jobId });
   },
   bcImportStatus: jobId => delay({ jobId, state: "completed", isFinished: true, result: { summary: jobs.get(jobId) } }),

@@ -266,7 +266,7 @@ never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
 
 ### SYNC-08 One live stock and one history — Change
 
-- [ ] **SYNC-08.1** Mock only: web (`/`) and mobile (`/mobile/`) are separate pages with in-memory mocks, so a scan
+- [x] **SYNC-08.1** Mock only: web (`/`) and mobile (`/mobile/`) are separate pages with in-memory mocks, so a scan
   in one never reaches the other. Persist bundle status, pieces and movements in one `localStorage` store read by
   both (`js/mock/stock.js`, `js/api/stock.js`, `mobile/data.js`), with a reset action. Mark it `// Mock only:`.
   Done when: scan in on the phone frame, reload the web Stock Management → stock and history show it.

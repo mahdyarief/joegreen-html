@@ -75,12 +75,14 @@ Source for every chapter: `workflow/requirement.md` §2 (roles), §3 (process), 
 
 - [ ] G-1 Confirm the chapter list (all journey docs) with the user.
 - [ ] G-2 Entry page `#/journeys` (`js/pages/journeys.js`), default when signed out; "Guided journeys" link on login.
-  Done 2026-12-05: page (Start disabled until the engine exists) + map icon on login, top right. Still open: default
+  Done 2026-12-05: page + map icon on login, top right. Done 2026-12-06: Start enabled for chapters with steps
+  (full load with `?scenario=`); `/journeys` stays reachable while signed in so Exit works. Still open: default
   when signed out.
 - [ ] G-3 `scripts/journeys-check.mjs` (Playwright): run every chapter by doing each step; fails if a target is
   missing or a step never completes.
 - [ ] G-4 Existing checks still pass (fresh browser context = empty localStorage); `check-modules --complete`, smoke.
-- [ ] G-5 Look at the entry page and overlay at 1440×900 and at 390×844 (mobile frame).
+- [ ] G-5 Look at the entry page and overlay at 1440×900 and at 390×844 (mobile frame). Checked at 1440×900 on
+  2026-12-06 (entry, 0.1 overlay, 0.5 overlay); 390×844 not run (no mobile chapter yet).
 
 Order: G-1 → auto-save A-1…A-3 (journeys rely on "seed when in journey mode") → engine E-1…E-3 with chapter 1.5
 only → G-2, E-4 → the other chapters → A-4 → G-3…G-5.

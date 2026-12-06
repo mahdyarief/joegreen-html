@@ -38,6 +38,12 @@ When BC changes:
 
 - [x] 0-1 Chapter list (this doc, `js/tour/journeys.js`).
 - [x] 0-2 MD-01 BC mapping page + skip reason in the import preview (2026-12-06; see `master-data/product.md`).
-- [ ] 0-3 MD-03 project under Customer + load-cap field (closes the admin side of ORD-03).
-- [ ] 0-4 Walk 0.2–0.5 in the mock as Admin; fix what breaks.
-- [ ] 0-5 Write the steps of 0.1–0.5; add `data-tour` attributes (with the tour engine).
+- [x] 0-3 (2026-12-06) MD-03 project under Customer + load-cap field (closes the admin side of ORD-03): "Max Loads per
+  Order" on project edit, saved by `api.projects.update`, shown on project detail; the field is on the
+  `master_data.project.update` route. Customer → Projects links to the project detail / edit (MD-03.3 verified).
+- [x] 0-4 (2026-12-06) Walked 0.1–0.5 in the mock as Admin at 1440×900. Fixed: the tour overlay is removed with the
+  import dialog (emit close after `modal.close()`); `/journeys` redirected signed-in users away, so Exit never landed;
+  the end card crashed when a chapter has no next.
+- [x] 0-5 (2026-12-06) Steps of 0.1–0.5 in `js/tour/journeys.js`, `data-tour` targets on the screens they point at,
+  and the events they wait for (`mapping:saved`, `bc:import-opened`, `bc:searched`, `customer:imported`,
+  `product:imported`, `bc:import-closed`, `product:published`, `project:saved`, `yard:saved`).

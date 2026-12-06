@@ -215,10 +215,10 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 
 ### MD-03 Project under Customer, with load cap — Change
 
-- [ ] **MD-03.1** Project form gets "Max number of loads per order" (number, ≥ 1, empty = 20).
+- [x] (2026-12-06) **MD-03.1** Project form gets "Max number of loads per order" (number, ≥ 1, empty = 20).
   Where: `pages/master-data/project-page.js`, `js/api/projects.js`, `js/mock/projects.js` (same field as ORD-03.1).
   Done when: the value saves and shows on project detail.
-- [ ] **MD-03.2** The field is editable only by admin / sales (permission `master_data.project.update` or a new code).
+- [x] (2026-12-06) **MD-03.2** The field is editable only by admin / sales (permission `master_data.project.update` or a new code). The field lives on the edit route, which is guarded by that code.
   Done when: hidden or read-only for other users.
 - [ ] **MD-03.3** Customer → Projects tab links to project detail / edit (tab exists at `customer-page.js:26`).
   Done when: a project can be viewed and edited from its customer.

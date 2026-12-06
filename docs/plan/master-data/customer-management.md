@@ -208,4 +208,4 @@ Reuse:
 
 ## Requirement changes — 2026-12-05
 
-- [ ] **MD-03.3** Customer → Projects tab (exists, `customer-page.js:26`) links to project detail / edit; it becomes the only way to reach projects (MENU.6). Done when: a project can be viewed and edited from its customer. Cap field: MD-03.1 in [project-management.md](project-management.md#requirement-changes--2026-12-05).
+- [x] (2026-12-06) **MD-03.3** Customer → Projects tab (exists, `customer-page.js:26`) links to project detail / edit; it becomes the only way to reach projects (MENU.6). Done when: a project can be viewed and edited from its customer. Verified in the Journey 0 · 0.4 walk (Projects tab → Edit → load cap saved). Cap field: MD-03.1 in [project-management.md](project-management.md#requirement-changes--2026-12-05).

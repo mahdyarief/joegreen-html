@@ -67,7 +67,8 @@ async function render() {
   const m = match(pathname);
   const route = m?.route ?? { layout: user ? "dashboard" : "auth", page: null };
   if (route.layout === "dashboard" && !user) return navigate("/auth/login", { replace: true });
-  if (route.layout === "auth" && user && m) return navigate(homePath(), { replace: true });
+  // The journey entry page stays reachable while signed in: a chapter's Exit returns there.
+  if (route.layout === "auth" && user && m && pathname !== "/journeys") return navigate(homePath(), { replace: true });
   if (route.permission && !auth.has(route.permission)) return navigate("/403", { replace: true });
 
   const savedFocus = current.pathname === pathname ? rememberFocus(current.layout?.outlet) : null;
