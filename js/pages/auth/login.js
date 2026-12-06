@@ -11,7 +11,7 @@ import { mountRoleSwitcher } from "./role-switcher.js";
 export default function LoginPage(el, { navigate }) {
   document.title = "Login | JOE Green";
   el.innerHTML = html`
-    <a href="#/journeys" class="btn fixed right-6 top-6 z-10" data-variant="outline" data-size="icon" aria-label="Guided journeys" title="Guided journeys">${icon("map", 'class="size-5"')}</a>
+    <a href="#/journeys" class="btn fixed right-6 top-6 z-10" data-variant="outline" data-size="sm" aria-label="Guided journeys" title="Guided journeys">${icon("map", 'class="size-4"')}Guided journeys</a>
     <div class="flex min-h-0 flex-col justify-center gap-8 sm:gap-14 px-4 py-6 sm:px-6 lg:px-8">
       <div class="flex flex-col gap-6 text-center">
         <h1 class="text-4xl leading-[1.15] font-extrabold tracking-[-0.01em] lg:text-[3.25rem]">Welcome to JOE Green</h1>

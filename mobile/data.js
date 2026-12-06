@@ -1,36 +1,55 @@
 // Mock backend for the scanner app. Reuses the web mock (plans, bundles, adjustments, products) so the same
-// bundle codes and batches appear on web and mobile. In-memory: a page reload resets statuses.
-import { bundles as stockBundles, items as stockItems, inventoryMovements, persistStock } from "../js/mock/stock.js";
+// bundle codes and batches appear on web and mobile. Free-use mutations persist via js/mock/persist.js.
+import { bundles as stockBundles, items as stockItems, inventoryMovements, mobileBatches } from "../js/mock/stock.js";
 import { plannings, products, yards } from "../js/mock/production-plannings.js";
 import { generateItemCode } from "../js/pages/inventories/item-code-logic.js";
 import { adjustments as webAdjustments } from "../js/mock/adjustments.js";
 import { users } from "../js/mock/users.js";
+import { scheduleSave } from "../js/mock/persist.js";
+import { emit } from "../js/tour/events.js";
 
 const wait = (ms = 250) => new Promise(r => setTimeout(r, ms));
 const today = () => new Date().toISOString();
 
-const bundles = stockBundles.map(b => ({
-  id: b.id, bundleCode: b.bundleCode, piecesCount: b.piecesCount, status: b.status,
-  itemCode: b.Item?.itemCode ?? null, lengthMm: b.Item?.lengthMm ?? null,
-  productName: b.ProductMaster?.name ?? null, spec: b.ProductMaster?.displaySpecification ?? null,
-  // BC prod. line "10000": inventory-scanner src/dev/stockInFixtures.ts (bcProdOrderLineNo).
-  batchId: b.Batch?.id, batchCode: b.Batch?.batchCode, bcPo: b.bcProdOrderNo ?? null, bcLine: b.bcProdOrderNo ? "10000" : null,
-  planId: b.ProductionPlanning?.id, createdAt: plannings.find(p => p.id === b.ProductionPlanning?.id)?.createdAt ?? today(),
-}));
-const byCode = new Map(bundles.map(b => [b.bundleCode.toUpperCase(), b]));
-const stockBundleById = new Map(stockBundles.map(b => [b.id, b]));
+const bundles = [];
+const byCode = new Map();
+const stockBundleById = new Map();
+const batches = [];
 const stockItem = b => stockItems.find(i => i.id === stockBundleById.get(b.id)?.Item?.id);
-
 const BC = plan => plan.pos?.[0] ?? {};
-const batches = plannings.filter(p => p.status === "PROCESSED").map(p => ({
-  id: p.id, batchCode: `BATCH-${p.code}`, planCode: p.code,
-  itemCode: p.sources[0]?.itemCodeSnapshot ?? "-", productName: p.sources[0]?.productNameSnapshot ?? "-",
-  lengthMm: p.sources[0]?.lengthMm ?? null, spec: p.sources[0] ? `${p.sources[0].thicknessMm} mm thickness / ${p.sources[0].widthMm} mm width / ${p.sources[0].lengthMm} mm length` : "-",
-  createdBy: p.CreatedByAccount?.fullName ?? "-", createdAt: p.createdAt,
-  bcPo: BC(p).bcProdOrderNo ?? null, bcLine: BC(p).bcProdOrderNo ? "10000" : null, bcStatus: BC(p).bcProductionOrderCreateStatus ?? null,
-  bcDueDate: p.productionDueDate, bcResource: { code: p.lanes[0]?.laneCode ?? "-", name: p.yardName },
-  pdfReady: true,
-}));
+
+export function rebuildMobileData() {
+  bundles.length = 0;
+  byCode.clear();
+  stockBundleById.clear();
+  batches.length = 0;
+  for (const b of stockBundles) {
+    stockBundleById.set(b.id, b);
+    const row = {
+      id: b.id, bundleCode: b.bundleCode, piecesCount: b.piecesCount, status: b.status,
+      itemCode: b.Item?.itemCode ?? null, lengthMm: b.Item?.lengthMm ?? null,
+      productName: b.ProductMaster?.name ?? null, spec: b.ProductMaster?.displaySpecification ?? null,
+      // BC prod. line "10000": inventory-scanner src/dev/stockInFixtures.ts (bcProdOrderLineNo).
+      batchId: b.Batch?.id ?? b.QrBatchId, batchCode: b.Batch?.batchCode ?? b.batchCode, bcPo: b.bcProdOrderNo ?? null, bcLine: b.bcProdOrderNo ? "10000" : null,
+      planId: b.ProductionPlanning?.id, createdAt: b.createdAt ?? plannings.find(p => p.id === b.ProductionPlanning?.id)?.createdAt ?? today(),
+    };
+    bundles.push(row);
+    byCode.set(row.bundleCode.toUpperCase(), row);
+  }
+  for (const p of plannings.filter(p => p.status === "PROCESSED")) {
+    batches.push({
+      id: p.id, batchCode: `BATCH-${p.code}`, planCode: p.code,
+      itemCode: p.sources[0]?.itemCodeSnapshot ?? "-", productName: p.sources[0]?.productNameSnapshot ?? "-",
+      lengthMm: p.sources[0]?.lengthMm ?? null, spec: p.sources[0] ? `${p.sources[0].thicknessMm} mm thickness / ${p.sources[0].widthMm} mm width / ${p.sources[0].lengthMm} mm length` : "-",
+      createdBy: p.CreatedByAccount?.fullName ?? "-", createdAt: p.createdAt,
+      bcPo: BC(p).bcProdOrderNo ?? null, bcLine: BC(p).bcProdOrderNo ? "10000" : null, bcStatus: BC(p).bcProductionOrderCreateStatus ?? null,
+      bcDueDate: p.productionDueDate, bcResource: { code: p.lanes[0]?.laneCode ?? "-", name: p.yardName },
+      pdfReady: true,
+    });
+  }
+  for (const b of mobileBatches) batches.push({ ...b });
+}
+rebuildMobileData();
 
 const BC_LABEL = { 1: "Pending", 2: "Syncing", 3: "Synced", 4: "Failed" };
 const batchBundles = batch => bundles.filter(b => b.batchId === `batch-${batch.id}` || b.batchId === batch.id);
@@ -61,7 +80,7 @@ function batchView(batch) {
   };
 }
 
-const adjustments = webAdjustments.map(a => ({ ...a }));
+const adjustments = webAdjustments;
 
 // Login: same mock users as the web app (internal staff only).
 export const session = {
@@ -92,7 +111,7 @@ export const demoCodes = flow => {
 
 export async function submitStock(flow, codes) {
   await wait(900);
-  return codes.map(code => {
+  const results = codes.map(code => {
     const b = byCode.get(code.toUpperCase());
     if (!b) return { bundleCode: code, status: "FAILED", reason: flow === "stock-in" ? "NOT_FOUND" : "BUNDLE_NOT_FOUND" };
     if (!ACCEPT[flow].includes(b.status)) return { bundleCode: code, status: "FAILED", reason: flow === "stock-in" ? "INVALID_STATUS" : "INVALID_BUNDLE_STATUS" };
@@ -100,9 +119,11 @@ export async function submitStock(flow, codes) {
     b.status = flow === "stock-in" ? "IN_STOCK" : "STOCK_OUT";
     b.stockedIn = true;
     syncStock(b, flow === "stock-in" ? "IN" : "OUT", session.user);
-    persistStock();
     return { bundleCode: code, status: "SUCCESS" };
   });
+  scheduleSave();
+  if (results.some(r => r.status === "SUCCESS")) emit("stock:submitted", { flow, results });
+  return results;
 }
 
 export async function listBatches({ search = "", stockIn = "" } = {}) {
@@ -131,14 +152,20 @@ export const APP_VERSION = "1.7.0"; // inventory-scanner package.json
 export async function createBatch({ product, lengthMm, dueDate, resource, pcs }, user) {
   await wait(900);
   const n = batches.length + 1, id = `mobile-batch-${Date.now()}`, code = `BATCH-M${new Date().toISOString().slice(2, 10).replaceAll("-", "")}${String(n).padStart(2, "0")}`;
-  const itemCode = previewItemCode(product, lengthMm);
-  batches.push({ id, batchCode: code, planCode: code, itemCode, productName: product.name, lengthMm, spec: `${product.thicknessMm} mm thickness / ${product.widthMm} mm width / ${lengthMm} mm length`,
-    createdBy: user?.fullName ?? "Operator", createdAt: today(), bcPo: null, bcLine: null, bcStatus: 1, bcDueDate: dueDate, bcResource: resource, pdfReady: true });
+  const itemCode = previewItemCode(product, lengthMm), createdAt = today();
+  const batch = { id, batchCode: code, planCode: code, itemCode, productName: product.name, lengthMm, spec: `${product.thicknessMm} mm thickness / ${product.widthMm} mm width / ${lengthMm} mm length`,
+    createdBy: user?.fullName ?? "Operator", createdAt, bcPo: null, bcLine: null, bcStatus: 1, bcDueDate: dueDate, bcResource: resource, pdfReady: true };
+  mobileBatches.push(batch);
+  batches.push(batch);
   pcs.forEach((p, i) => {
-    const b = { id: `${id}-${i}`, bundleCode: `${code}-B${String(i + 1).padStart(4, "0")}`, piecesCount: p, status: "QR_GENERATED", itemCode, lengthMm,
-      productName: product.name, spec: product.displaySpecification, batchId: id, batchCode: code, bcPo: null, bcLine: null, createdAt: today() };
-    bundles.push(b); byCode.set(b.bundleCode, b);
+    const bundleId = `${id}-${i}`, bundleCode = `${code}-B${String(i + 1).padStart(4, "0")}`;
+    const b = { id: bundleId, bundleCode, piecesCount: p, status: "QR_GENERATED", itemCode, lengthMm,
+      productName: product.name, spec: product.displaySpecification, batchId: id, batchCode: code, bcPo: null, bcLine: null, createdAt };
+    bundles.push(b); byCode.set(bundleCode.toUpperCase(), b);
+    const sb = { id: bundleId, bundleCode, QrBatchId: id, piecesCount: p, status: "QR_GENERATED", createdAt, Item: { id: product.id, itemCode, lengthMm }, ProductMaster: product, ProductionPlanning: null, Lane: null, bcProdOrderNo: null, Batch: { id, batchCode: code, ProjectId: null } };
+    stockBundles.push(sb); stockBundleById.set(bundleId, sb);
   });
+  scheduleSave();
   return id;
 }
 
@@ -154,23 +181,34 @@ export async function listAdjustments({ newItem = "", sourceItem = "" } = {}) {
 export const getAdjustment = async id => { await wait(); return adjustments.find(a => a.id === id) ?? null; };
 export async function createAdjustment(groups, user) {
   await wait(900);
-  const n = adjustments.length + 1, id = `mobile-adj-${Date.now()}`, code = `RPK-${new Date().toISOString().slice(2, 7).replace("-", "")}-${String(n).padStart(4, "0")}`;
+  const n = adjustments.length + 1, id = `mobile-adj-${Date.now()}`, code = `RPK-${new Date().toISOString().slice(2, 7).replace("-", "")}-${String(n).padStart(4, "0")}`, createdAt = today();
   const generated = [];
   const out = groups.map((g, gi) => {
-    g.sources.forEach(s => { const b = byCode.get(s.bundleCode); if (b) b.status = "INVALID"; });
+    g.sources.forEach(s => {
+      const b = byCode.get(s.bundleCode.toUpperCase()); if (b) b.status = "INVALID";
+      const sb = stockBundleById.get(s.id); if (sb) sb.status = "INVALID";
+    });
     const configs = g.results.map((r, ri) => {
       const itemCode = generateItemCode(g.itemCode, r.lengthMm);
-      const made = Array.from({ length: r.qty }, (_, k) => ({ id: `${id}-${gi}-${ri}-${k}`, bundleCode: `${code}-B${String(generated.length + k + 1).padStart(3, "0")}`, piecesCount: r.pcs, status: "QR_GENERATED", batchCode: code, createdAt: today() }));
+      const made = Array.from({ length: r.qty }, (_, k) => ({ id: `${id}-${gi}-${ri}-${k}`, bundleCode: `${code}-B${String(generated.length + k + 1).padStart(3, "0")}`, piecesCount: r.pcs, status: "QR_GENERATED", batchCode: code, createdAt }));
       generated.push(...made);
-      made.forEach(b => { const nb = { ...b, itemCode, lengthMm: r.lengthMm, productName: g.productName, spec: g.spec, batchId: id, bcPo: null, bcLine: null }; bundles.push(nb); byCode.set(nb.bundleCode, nb); });
-      return { itemCode, lengthMm: r.lengthMm, classification: r.lengthMm === g.lengthMm ? "REPACKING" : "RECUTTING", qty: r.qty, piecesCount: r.pcs, totalPieces: r.qty * r.pcs, totalLengthMm: r.qty * r.pcs * r.lengthMm, bundles: made };
+      const product = planProducts.find(p => p.name === g.productName) ?? { id: "product-1", name: g.productName, displaySpecification: g.spec };
+      made.forEach(b => {
+        const nb = { ...b, itemCode, lengthMm: r.lengthMm, productName: g.productName, spec: g.spec, batchId: id, bcPo: null, bcLine: null };
+        bundles.push(nb); byCode.set(nb.bundleCode.toUpperCase(), nb);
+        const sb = { id: b.id, bundleCode: b.bundleCode, QrBatchId: id, Batch: { id, batchCode: code }, batchCode: code, Item: { id: product.id, itemCode, lengthMm: r.lengthMm }, ProductMaster: product, ProductionPlanning: null, Lane: null, piecesCount: b.piecesCount, status: "QR_GENERATED", createdAt, File: null };
+        stockBundles.push(sb); stockBundleById.set(sb.id, sb);
+      });
+      return { batchCode: code, itemCode, lengthMm: r.lengthMm, classification: r.lengthMm === g.lengthMm ? "REPACKING" : "RECUTTING", qty: r.qty, piecesCount: r.pcs, totalPieces: r.qty * r.pcs, totalLengthMm: r.qty * r.pcs * r.lengthMm, bundles: made };
     });
     const srcPcs = g.sources.reduce((s, b) => s + b.piecesCount, 0);
     return { id: `${id}-g${gi}`, groupNo: gi + 1, sourceItem: { itemCode: g.itemCode, lengthMm: g.lengthMm, name: g.productName, displaySpecification: g.spec },
       summary: { sourceBundleCount: g.sources.length, resultBundleCount: configs.reduce((s, c) => s + c.qty, 0), sourceTotalPieces: srcPcs, resultTotalPieces: configs.reduce((s, c) => s + c.totalPieces, 0) },
       sourceBundles: g.sources.map(s => ({ bundleCode: s.bundleCode, piecesCount: s.piecesCount, totalLengthMm: s.piecesCount * g.lengthMm })), resultConfigs: configs };
   });
-  adjustments.push({ id, code, CreatedByAccount: { fullName: user?.fullName ?? "Operator" }, createdAt: today(),
+  adjustments.unshift({ id, code, CreatedByAccount: { fullName: user?.fullName ?? "Operator" }, createdAt,
     summary: { sourceBundleCount: out.reduce((s, g) => s + g.summary.sourceBundleCount, 0), resultBundleCount: generated.length }, groups: out, generatedBundles: generated });
+  scheduleSave();
+  emit("adjustment:created", { id, code });
   return id;
 }

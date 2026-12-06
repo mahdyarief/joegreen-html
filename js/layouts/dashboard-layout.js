@@ -5,6 +5,8 @@ import { auth } from "../auth.js";
 import { api } from "../api.js";
 import { menus } from "../menu.js";
 import { journeysUrl } from "../tour/tour.js";
+import { confirm } from "../components/confirm.js";
+import { resetAllData } from "../mock/persist.js";
 
 const sidebarItem = (m) =>
   m.children
@@ -44,6 +46,7 @@ function userMenu(user) {
       <div id="user-popover" data-popover aria-hidden="true" data-align="end" class="min-w-48">
         <div role="menu" id="user-menu" aria-labelledby="user-trigger">
           <div role="menuitem" data-action="theme">${icon("moon", 'class="dark:hidden"')}${icon("sun", 'class="hidden dark:block"')}Toggle theme</div>
+          <div role="menuitem" data-action="reset">${icon("history")}Reset data</div>
           <hr role="separator">
           <div role="menuitem" data-action="logout" data-variant="destructive">${icon("logout")}Log Out</div>
         </div>
@@ -129,6 +132,11 @@ export default async function mount(root) {
       return refresh();
     }
     if (t.dataset.action === "theme") return window.basecoat?.theme.toggle();
+    if (t.dataset.action === "reset") {
+      if (!await confirm({ title: "Reset prototype data?", description: "All free-use changes (orders, plans, stock, master data and mobile scan drafts) will return to the original seed.", action: "Reset data", destructive: true })) return;
+      resetAllData();
+      return location.reload();
+    }
     if (t.dataset.action === "logout") {
       auth.signout();
       const { resetLayout, navigate } = await import("../router.js");

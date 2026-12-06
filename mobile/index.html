@@ -36,7 +36,10 @@
 </head>
 <body class="font-sans antialiased">
   <!-- Desktop only: back to the web app, outside the phone frame (on a phone, the login screen has the link). -->
-  <a href="../#/auth/login" class="fixed left-6 top-6 z-10 hidden items-center gap-2 rounded-lg border border-neutral-20 bg-white px-3 py-2 text-sm font-semibold text-neutral-80 hover:bg-neutral-10 md:flex"><ion-icon name="arrow-back" aria-hidden="true"></ion-icon>Back to web</a>
+  <div class="fixed left-6 top-6 z-10 hidden items-center gap-2 md:flex">
+    <a href="../#/auth/login" class="flex items-center gap-2 rounded-lg border border-neutral-20 bg-white px-3 py-2 text-sm font-semibold text-neutral-80 hover:bg-neutral-10"><ion-icon name="arrow-back" aria-hidden="true"></ion-icon>Back to web</a>
+    <a href="../#/journeys" class="flex items-center gap-2 rounded-lg border border-neutral-20 bg-white px-3 py-2 text-sm font-semibold text-neutral-80 hover:bg-neutral-10"><ion-icon name="map-outline" aria-hidden="true"></ion-icon>Guided journeys</a>
+  </div>
   <!-- Phone frame on desktop, full screen on a phone. -->
   <div id="frame" class="relative mx-auto flex h-dvh w-full max-w-[430px] flex-col overflow-hidden bg-white md:my-6 md:h-[860px] md:max-h-[calc(100dvh-3rem)] md:rounded-[2.25rem] md:border-[10px] md:border-neutral-100 md:shadow-2xl"></div>
 </body>

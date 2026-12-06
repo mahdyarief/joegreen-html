@@ -8,29 +8,39 @@ import { resetLayout } from "../router.js";
 
 const MODE_KEY = "jg-mode";
 const allChapters = () => journeys.flatMap(journey => journey.chapters.map(chapter => ({ ...chapter, journey: journey.no })));
+const isMobileShell = () => Boolean(typeof document !== "undefined" && document.getElementById("frame"));
+const webBaseUrl = () => new URL(isMobileShell() ? "../" : ".", location.href);
 
 export const findChapter = (id) => allChapters().find(chapter => chapter.id === id);
 
 // Entry page Start: a full page load with ?scenario=<id>, so the mock starts from the seed again.
 export const scenarioUrl = (id) => {
-  const url = new URL(location.href);
+  const chapter = findChapter(id);
+  const mobile = chapter?.app?.toLowerCase().includes("mobile") && !chapter?.app?.toLowerCase().includes("web →");
+  const url = mobile ? new URL("mobile/", webBaseUrl()) : webBaseUrl();
   url.search = `?scenario=${encodeURIComponent(id)}`;
   url.hash = "";
   return url.href;
 };
 
 // Journey list without ?scenario: a full load from here starts the mock from the seed again.
-export const journeysUrl = () => `${location.pathname}#/journeys`;
+export const journeysUrl = () => new URL("#/journeys", webBaseUrl()).href;
 
 // Before the router starts: journey mode, sign in as the chapter's role, land on the first step's screen.
-export async function bootScenario(id) {
+export async function bootScenario(id, { signIn, clear } = {}) {
   const chapter = findChapter(id);
   if (!chapter?.steps?.length) return null;
   sessionStorage.setItem(MODE_KEY, "journey");
+  clear?.();
   const roles = await api.auth.roles();
   const role = roles.find(r => r.name.toLowerCase() === String(chapter.role).toLowerCase()) ?? roles[0];
-  auth.save(await api.auth.demoUser(role.id));
-  resetLayout();
+  const user = await api.auth.demoUser(role.id);
+  if (signIn) signIn(user, chapter);
+  else {
+    auth.save(user);
+    resetLayout();
+  }
+  await chapter.setup?.({ api });
   location.hash = `#${chapter.steps[0].route}`;
   return chapter;
 }
@@ -47,52 +57,61 @@ const targetFor = (name) => name ? document.querySelector(`[data-tour="${CSS.esc
 export function startChapter(chapter) {
   if (!chapter?.steps?.length || document.querySelector("[data-tour-host]")) return () => {};
   const steps = chapter.steps;
+  const frameEl = document.getElementById("frame");
   const state = { index: 0, stopStep: null, currentTarget: null, ended: false, frame: 0 };
 
-  // The overlay moves into open dialogs, where Basecoat styles a <dialog>'s children as its panel (white box, 28rem,
-  // transform): all:unset drops that, so it is a plain full-viewport layer again.
+  // The overlay moves into open dialogs on web, and into #frame on mobile so the card stays inside the phone frame.
+  // Basecoat styles a <dialog>'s children as its panel (white box, 28rem, transform): all:unset drops that.
   const host = document.createElement("jg-tour");
   host.dataset.tourHost = "";
-  host.style.cssText = "all:unset;display:block;position:fixed;inset:0;z-index:2147483000;pointer-events:none;";
+  host.style.cssText = `all:unset;display:block;position:${frameEl ? "absolute" : "fixed"};inset:0;z-index:2147483000;pointer-events:none;`;
   const spot = document.createElement("div");
-  spot.style.cssText = "position:fixed;display:none;pointer-events:none;border-radius:10px;box-shadow:0 0 0 9999px rgba(15,23,42,.55),0 0 0 2px var(--primary);transition:left .15s ease,top .15s ease,width .15s ease,height .15s ease;";
+  spot.style.cssText = `position:${frameEl ? "absolute" : "fixed"};display:none;pointer-events:none;border-radius:10px;box-shadow:0 0 0 9999px rgba(15,23,42,.55),0 0 0 2px var(--primary,#35a042);transition:left .15s ease,top .15s ease,width .15s ease,height .15s ease;`;
   const card = document.createElement("div");
   card.setAttribute("role", "dialog");
   card.setAttribute("aria-live", "polite");
   card.setAttribute("aria-label", `Guided journey: ${chapter.title}`);
   card.tabIndex = -1;
-  card.style.cssText = "position:fixed;z-index:2;width:min(360px,calc(100vw - 24px));background:var(--background);color:var(--foreground);border:1px solid var(--border);border-radius:12px;box-shadow:0 18px 40px rgba(15,23,42,.28);padding:16px;pointer-events:auto;";
+  card.style.cssText = `position:${frameEl ? "absolute" : "fixed"};z-index:2;width:${frameEl ? "calc(100% - 24px)" : "min(360px,calc(100vw - 24px))"};max-width:360px;background:var(--background,#ffffff);color:var(--foreground,#0c0c26);border:1px solid var(--border,#ebebeb);border-radius:12px;box-shadow:0 18px 40px rgba(15,23,42,.28);padding:16px;pointer-events:auto;`;
   host.append(spot, card);
-  document.body.append(host);
+  (frameEl ?? document.body).append(host);
+
+  const btnStyle = (variant = "primary") => !frameEl ? "" : variant === "outline"
+    ? ' style="border:1px solid #d3d3d9;background:#fff;color:#27273e;border-radius:8px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;"'
+    : variant === "ghost"
+      ? ' style="border:0;background:transparent;color:#5f5f70;border-radius:8px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;"'
+      : ' style="border:0;background:#35a042;color:#fff;border-radius:8px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;"';
 
   // A native <dialog> lives in the top layer, above the overlay. When the step's target is inside a modal, the
-  // overlay moves into that dialog so the cut-out and card stay visible.
+  // overlay moves into that dialog so the cut-out and card stay visible. On mobile, keep it last inside #frame.
   function ensureMount(target) {
-    const mount = target?.closest?.("dialog[open]") ?? document.querySelector("dialog[open]") ?? document.body;
-    if (host.parentElement !== mount) mount.append(host);
+    const mount = frameEl ?? target?.closest?.("dialog[open]") ?? document.querySelector("dialog[open]") ?? document.body;
+    if (host.parentElement !== mount || (frameEl && mount.lastElementChild !== host)) mount.append(host);
   }
 
   function placeCard(target) {
     ensureMount(target);
     const margin = 12, width = card.offsetWidth, height = card.offsetHeight;
-    // Inside a dialog, position:fixed can resolve against a dialog box, not the viewport: offset by the host's origin.
+    const bounds = frameEl ? frameEl.getBoundingClientRect() : { left: 0, top: 0, width: innerWidth, height: innerHeight };
+    const vw = bounds.width, vh = bounds.height;
+    // Inside a dialog or #frame, coordinates resolve against the host box: offset by the host's origin.
     const origin = host.getBoundingClientRect(), x = v => `${v - origin.left}px`, y = v => `${v - origin.top}px`;
     if (!target) {
       spot.style.display = "none";
-      card.style.left = x(Math.max(margin, (innerWidth - width) / 2));
-      card.style.top = y(Math.max(margin, (innerHeight - height) / 2));
+      card.style.left = x(bounds.left + Math.max(margin, (vw - width) / 2));
+      card.style.top = y(bounds.top + Math.max(margin, (vh - height) / 2));
       return;
     }
     const rect = target.getBoundingClientRect();
     spot.style.display = "block";
-    spot.style.left = x(Math.max(0, rect.left - 3));
-    spot.style.top = y(Math.max(0, rect.top - 3));
-    spot.style.width = `${Math.min(innerWidth, rect.width + 6)}px`;
-    spot.style.height = `${Math.min(innerHeight, rect.height + 6)}px`;
+    spot.style.left = x(Math.max(bounds.left, rect.left - 3));
+    spot.style.top = y(Math.max(bounds.top, rect.top - 3));
+    spot.style.width = `${Math.min(vw, rect.width + 6)}px`;
+    spot.style.height = `${Math.min(vh, rect.height + 6)}px`;
     let top = rect.bottom + margin;
-    if (top + height > innerHeight - margin) top = rect.top - height - margin;
-    if (top < margin) top = Math.min(innerHeight - height - margin, Math.max(margin, rect.top + 8));
-    const left = Math.min(Math.max(margin, rect.left + rect.width / 2 - width / 2), innerWidth - width - margin);
+    if (top + height > bounds.top + vh - margin) top = rect.top - height - margin;
+    if (top < bounds.top + margin) top = Math.min(bounds.top + vh - height - margin, Math.max(bounds.top + margin, rect.top + 8));
+    const left = Math.min(Math.max(bounds.left + margin, rect.left + rect.width / 2 - width / 2), bounds.left + vw - width - margin);
     card.style.left = x(left);
     card.style.top = y(top);
   }
@@ -106,11 +125,11 @@ export function startChapter(chapter) {
 
   function drawStep() {
     const step = steps[state.index];
-    card.innerHTML = `<p style="margin:0 0 6px;font-size:12px;color:var(--muted-foreground)">Chapter ${chapter.no} · Step ${state.index + 1} of ${steps.length}${chapter.next ? ` · next: chapter ${allChapters().find(c => c.id === chapter.next)?.no ?? ""}` : ""}</p>
+    card.innerHTML = `<p style="margin:0 0 6px;font-size:12px;color:var(--muted-foreground,#777682)">Chapter ${chapter.no} · Step ${state.index + 1} of ${steps.length}${chapter.next ? ` · next: chapter ${allChapters().find(c => c.id === chapter.next)?.no ?? ""}` : ""}</p>
       <h2 style="margin:0 0 6px;font-size:16px;font-weight:700">${chapter.title}</h2>
       <p style="margin:0 0 14px;font-size:14px;line-height:1.45">${step.text}</p>
-      <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn" data-variant="outline" data-size="sm" type="button" data-tour-skip>Skip step</button><button class="btn" data-variant="ghost" data-size="sm" type="button" data-tour-exit>Exit</button></div>
-      <p style="margin:8px 0 0;font-size:11px;line-height:1.4;color:var(--muted-foreground)">Do what the step says and the tour moves on by itself. Skip step does it for you.</p>`;
+      <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn" data-variant="outline" data-size="sm" type="button" data-tour-skip${btnStyle("outline")}>Skip step</button><button class="btn" data-variant="ghost" data-size="sm" type="button" data-tour-exit${btnStyle("ghost")}>Exit</button></div>
+      <p style="margin:8px 0 0;font-size:11px;line-height:1.4;color:var(--muted-foreground,#777682)">Do what the step says and the tour moves on by itself. Skip step does it for you.</p>`;
     card.querySelector("[data-tour-skip]").onclick = () => skip();
     card.querySelector("[data-tour-exit]").onclick = () => exit();
     state.stopStep?.();
@@ -194,16 +213,13 @@ export function startChapter(chapter) {
     state.currentTarget = null;
     spot.style.display = "none";
     const next = chapter.next ? findChapter(chapter.next) : null;
-    card.innerHTML = `<p style="margin:0 0 6px;font-size:12px;color:var(--muted-foreground)">Chapter ${chapter.no} · complete</p>
+    card.innerHTML = `<p style="margin:0 0 6px;font-size:12px;color:var(--muted-foreground,#777682)">Chapter ${chapter.no} · complete</p>
       <h2 style="margin:0 0 6px;font-size:16px;font-weight:700">${chapter.title}</h2>
       <p style="margin:0 0 14px;font-size:14px;line-height:1.45">That is the whole chapter. You can go back to the journey list or continue with the next chapter.</p>
-      <div style="display:flex;justify-content:flex-end;gap:8px">${next ? `<button class="btn" data-size="sm" type="button" data-tour-next>Next chapter</button>` : ""}<button class="btn" data-variant="outline" data-size="sm" type="button" data-tour-journeys>Back to journeys</button></div>`;
+      <div style="display:flex;justify-content:flex-end;gap:8px">${next ? `<button class="btn" data-size="sm" type="button" data-tour-next${btnStyle("primary")}>Next chapter</button>` : ""}<button class="btn" data-variant="outline" data-size="sm" type="button" data-tour-journeys${btnStyle("outline")}>Back to journeys</button></div>`;
     card.querySelector("[data-tour-journeys]").onclick = () => backToJourneys();
     card.querySelector("[data-tour-next]")?.addEventListener("click", () => {
-      if (next.app.toLowerCase().includes("mobile")) {
-        const base = new URL(".", location.href);
-        location.href = `${base.href}mobile/?scenario=${encodeURIComponent(next.id)}`;
-      } else location.href = scenarioUrl(next.id);
+      location.href = scenarioUrl(next.id);
     });
     placeCard(null);
     card.focus({ preventScroll: true });
@@ -220,18 +236,18 @@ export function startChapter(chapter) {
     removeEventListener("keydown", onKey);
     host.remove();
   }
-  // Exit: stay on this screen as it is (free use from here). Dropping ?scenario keeps a reload from restarting it.
+  // Web Exit: stay on this screen as it is (free use from here). Mobile Exit: return to web #/journeys (E-4).
   function exit() {
+    if (frameEl) return backToJourneys();
     teardown();
     sessionStorage.removeItem(MODE_KEY);
     history.replaceState(null, "", `${location.pathname}${location.hash}`);
   }
-  // End card "Back to journeys": the list on a fresh mock (seed state), via a reload without ?scenario.
+  // End card "Back to journeys" (and mobile Exit): the list on a fresh mock (seed state), via a full navigation.
   function backToJourneys() {
     teardown();
     sessionStorage.removeItem(MODE_KEY);
-    history.replaceState(null, "", journeysUrl());
-    location.reload();
+    location.href = journeysUrl();
   }
   function onKey(e) { if (e.key === "Escape") exit(); }
 

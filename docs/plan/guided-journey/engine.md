@@ -83,4 +83,4 @@ Emitted once, in the API layer (not in pages), after the call succeeds:
 - [x] E-2 (2026-12-06) `js/tour/tour.js`: start, step watcher, overlay, end card, Exit / Skip. The overlay moves into
   an open `<dialog>` (top layer) so import steps stay visible.
 - [x] E-3 (2026-12-06) `js/tour/journeys.js` data shape + Journey 0 steps; the other journey docs still fill theirs.
-- [ ] E-4 Mobile: load the engine, read `?scenario=`, Exit back to web `#/journeys`.
+- [x] E-4 (2026-12-06) Mobile: `mobile/app.js` loads `tour.js`, reads `?scenario=`, keeps `<jg-tour>` inside `#frame` across route renders, Exit and Back to journeys return to web `#/journeys`; `mobile/data.js` and `mobile/screens/scanner.js` emit `scan:ok`, `stock:submitted`, `adjustment:created`.

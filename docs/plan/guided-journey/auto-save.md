@@ -21,8 +21,8 @@ starts from the seed and never saves (mode in sessionStorage `jg-mode`, set by t
 
 ## Tasks
 
-- [ ] A-1 List the mutable mock exports and check they survive JSON (dates as ISO strings, no Map/Set/functions).
-- [ ] A-2 `js/mock/persist.js`: restore, debounced save from `_util.js`, seed version, quota handling.
-- [ ] A-3 Restore at boot in web `js/app.js` and `mobile/app.js` (free mode only); rebuild mobile derived lists.
-- [ ] A-4 Reset data: entry page, web user menu, mobile Profile.
-- [ ] A-5 Check: create an order in free use, reload, still there; Reset → gone; start a chapter → seed data.
+- [x] A-1 (2026-12-06) Mutable mock exports listed in `js/mock/persist.js` (JSON-safe arrays/objects + `validations` Map serialized as entries; `mobileBatches` shared in `js/mock/stock.js`).
+- [x] A-2 (2026-12-06) `js/mock/persist.js`: restore in place, 300 ms debounced save from `js/api/_util.js` + `mobile/data.js` (+ `pagehide` flush), `SEED_VERSION = 1`, `QuotaExceededError` handler.
+- [x] A-3 (2026-12-06) Restore at boot in web `js/main.js` and `mobile/app.js` (free mode only); `rebuildMobileData()` rebuilds `bundles`, `byCode`, `stockBundleById`, `batches`.
+- [x] A-4 (2026-12-06) Reset data: `#/journeys` entry page, web user menu (`dashboard-layout.js`), mobile Profile (`mobile/screens/profile.js`).
+- [x] A-5 (2026-12-06) Checked in headless Chrome: free-use create survives reload, Reset clears `jg-proto-state`, `?scenario=bc-mapping` starts from seed without loading saved state.

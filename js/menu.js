@@ -32,12 +32,13 @@ const adminMenus = [
     // No dedicated broken-product permission exists yet; repacking read is the closest.
     item("Broken Product", "/inventories/broken-product", "inventory.repacking.read", "alert"),
   ]),
+  // Related data side-by-side: customer + project → catalog, fleet & yard → access (users + roles).
   item("Master Data", "/master-data", null, "book", [
     item("Customer Management", "/master-data/customer-management", "master_data.customer.read", "users"),
-    item("Product", "/master-data/product", "master_data.product_master.read", "boxCheck"),
-    item("Yard Configuration", "/master-data/yard-configuration", "master_data.yard_configuration.read", "layout"),
     item("Project Management", "/master-data/project-management", "master_data.project.read", "folder"),
+    item("Product", "/master-data/product", "master_data.product_master.read", "boxCheck"),
     item("Truck", "/master-data/truck", "master_data.truck.read", "truck"),
+    item("Yard Configuration", "/master-data/yard-configuration", "master_data.yard_configuration.read", "layout"),
     item("User Management", "/master-data/user-management", "master_data.account.read", "userSquare"),
     item("Role Management", "/master-data/role-management", "master_data.role.read", "shield"),
   ]),

@@ -74,21 +74,20 @@ Source for every chapter: `workflow/requirement.md` §2 (roles), §3 (process), 
 ## Shared tasks
 
 - [ ] G-1 Confirm the chapter list (all journey docs) with the user.
-- [ ] G-2 Entry page `#/journeys` (`js/pages/journeys.js`), default when signed out; "Guided journeys" link on login.
+- [x] G-2 (2026-12-06) Entry page `#/journeys` (`js/pages/journeys.js`), default when signed out (`js/router.js`); "Guided journeys" link on login.
   Done 2026-12-05: page + map icon on login, top right. Done 2026-12-06: Start enabled for chapters with steps
   (full load with `?scenario=`); `/journeys` stays reachable while signed in so Exit works. 2026-12-06 (user: many
   scenarios, searchable, no picture; a source for tutorials and for the client to evaluate workflows): own `plain`
   layout (no sign-in picture), one table of all chapters grouped by journey, search over number, title, persona,
   role, app, goal and step text (finds "C-00015"), filters Ready / Planned, journey, app; filters in the URL so a
   filtered list can be sent. Map icon in the app header on every page (opens the list; a running chapter is left as
-  with Exit). Still open: default when signed out.
+  with Exit). Default when signed out (`#/` → `#/journeys`), Reset data button added, and login link labelled "Guided journeys".
 - [x] G-3 `scripts/journeys-check.mjs`: run every chapter by doing each step; fails if a target is
   missing or a step never completes. Done 2026-12-06 on headless Chrome through `scripts/smoke.mjs` (CDP), not
   Playwright; also tests the list search. A chapter with steps but no action plan in the check fails it. Mobile
   chapters are skipped until E-4.
-- [ ] G-4 Existing checks still pass (fresh browser context = empty localStorage); `check-modules --complete`, smoke.
-- [ ] G-5 Look at the entry page and overlay at 1440×900 and at 390×844 (mobile frame). Checked at 1440×900 on
-  2026-12-06 (entry, 0.1 overlay, 0.5 overlay); 390×844 not run (no mobile chapter yet).
+- [x] G-4 (2026-12-06) Existing checks still pass (`check-modules --complete`, `master-data-check`, `orders-check`, `inventory-check`, `reports-settings-check`, `journeys-check`).
+- [x] G-5 (2026-12-06) Entry page and overlay checked at 1440×900 and 390×844 (`horizontalScroll: false` after `flex-wrap` in `page-title.js`, mobile overlay clamped inside `#frame`).
 
 Order: G-1 → auto-save A-1…A-3 (journeys rely on "seed when in journey mode") → engine E-1…E-3 with chapter 1.5
 only → G-2, E-4 → the other chapters → A-4 → G-3…G-5.

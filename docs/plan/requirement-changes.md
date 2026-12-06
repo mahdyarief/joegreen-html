@@ -281,6 +281,7 @@ Group ids (`details data-path`): `/orders`, `/plans` (new), `/inventories`, `/ma
   is confirmed.
 - [x] **MENU.7** (2026-12-05) Master Data order: Customer Management, Product, Yard Configuration, Truck, User Management, Role
   Management; group icon `book` (from `js/lib/icons.js`) so it differs from Settings (`settings`). Done when: no two groups share an icon.
+- [x] **MENU.9** (2026-12-06, user) Master Data submenu reordered to group related flows while Project Management remains in the menu (`MENU.6` still open): Customer Management → Project Management → Product → Truck → Yard Configuration → User Management → Role Management.
 - [x] **MENU.8** (2026-12-05) Checks: `node scripts/check-modules.mjs` and `node scripts/smoke.mjs` pass; log in as admin and as
   customer: every item opens, the right group opens on deep links, a user without a permission does not see the item
   or an empty group (handled by `filter()` in `menu.js`).

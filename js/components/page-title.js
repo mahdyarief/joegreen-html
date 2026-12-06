@@ -11,5 +11,5 @@ export const pageTitle = ({ title, description, action = "", backUrl, backLabel 
         ${description ? html`<p class="text-sm text-muted-foreground">${description}</p>` : ""}
       </div>
     </div>
-    ${action ? html`<div class="flex items-center gap-2">${action}</div>` : ""}
+    ${action ? html`<div class="flex flex-wrap items-center gap-2">${action}</div>` : ""}
   </div>`;

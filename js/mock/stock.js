@@ -18,6 +18,7 @@ for (const item of items) {
   if (item.ProductMaster.category === "PANEL") item.totalAreaM2 = Number((item.stockPcs * item.lengthMm / 1000 * item.ProductMaster.widthMm / 1000).toFixed(4));
 }
 
+export const mobileBatches = [];
 const seedStock = {
   bundles: bundles.map(({ id, status, hasBeenStockedIn }) => ({ id, status, hasBeenStockedIn })),
   items: items.map(({ id, stockPcs, totalAreaM2 }) => ({ id, stockPcs, totalAreaM2 })),
@@ -36,33 +37,7 @@ export const resetStock = () => {
   }
   inventoryMovements.splice(0, inventoryMovements.length, ...seedStock.inventoryMovements);
 };
-export const persistStock = () => {
-  if (typeof localStorage === "undefined") return;
-  localStorage.setItem(STORE_KEY, JSON.stringify({
-    bundles: bundles.map(({ id, status, hasBeenStockedIn }) => ({ id, status, hasBeenStockedIn })),
-    items: items.map(({ id, stockPcs, totalAreaM2 }) => ({ id, stockPcs, totalAreaM2 })),
-    inventoryMovements,
-  }));
-};
-
-if (typeof localStorage !== "undefined") {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORE_KEY));
-    if (saved && Array.isArray(saved.bundles) && Array.isArray(saved.items) && Array.isArray(saved.inventoryMovements)) {
-      for (const row of saved.bundles) {
-        const bundle = bundles.find(b => b.id === row.id);
-        if (bundle) Object.assign(bundle, { status: row.status, hasBeenStockedIn: row.hasBeenStockedIn });
-      }
-      for (const row of saved.items) {
-        const item = items.find(i => i.id === row.id);
-        if (item) Object.assign(item, { stockPcs: row.stockPcs, totalAreaM2: row.totalAreaM2 });
-      }
-      inventoryMovements.splice(0, inventoryMovements.length, ...saved.inventoryMovements);
-    }
-  } catch {
-    localStorage.removeItem(STORE_KEY);
-  }
-}
+export const persistStock = () => {};
 let historicalBalance = items[0].stockPcs;
 for (const movement of inventoryMovements) {
   movement.qtyAfter = historicalBalance;

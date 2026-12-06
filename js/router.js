@@ -64,7 +64,7 @@ async function render() {
   const [pathname = "/", search = ""] = location.hash.slice(1).split("?");
   const user = auth.user;
 
-  if (pathname === "/" || pathname === "") return navigate(user ? homePath() : "/auth/login", { replace: true });
+  if (pathname === "/" || pathname === "") return navigate(user ? homePath() : "/journeys", { replace: true });
 
   const m = match(pathname);
   const route = m?.route ?? { layout: user ? "dashboard" : "auth", page: null };

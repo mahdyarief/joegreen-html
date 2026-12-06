@@ -1,6 +1,7 @@
 // ScannerLayout (stock-in / stock-out / adjustment scanner). Camera, manual entry, scanned list, sticky review button.
 import { html, icon, button, bottomBar, bundleItemCard, emptyState, dialog, spinner, statusLabel } from "../ui.js";
 import { ACCEPT, findBundle, demoCodes } from "../data.js";
+import { emit } from "../../js/tour/events.js";
 
 const FLOW = {
   "stock-in": { title: "Stock In", next: "Review Stock In", to: "/stock-in/review", bc: true, notFound: "Bundle not found. Please check the QR code and try again." },
@@ -67,7 +68,7 @@ export default function Scanner(ctx) {
           const b = await findBundle(code);
           if (!b) alert = ["Error", f.notFound];
           else if (!ACCEPT[ctx.flow].includes(b.status)) alert = ["Invalid Status", `This bundle cannot be processed because its status is ${statusLabel(b.status).toUpperCase()}.\n\nExpected status: ${ACCEPT[ctx.flow].map(s => statusLabel(s).toUpperCase()).join(" or ")}`];
-          else { list = [{ ...b }, ...list]; save(); paint(); alert = ["Success", `Bundle ${b.bundleCode} added successfully.`]; if (!fromCamera) $("#manual").value = ""; }
+          else { list = [{ ...b }, ...list]; save(); paint(); emit("scan:ok", { flow: ctx.flow, bundleCode: b.bundleCode }); alert = ["Success", `Bundle ${b.bundleCode} added successfully.`]; if (!fromCamera) $("#manual").value = ""; }
         }
         await dialog(alert[0], alert[1]);
         busy = false;

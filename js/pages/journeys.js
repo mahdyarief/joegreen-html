@@ -8,6 +8,8 @@ import { pageTitle } from "../components/page-title.js";
 import { filterBar, mountFilterBar } from "../components/filter-bar.js";
 import { queryTools } from "./master-data/md-ui.js";
 import { filterChapters } from "../tour/filter-chapters.js";
+import { confirm } from "../components/confirm.js";
+import { resetAllData } from "../mock/persist.js";
 
 const row = (c) => html`<tr>
   <td class="tabular-nums">${c.no}</td>
@@ -27,7 +29,7 @@ export default function JourneysPage(el, ctx) {
   const shown = filterChapters(journeys, { search: get("search"), journey: get("journey"), app: get("app"), status: get("status") });
   const total = journeys.reduce((n, j) => n + j.chapters.length, 0), count = shown.reduce((n, j) => n + j.chapters.length, 0);
   el.innerHTML = html`${pageTitle({ title: "Guided journeys", description: "Follow a business flow step by step on the prototype, or explore on your own.",
-      action: html`<a href="#/auth/login" class="btn" data-variant="outline">${icon("layout", 'class="size-4"')}Free use: Web</a><a href="mobile/" class="btn" data-variant="outline">${icon("qr", 'class="size-4"')}Free use: Mobile</a>` })}
+      action: html`<a href="#/auth/login" class="btn" data-variant="outline">${icon("layout", 'class="size-4"')}Free use: Web</a><a href="mobile/" class="btn" data-variant="outline">${icon("qr", 'class="size-4"')}Free use: Mobile</a><button type="button" class="btn" data-variant="outline" data-reset-data>${icon("history", 'class="size-4"')}Reset data</button>` })}
     ${filterBar({ statuses: ["ALL", "READY", "PLANNED"], status: get("status") || "ALL", search: get("search"), searchPlaceholder: "Search chapter, role or data",
       selects: [
         { id: "journey", label: "Journey", placeholder: "All journeys", value: get("journey"), options: journeys.map((j) => ({ value: String(j.no), label: `Journey ${j.no} · ${j.title}` })) },
@@ -41,5 +43,13 @@ export default function JourneysPage(el, ctx) {
       </table></div>`
       : html`<div class="empty p-10"><h2>No chapter matches</h2><p>Change the search or filters.</p><a class="btn" data-variant="outline" href="#/journeys">Clear filters</a></div>`}
     </div>`;
-  return mountFilterBar(el, (patch) => q.set(patch, true), { debounce: 300 });
+  const stopFilter = mountFilterBar(el, (patch) => q.set(patch, true), { debounce: 300 });
+  const resetBtn = el.querySelector("[data-reset-data]");
+  const onReset = async () => {
+    if (!await confirm({ title: "Reset prototype data?", description: "All free-use changes (orders, plans, stock, master data and mobile scan drafts) will return to the original seed.", action: "Reset data", destructive: true })) return;
+    resetAllData();
+    location.reload();
+  };
+  resetBtn?.addEventListener("click", onReset);
+  return () => { stopFilter?.(); resetBtn?.removeEventListener("click", onReset); };
 }

@@ -1,7 +1,12 @@
 // Scanner app mock: hash router + phone shell (stack header or bottom tabs), like the Expo Router layout in
 // inventory-scanner/app. Open /mobile/ ; routes are #/home, #/stock-in, #/planning/:id, ...
-import { html, icon, frame } from "./ui.js";
-import { session } from "./data.js";
+import { html, icon, frame, toast } from "./ui.js";
+import { session, rebuildMobileData } from "./data.js";
+import { restoreState, onQuotaError } from "../js/mock/persist.js";
+import { bootScenario, startChapter } from "../js/tour/tour.js";
+
+onQuotaError((msg) => toast("error", msg));
+if (restoreState()) rebuildMobileData();
 
 const screens = {
   login: () => import("./screens/login.js"),
@@ -79,19 +84,24 @@ async function render() {
   const tabs = TABS.filter(t => !t.perm || can(t.perm));
   const tabPath = view.tab ? `/${path.split("/")[1]}` : null;
 
-  frame().innerHTML = html`
+  frame().querySelector("[data-mobile-shell]")?.remove();
+  const shell = document.createElement("div");
+  shell.dataset.mobileShell = "";
+  shell.className = "flex min-h-0 flex-1 flex-col";
+  frame().prepend(shell);
+  shell.innerHTML = html`
     ${view.title ? html`<header class="flex h-14 shrink-0 items-center gap-1 border-b border-neutral-20 bg-neutral-10 px-2">
       <button type="button" class="flex size-10 items-center justify-center rounded-full text-green-600" aria-label="Back" data-back>${icon("arrow-back", "text-2xl")}</button>
       <h1 class="min-w-0 truncate text-lg font-bold text-green-600">${view.title}</h1></header>` : ""}
     <main id="screen" class="min-h-0 flex-1 overflow-y-auto ${view.tab ? "bg-white" : "bg-white"}">${view.body}</main>
     ${view.bottom ? html`<div id="bottom">${view.bottom}</div>` : ""}
     ${view.tab ? html`<nav class="grid shrink-0 border-t border-neutral-20 bg-white pb-1" style="grid-template-columns:repeat(${tabs.length},1fr)" aria-label="Tabs">${tabs.map(t => html`<a href="#${t.path}" class="flex flex-col items-center gap-0.5 pt-2 text-[11px] font-medium ${tabPath === t.path ? "text-green-600" : "text-neutral-50"}" ${tabPath === t.path ? html`aria-current="page"` : ""}>${icon(tabPath === t.path ? t.icon : t.iconOff, "text-[26px]")}${t.label}</a>`)}</nav>` : ""}`;
-  frame().querySelector("[data-back]")?.addEventListener("click", async () => {
+  shell.querySelector("[data-back]")?.addEventListener("click", async () => {
     if (view.guard && !(await view.guard())) return;
     skipGuard = true; ctx.back(view.back ?? "/home");
   });
   current.guard = view.guard ?? null;
-  current.cleanup = view.mount?.(frame(), ctx) ?? null;
+  current.cleanup = view.mount?.(shell, ctx) ?? null;
 }
 
 // "Discard Changes?" guard also covers tab taps and browser back.
@@ -103,6 +113,22 @@ window.addEventListener("hashchange", async () => {
     if (!(await current.guard())) return;
     skipGuard = true; location.hash = target; return;
   }
-  skipGuard = false; lastHash = location.hash; render();
+  skipGuard = false; lastHash = location.hash; const scenario = new URLSearchParams(location.search).get("scenario");
+const chapter = scenario
+  ? await bootScenario(scenario, {
+      clear: () => ["stock-in", "stock-out", "adjustment"].forEach((f) => drafts.clear(f)),
+      signIn: (user) => { session.logout(); session.loginAs(user); },
+    })
+  : null;
+await render();
+if (chapter) startChapter(chapter);
 });
-render();
+const scenario = new URLSearchParams(location.search).get("scenario");
+const chapter = scenario
+  ? await bootScenario(scenario, {
+      clear: () => ["stock-in", "stock-out", "adjustment"].forEach((f) => drafts.clear(f)),
+      signIn: (user) => { session.logout(); session.loginAs(user); },
+    })
+  : null;
+await render();
+if (chapter) startChapter(chapter);
