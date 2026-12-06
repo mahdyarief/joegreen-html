@@ -4,6 +4,7 @@ import { icon } from "../lib/icons.js";
 import { auth } from "../auth.js";
 import { api } from "../api.js";
 import { menus } from "../menu.js";
+import { journeysUrl } from "../tour/tour.js";
 
 const sidebarItem = (m) =>
   m.children
@@ -107,6 +108,8 @@ export default async function mount(root) {
         <div class="flex min-w-0 items-center justify-end gap-2 sm:gap-4">
           ${isExternal && user.company ? html`<span class="badge hidden max-w-60 truncate xl:inline-flex" data-variant="outline">${user.company}</span>` : ""}
           ${isExternal ? projectMenu(projects, active) : ""}
+          ${/* Mock only: guided journeys from any page; leaving a running chapter resets the mock like Exit. */ ""}
+          <a href="${journeysUrl()}" class="btn" data-variant="outline" data-size="icon-lg" aria-label="Guided journeys" title="Guided journeys" data-journeys-trigger>${icon("map")}</a>
           ${notificationPopover()}
           ${userMenu(user)}
         </div>

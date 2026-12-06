@@ -3,10 +3,12 @@ import { routes } from "./routes.js";
 import { auth } from "./auth.js";
 import { homePath } from "./menu.js";
 import { html } from "./lib/dom.js";
+import { pageLoading } from "./components/page-loading.js";
 
 const layouts = {
   auth: () => import("./layouts/auth-layout.js"),
   dashboard: () => import("./layouts/dashboard-layout.js"),
+  plain: () => import("./layouts/plain-layout.js"),
 };
 
 export const navigate = (path, { replace = false } = {}) => {
@@ -67,8 +69,7 @@ async function render() {
   const m = match(pathname);
   const route = m?.route ?? { layout: user ? "dashboard" : "auth", page: null };
   if (route.layout === "dashboard" && !user) return navigate("/auth/login", { replace: true });
-  // The journey entry page stays reachable while signed in: a chapter's Exit returns there.
-  if (route.layout === "auth" && user && m && pathname !== "/journeys") return navigate(homePath(), { replace: true });
+  if (route.layout === "auth" && user && m) return navigate(homePath(), { replace: true });
   if (route.permission && !auth.has(route.permission)) return navigate("/403", { replace: true });
 
   const savedFocus = current.pathname === pathname ? rememberFocus(current.layout?.outlet) : null;
@@ -93,7 +94,7 @@ async function render() {
     return;
   }
 
-  outlet.innerHTML = html`<div class="p-10 text-muted-foreground animate-pulse">Loading…</div>`;
+  outlet.innerHTML = pageLoading();
   try {
     const page = (await route.page()).default;
     if (my !== token) return;

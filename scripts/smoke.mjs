@@ -2,7 +2,7 @@
 // Usage: node scripts/smoke.mjs <hashPath> [--login=admin] [--click=selector] [--width=390]
 // Starts Chrome headless, logs in through the real form, visits the path, prints console errors and page text.
 import { spawn } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -17,7 +17,13 @@ const width = Number(opt("width", 1440));
 const height = Number(opt("height", 900));
 const click = opt("click", "");
 const evalJs = opt("eval", "");
+const query = opt("query", "");
+const shot = opt("shot", "");
+const after = opt("after", ""); // evaluated after --eval once the page has settled, e.g. after a reload it caused
 
+// Runs share port 9222, so none runs in parallel: profiles left by an earlier run (killed, or Chrome still flushing
+// at exit) are safe to remove now.
+for (const d of readdirSync(tmpdir())) if (d.startsWith("jg-chrome-")) try { rmSync(join(tmpdir(), d), { recursive: true, force: true }); } catch {}
 const profile = mkdtempSync(join(tmpdir(), "jg-chrome-"));
 const chrome = spawn(
   CHROME,
@@ -33,6 +39,12 @@ const chrome = spawn(
   ],
   { stdio: "ignore" },
 );
+// A crash must not leave Chrome on 9222: the next run would reuse it and its stale module cache.
+// Each run makes a fresh profile (~40 MB): remove it too.
+process.on("exit", () => {
+  chrome.kill("SIGKILL");
+  try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch {} // Chrome may still be flushing
+});
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -108,7 +120,7 @@ await evaluate(`(() => {
 await sleep(1200);
 }
 
-await goto(`${BASE}#${path}`);
+await goto(`${BASE}${query ? `?${query}` : ""}#${path}`);
 await sleep(1200);
 
 const result = {};
@@ -124,6 +136,8 @@ if (click) {
   result.dialogText = await evaluate("[...document.querySelectorAll('dialog[open]')].map(d => d.innerText).join('\\n---\\n')");
 }
 if (evalJs) result.custom = await evaluate(evalJs);
+if (after) { await sleep(2500); result.after = await evaluate(after); }
+if (shot) writeFileSync(shot, Buffer.from((await send("Page.captureScreenshot", { format: "png" })).data, "base64"));
 
 result.logs = logs;
 console.log(JSON.stringify(result, null, 2));

@@ -8,7 +8,7 @@ and what is configured when BC changes). Runs before Journey 1: orders need cust
 | 0.1 | Set the BC mapping rules | Admin · Admin | Web | Mapping saved | MD-01 |
 | 0.2 | Sync customers from BC | Admin · Admin | Web | Customer imported | `bcIntegration/customer` |
 | 0.3 | Sync products from BC and publish | Admin · Admin | Web | Product published | MD-01, MD-02 |
-| 0.4 | Sync projects (BSO) and set them up | Admin / Sales · Admin | Web | Project saved with accounts, self collection, load cap | MD-03, ORD-03 |
+| 0.4 | Sync projects (BSO) and set them up | Admin / Sales · Admin | Web | Load cap saved, self collection set, project users shown | MD-03, ORD-03 |
 | 0.5 | Sync yard lanes and set capacity | Admin · Admin | Web | Yard saved | `bcIntegration/resource`, yard configuration |
 
 ## What comes from BC and what is set here
@@ -47,3 +47,13 @@ When BC changes:
 - [x] 0-5 (2026-12-06) Steps of 0.1–0.5 in `js/tour/journeys.js`, `data-tour` targets on the screens they point at,
   and the events they wait for (`mapping:saved`, `bc:import-opened`, `bc:searched`, `customer:imported`,
   `product:imported`, `bc:import-closed`, `product:published`, `project:saved`, `yard:saved`).
+- [x] 0-6 (2026-12-06, user: "stepnya kurang detail … belum ngisi udah submit") 0.1 walks the edit step by step:
+  BC Mapping → Add row under R1 → type QX → choose its panel type → Save. Example = `QX07064076003000W30`, the
+  unmapped-prefix row in `js/mock/bc-items.js`. Steps wait on `mapping:row-added` / `mapping:key-set` /
+  `mapping:value-set` with `done.match` (engine.md), so Save before filling never ends the chapter.
+- [x] 0-7 (2026-12-06, user: "pastikan semua journey 0 detail") 0.2–0.5 one action per step, on real seed rows:
+  0.2 C-00015 (type, Search, tick, Import, Close); 0.3 QX search shows the R1 skip, then PC07064076003000W30 → "BC
+  Panel 1", search, Edit, Published, Save; 0.4 C-00001 → PRJ-0001: load cap, Save, Allowed Products, self collection,
+  Customer Users; 0.5 view, Edit, lane capacity, Save. Each chapter walked headless to "complete" doing the real
+  actions (no Skip). 0.4 shows the users instead of assigning one: every active user of C-00001 is already on PRJ-0001
+  and PRJ-0002 in the seed, and other C-00001 projects have no allowed products.

@@ -8,6 +8,7 @@ import { pageTitle } from "../../components/page-title.js";
 import { breadcrumb } from "../../components/breadcrumb.js";
 import { PANEL_PREFIX, wireOptions, formatPanelTypeLabel } from "./product-logic.js";
 import { skeleton } from "./md-ui.js";
+import { emit } from "../../tour/events.js";
 
 const BASE = "/master-data/product";
 const PANEL_TYPES = Object.keys(PANEL_PREFIX).map(value => ({ value, label: formatPanelTypeLabel(value) }));
@@ -38,11 +39,11 @@ export default async function BcMapping(el, ctx) {
   const mapCard = ([g, rule, title, keyLabel, valueLabel, options, pattern, hint]) => html`<section class="card min-w-0">
     <header><h2>${title} <span class="text-xs font-normal text-muted-foreground">${rule}</span></h2><p>${hint}</p></header>
     <section class="min-w-0"><table class="table w-full"><thead><tr><th class="w-28">${keyLabel}</th><th>${valueLabel}</th>${editable ? html`<th class="w-12"><span class="sr-only">Remove</span></th>` : ""}</tr></thead><tbody>
-      ${Object.entries(m[g]).map(([k, v]) => html`<tr ${added?.group === g && added.key === k ? 'class="bg-primary/5"' : ""}>
-        <td><input class="input w-24 font-mono uppercase" value="${k}" data-key="${g}" data-old="${k}" pattern="${pattern}" required aria-label="${keyLabel} ${k}" ${dis}></td>
-        <td><select class="select w-full max-w-72" data-value="${g}" data-old="${k}" required aria-label="${valueLabel} for ${k}" ${dis}><option value="">Select ${valueLabel.toLowerCase()}</option>${options.map(o => html`<option value="${o.value}" ${o.value === v ? "selected" : ""}>${o.label}</option>`)}</select></td>
+      ${Object.entries(m[g]).map(([k, v]) => html`<tr class="${added?.group === g && added.key === k ? "bg-primary/5" : ""}">
+        <td><input class="input w-24 font-mono uppercase" value="${k}" data-tour="${k === "" ? `bc-mapping-new-${g}` : ""}" data-key="${g}" data-old="${k}" pattern="${pattern}" required aria-label="${keyLabel} ${k}" ${dis}></td>
+        <td><select class="select w-full max-w-72" data-tour="bc-mapping-value-${g}-${k}" data-value="${g}" data-old="${k}" required aria-label="${valueLabel} for ${k}" ${dis}><option value="">Select ${valueLabel.toLowerCase()}</option>${options.map(o => html`<option value="${o.value}" ${o.value === v ? "selected" : ""}>${o.label}</option>`)}</select></td>
         ${editable ? html`<td><button type="button" class="btn" data-variant="ghost" data-size="icon" data-remove="${g}" data-old="${k}" aria-label="Remove ${k}">✕</button></td>` : ""}</tr>`)}
-    </tbody></table>${editable ? html`<button type="button" class="btn mt-3" data-variant="outline" data-add="${g}">Add row</button>` : ""}</section></section>`;
+    </tbody></table>${editable ? html`<button type="button" class="btn mt-3" data-variant="outline" data-add="${g}" data-tour="bc-mapping-add-${g}">Add row</button>` : ""}</section></section>`;
   const listCard = ([g, rule, title, hint]) => html`<section class="card min-w-0"><header><h2>${title} <span class="text-xs font-normal text-muted-foreground">${rule}</span></h2></header>
     <section class="field"><input class="input max-w-xl" data-list="${g}" value="${m[g].join(", ")}" aria-label="${title}" ${dis}><p class="text-xs text-muted-foreground">${hint}</p></section></section>`;
 
@@ -62,12 +63,12 @@ export default async function BcMapping(el, ctx) {
       const t = e.target;
       if (t.dataset.list) m[t.dataset.list] = t.value.split(",").map(v => v.trim()).filter(Boolean).map(v => t.dataset.list === "standardLengths" ? Number(v) : v);
       else if (t.dataset.pattern !== undefined) m.accessoryPattern = t.value.trim();
-      else if (t.dataset.value) m[t.dataset.value][t.dataset.old] = t.value;
-      else if (t.dataset.key && e.type === "change") { const g = t.dataset.key, next = t.value.trim().toUpperCase(); m[g] = Object.fromEntries(Object.entries(m[g]).map(([k, v]) => [k === t.dataset.old ? next : k, v])); render(); }
+      else if (t.dataset.value) { m[t.dataset.value][t.dataset.old] = t.value; if (e.type === "change" && t.value) emit("mapping:value-set", { group: t.dataset.value, key: t.dataset.old }); }
+      else if (t.dataset.key && e.type === "change") { const g = t.dataset.key, next = t.value.trim().toUpperCase(); m[g] = Object.fromEntries(Object.entries(m[g]).map(([k, v]) => [k === t.dataset.old ? next : k, v])); render(); if (next) emit("mapping:key-set", { group: g, key: next }); }
     };
     form.onclick = e => {
       const add = e.target.closest("[data-add]"), remove = e.target.closest("[data-remove]");
-      if (add) { m[add.dataset.add] = { "": "", ...m[add.dataset.add] }; render(); el.querySelector(`[data-key="${add.dataset.add}"]`)?.focus(); }
+      if (add) { m[add.dataset.add] = { "": "", ...m[add.dataset.add] }; render(); el.querySelector(`[data-key="${add.dataset.add}"]`)?.focus(); emit("mapping:row-added", { group: add.dataset.add }); }
       if (remove) { delete m[remove.dataset.remove][remove.dataset.old]; render(); }
     };
     form.onsubmit = async e => {

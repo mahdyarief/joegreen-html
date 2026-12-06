@@ -1,26 +1,45 @@
-// Prototype entry: guided journeys or free use. Plan: docs/plan/guided-journey/README.md.
+// Prototype entry: every guided chapter in one searchable table, plus free use. Plan: docs/plan/guided-journey/README.md.
+// Filters live in the URL (#/journeys?search=…&journey=…&app=…&status=…) so a filtered list can be sent to the client.
 import { html } from "../lib/dom.js";
 import { icon } from "../lib/icons.js";
 import { journeys } from "../tour/journeys.js";
 import { scenarioUrl } from "../tour/tour.js";
+import { pageTitle } from "../components/page-title.js";
+import { filterBar, mountFilterBar } from "../components/filter-bar.js";
+import { queryTools } from "./master-data/md-ui.js";
+import { filterChapters } from "../tour/filter-chapters.js";
 
-const chapter = (c) => html`<li class="flex items-center gap-4 py-3">
-  <span class="w-8 shrink-0 text-sm tabular-nums text-muted-foreground">${c.no}</span>
-  <div class="min-w-0 flex-1"><p class="font-medium">${c.title}</p><p class="text-sm text-muted-foreground">${c.persona} · ${c.role} · ${c.app}</p>
-    ${c.goal ? html`<p class="text-sm text-muted-foreground">${c.goal}</p>` : ""}</div>
-  ${c.steps?.length
+const row = (c) => html`<tr>
+  <td class="tabular-nums">${c.no}</td>
+  <td class="whitespace-normal"><p class="font-medium">${c.title}</p>${c.goal ? html`<p class="text-xs text-muted-foreground">${c.goal}</p>` : ""}</td>
+  <td class="whitespace-normal">${c.persona}</td>
+  <td>${c.role}</td>
+  <td>${c.app}</td>
+  <td class="tabular-nums">${c.steps?.length || "-"}</td>
+  <td class="text-right">${c.steps?.length
     ? html`<a class="btn" data-variant="outline" data-size="sm" href="${scenarioUrl(c.id)}">${icon("play", 'class="size-4"')}Start</a>`
-    : html`<button type="button" class="btn" data-variant="outline" data-size="sm" disabled title="Guided steps are not built yet">${icon("play", 'class="size-4"')}Start</button>`}
-</li>`;
+    : html`<span class="badge" data-variant="outline">Planned</span>`}</td>
+</tr>`;
 
-export default function JourneysPage(el) {
+export default function JourneysPage(el, ctx) {
   document.title = "Guided journeys | JOE Green";
-  el.innerHTML = html`<div class="flex flex-col gap-8 py-6">
-    <div class="flex flex-col gap-2"><h1 class="text-3xl font-extrabold">JOE Green prototype</h1>
-      <p class="text-muted-foreground">Follow a business flow step by step, or explore on your own.</p></div>
-    <section class="card gap-3 p-4" aria-labelledby="free-use"><h2 id="free-use" class="font-bold">Free use</h2>
-      <div class="grid grid-cols-2 gap-2"><a href="#/auth/login" class="btn" data-variant="outline">${icon("layout", 'class="size-4"')}Web</a><a href="mobile/" class="btn" data-variant="outline">${icon("qr", 'class="size-4"')}Mobile scanner</a></div></section>
-    ${journeys.map((j) => html`<section aria-labelledby="journey-${j.no}"><h2 id="journey-${j.no}" class="text-lg font-bold">Journey ${j.no} · ${j.title}</h2>
-      <p class="text-sm text-muted-foreground">${j.goal}</p><ol class="divide-y">${j.chapters.map(chapter)}</ol></section>`)}
-  </div>`;
+  const q = queryTools(ctx), get = (k) => ctx.query.get(k) ?? "";
+  const shown = filterChapters(journeys, { search: get("search"), journey: get("journey"), app: get("app"), status: get("status") });
+  const total = journeys.reduce((n, j) => n + j.chapters.length, 0), count = shown.reduce((n, j) => n + j.chapters.length, 0);
+  el.innerHTML = html`${pageTitle({ title: "Guided journeys", description: "Follow a business flow step by step on the prototype, or explore on your own.",
+      action: html`<a href="#/auth/login" class="btn" data-variant="outline">${icon("layout", 'class="size-4"')}Free use: Web</a><a href="mobile/" class="btn" data-variant="outline">${icon("qr", 'class="size-4"')}Free use: Mobile</a>` })}
+    ${filterBar({ statuses: ["ALL", "READY", "PLANNED"], status: get("status") || "ALL", search: get("search"), searchPlaceholder: "Search chapter, role or data",
+      selects: [
+        { id: "journey", label: "Journey", placeholder: "All journeys", value: get("journey"), options: journeys.map((j) => ({ value: String(j.no), label: `Journey ${j.no} · ${j.title}` })) },
+        { id: "app", label: "App", placeholder: "All apps", value: get("app"), options: [{ value: "Web", label: "Web" }, { value: "Mobile", label: "Mobile" }] },
+      ] })}
+    <div class="p-4 lg:px-6 min-w-0">
+      <p class="mb-2 text-sm text-muted-foreground">${count} of ${total} chapters</p>
+      ${count ? html`<div class="table-container"><table class="table w-full">
+        <thead><tr><th class="w-14">#</th><th>CHAPTER</th><th>PERSONA</th><th>SIGNED IN AS</th><th>APP</th><th class="w-16">STEPS</th><th class="w-28"><span class="sr-only">Start</span></th></tr></thead>
+        <tbody>${shown.map((j) => html`<tr class="bg-muted/50"><th colspan="7" class="text-left">Journey ${j.no} · ${j.title} <span class="ml-2 text-xs font-normal text-muted-foreground">${j.goal}</span></th></tr>${j.chapters.map(row)}`)}</tbody>
+      </table></div>`
+      : html`<div class="empty p-10"><h2>No chapter matches</h2><p>Change the search or filters.</p><a class="btn" data-variant="outline" href="#/journeys">Clear filters</a></div>`}
+    </div>`;
+  return mountFilterBar(el, (patch) => q.set(patch, true), { debounce: 300 });
 }

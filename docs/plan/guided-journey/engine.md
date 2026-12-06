@@ -27,7 +27,13 @@ Part of [Guided journeys](README.md). Used by web and mobile.
 ```
 
 - `target` = value of a `data-tour="…"` attribute on the element (never a CSS class).
-- `done.route` = hash path (string or RegExp); `done.event` = an `emit()` name.
+- `done.route` = hash path (string or RegExp); `done.event` = an `emit()` name; `done.match` (optional) = fields the
+  event detail must equal, e.g. `{ group: "prefixes", key: "QX" }`, so a step waits for the right input, not any; `done.input` = a field inside the target was filled: a string waits
+  for exactly that value (typed or picked), `true` for any committed value, a checkbox advances on any toggle.
+- `act` = the step's action on the target: `["click", child?]`, `["type", value?]` (no value: commit what the field
+  holds, so no value is invented), `["check", child?]`. **Skip step** runs it for the user, so the page moves with
+  the card and the step ends through its own `done` (2026-12-06, user: Skip moved the card but not the page); no act
+  or no progress in 4 s → the card moves on only. `scripts/journeys-check.mjs` runs the same `act` (and `--skip`).
 - A step with no target shows a centred card (intro / explanation).
 
 ## Starting a chapter
@@ -40,15 +46,20 @@ sent to the client.
    `session.loginAs`).
 3. Run `setup` if any, go to the first step's route, start the overlay.
 4. Last step done → end card: **Next chapter** (opens the other app when `next` is on it) or **Back to journeys**.
-   **Exit** at any time → back to `#/journeys` (mobile: link to `../#/journeys`).
+   **Exit** at any time → the overlay closes and the user stays on the screen as it is (free use from there);
+   `?scenario` is dropped from the URL so a reload does not restart the chapter (2026-12-06, user: "jangan keluar dari
+   pagenya"). The end card's **Back to journeys** reloads `#/journeys` without `?scenario` (mock back to seed).
 
 ## Overlay
 
 - Dim layer with a cut-out around the target (box-shadow spotlight), plus a card: chapter title, step text,
-  "Step n of m" (position only, not saved), **Skip step**, **Exit**.
+  "Step n of m" (position only, not saved), **Skip step**, **Exit**, the chapter that follows ("next: chapter 0.2"),
+  and one line saying the step completes by itself when the user does it (2026-12-06: the card read as a dead end).
 - Waits for the target with a MutationObserver (screens render async); repositions on scroll / resize; scrolls the
   target into view. Target missing after 3 s → centred card, the step can still be skipped.
 - The dim layer does not block clicks on the target; other clicks are allowed too (the user is never trapped).
+- Overlay element `<jg-tour>` with `all:unset`: inside an open dialog Basecoat styles the dialog's children as its
+  panel (white 28rem box with a transform), which showed as a white box and shifted the spotlight (2026-12-06).
 - Keyboard: Esc = Exit; the card is focusable and announced (`role="dialog"`, `aria-live`).
 - Web shell and mobile frame: in the mobile phone frame the card is placed inside the frame.
 

@@ -57,7 +57,8 @@
   <script type="module" src="js/main.js"></script>
 </head>
 <body class="bg-body text-foreground font-sans antialiased">
-  <div id="app"></div>
+  <!-- Boot screen until the router mounts a layout; markup = js/components/page-loading.js. -->
+  <div id="app"><div class="page-loading" role="status" aria-live="polite"><span class="page-spinner" aria-hidden="true"></span>Loading…</div></div>
   <div id="toaster" class="toaster" data-align="end"></div>
 </body>
 </html>

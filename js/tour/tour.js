@@ -19,6 +19,9 @@ export const scenarioUrl = (id) => {
   return url.href;
 };
 
+// Journey list without ?scenario: a full load from here starts the mock from the seed again.
+export const journeysUrl = () => `${location.pathname}#/journeys`;
+
 // Before the router starts: journey mode, sign in as the chapter's role, land on the first step's screen.
 export async function bootScenario(id) {
   const chapter = findChapter(id);
@@ -46,9 +49,11 @@ export function startChapter(chapter) {
   const steps = chapter.steps;
   const state = { index: 0, stopStep: null, currentTarget: null, ended: false, frame: 0 };
 
-  const host = document.createElement("div");
+  // The overlay moves into open dialogs, where Basecoat styles a <dialog>'s children as its panel (white box, 28rem,
+  // transform): all:unset drops that, so it is a plain full-viewport layer again.
+  const host = document.createElement("jg-tour");
   host.dataset.tourHost = "";
-  host.style.cssText = "position:fixed;inset:0;z-index:2147483000;pointer-events:none;";
+  host.style.cssText = "all:unset;display:block;position:fixed;inset:0;z-index:2147483000;pointer-events:none;";
   const spot = document.createElement("div");
   spot.style.cssText = "position:fixed;display:none;pointer-events:none;border-radius:10px;box-shadow:0 0 0 9999px rgba(15,23,42,.55),0 0 0 2px var(--primary);transition:left .15s ease,top .15s ease,width .15s ease,height .15s ease;";
   const card = document.createElement("div");
@@ -70,24 +75,26 @@ export function startChapter(chapter) {
   function placeCard(target) {
     ensureMount(target);
     const margin = 12, width = card.offsetWidth, height = card.offsetHeight;
+    // Inside a dialog, position:fixed can resolve against a dialog box, not the viewport: offset by the host's origin.
+    const origin = host.getBoundingClientRect(), x = v => `${v - origin.left}px`, y = v => `${v - origin.top}px`;
     if (!target) {
       spot.style.display = "none";
-      card.style.left = `${Math.max(margin, (innerWidth - width) / 2)}px`;
-      card.style.top = `${Math.max(margin, (innerHeight - height) / 2)}px`;
+      card.style.left = x(Math.max(margin, (innerWidth - width) / 2));
+      card.style.top = y(Math.max(margin, (innerHeight - height) / 2));
       return;
     }
     const rect = target.getBoundingClientRect();
     spot.style.display = "block";
-    spot.style.left = `${Math.max(0, rect.left - 3)}px`;
-    spot.style.top = `${Math.max(0, rect.top - 3)}px`;
+    spot.style.left = x(Math.max(0, rect.left - 3));
+    spot.style.top = y(Math.max(0, rect.top - 3));
     spot.style.width = `${Math.min(innerWidth, rect.width + 6)}px`;
     spot.style.height = `${Math.min(innerHeight, rect.height + 6)}px`;
     let top = rect.bottom + margin;
     if (top + height > innerHeight - margin) top = rect.top - height - margin;
     if (top < margin) top = Math.min(innerHeight - height - margin, Math.max(margin, rect.top + 8));
     const left = Math.min(Math.max(margin, rect.left + rect.width / 2 - width / 2), innerWidth - width - margin);
-    card.style.left = `${left}px`;
-    card.style.top = `${top}px`;
+    card.style.left = x(left);
+    card.style.top = y(top);
   }
 
   function reposition() {
@@ -99,11 +106,12 @@ export function startChapter(chapter) {
 
   function drawStep() {
     const step = steps[state.index];
-    card.innerHTML = `<p style="margin:0 0 6px;font-size:12px;color:var(--muted-foreground)">Chapter ${chapter.no} · Step ${state.index + 1} of ${steps.length}</p>
+    card.innerHTML = `<p style="margin:0 0 6px;font-size:12px;color:var(--muted-foreground)">Chapter ${chapter.no} · Step ${state.index + 1} of ${steps.length}${chapter.next ? ` · next: chapter ${allChapters().find(c => c.id === chapter.next)?.no ?? ""}` : ""}</p>
       <h2 style="margin:0 0 6px;font-size:16px;font-weight:700">${chapter.title}</h2>
       <p style="margin:0 0 14px;font-size:14px;line-height:1.45">${step.text}</p>
-      <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn" data-variant="outline" data-size="sm" type="button" data-tour-skip>Skip step</button><button class="btn" data-variant="ghost" data-size="sm" type="button" data-tour-exit>Exit</button></div>`;
-    card.querySelector("[data-tour-skip]").onclick = () => advance();
+      <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn" data-variant="outline" data-size="sm" type="button" data-tour-skip>Skip step</button><button class="btn" data-variant="ghost" data-size="sm" type="button" data-tour-exit>Exit</button></div>
+      <p style="margin:8px 0 0;font-size:11px;line-height:1.4;color:var(--muted-foreground)">Do what the step says and the tour moves on by itself. Skip step does it for you.</p>`;
+    card.querySelector("[data-tour-skip]").onclick = () => skip();
     card.querySelector("[data-tour-exit]").onclick = () => exit();
     state.stopStep?.();
 
@@ -128,15 +136,47 @@ export function startChapter(chapter) {
     } else placeCard(null);
 
     const stops = [];
-    if (step.done?.event) stops.push(on(step.done.event, () => advance()));
+    if (step.done?.event) stops.push(on(step.done.event, (detail) => {
+      if (Object.entries(step.done.match ?? {}).every(([k, v]) => detail?.[k] === v)) advance();
+    }));
     if (step.done?.route) {
       const listener = () => { if (routeMatches(step.done.route)) advance(); };
       addEventListener("hashchange", listener);
       stops.push(() => removeEventListener("hashchange", listener));
     }
-    state.stopStep = () => { observer?.disconnect(); clearTimeout(fallback); stops.forEach(stop => stop()); };
+    const inTarget = (e) => targetFor(step.target)?.contains(e.target);
+    const listen = (types, fn) => {
+      types.forEach(t => addEventListener(t, fn, true));
+      stops.push(() => types.forEach(t => removeEventListener(t, fn, true)));
+    };
+    // done.input: a field inside the target was filled. A string waits until exactly that value is typed or picked;
+    // true waits for a committed (change) non-empty value; a checkbox or switch advances on any toggle.
+    if (step.done?.input) listen(["input", "change"], (e) => {
+      if (!inTarget(e)) return;
+      const el = e.target, want = step.done.input;
+      if (el.type === "checkbox" || el.type === "radio") { if (e.type === "change") advance(); return; }
+      const value = String(el.value ?? "").trim();
+      if (want === true ? e.type === "change" && value : e.type === "input" && value.toUpperCase() === String(want).toUpperCase()) advance();
+    });
+    state.stopStep =() => { observer?.disconnect(); clearTimeout(fallback); stops.forEach(stop => stop()); };
     placeCard(state.currentTarget);
     card.focus({ preventScroll: true });
+  }
+
+  // Skip step = do the step's action for the user (`act`), so the page moves with the card; the step then completes
+  // through its own `done`. No act or target, or no progress within 4 s: only the card moves on.
+  async function skip() {
+    const step = steps[state.index], index = state.index, [kind, arg] = step.act ?? [];
+    const el = targetFor(step.target), f = el && kind && (kind !== "type" && arg ? el.querySelector(arg) : el);
+    if (!f) return advance();
+    for (let n = 0; n < 20 && f.disabled; n++) await new Promise(r => setTimeout(r, 200)); // e.g. Close while an import is polled
+    if (kind === "type") {
+      const field = f.matches("input,select,textarea") ? f : f.querySelector("input,select,textarea");
+      if (arg !== undefined) field.value = arg;
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      field.dispatchEvent(new Event("change", { bubbles: true }));
+    } else (kind === "check" && !f.matches("input") ? f.querySelector("input") : f).click();
+    setTimeout(() => { if (state.index === index && !state.ended) advance(); }, 4000);
   }
 
   function advance() {
@@ -158,7 +198,7 @@ export function startChapter(chapter) {
       <h2 style="margin:0 0 6px;font-size:16px;font-weight:700">${chapter.title}</h2>
       <p style="margin:0 0 14px;font-size:14px;line-height:1.45">That is the whole chapter. You can go back to the journey list or continue with the next chapter.</p>
       <div style="display:flex;justify-content:flex-end;gap:8px">${next ? `<button class="btn" data-size="sm" type="button" data-tour-next>Next chapter</button>` : ""}<button class="btn" data-variant="outline" data-size="sm" type="button" data-tour-journeys>Back to journeys</button></div>`;
-    card.querySelector("[data-tour-journeys]").onclick = () => exit();
+    card.querySelector("[data-tour-journeys]").onclick = () => backToJourneys();
     card.querySelector("[data-tour-next]")?.addEventListener("click", () => {
       if (next.app.toLowerCase().includes("mobile")) {
         const base = new URL(".", location.href);
@@ -180,16 +220,27 @@ export function startChapter(chapter) {
     removeEventListener("keydown", onKey);
     host.remove();
   }
+  // Exit: stay on this screen as it is (free use from here). Dropping ?scenario keeps a reload from restarting it.
   function exit() {
     teardown();
     sessionStorage.removeItem(MODE_KEY);
-    location.hash = "#/journeys";
+    history.replaceState(null, "", `${location.pathname}${location.hash}`);
+  }
+  // End card "Back to journeys": the list on a fresh mock (seed state), via a reload without ?scenario.
+  function backToJourneys() {
+    teardown();
+    sessionStorage.removeItem(MODE_KEY);
+    history.replaceState(null, "", journeysUrl());
+    location.reload();
   }
   function onKey(e) { if (e.key === "Escape") exit(); }
 
   addEventListener("scroll", reposition, true);
   addEventListener("resize", reposition);
   addEventListener("keydown", onKey);
+  // Layout shifts after render (async data, sidebar, wrapping toolbar) fire no scroll/resize: follow the target each frame.
+  const follow = () => { reposition(); state.frame = requestAnimationFrame(follow); };
+  state.frame = requestAnimationFrame(follow);
   drawStep();
   return teardown;
 }
