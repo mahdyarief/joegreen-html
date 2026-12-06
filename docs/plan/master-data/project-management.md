@@ -187,7 +187,7 @@ Customer data: reuse `api.customers.dropdown({ search })` and the customer-users
 ## Acceptance checklist
 
 - [ ] List opens with BSO Status = "In Progress" and Status = All; URL changes to `?bsoStatus=COMPLETED` show only completed; reload keeps filters; any filter change resets page to 1.
-- [ ] Keyword search matches name and code after 500 ms; customer filter writes `customer=<company>__<id>` and filters; clear removes it.
+- [x] (2026-12-06) Keyword search matches name and code after 500 ms. Customer uses the shared 36 px searchable control, focuses its search input on open, and supports Enter, Escape and clearing. The URL retains both filters and clearing removes `customer=<company>__<id>`. Verified at 1440, 1024 and 390 px.
 - [ ] 2 pages exist under the default filter; `#` numbering continues on page 2.
 - [ ] Admin without `settings.system_setting.manage` sees no BC buttons; without `read_customer_users` / `read_allowed_product` / `update` the corresponding row icons and detail tabs are hidden.
 - [ ] Sync button shows "Project sync queued" toast and stays disabled ~30 s.
@@ -220,6 +220,9 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
   Done when: the value saves and shows on project detail.
 - [x] (2026-12-06) **MD-03.2** The field is editable only by admin / sales (permission `master_data.project.update` or a new code). The field lives on the edit route, which is guarded by that code.
   Done when: hidden or read-only for other users.
-- [ ] **MD-03.3** Customer → Projects tab links to project detail / edit (tab exists at `customer-page.js:26`).
+- [x] **MD-03.3** (2026-12-06) Customer → Projects tab links to project detail / edit (tab exists at `customer-page.js:26`).
   Done when: a project can be viewed and edited from its customer.
-- [ ] **MD-03.4** Project Management removed from the menu (task MENU.6).
+- [x] ~~**MD-03.4** (2026-12-06) Project Management removed from the menu (task MENU.6).~~ Superseded 2026-12-06 by the decision to keep both paths.
+- [x] **MD-03.6** (2026-12-06) Project Management is accessible from the Master Data sidebar and the Customer → Projects tab. Both paths use the same project routes and permissions. Back follows the entry path.
+
+- [x] **MD-03.5** (2026-12-06) Import and sync BC projects from the selected customer. Populate Allowed Products from active BSO lines and preserve the local settings across pulls.

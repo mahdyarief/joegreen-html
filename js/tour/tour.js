@@ -125,6 +125,8 @@ export function startChapter(chapter) {
 
   function drawStep() {
     const step = steps[state.index];
+    state.stopStep?.();
+    const stopPreparation = step.prepare?.();
     card.innerHTML = `<p style="margin:0 0 6px;font-size:12px;color:var(--muted-foreground,#777682)">Chapter ${chapter.no} · Step ${state.index + 1} of ${steps.length}${chapter.next ? ` · next: chapter ${allChapters().find(c => c.id === chapter.next)?.no ?? ""}` : ""}</p>
       <h2 style="margin:0 0 6px;font-size:16px;font-weight:700">${chapter.title}</h2>
       <p style="margin:0 0 14px;font-size:14px;line-height:1.45">${step.text}</p>
@@ -132,8 +134,6 @@ export function startChapter(chapter) {
       <p style="margin:8px 0 0;font-size:11px;line-height:1.4;color:var(--muted-foreground,#777682)">Do what the step says and the tour moves on by itself. Skip step does it for you.</p>`;
     card.querySelector("[data-tour-skip]").onclick = () => skip();
     card.querySelector("[data-tour-exit]").onclick = () => exit();
-    state.stopStep?.();
-
     let observer, fallback;
     const attach = (target) => {
       if (!target) return;
@@ -177,7 +177,7 @@ export function startChapter(chapter) {
       const value = String(el.value ?? "").trim();
       if (want === true ? e.type === "change" && value : e.type === "input" && value.toUpperCase() === String(want).toUpperCase()) advance();
     });
-    state.stopStep =() => { observer?.disconnect(); clearTimeout(fallback); stops.forEach(stop => stop()); };
+    state.stopStep = () => { observer?.disconnect(); clearTimeout(fallback); stops.forEach(stop => stop()); stopPreparation?.(); };
     placeCard(state.currentTarget);
     card.focus({ preventScroll: true });
   }
@@ -191,7 +191,7 @@ export function startChapter(chapter) {
     for (let n = 0; n < 20 && f.disabled; n++) await new Promise(r => setTimeout(r, 200)); // e.g. Close while an import is polled
     if (kind === "type") {
       const field = f.matches("input,select,textarea") ? f : f.querySelector("input,select,textarea");
-      if (arg !== undefined) field.value = arg;
+      if (arg !== undefined) field.value = typeof arg === "object" ? field.getAttribute(arg.from) ?? "" : arg;
       field.dispatchEvent(new Event("input", { bubbles: true }));
       field.dispatchEvent(new Event("change", { bubbles: true }));
     } else (kind === "check" && !f.matches("input") ? f.querySelector("input") : f).click();

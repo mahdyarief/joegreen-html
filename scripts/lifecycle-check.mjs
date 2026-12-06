@@ -53,7 +53,17 @@ const module = new vm.SourceTextModule(await readFile(new URL("../js/router.js",
   context, identifier: "router",
   importModuleDynamically: () => stub("layout", "export default async function(){ return globalThis.layoutFixture; }"),
 });
-await module.link(name => name === "./routes.js" ? stub("routes", "export const routes = globalThis.routeFixtures;") : name === "./auth.js" ? stub("auth", "export const auth = globalThis.authFixture;") : name === "./menu.js" ? stub("menu", "export const homePath = () => '/home';") : stub("dom", "export const html = (parts, ...values) => parts.reduce((s,p,i) => s + p + (values[i] ?? ''), '');"));
+const fixtureModules = {
+  "./routes.js": "export const routes = globalThis.routeFixtures;",
+  "./auth.js": "export const auth = globalThis.authFixture;",
+  "./menu.js": "export const homePath = () => '/home';",
+  "./components/page-loading.js": "export const pageLoading = () => 'Loading';",
+  "./lib/dom.js": "export const html = (parts, ...values) => parts.reduce((s,p,i) => s + p + (values[i] ?? ''), '');",
+};
+await module.link(name => {
+  assert.ok(fixtureModules[name], `Unexpected import: ${name}`);
+  return stub(name, fixtureModules[name]);
+});
 await module.evaluate();
 await module.namespace.refresh();
 const firstHost = outlet.children[0];

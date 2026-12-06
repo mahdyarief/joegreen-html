@@ -176,7 +176,7 @@ How to record a change:
 
 | Req | Status (2026-12-05) | Tasks in |
 |---|---|---|
-| §0 / MD-04 Menu groups | Done except MENU.6 (MENU.4 struck: no QR Authorization page) (Project Management) | [Menu](#menu--0-md-04) below |
+| §0 / MD-04 Menu groups | Done, including both Project Management paths (MENU.10) | [Menu](#menu--0-md-04) below |
 | ORD-01 Day / Week, lead time, blackout | Done (verify) | [projects/create-order.md](projects/create-order.md#requirement-changes--2026-12-05) |
 | ORD-02 PO mandatory | Done 2026-12-05 | same |
 | ORD-03 Load cap per project | Done 2026-12-05 (admin edit of the cap = MD-03) | same; admin bit in [orders/create-order.md](orders/create-order.md#requirement-changes--2026-12-05) |
@@ -214,12 +214,12 @@ How to record a change:
 | SYNC-08 One stock and history | SYNC-08.1 Done 2026-12-05; browser acceptance NOT RUN | inventory-management.md (SYNC) |
 | SYNC-09 Same users / permissions | Done (verify) | [inventory-stock/qr-authorization.md](inventory-stock/qr-authorization.md#requirement-changes--2026-12-05-sync-web--mobile) |
 | SYNC-10 BC from one path | Verify | production-plan-report.md (SYNC) |
-| MD-01 BC mapping rules configurable | Done 2026-12-06 (BC Integration Logs of item skips still open) | [master-data/product.md](master-data/product.md#requirement-changes--2026-12-05) |
+| MD-01 BC mapping rules configurable | Mock complete 2026-12-06, including per-row skip logs and re-pull | [master-data/product.md](master-data/product.md#requirement-changes--2026-12-05) |
 | MD-02 BC clean-up | Data | same |
-| MD-03 Project under Customer + cap | Done 2026-12-06 except removing Project Management from the menu (MD-03.4 / MENU.6) | [master-data/project-management.md](master-data/project-management.md#requirement-changes--2026-12-05), [master-data/customer-management.md](master-data/customer-management.md#requirement-changes--2026-12-05) |
-| MD-08 Product gone from BC → INACTIVE | Missing | [master-data/product.md](master-data/product.md) |
+| MD-03 Project under Customer + cap | Mock complete 2026-12-06, including customer-scoped import and both navigation paths | [master-data/project-management.md](master-data/project-management.md#requirement-changes--2026-12-05), [master-data/customer-management.md](master-data/customer-management.md#requirement-changes--2026-12-05) |
+| MD-08 Product gone from BC → INACTIVE | Mock complete 2026-12-06 | [master-data/product.md](master-data/product.md) |
 | MD-07 User Guide for customers | Missing (menu exists, customer roles lack the permission) | [settings/user-guide.md](settings/user-guide.md) |
-| MD-06 Concrete density setting | Missing | [settings/setting-calendar.md](settings/setting-calendar.md#requirement-changes--2026-12-05) |
+| MD-06 Concrete density setting | Mock complete 2026-12-06, under Product | [master-data/product.md](master-data/product.md#md-06-concrete-density) |
 | MD-05 Auto-save interval | Done 2026-12-05 (on the Delivery Calendar settings page) | [settings/setting-calendar.md](settings/setting-calendar.md#requirement-changes--2026-12-05) |
 
 Suggested order: Menu → Production Planning → Cutting List → Create Order → Stock / Plan Report → Master data.
@@ -253,7 +253,7 @@ Groups follow the flow **Order → Planning → Operation → Inventory**; items
 | 1 | **Order Management** (`box`) | Order List & Tracking, Create Order, Order Replacement | Unchanged |
 | 2 | **Plan Management** (`calendarPlus`) | Sales Order Planning Monitor → Production Planning → Production Plan Report → Cutting List | See what is open to plan → plan → check the result → print for the floor |
 | 3 | **Inventory Management** (`warehouse`) | Stock Management → Adjustment → Broken Product → QR Authorization *(when built)* | Daily stock first, corrections after |
-| 4 | Master Data (`book`) | Customer Management, Product, Yard Configuration, Truck, User Management, Role Management | Business data first, access last; Project Management reached from Customer |
+| 4 | Master Data (`book`) | Customer Management, Project Management, Product, Truck, Yard Configuration, User Management, Role Management | Project Management is also reached from Customer → Projects |
 | 5 | Reports (`note`) | Unchanged | — |
 | 6 | Settings (`settings`) | Unchanged | — |
 
@@ -276,12 +276,12 @@ Group ids (`details data-path`): `/orders`, `/plans` (new), `/inventories`, `/ma
 - [x] **MENU.5** (2026-12-05) Broken Product (`/inventories/broken-product`, icon `alert`) under Inventory Management after
   Adjustment, permission `inventory.repacking.read` (no dedicated code in `js/mock/permissions.js`); add the same
   `permission` to its route in `js/routes.js` (none today). Done when: visible to admin; 403 without the permission.
-- [ ] **MENU.6** Remove Project Management from Master Data; keep its routes. **Do after MD-03.3** (open a project from
-  Customer → Projects), otherwise projects cannot be reached from the menu. Blocked (Q20) until Master Data grouping
-  is confirmed.
+- [x] ~~**MENU.6** (2026-12-06) Remove Project Management from Master Data after Customer → Projects became the
+  entry point for import and setup.~~ Superseded on 2026-12-06 by the user clarification to keep both paths (MENU.10).
 - [x] **MENU.7** (2026-12-05) Master Data order: Customer Management, Product, Yard Configuration, Truck, User Management, Role
   Management; group icon `book` (from `js/lib/icons.js`) so it differs from Settings (`settings`). Done when: no two groups share an icon.
 - [x] **MENU.9** (2026-12-06, user) Master Data submenu reordered to group related flows while Project Management remains in the menu (`MENU.6` still open): Customer Management → Project Management → Product → Truck → Yard Configuration → User Management → Role Management.
+- [x] **MENU.10** (2026-12-06, user) Restore Project Management beside Customer Management. The global menu and the customer Projects tab use the same project details and editor. Back returns to the originating list.
 - [x] **MENU.8** (2026-12-05) Checks: `node scripts/check-modules.mjs` and `node scripts/smoke.mjs` pass; log in as admin and as
   customer: every item opens, the right group opens on deep links, a user without a permission does not see the item
   or an empty group (handled by `filter()` in `menu.js`).
@@ -325,3 +325,11 @@ live. One line per item; the task that depends on it is in brackets.
 Already in the backend (verify only): stock movement undo (`/stock-movements/:id/undo`), BC production entry retry
 (`/stock-movements/:id/bc-production-entry/retry`), adjustments repack / recut (`/adjustments`), mobile login limited
 to stock-in / stock-out permissions.
+
+## Journey 0 screen parity (2026-12-06)
+
+Journey 0 and Free use share the implementation screens. The guide uses the normal sync controls, the Production Plan Report lane details, and the regular order date fields. Only the tutorial overlay and test data setup belong to the journey. See the [Journey 0 plan](guided-journey/journey-0-master-data-setup.md).
+
+## Concrete Density placement (2026-12-06)
+
+The user moved the density editor beside BC Mapping on Master Data → Product. The Delivery Calendar continues to hold lead times, blackout dates, and planning auto-save. Chapter 0.7 now opens the same Product subpage. The density setting, seed values, and access codes are unchanged.

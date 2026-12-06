@@ -227,7 +227,7 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 - [x] **MD-01.2** (2026-12-06) Product page button "BC code mapping" opens a list of code letter → attributes (wire / non-wire,
   type). Where: `pages/master-data/product-page.js`. Done when: the list shows W and N.
 - [x] **MD-01.3** (2026-12-06) Add a mapping (T → attributes). Done when: it is saved and listed.
-- [ ] **MD-01.4** Mock re-sync imports the previously skipped item; BC Integration Logs no longer show it skipped.
+- [x] **MD-01.4** (2026-12-06, mock) Mock re-sync imports the previously skipped item; BC Integration Logs no longer show it skipped.
   Where: `js/api/products.js`, `pages/settings/bc-integration-logs.js`. Done when: "200 solid T45" appears in
   Product and can be ordered.
 - [x] **MD-01.5** (2026-12-06) Synced product fields stay read-only; only publish / unpublish is editable. Done when: unchanged.
@@ -245,7 +245,7 @@ above still hold, read "mapping table" as the full table below.
 - [x] **MD-01.7** (2026-12-06) Import preview shows the failed rule per skipped row ("R1: prefix QX not mapped"), with an
   "Add mapping" action. Where: Product → Import from BC modal. Done when: a skipped mock row names its rule and the
   action opens the mapping with the value filled.
-- [ ] **MD-01.8** Mock re-sync re-checks skipped rows against the mapping; BC Integration Logs list remaining skips
+- [x] **MD-01.8** (2026-12-06, mock) Mock re-sync re-checks skipped rows against the mapping; BC Integration Logs list remaining skips
   with their rule. Done when: adding the mapping drops the skip count to 0 for that row.
 
 - Result 2026-12-06 (MD-01): `js/mock/bc-mapping.js` (seed = backend constants, source per group),
@@ -255,23 +255,30 @@ above still hold, read "mapping table" as the full table below.
   import re-check rows against the current mapping. Browser (:54316, Admin): QX skipped → Add mapping → XS → saved →
   QX is New. Checks: `master-data-check` (each rule, save refuses bad values, unblock + import),
   `master-data-render-check` (skip note + link).
-  Still open: MD-01.4 / 01.8 BC Integration Logs do not list item skips yet; R6 standard lengths are stored but the
-  mock items' codes are fixed data.
+  2026-12-06: bulk pull rechecks the same item, writes per-row skip reasons and recovery outcomes to BC Integration Logs, and R6 controls item code generation.
   Fixed on the way: the Import From BC modal crashed on open (`form.elements.length` is the field count, not the
   Length field), so Search reloaded the page.
 
 ### MD-08 Product no longer in BC becomes inactive — Gap
 
-- [ ] **MD-08.1** Mock: one BC-sourced product whose BC item is missing from the mock BC list. Mock item sync sets it
+- [x] **MD-08.1** (2026-12-06, mock) Mock: one BC-sourced product whose BC item is missing from the mock BC list. Mock item sync sets it
   to INACTIVE and logs "code: PUBLISHED → INACTIVE" in the run. Where: `js/api/products.js`,
   `js/api/settings.js` (BC logs). Done when: after the sync the product shows a red INACTIVE badge.
-- [ ] **MD-08.2** A failed mock sync run changes no status. Done when: forcing the run to fail leaves the product as is.
-- [ ] **MD-08.3** INACTIVE products are left out of the order product list and the planning product list. Done when:
+- [x] **MD-08.2** (2026-12-06, mock) A failed mock sync run changes no status. Done when: forcing the run to fail leaves the product as is.
+- [x] **MD-08.3** (2026-12-06, mock) INACTIVE products are left out of the order product list and the planning product list. Done when:
   the product does not appear in Create Order.
-- [ ] **MD-08.4** Item back in the mock BC list → next sync restores the old status (decided 2026-12-06). A product
+- [x] **MD-08.4** (2026-12-06, mock) Item back in the mock BC list → next sync restores the old status (decided 2026-12-06). A product
   set INACTIVE by hand stays INACTIVE. Done when: status is PUBLISHED again; the hand-set one is unchanged.
 - [ ] **MD-08.5** Backend (not mock): worker sets INACTIVE only after a complete successful pull; products without a
   BC external key untouched. Listed as backend task B20.
+
+### MD-06 Concrete Density
+
+- [x] **MD-06.5** (2026-12-06) Put **Concrete Density** beside **BC Mapping** on Product and give it a dedicated
+  Product subpage. The existing settings read and manage permissions apply. Chapter 0.7 starts from the same button.
+- Product Master, BC Mapping and Concrete Density share the supported Panel Type list in
+  `js/pages/master-data/product-logic.js`. The [original MD-06 tasks](../settings/setting-calendar.md#md-06-concrete-density-per-panel-type-decided-2026-12-05-open-question-7)
+  cover seeding, validation and processed-plan snapshots.
 
 ### MD-02 BC master data clean-up — Data
 

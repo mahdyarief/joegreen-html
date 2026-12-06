@@ -1,3 +1,5 @@
+import { emit } from "../../tour/events.js";
+import { statusBadge } from "../../components/status-badge.js";
 import { html } from "../../lib/dom.js";
 import { api } from "../../api.js";
 import { planningToday } from "../../api/production-plannings.js";
@@ -26,15 +28,21 @@ function usageCell(lane) {
   </div>`;
 }
 
-const laneButton = lane => html`<button type="button" class="cursor-pointer text-primary underline underline-offset-4" data-lane-detail="${lane.BcResourceId}" aria-haspopup="dialog" aria-label="View ${lane.laneCode} details">${lane.laneCode}</button>`;
+const laneButton = lane => html`<button type="button" class="cursor-pointer text-primary underline underline-offset-4" data-lane-detail="${lane.BcResourceId}" data-tour="plan-report-lane-${lane.laneCode}" aria-haspopup="dialog" aria-label="View ${lane.laneCode} details">${lane.laneCode}</button>`;
+
+const laneAvailability = lane => statusBadge(lane.ready ? "ACTIVE" : "INACTIVE", {
+  label: lane.ready ? "Available" : lane.status === "MISSING_FROM_BC" ? "Missing from BC" : "Unavailable",
+});
 
 function showLaneDetail(lane, { path, productionDueDate, shift, yard }) {
   return openModal({
     title: `${yard.code} / ${lane.laneCode}`,
     description: `${productionDueDate} · ${shift === "NIGHT" ? "Night" : "Day"} shift`,
     size: "lg",
+    onClose: () => emit("plan-report:lane-closed"),
+    footer: html`<button type="button" class="btn" data-variant="outline" data-tour="plan-report-lane-close">Close</button>`,
     body: html`<div class="min-w-0">
-      <p class="mb-4 text-sm">Occupancy ${meter(lane.plannedMm)} m · Capacity ${lane.capacityMm > 0 ? `${meter(lane.capacityMm)} m` : "N/A"}</p>
+      <p class="mb-4 text-sm">Used ${meter(lane.plannedMm)} m · Capacity ${lane.capacityMm > 0 ? `${meter(lane.capacityMm)} m` : "N/A"} · ${laneAvailability(lane)}</p>
       ${lane.plans.length ? lane.plans.map(plan => html`<details class="mb-3 rounded-lg border p-3" open>
         <summary class="cursor-pointer font-semibold">${plan.code} · ${meter(plan.plannedMm)} m</summary>
         <div class="mt-3">${table({ rows: plan.orders, columns: [
@@ -115,6 +123,7 @@ export default async function PlanReports(el, ctx) {
       empty: "No lanes configured for this yard.",
       columns: [
         { title: "LANE", className: "whitespace-nowrap", render: laneButton },
+        { title: "AVAILABILITY", render: laneAvailability },
         { title: "SIZE (mm)", className: "whitespace-nowrap tabular-nums", render: lane => `${lane.thicknessMm} × ${lane.diameterMm}` },
         { title: "PRODUCT · LENGTH", render: lane => { const items = byLane.get(lane.laneCode) ?? []; return items.length ? html`<span class="text-xs">${items.map(row => `${row.itemCode} · ${row.lengthMm} mm × ${row.pcs}`).join(", ")}</span>` : "—"; } },
         { title: "USED / CAP (m)", className: "whitespace-nowrap text-right tabular-nums", render: lane => `${meter(lane.plannedMm)} / ${meter(lane.capacityMm > 0 ? lane.capacityMm : null)}` },
@@ -129,7 +138,11 @@ export default async function PlanReports(el, ctx) {
     target.onclick = event => {
       const trigger = event.target.closest("[data-lane-detail]");
       const lane = byId.get(trigger?.dataset.laneDetail);
-      if (lane) modal = showLaneDetail(lane, { path: ctx.path, productionDueDate, shift, yard });
+      if (!lane) return;
+      modal = showLaneDetail(lane, { path: ctx.path, productionDueDate, shift, yard });
+      const current = modal;
+      current.footer.querySelector("button").onclick = () => current.close();
+      emit("plan-report:lane-opened", { laneCode: lane.laneCode, ready: lane.ready });
     };
     return () => { modal?.close(); state.cleanup(); };
   } catch (error) {

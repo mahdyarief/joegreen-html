@@ -14,6 +14,7 @@ import { products } from "./products.js";
 import { trucks } from "./trucks.js";
 import { yards } from "./yards.js";
 import { bcMapping } from "./bc-mapping.js";
+import { concreteDensity } from "./concrete-density.js";
 import { systemSettings, deliveryBlackouts, userGuides, bcIntegrationLogs, bcDetails } from "./settings.js";
 import { notifications } from "./notifications.js";
 
@@ -28,7 +29,7 @@ const ARRAYS = {
   trucks, yards, systemSettings, deliveryBlackouts, userGuides,
   bcIntegrationLogs, notifications,
 };
-const OBJECTS = { bcMapping, bcDetails };
+const OBJECTS = { bcMapping, bcDetails, concreteDensity };
 const MAPS = { validations };
 
 let timer = 0, quotaBlocked = false, quotaHandler = null;

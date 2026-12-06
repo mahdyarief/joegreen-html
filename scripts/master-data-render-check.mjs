@@ -35,7 +35,7 @@ const bcSource=readFileSync(new URL("../js/pages/master-data/bc-import.js",impor
 const bcTemplate=bcSource.slice(bcSource.indexOf("  function disableReason(r)"),bcSource.indexOf("  target.onchange"));
 function bcMarkup(domain,rows,selected=new Set()) {
   const counter={textContent:""},target={innerHTML:""},submit={},close={};
-  const scope={domain,rows,selected,disposed:false,busy:false,searching:false,page:1,target,submit,close,modal:{body:{querySelector:()=>counter}},html,dataTable,statusBadge,bsoStatusBadge,statusHelp:{products:"Product status help",customers:"Customer status help",projects:"Project status help"},skipNote:Function("html","auth",`${bcSource.slice(bcSource.indexOf("const canMap"),bcSource.indexOf("export function openBcImport"))};return skipNote;`)(html,{has:()=>true})};
+  const scope={domain,rows,selected,disposed:false,busy:false,searching:false,page:1,target,submit,close,modal:{body:{querySelector:()=>counter}},html,dataTable,statusBadge,bsoStatusBadge,statusHelp:{products:"Product status help",customers:"Customer status help",projects:"Project status help"},skipNote:Function("html","auth",`${bcSource.slice(bcSource.indexOf("const canMap"),bcSource.indexOf("export function openBcImport")).replace("export function bcMappingFixLink", "function bcMappingFixLink")};return skipNote;`)(html,{has:()=>true})};
   const rendered=Function(...Object.keys(scope),`${bcTemplate};render();return target.innerHTML.toString();`)(...Object.values(scope));return {markup:rendered,count:counter.textContent,submit};
 }
 const base={no:"BC-1",description:"<unsafe>",thickness:70,diameter:64,hollow:7,width:600,length:3000,baseUOM:"PC",wiredNonWired:"Wired",localStatus:{status:"NEW"}};

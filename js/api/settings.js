@@ -3,6 +3,8 @@ import { auth } from "../auth.js";
 import { roles } from "./roles.js";
 import { roles as roleRegistry } from "../mock/roles.js";
 import { delay, fail, paginate, nextId } from "./_util.js";
+import { concreteDensity } from "../mock/concrete-density.js";
+import { PANEL_PREFIX } from "../pages/master-data/product-logic.js";
 
 const now = () => new Date().toISOString();
 const get = (rows, id) => rows.find(r => String(r.id) === String(id));
@@ -34,6 +36,17 @@ function guideBody(body, current = {}) {
   return result;
 }
 export const settings = {
+  concreteDensity: () => delay(concreteDensity),
+  updateConcreteDensity({ fallback, rows }) {
+    if (!auth.has("settings.system_setting.manage")) return fail("You do not have permission to change concrete density.");
+    const positive = value => Number.isFinite(value) && value > 0;
+    if (!positive(fallback) || rows.some(row => !Object.hasOwn(PANEL_PREFIX, row.panelType) || !positive(row.density))) {
+      return fail("Choose a panel type and enter a positive density for every row and the fallback.");
+    }
+    if (new Set(rows.map(row => row.panelType)).size !== rows.length) return fail("Each panel type can appear once.");
+    Object.assign(concreteDensity, { fallback, byPanelType: Object.fromEntries(rows.map(row => [row.panelType, row.density])) });
+    return delay(concreteDensity);
+  },
   leadTimes: () => delay(systemSettings),
   updateSystemSetting: (id, body) => patch(systemSettings, id, body),
   blackouts: (params = {}) => delay(paginate(deliveryBlackouts, params)),

@@ -12,6 +12,7 @@ import { generateItemCode } from "../js/pages/inventories/item-code-logic.js";
 import { normalizeCode,getStockReportPeriodError } from "../js/pages/inventories/stock-logic.js";
 import { canAllocateResultLengthsToSourcePanels,normalizeResultRows } from "../js/pages/inventories/adjustment-logic.js";
 import { processAutoBundles,allocateLanes } from "../js/pages/inventories/production-planning-logic.js";
+import { concreteDensity } from "../js/mock/concrete-density.js";
 import { planningVolumeLine, summarizeConcreteVolume } from "../js/pages/inventories/production-planning-volume.js";
 const memory = new Map(); globalThis.localStorage={getItem:key=>memory.get(key)??null,setItem:(key,value)=>memory.set(key,value),removeItem:key=>memory.delete(key)};
 const { auth }=await import("../js/auth.js");auth.save({id:1,fullName:"Inventory QA",permissions:["*"],permissionType:"INTERNAL"});
@@ -121,7 +122,9 @@ const initialRemaining=planLine.qtyRemainingToPlan,inputPlan={status:"DRAFT",pro
 const draft=await productionPlannings.create(inputPlan);assert.equal(planLine.qtyRemainingToPlan,initialRemaining);assert.equal((await productionPlannings.editData(draft.id)).draft.status,"DRAFT");
 await assert.rejects(productionPlannings.update(draft.id,{...inputPlan,status:"PROCESSED",version:99}),/changed/);
 await productionPlannings.update(draft.id,{...inputPlan,status:"PROCESSED",version:draft.version});assert.equal(planLine.qtyRemainingToPlan,initialRemaining-planned);
-assert.equal((await productionPlannings.get(draft.id)).concreteVolumeM3,summarizeConcreteVolume([planningVolumeLine(inputSource)],true).totalM3);
+const processed = await productionPlannings.get(draft.id);
+assert.equal(processed.sources[0].densityUsedKgPerM3, concreteDensity.byPanelType.XS);
+assert.equal(processed.concreteVolumeM3, summarizeConcreteVolume([planningVolumeLine({ ...inputSource, densityUsedKgPerM3: concreteDensity.byPanelType.XS })], true).totalM3);
 await assert.rejects(productionPlannings.editData(draft.id),/already processed/);assert((await productionPlannings.bundles(draft.id,{pageSize:100})).data.length>0);
 const draft2=await productionPlannings.create(inputPlan);await productionPlannings.remove(draft2.id,draft2.version);await assert.rejects(productionPlannings.get(draft2.id),/not found/);
 const extraSource={...inputSource,id:crypto.randomUUID(),sourceType:"EXTRA",OrderId:null,OrderItemId:null,plannedQty:2};

@@ -59,7 +59,7 @@ try {
   await root.querySelector("#planning-body").querySelector("#auto-bundle").click();assert.match(root.querySelector("#planning-body").innerHTML,/4 bundles · 24 PCS/);
   await root.querySelector("#next").click();assert.match(root.querySelector("#planning-body").innerHTML,/Lane Visualization/);
   await root.querySelector("#planning-body").querySelector("#auto-lane").click();assert.match(root.querySelector("#planning-body").innerHTML,/All Bundles Allocated/);
-  await root.querySelector("#next").click();assert.match(root.querySelector("#planning-body").innerHTML,/Selected Sources/);assert.match(root.querySelector("#planning-body").innerHTML,/0\.96/);
+  await root.querySelector("#next").click();assert.match(root.querySelector("#planning-body").innerHTML,/Selected Sources/);assert.match(root.querySelector("#planning-body").innerHTML,/0\.97/);
   assert.equal(root.querySelector("#submit-plan").disabled,false);cleanup();
   console.log("PASS: real Draft wizard Select Sources → Auto Bundle renderer → Auto Lane → Summary through outlet harness");
   const {items}=await import("../js/mock/stock.js"),{adjustments}=await import("../js/mock/adjustments.js");

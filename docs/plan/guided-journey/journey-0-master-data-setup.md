@@ -3,36 +3,43 @@
 Part of [Guided journeys](README.md). Added 2026-12-06 (user: start from master data setup: what is synced from BC
 and what is configured when BC changes). Runs before Journey 1: orders need customers, projects, products and yards.
 
-| # | Chapter | Persona · signed in as | App | Ends when | Source |
-|---|---|---|---|---|---|
-| 0.1 | Set the BC mapping rules | Admin · Admin | Web | Mapping saved | MD-01 |
-| 0.2 | Sync customers from BC | Admin · Admin | Web | Customer imported | `bcIntegration/customer` |
-| 0.3 | Sync products from BC and publish | Admin · Admin | Web | Product published | MD-01, MD-02 |
-| 0.4 | Sync projects (BSO) and set them up | Admin / Sales · Admin | Web | Load cap saved, self collection set, project users shown | MD-03, ORD-03 |
-| 0.5 | Sync yard lanes and set capacity | Admin · Admin | Web | Yard saved | `bcIntegration/resource`, yard configuration |
+| # | Chapter | Signed in as | Ends when |
+|---|---|---|---|
+| 0.1 | Set the BC mapping rules | Admin | QX mapping is saved (MD-01) |
+| 0.2 | Sync customers from BC | Admin | C-00015 appears in Customer Management |
+| 0.3 | Recover a skipped BC item and publish it | Admin | QX is published and the same pull is reviewed in BC Integration Logs (MD-01, MD-02) |
+| 0.4 | Import a BSO and onboard the customer | Admin → Customer Creator | BSO-25002 is imported for C-00015, QX is allowed, the customer user is assigned and places a self-collection order (MD-03, ORD-03, ORD-07) |
+| 0.5 | Sync a lane and verify its planning capacity | Admin | YRD-B-L01 can be picked with the saved capacity, then becomes unavailable after BC removes it |
+| 0.6 | Check product removal, failed pulls, and return | Admin | Failed pull preserves QX, complete pull marks it inactive, return restores Published (MD-08) |
+| 0.7 | Set concrete density for planning | Admin | XS Waterproof, X2 and the fallback values are saved (MD-06) |
+
+All chapters are Web and start on their own seed. Use Free use: Web for a continuous session. Chapters 0.4 and
+0.6 set up the QX product so they can be started on their own. Chapter 0.4 also imports the demo customer and
+prepares an unassigned account using its BC fixture. The customer user is assigned during the chapter.
+
+The guided overlay uses the same pages and actions as Free use. Product pulls use **Sync From BC** and the
+real integration run detail. Yard verification uses **View Lane Usage** on the standard yard detail and opens
+the lane in Production Plan Report. Project onboarding uses **Preview Create Order** and the order form's
+regular date fields. Chapter 0.7 opens **Concrete Density** from **Product**, beside **BC Mapping**. Walkthrough preparation can stage a BC response without changing the app screen.
 
 ## What comes from BC and what is set here
 
-Order = the daily sync crons in `backend-feat-166/.env.example` (each step needs the one before).
+The cron times below are reference from `backend-feat-166/.env.example`. The mock runs manual pulls and
+selected imports against local fixtures.
 
-| Cron | BC → app | Set in the app | Mock today |
-|---|---|---|---|
-| — | (local, first) BC mapping rules R1–R7 | everything (MD-01) | **Built 2026-12-06** |
-| — | (local) Delivery Calendar, trucks, roles / users | everything | Built |
-| 00:30 | Customer | other details, customer users | Import / Sync From BC |
-| 01:00 | Item → Product Master, through the mapping | publish / unpublish only | Import / Sync From BC; skip reason per row |
-| 02:30 | BSO → Project + allowed products (BSO lines) | status, address, contact, self-collection mode per product, accounts, **load cap** | Sync built; **cap field missing (MD-03)** |
-| 03:00 | Resource → yard lanes | yard grouping, lane capacity (m) | Sync built |
-| 03:00 | Released production orders | — | not checked |
+| Cron | BC → app | Set in the app |
+|---|---|---|
+| 00:30 | Customer details | Status, other details, customer users |
+| 01:00 | Items → Product Master, via BC mapping | Mapping, publication status |
+| 02:30 | Blanket Sales Order (BSO) → project and allowed products | Project status, address, contact, load cap, self collection and users |
+| 03:00 | Resources → yard membership | Yard status and net lane capacity in metres |
+| 03:00 | Released production orders | Addressed in Plan Management |
+| — | Local settings | Truck, calendar, concrete density, roles and access |
 
-When BC changes:
-
-- New product code / prefix → add the mapping (0.1), search or sync items again.
-- Wrong product data (e.g. max length 7,710) → fix in BC, re-sync, check BC Integration Logs (MD-02).
-- New customer / BSO → import, then set the project's local config (0.4).
-- BSO line changed or inactive → after sync the product is no longer orderable on that project.
-- Lane added / removed in BC → appears after yard sync (set capacity) or is marked `MISSING_FROM_BC`.
-- A product deleted in the app is not re-imported (R7): restore it.
+- For a new or corrected BC item, find the item in the import preview, fix the named mapping rule or correct the source data in BC, then pull again. Integration Logs shows the row outcome. Product 164's actual BC length correction is a BC UAT data task.
+- For a missing or returned BC item, a complete pull records status changes and restores automatically inactivated products on return. An interrupted pull leaves product statuses alone. R7 still blocks bringing back a soft-deleted Product Master by importing it.
+- For a new or changed BSO, import the customer, then import or sync from its Projects tab. The global Project Management menu gives a second path to the same project details. The BSO lines drive availability. Active local settings such as account assignments, cap and self collection survive a refresh.
+- New and returning lanes need capacity. The planning API reads the saved yard and marks missing lanes unavailable. The prototype reuses the existing planning fixtures for lane geometry when the resource fixture lacks it.
 
 ## Tasks
 
@@ -57,3 +64,10 @@ When BC changes:
   Customer Users; 0.5 view, Edit, lane capacity, Save. Each chapter walked headless to "complete" doing the real
   actions (no Skip). 0.4 shows the users instead of assigning one: every active user of C-00001 is already on PRJ-0001
   and PRJ-0002 in the seed, and other C-00001 projects have no allowed products.
+
+- [x] **0-8** (2026-12-06) Replace the queue-only master-data pulls with simulated data updates and integration run details. Guide the QX recovery through the same product, customer onboarding through the BSO, and the yard handoff to planning.
+- [x] **0-9** (2026-12-06) Add the MD-08 lifecycle and MD-06 density chapters. Cover API edge cases in `scripts/journey-0-integration-check.mjs`.
+
+- [x] **0-10** (2026-12-06) Share the same app controls in the guide and Free use. Stage lifecycle responses in the demo feed and use the real Sync, Lane Usage, Create Order and Concrete Density screens.
+
+- [x] **0-11** (2026-12-06) Move Concrete Density to Product alongside BC Mapping and guide the user through that normal entry point.

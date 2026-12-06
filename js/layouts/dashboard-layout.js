@@ -17,7 +17,7 @@ const sidebarItem = (m) =>
         </details>
       </li>`
     : sidebarLink(m);
-const sidebarLink = (m) => html`<li><a href="#${m.path}" data-path="${m.path}" class="relative min-h-9 gap-2.5 whitespace-normal px-3 py-1.5 text-sm font-medium [&>span]:whitespace-normal before:absolute before:inset-y-0 before:left-0 before:w-1.5 before:rounded-r-[10px] before:bg-primary before:opacity-0 aria-[current=page]:before:opacity-100">${icon(m.icon, 'class="size-4 shrink-0"')}<span>${m.label}</span></a></li>`;
+const sidebarLink = (m) => html`<li><a href="#${m.path}" data-path="${m.path}" data-tour="nav${m.path.replaceAll("/", "-")}" class="relative min-h-9 gap-2.5 whitespace-normal px-3 py-1.5 text-sm font-medium [&>span]:whitespace-normal before:absolute before:inset-y-0 before:left-0 before:w-1.5 before:rounded-r-[10px] before:bg-primary before:opacity-0 aria-[current=page]:before:opacity-100">${icon(m.icon, 'class="size-4 shrink-0"')}<span>${m.label}</span></a></li>`;
 
 function notificationPopover() {
   return html`
@@ -154,7 +154,8 @@ export default async function mount(root) {
     destroy: () => root.removeEventListener("click", onClick),
     // Highlight the longest menu path that prefixes the current path, open its group.
     update(pathname) {
-      const best = links.filter((a) => pathname.startsWith(a.dataset.path)).sort((a, b) => b.dataset.path.length - a.dataset.path.length)[0];
+      const best = links.filter((a) => pathname === a.dataset.path || pathname.startsWith(`${a.dataset.path}/`))
+        .sort((a, b) => b.dataset.path.length - a.dataset.path.length)[0];
       links.forEach((a) => (a === best ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
       const group = best?.closest("details");
       if (group) group.open = true;

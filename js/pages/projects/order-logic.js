@@ -41,16 +41,7 @@ export const getOrderQuantityMultiplier = (i, isEdit = false) => !isEdit && !i.s
 export const getOrderPoPreview = (base, suffix, stored) => !suffix ? stored ?? null : base?.trim() ? `${base.trim()}-${suffix}` : null;
 export function normalizeCreateOrderInformation(i) { const period = i.selfCollection ? null : i.deliveryPeriod ?? "DAY"; return { ...i, orderCreationMode: i.selfCollection || i.numberOfTrucks === 1 ? "COMBINE" : i.orderCreationMode ?? "COMBINE", deliveryPeriod: period, deliveryEndDate: period ? getOrderDeliveryEndDate(i.deliveryStartDate, period) : i.deliveryEndDate }; }
 export function resetOrderFulfillmentInformation(i, selfCollection, isEdit) { const r = { ...i, selfCollection, TruckId: "", truckMaxLoadTon: 0, truckBelowToleranceTon: 0, truckAboveToleranceTon: 0, truckSize: "", numberOfTrucks: 1, orderCreationMode: "COMBINE" }; return isEdit ? r : normalizeCreateOrderInformation({ ...r, deliveryPeriod: selfCollection ? null : "DAY" }); }
-export function generateItemCode(code, length) {
-  if (!length) return code;
-  const prefixes = { PX: ["PS", "PC"], YX: ["YS", "YC"], ZX: ["ZS", "ZC"], XX: ["XS", "XC"], UX: ["US", "UC"] };
-  const reverse = Object.fromEntries(Object.entries(prefixes).flatMap(([p, variants]) => variants.map(v => [v, p]))), fixed = /^(PW|PL|PT|YW|YL|YT|ZW|ZL|ZT|XW|XL|XT|UW|UL|UT)$/;
-  let template = code, prefix = code.slice(0, 2);
-  if (!code.includes("XXXX")) { const product = reverse[prefix] ?? prefix; if (!(prefixes[product] || fixed.test(product)) || !/^\d{4}$/.test(code.slice(12, 16))) return code; template = `${product}${code.slice(2, 12)}XXXX${code.slice(16)}`; prefix = product; }
-  if (!(prefixes[prefix] || fixed.test(prefix)) || !Number.isInteger(Number(length))) return code;
-  const resolved = prefixes[prefix] ? prefixes[prefix][[3000, 3300, 5200, 6000].includes(Number(length)) ? 0 : 1] : prefix;
-  return template.replace(prefix, resolved).replace("XXXX", String(length).padStart(4, "0"));
-}
+export { generateItemCode } from "../inventories/item-code-logic.js";
 export function getOrderReviewProjection(information, product, accessories, isEdit = false) {
   const multiplier = getOrderQuantityMultiplier(information, isEdit);
   const project = (group, panel) => { const items = group.items.map(r => { const quantity = r.quantity * multiplier; return { ...r, quantity, totalWeight: multiplier === 1 ? r.totalWeight : roundWeightKg((panel ? Number(r.dryWeightPerM2 ?? 0) * r.widthMm / 1000 * r.length / 1000 : Number(r.unitWeightKg ?? 0)) * quantity) }; }); return { items, totalWeight: roundWeightKg(items.reduce((sum, r) => sum + r.totalWeight, 0)) }; };
@@ -71,6 +62,15 @@ export function getCreateOrderErrorMessage(err) {
     if (typeof data.message === "string" && data.message) return data.message;
   }
   return err?.message || "Failed to create order";
+}
+
+export function firstAvailableCollectionDate(config, accessoryOnly) {
+  if (accessoryOnly) return config?.currentDateBusiness;
+  let date = config?.earliestDeliveryDate;
+  for (const blackout of [...(config?.BlackoutDates ?? [])].sort((a, b) => a.startDate.localeCompare(b.startDate))) {
+    if (date >= blackout.startDate && date <= blackout.endDate) date = addDays(blackout.endDate, 1);
+  }
+  return date;
 }
 
 export function getInformationDateErrors(info, config, { isEdit = false, initialInformation, mode = "NONE" } = {}) {

@@ -10,7 +10,7 @@ export const panelSpecification = p => `${p.thicknessMm} x ${p.diameterMm} x ${p
 
 // BC dimensions are authoritative; the incoming item number may contain stale dimensions.
 export function mapBcItemToProduct(item) {
-  const category = item.category === "ACCESSORY" || /^2\d{7}$/.test(item.no) ? "ACCESSORY" : "PANEL";
+  const category = item.category ?? (/^2\d{7}$/.test(item.no) ? "ACCESSORY" : "PANEL");
   const number = value => value == null || value === "" ? null : Number(value);
   const base = { category, name: item.description || item.no, description: item.description2 || item.description || "", unitOfMeasure: item.baseUOM || "", notes: item.remarks || "", source: "BC", isImported: true, externalKey: item.no, status: "DRAFT", everPublished: false, ImageUploadId: null, ImageUpload: null, concreteDensityKgPerM3: null, minPcsPerBundle: null, maxPcsPerBundle: null, deletedAt: null };
   if (category === "ACCESSORY") return { ...base, code: item.normalizedProductCode || item.no, displaySpecification: item.displaySpecification || item.description2 || "", unitWeightKg: number(item.unitWeightKg ?? item.kgPerUnit), panelType: null, thicknessMm: null, diameterMm: null, hollowCount: null, widthMm: null, wireType: null, wiredCode: null, dryWeightPerM2: null, lengthStepMm: null, minLengthMm: null, maxLengthMm: null };

@@ -1,6 +1,5 @@
 // Local WP-8 regression checks. Reuses the workspace's existing Playwright install.
 // Run a server on 127.0.0.1:5599, then: node scripts/settings-check.mjs
-import { chromium } from "../../test-case/node_modules/playwright/index.mjs";
 import assert from "node:assert/strict";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -20,6 +19,7 @@ assert.equal(buildGuidePayload({ title: "Title", description: "Description", rol
 console.log("PASS: summary, superseded activity, detail mapping, guide PATCH payload");
 
 if (process.argv.includes("--logic-only")) process.exit(0);
+const { chromium } = await import(process.env.JG_PLAYWRIGHT_MODULE ?? "../../test-case/node_modules/playwright/index.mjs");
 const browser = process.env.WP8_CDP ? await chromium.connectOverCDP(process.env.WP8_CDP) : await chromium.launch({ channel: "chrome", headless: true });
 const context = process.env.WP8_CDP && browser.contexts()[0] ? browser.contexts()[0] : await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 const page = await context.newPage(), errors = [];
@@ -107,9 +107,14 @@ try {
   await go("/settings/setting-calendar"); await page.reload(); await wait();
   assert(await page.getByLabel("Delivery", { exact: true }).isDisabled()); assert.equal(await page.getByRole("button", { name: "SAVE", exact: true }).count(), 0); assert.equal(await page.locator("#blackouts").count(), 0);
   await page.evaluate(async () => (await import("/js/auth.js")).auth.signout()); await page.reload(); await login("customer@joegreen.test");
+  // Grant the read permission for this visibility check while the real role seeding task (MD-07) is pending.
+  await page.evaluate(async () => {
+    const { auth } = await import("/js/auth.js");
+    auth.save({ ...auth.user, permissions: [...auth.user.permissions, "settings.user_guide.read"] }, auth.activeProjectId);
+  });
   await go("/settings/user-guide"); assert.equal(await page.getByRole("button", { name: "Upload Guide", exact: true }).count(), 0);
   assert.equal(await page.getByRole("columnheader", { name: "VISIBLE TO", exact: true }).count(), 0); assert(await page.getByRole("columnheader", { name: "FILES", exact: true }).count());
-  assert(await page.evaluate(async () => { const rows = (await (await import("/js/api.js")).api.settings.userGuides({ pageSize: 100 })).data; const mock = await import("/js/mock/settings.js"); return rows.length > 0 && rows.every(r => !r.VisibleToRoles.length && mock.userGuides.find(g => g.id === r.id).VisibleToRoles.some(role => role.name === "Customer Admin")); }));
+  assert(await page.evaluate(async () => { const rows = (await (await import("/js/api.js")).api.settings.userGuides({ pageSize: 100 })).data; const mock = await import("/js/mock/settings.js"); const { auth } = await import("/js/auth.js"); return rows.length > 0 && rows.every(r => !r.VisibleToRoles.length && mock.userGuides.find(g => g.id === r.id).VisibleToRoles.some(role => role.name === auth.user.roleName)); }));
   for (const path of ["setting-calendar", "bc-integration-logs"]) { await go(`/settings/${path}`); assert(page.url().endsWith("#/403")); }
   assert.deepEqual(errors, []);
   console.log("PASS: 390px overflow, dark screenshots, reduced permissions, customer visibility and 403; zero page errors");

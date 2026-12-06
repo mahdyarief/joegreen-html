@@ -1,3 +1,5 @@
+import { bcMappingFixLink } from "../master-data/bc-import.js";
+import { emit } from "../../tour/events.js";
 import { html, toast } from "../../lib/dom.js";
 import { icon } from "../../lib/icons.js";
 import { formatDateTime } from "../../lib/format.js";
@@ -66,9 +68,9 @@ export default async function Logs(el, ctx) {
         { title: "TIME", render: r => html`<strong>${formatDateTime(r.createdAt)}</strong>` },
         { title: title("ACTIVITY"), render: r => html`<strong>${r.activityLabel ?? "-"}</strong><p class="text-xs text-muted-foreground">${r.domain?.replaceAll("_", " ") ?? "-"} / ${r.action ?? "-"}</p>` },
         { title: title("DIRECTION"), render: r => r.directionLabel ?? "-" }, { title: title("STATUS"), render: badge },
-        { title: title("SUMMARY"), render: r => html`${r.summaryText}${r.totalCount > 0 ? html`<p class="text-xs text-muted-foreground">Total ${r.totalCount} | Success ${r.successCount} | Failed ${r.failedCount} | Skipped ${r.skippedCount}</p>` : ""}` },
+        { title: title("SUMMARY"), render: r => html`<span>${r.summaryText}</span>${r.totalCount > 0 ? html`<p class="text-xs text-muted-foreground">Total ${r.totalCount} | Success ${r.successCount} | Failed ${r.failedCount} | Skipped ${r.skippedCount}</p>` : ""}` },
         { title: title("TRIGGERED BY"), render: r => r.triggeredByLabel },
-        { title: title("ACTIONS"), render: r => html`<div class="flex gap-2"><button class="btn" data-variant="outline" data-size="icon-sm" title="View integration details" aria-label="Detail" data-detail="${r.id}">${icon("eye")}</button><button class="btn" data-variant="outline" data-size="icon-sm" aria-label="Retry" title="${r.retryable ? "Retry this failed activity" : r.retryDisabledReason || "Retry is not available for this activity"}" aria-disabled="${!r.retryable}" data-retry="${r.id}">${icon("history")}</button></div>` },
+        { title: title("ACTIONS"), render: r => html`<div class="flex gap-2"><button class="btn" data-variant="outline" data-size="icon-sm" title="View integration details" aria-label="Detail" data-tour="bc-log-details" data-detail="${r.id}">${icon("eye")}</button><button class="btn" data-variant="outline" data-size="icon-sm" aria-label="Retry" title="${r.retryable ? "Retry this failed activity" : r.retryDisabledReason || "Retry is not available for this activity"}" aria-disabled="${String(!r.retryable)}" data-retry="${r.id}">${icon("history")}</button></div>` },
       ] });
       target.querySelector("table").classList.add("min-w-[1300px]");
       target.querySelector("#page-size").onchange = e => { e.stopPropagation(); state.set({ pageSize: e.target.value }, { reset: true }); };
@@ -76,17 +78,17 @@ export default async function Logs(el, ctx) {
     } catch (err) { if (!disposed) target.innerHTML = html`<div class="alert" data-variant="destructive">Unable to load integration logs. <button class="btn" data-variant="outline" data-reload>Try Again</button></div>`; toast("error", "Unable to load integration logs", err.message); }
   }
   function renderDetail(current, row, details, error) {
-    current.body.innerHTML = html`<dl class="grid grid-cols-1 sm:grid-cols-2 border rounded-lg text-sm">${[["Activity", row.activityLabel], ["Status", badge(row)], ["Direction", row.directionLabel], ["Triggered by", row.triggeredByLabel], ["Created", formatDateTime(row.createdAt)], ["Finished", formatDateTime(row.finishedAt)], ["Summary", row.summaryText], ["Last error", row.lastErrorMessage || "-"]].map(([label, value]) => html`<div class="border-b p-3 min-w-0 break-words ${["Summary", "Last error"].includes(label) ? "sm:col-span-2" : ""}"><dt class="text-muted-foreground">${label}</dt><dd>${value}</dd></div>`)}</dl><h3 class="mt-5 mb-3 font-semibold">Details</h3>${details === undefined ? html`<p class="text-muted-foreground text-center">${error || "Loading details..."}</p>` : dataTable({ rows: mapDetailRows(details), empty: "No details available for this activity", columns: [{ title: "Item", render: r => r.label }, { title: "Status", render: badge }, { title: "Message", render: r => r.message }, { title: "Reference", render: r => r.reference || "-" }] })}${row.technicalReference ? html`<p class="mt-4 break-all text-xs text-muted-foreground">Technical reference: ${row.technicalReference}</p>` : ""}`;
+    current.body.innerHTML = html`<dl class="grid grid-cols-1 sm:grid-cols-2 border rounded-lg text-sm">${[["Activity", row.activityLabel], ["Status", badge(row)], ["Direction", row.directionLabel], ["Triggered by", row.triggeredByLabel], ["Created", formatDateTime(row.createdAt)], ["Finished", formatDateTime(row.finishedAt)], ["Summary", row.summaryText], ["Last error", row.lastErrorMessage || "-"]].map(([label, value]) => html`<div class="border-b p-3 min-w-0 break-words ${["Summary", "Last error"].includes(label) ? "sm:col-span-2" : ""}"><dt class="text-muted-foreground">${label}</dt><dd>${value}</dd></div>`)}</dl><h3 class="mt-5 mb-3 font-semibold">Details</h3>${details === undefined ? html`<p class="text-muted-foreground text-center">${error || "Loading details..."}</p>` : dataTable({ rows: mapDetailRows(details), empty: "No details available for this activity", columns: [{ title: "Item", render: r => r.label }, { title: "Status", render: badge }, { title: "Message", render: r => html`${r.message} ${bcMappingFixLink(r.skipFix)}` }, { title: "Reference", render: r => r.reference || "-" }] })}${row.technicalReference ? html`<p class="mt-4 break-all text-xs text-muted-foreground">Technical reference: ${row.technicalReference}</p>` : ""}`;
     current.footer.querySelector("[data-modal-retry]").disabled = !row.retryable || retrying;
   }
   async function detail(id) {
     modal?.close(); activeId = id;
     const row = rows.find(r => r.id === id);
-    const current = modal = openModal({ title: "BC Activity Detail", size: "xl", body: "", footer: html`<button class="btn" data-variant="outline" data-close>Close</button><button class="btn" data-variant="destructive" data-modal-retry>Retry</button>` });
-    current.footer.querySelector("[data-close]").onclick = () => current.close();
+    const current = modal = openModal({ title: "BC Activity Detail", size: "xl", body: "", footer: html`<button class="btn" data-variant="outline" data-tour="bc-log-close" data-close>Close</button><button class="btn" data-variant="destructive" data-modal-retry>Retry</button>` });
+    current.footer.querySelector("[data-close]").onclick = () => { current.close(); emit("bc:log-closed"); };
     current.footer.querySelector("[data-modal-retry]").onclick = () => retry(id);
     renderDetail(current, row);
-    try { const result = await api.settings.bcLogDetail(id); if (current.el.open && !disposed) renderDetail(current, mapApiLogToUi(result.run), result); }
+    try { const result = await api.settings.bcLogDetail(id); if (current.el.open && !disposed) { renderDetail(current, mapApiLogToUi(result.run), result); emit("bc:log-opened"); } }
     catch (err) { if (current.el.open) renderDetail(current, row, undefined, "Unable to load activity details"); toast("error", "Unable to load activity details", err.message); }
   }
   async function retry(id) {

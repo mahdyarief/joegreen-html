@@ -2,12 +2,12 @@
 // Usage: node scripts/smoke.mjs <hashPath> [--login=admin] [--click=selector] [--width=390]
 // Starts Chrome headless, logs in through the real form, visits the path, prints console errors and page text.
 import { spawn } from "node:child_process";
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const CHROME = process.env.CHROME_PATH ?? (process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/usr/bin/google-chrome");
-const BASE = "http://localhost:5599/";
+const BASE = new URL("/", process.env.JG_BASE_URL ?? "http://localhost:5599/").href;
 const args = process.argv.slice(2);
 // Pass paths without a leading slash on Git Bash (MSYS rewrites leading-slash args into Windows paths).
 const path = "/" + (args.find((a) => !a.startsWith("--")) ?? "master-data/truck").replace(/^\/+/, "");
@@ -21,15 +21,12 @@ const query = opt("query", "");
 const shot = opt("shot", "");
 const after = opt("after", ""); // evaluated after --eval once the page has settled, e.g. after a reload it caused
 
-// Runs share port 9222, so none runs in parallel: profiles left by an earlier run (killed, or Chrome still flushing
-// at exit) are safe to remove now.
-for (const d of readdirSync(tmpdir())) if (d.startsWith("jg-chrome-")) try { rmSync(join(tmpdir(), d), { recursive: true, force: true }); } catch {}
 const profile = mkdtempSync(join(tmpdir(), "jg-chrome-"));
 const chrome = spawn(
   CHROME,
   [
     "--headless=new",
-    "--remote-debugging-port=9222",
+    "--remote-debugging-port=0",
     `--user-data-dir=${profile}`,
     "--no-first-run",
     "--no-default-browser-check",
@@ -39,8 +36,7 @@ const chrome = spawn(
   ],
   { stdio: "ignore" },
 );
-// A crash must not leave Chrome on 9222: the next run would reuse it and its stale module cache.
-// Each run makes a fresh profile (~40 MB): remove it too.
+// Each run owns its Chrome process, port and profile.
 process.on("exit", () => {
   chrome.kill("SIGKILL");
   try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch {} // Chrome may still be flushing
@@ -51,7 +47,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function endpoint() {
   for (let i = 0; i < 50; i++) {
     try {
-      const list = await (await fetch("http://127.0.0.1:9222/json/list")).json();
+      const port = Number(readFileSync(join(profile, "DevToolsActivePort"), "utf8").split("\n")[0]);
+      const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
       const page = list.find((t) => t.type === "page");
       if (page) return page.webSocketDebuggerUrl;
     } catch {}

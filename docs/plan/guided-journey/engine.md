@@ -31,10 +31,12 @@ Part of [Guided journeys](README.md). Used by web and mobile.
   event detail must equal, e.g. `{ group: "prefixes", key: "QX" }`, so a step waits for the right input, not any; `done.input` = a field inside the target was filled: a string waits
   for exactly that value (typed or picked), `true` for any committed value, a checkbox advances on any toggle.
 - `act` = the step's action on the target: `["click", child?]`, `["type", value?]` (no value: commit what the field
-  holds, so no value is invented), `["check", child?]`. **Skip step** runs it for the user, so the page moves with
+  holds, so no value is invented, or read an attribute on the actual control via `["type", { from: "min" }]`), `["check", child?]`. **Skip step** runs it for the user, so the page moves with
   the card and the step ends through its own `done` (2026-12-06, user: Skip moved the card but not the page); no act
   or no progress in 4 s → the card moves on only. `scripts/journeys-check.mjs` runs the same `act` (and `--skip`).
 - A step with no target shows a centred card (intro / explanation).
+- A step may provide `prepare()` to stage mock data for its real action. The optional cleanup it returns runs
+  when the step ends or the guide exits. App pages render their usual controls and remain unaware of the active chapter.
 
 ## Starting a chapter
 

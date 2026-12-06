@@ -16,6 +16,8 @@ menu must be updated.
 | Repo `inventory-scanner` (JOEGREEN Warehouse Mobile App = the QR app, Expo Android/iOS) and its `docs/features/` | 2026-12-05 | What the mobile app does today: §3.1 whole flow, §4 QR lifecycle, current state in INV-01 to INV-06, §7.1. Replaces the unreadable "joegreen mobile" artifact |
 | Excel `Manual Yard - 05 Dec '26 (DAY).xlsx` (the cutting list in use today) | 2026-12-05 | **Reference only**, not a template: ideas for PRD-08 (marked *proposed*). See PRD-08 "What the current Excel shows" |
 | User decision: NIIMBOT app only, web = monitoring | 2026-12-06 | PRD-07, SYNC-03; B18 dropped |
+| User clarification on Project Management navigation | 2026-12-06 | Keep the Master Data menu and the Customer → Projects path to the same projects (MD-03, MD-04). |
+| User decision on Concrete Density navigation | 2026-12-06 | Put Concrete Density under Master Data → Product, beside BC Mapping (MD-04, MD-06). |
 | Code check `backend-feat-166` / `fe-feat-166` on BC product sync + user decision | 2026-12-06 | Why sync skips (all mapping rules hard-coded); MD-01 made configurable, new MD-08 (product gone from BC → INACTIVE) |
 | User decisions on open questions 4, 8, 9, 17–23, 29 + feedback follow-ups (follow recommendation) | 2026-12-06 | All open questions closed |
 | User decision on open question 1 | 2026-12-06 | §4 floor terms (Replacement, Repacking, Recutting), ORD-09, INV-04 type names |
@@ -98,7 +100,7 @@ trial, pilot and customer rollout from 2027-01-02 (§10).
 | Planning | Plan Management | SO Planning Monitor, Production Planning, Production Plan Report | The planner plans one yard and shift from open SO lines with producible lanes; work is never lost; confirming closes those SO lines in BC and generates QR labels (PRD-01 to PRD-07, PRD-09, PRD-10) | Change: PRD-01, 03, 04, 06, 09, 10 · Verify: PRD-02, 05, 07 |
 | Operation | Plan Management | Cutting List (new), packing list / QR print | The planner prints one A4 cutting list per yard and shift, plus the packing list and QR labels (PRD-08) | Gap: PRD-08 |
 | Inventory | Inventory Management (web) + mobile app | Stock Management, Adjustment; Role Management (Warehouse role); app Stock In / Out, Adjustment | The app scans QR from web plans; scans and adjustments show as one live stock on web and app; short bundles and unused QR go back to the planner (INV-01 to INV-06, §7.0, §7.1, §3.2) | Gap: INV-02, 03, SYNC-04, 05, 07 · Change: INV-06, SYNC-01, 02, 08 · Verify: INV-01, 04, 05, SYNC-03, 06, 09, 10 |
-| Supporting | Master Data, Settings | Product (code mapping), Customer → Project (load cap), Settings (auto-save, density), sidebar | New BC codes sync; caps and auto-save are configurable; menus regrouped (MD-01 to MD-07) | Gap: MD-01, 05, 06 · Change: MD-03, 04, 07 · Data: MD-02 |
+| Supporting | Master Data, Settings | Product (code mapping, concrete density), Customer → Project (load cap), Settings (auto-save), sidebar | New BC codes sync; caps and auto-save are configurable; menus regrouped (MD-01 to MD-07) | Gap: MD-01, 05, 06 · Change: MD-03, 04, 07 · Data: MD-02 |
 
 **Milestone acceptance: one end-to-end run** *(proposed; run on the BC UAT environment and in the demo)*:
 
@@ -139,7 +141,7 @@ Current sidebar (`js/menu.js`) vs target:
 | — | **Plan Management → Cutting List** (new) |
 | Inventory → Stock Management, Adjustment | Inventory Management (rename the group) |
 | — | ~~Inventory Management → QR authorization (new)~~ not built: QR access stays in Role Management (decided 2026-12-05) |
-| Master Data → Project Management | Move under Customer Management (MD-03) |
+| Master Data → Project Management | Keep the menu and add access under Customer Management → customer → Projects (MD-03) |
 | Master Data, Reports, Settings | Kept as supporting groups |
 
 ---
@@ -1171,11 +1173,10 @@ Logs shows a reason.
 
 Source: `[20:07]`, `[1:42:42]`.
 
-- Projects are managed from the customer (Customer Management → customer → projects), not as a top-level menu.
+- Projects are available from **Master Data → Project Management** and **Customer Management → customer → Projects**. The customer path opens that customer’s projects. **Clarified 2026-12-06 (user).**
 - Each project has **Max number of loads per order** (ORD-03), editable by admin/sales only.
 
-Acceptance: a project is created and edited from Customer → its projects; the cap field is visible and editable only
-to admin/sales; Project Management no longer appears as its own Master Data menu item.
+Acceptance: both paths open the same project details and editor. Customer-scoped import and sync are available from Customer → Projects. The cap field is visible and editable to admin/sales.
 
 ### MD-04 Menu regrouping — Change
 
@@ -1187,13 +1188,12 @@ sidebar is in §0; this table is the full target.
 | Order Management | Order List & Tracking, Create Order, Order Replacement |
 | Plan Management | Sales Order Planning Monitor, Production Planning, Production Plan Report, Cutting List (new) |
 | Inventory Management | Stock Management (QR scan in/out), Adjustment (repack, recut, broken). QR access is set in Role Management (open question 10) |
-| Master Data | Customer (with its Projects inside), User, Role, Product (+ BC code mapping), Truck, Yard Configuration |
+| Master Data | Customer (with its Projects inside), Project Management, User, Role, Product (+ BC code mapping and Concrete Density), Truck, Yard Configuration |
 | Reports | Order Volume & Trend, Product Contribution, Customer Activity, Customer Complaint / Panel Replacement (all kept) |
-| Settings | Delivery Calendar, BC Integration Logs, User Guide (admin: upload / manage), auto-save interval, concrete density (new) |
+| Settings | Delivery Calendar, BC Integration Logs, User Guide (admin: upload / manage), auto-save interval |
 | Customer sidebar | Projects (Order History, Create Order, Order Replacement), **User Guide** (own item, not under Settings; MD-07) |
 
-Acceptance: the sidebar shows these groups; Project Management is no longer a top-level Master Data item but is
-reached from a customer; permissions and routes are unchanged (paths may stay the same).
+Acceptance: the sidebar shows these groups. Project Management is reachable from Master Data and from the customer’s Projects tab with the same project permissions.
 
 ### MD-05 Auto-save interval — Gap
 
@@ -1207,7 +1207,7 @@ weight ÷ density (PRD-08). Today the density is **hard-coded** in the backend
 (`PRODUCTION_PLANNING.CONCRETE_DENSITY_KG_PER_M3_BY_PANEL_TYPE`, `AppConstants.ts`): XS 2370, X1 900, X2 1300,
 X3 1600 (and their L / T shapes); waterproof and UL have none, so volume falls back to an estimated 1,000 kg/m³.
 
-- Settings holds a **density table**: panel type → kg/m³. Admin can add, edit or remove a row; a new panel type is
+- **Master Data → Product → Concrete Density** holds the density table (panel type → kg/m³), beside BC Mapping. Admin can add, edit or remove a row; a new panel type is
   added there, not in code.
 - The backend reads density from this setting. A panel type with no row keeps the current "estimated, confirm
   density" warning.
@@ -1220,7 +1220,7 @@ X3 1600 (and their L / T shapes); waterproof and UL have none, so volume falls b
 - A changed density applies to new and edited plans; processed plans keep the density they were saved with
   (`densityUsedKgPerM3`).
 
-Acceptance: add `XS_WATERPROOF = 2370` in Settings → a new plan with that product shows m³ without the estimate
+Acceptance: add `XS_WATERPROOF = 2370` in Product → Concrete Density → a new plan with that product shows m³ without the estimate
 warning; change X2 to 1350 → the next plan uses 1350, an existing processed plan still shows its old m³. Change the fallback density to 1100 → a
 plan with a UL product (no row) uses 1100 and still shows the estimate warning.
 
@@ -1380,7 +1380,7 @@ below restates each point, in order, and links it to its requirement.
 | 3:53–10:58 | Testing the order: an over-loaded order "still can be next, the final happens on the review"; an under-loaded order "cannot" be made. A missing postal code in an address was put down to development data. | Under/over-load rule; conflicts with the code. Postal code: check in UAT data. | ORD-05, Q15 |
 | 10:58 | The internal team should key in 1–2 real projects themselves, then hand the system to 2–3 customers. From 2 January, every new project uses it. | Live trial, then pilot, then rollout. | §10 |
 | 10:58–20:07 | Bulk order: with **duplicate**, you enter one load and every load is the same. With **individual**, each load can differ. The load count is stuck at 20, which is too low (a month of daily loads is 26–60). | The load cap is set per project at kickoff from the delivery pattern. Admin or sales raise it; otherwise the customer makes a new PO. | ORD-03, ORD-05 |
-| 20:07 | The cap lives under Customer Management → customer → project, not in a separate Project menu. | Move Project under Customer. | MD-03 |
+| 20:07 | Users set the cap from Customer Management → customer → project. | Add the customer-scoped path. The standalone Project Management menu was retained by user clarification on 2026-12-06. | MD-03 |
 | 27:51 | Ordering 20 loads of the same item should be eye-catching. | Highlight the load count so the customer is aware (clarified 2026-12-05: not red). | ORD-04 |
 | 27:51–33:21 | One product allowed lengths up to 7,710 mm when the real maximum is 5,200 mm. The value came from BC. | Fix it in BC and re-sync. Never edit it here. | ORD-06, MD-02 |
 | 33:21 | "Panel line" in the planning monitor is confusing. It means the lines of one SO (same item at different lengths, different products). | Rename to "Order line". Full = nothing left to plan; Partial = some left. | PRD-01 |

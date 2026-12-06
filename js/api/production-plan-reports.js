@@ -1,5 +1,6 @@
+import { planningYards } from "./planning-master-data.js";
 import { laneUsageForSlot, hasGeneratedQr } from "./production-plannings.js";
-import { plannings, salesOrders, yards } from "../mock/production-plannings.js";
+import { plannings, salesOrders } from "../mock/production-plannings.js";
 import { validations } from "../mock/production-plan-reports.js";
 import { auth } from "../auth.js";
 import { delay, fail, paginate } from "./_util.js";
@@ -90,7 +91,7 @@ export function deriveReport(p) {
 const filtered = (f = {}) => plannings.filter(p => p.status === "PROCESSED").map(deriveReport).filter(r => (!f.dueDateFrom || r.productionDueDate >= f.dueDateFrom) && (!f.dueDateTo || r.productionDueDate <= f.dueDateTo) && (!f.status || r.status === f.status) && (!f.yard || r.YardConfigurationId === f.yard) && (!f.search || r.code.toLowerCase().includes(f.search.toLowerCase()))).sort((a,b) => b.productionDueDate.localeCompare(a.productionDueDate));
 export const productionPlanReports = {
   laneUsage({ productionDueDate, shift, yardId }) {
-    const yard = yards.find(yard => yard.id === yardId);
+    const yard = planningYards({ historical: true }).find(yard => yard.id === yardId);
     if (!yard) return fail("Select a valid yard.");
     return delay(laneUsageForSlot(yard, productionDueDate, shift, { yardOnly: true }));
   },

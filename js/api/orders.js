@@ -38,7 +38,7 @@ function catalogProject(projectId) {
 function catalogFor(project, fulfillmentMethod = "DELIVERY") {
   const self = fulfillmentMethod === "SELF_COLLECTION";
   const allowed = new Set((project.allowedProducts ?? []).filter(entry =>
-    (!self || entry.selfCollectionEnabled) && (entry.bsoLineSummary ?? []).some(line => line.isActiveFromBc !== false && (!line.status || line.status === "ACTIVE"))
+    (!self || entry.selfCollectionEnabled) && (!project.externalKey || (entry.bsoLineSummary ?? []).some(line => line.isActiveFromBc !== false && (!line.status || line.status === "ACTIVE")))
   ).map(entry => entry.ProductMasterId));
   return masterProducts.filter(p => p.status === "PUBLISHED" && allowed.has(p.id) && (!self || project.selfCollectionMode === "BOTH" || project.selfCollectionMode === "PANEL_ONLY" && p.category === "PANEL" || project.selfCollectionMode === "ACCESSORY_ONLY" && p.category === "ACCESSORY"));
 }
@@ -104,7 +104,7 @@ export const orders = {
   },
   config() { const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Singapore", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()), delivery = Number(systemSettings.find(r => r.key === "delivery.leadTimeDays")?.value ?? 2), collection = Number(systemSettings.find(r => r.key === "collection.leadTimeDays")?.value ?? 1); return delay({ timezone: "Asia/Singapore", currentDateBusiness: today, leadTimeDays: delivery, deliveryLeadTimeDays: delivery, collectionLeadTimeDays: collection, earliestDeliveryDate: addDays(today, delivery), earliestCollectionDate: addDays(today, collection), BlackoutDates: deliveryBlackouts.filter(r => r.status === "ACTIVE") }); },
   create(body) {
-    const projectId = Number(body.ProjectId ?? auth.activeProjectId), project = projects.find(r => Number(r.id) === projectId); if (!project || project.bsoStatus !== "IN_PROGRESS") return error("Project is not available for new orders");
+    const projectId = Number(body.ProjectId ?? auth.activeProjectId), project = projects.find(r => Number(r.id) === projectId); if (!project || project.status !== "ACTIVE" || project.bsoStatus !== "IN_PROGRESS") return error("Project is not available for new orders");
     if (!body.items?.length || body.items.length > 50) return error("An order must contain between 1 and 50 panel and accessory rows combined.");
     try { catalogProject(projectId); validateItems(body.items, project, body.fulfillmentMethod); } catch (err) { return error(err.message); }
     if (!body.customerPoBase?.trim()) return error("Customer PO Number is required");

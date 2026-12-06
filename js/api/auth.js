@@ -1,3 +1,5 @@
+import { accounts } from "../mock/accounts.js";
+import { customers } from "../mock/customers.js";
 import { users } from "../mock/users.js";
 import { roles } from "../mock/roles.js";
 import { permissions } from "../mock/permissions.js";
@@ -23,6 +25,15 @@ export const auth = {
     const implied = (id) => [id, ...(permissions.find((p) => p.id === id)?.implies ?? [])];
     const { password: _, ...user } = base;
     return delay({ ...user, roleName: role.name, RoleId: role.id, permissionType: role.roleType, permissions: [...new Set(role.PermissionIds.flatMap(implied))] });
+  },
+  // Mock only: preview an assigned customer's ordering session.
+  async demoAccount(id) {
+    const account = accounts.find(row => row.id === id && row.status === "ACTIVE");
+    const company = customers.find(row => row.id === account?.CustomerId);
+    const role = roles.find(row => row.id === account?.RoleId && row.roleType === "EXTERNAL" && !row.deletedAt);
+    if (!account || !company || !role) return fail("Active customer user not found");
+    return { ...await auth.demoUser(role.id), id: account.id, fullName: account.fullName, email: account.email,
+      company: company.company, CustomerId: company.id, projectIds: account.ProjectIds };
   },
   // Always succeeds: the real endpoint never reveals whether the email exists.
   forgotPassword({ email }) {

@@ -3,13 +3,13 @@ import { html } from "../lib/dom.js";
 import { icon } from "../lib/icons.js";
 import { observePopoverViewport } from "./popover-viewport.js";
 let sequence = 0;
-export function searchSelect(select, { placeholder, label, triggerClass = "h-14", searchPlaceholder = "Search", debounce = 500, empty = "No data" } = {}) {
+export function searchSelect(select, { placeholder, label, containerClass = "w-full", triggerClass = "h-14", searchPlaceholder = "Search", debounce = 500, empty = "No data" } = {}) {
   const fieldLabel = label || select.getAttribute("aria-label") || select.closest(".field")?.querySelector("label")?.textContent || "Select";
   const prompt = placeholder || select.options[0]?.label || "Select";
   const id = `search-select-${++sequence}`;
   const originalTabIndex = select.tabIndex;
   const originalHidden = select.hidden;
-  const root = document.createElement("div"); root.className = "popover relative min-w-0 w-full";
+  const root = document.createElement("div"); root.className = `popover relative min-w-0 ${containerClass}`;
   root.innerHTML = html`
     <button type="button" role="combobox" class="btn w-full min-w-0 justify-between text-left font-medium ${triggerClass}" data-variant="outline" aria-label="${fieldLabel}" aria-haspopup="listbox" aria-controls="${id}" aria-expanded="false"><span class="min-w-0 flex-1 truncate" data-value></span><span class="shrink-0 [&_svg]:size-4">${icon("chevronDown")}</span></button>
     <div data-popover aria-hidden="true" class="w-full min-w-52 p-2"><div class="field"><input class="input mb-2" type="search" placeholder="${searchPlaceholder}" aria-label="Search ${fieldLabel}" autocomplete="off"></div><div id="${id}" role="listbox" class="max-h-64 overflow-y-auto"></div></div>
@@ -37,7 +37,11 @@ export function searchSelect(select, { placeholder, label, triggerClass = "h-14"
     list.innerHTML = options.length ? html`${options.map((option, i) => html`<button type="button" role="option" class="btn h-auto min-h-9 w-full justify-start whitespace-normal text-left" data-variant="ghost" id="${id}-${i}" data-value="${option.value}" aria-selected="${option.selected}" ${option.disabled || select.disabled ? "disabled" : ""}>${option.label}${option.selected ? icon("check") : ""}</button>`)}` : html`<p class="p-3 text-center text-sm text-muted-foreground">${empty}</p>`;
     active = -1; search.removeAttribute("aria-activedescendant");
   }
-  const onSearch = () => { clearTimeout(timer); timer = setTimeout(render, debounce); };
+  const onSearch = () => {
+    clearTimeout(timer);
+    if (debounce > 0) timer = setTimeout(render, debounce);
+    else render();
+  };
   const onPick = e => {
     const option = e.target.closest("[role=option]"); if (!option || option.disabled || select.disabled) return;
     select.value = option.dataset.value; select.dispatchEvent(new Event("change", { bubbles: true }));

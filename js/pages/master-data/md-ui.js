@@ -71,12 +71,22 @@ export async function lockedBusy(form, task) {
 }
 export function syncButton(button, { status, enqueue, reload, title, description, errorTitle }) {
   let timer, disposed = false, cooldownUntil = 0;
+  let wasRunning = false;
   async function poll() {
-    try { const current = await status(); if (disposed) return; const pending = current.isQueuedOrRunning || Date.now() < cooldownUntil; button.disabled = pending; if (pending) timer = setTimeout(poll, Math.max(100, Math.min(5000, cooldownUntil > Date.now() ? cooldownUntil-Date.now() : 5000))); }
-    catch { if (!disposed) button.disabled = true; }
+    try {
+      const current = await status();
+      if (disposed) return;
+      const running = current.isQueuedOrRunning;
+      if (!running && wasRunning) await reload();
+      if (disposed) return;
+      wasRunning = running;
+      const pending = running || Date.now() < cooldownUntil;
+      button.disabled = pending;
+      if (pending) timer = setTimeout(poll, running ? 350 : Math.max(100, cooldownUntil - Date.now()));
+    } catch { if (!disposed) button.disabled = true; }
   }
   button.disabled = true; poll();
-  button.onclick = async () => { button.disabled = true; try { await enqueue(); cooldownUntil = Date.now()+30000; toast("success",title,description); await reload(); await poll(); } catch (err) { toast("error",errorTitle,err.message); await poll(); } };
+  button.onclick = async () => { button.disabled = true; try { await enqueue(); wasRunning = true; cooldownUntil = Date.now()+30000; toast("success",title,description); await poll(); } catch (err) { toast("error",errorTitle,err.message); await poll(); } };
   return () => { disposed = true; clearTimeout(timer); };
 }
 export const linkButton = (href, label, symbol, title = label) => html`<a class="btn" data-variant="outline" data-size="icon-sm" href="#${href}" title="${title}" aria-label="${label}">${icon(symbol)}</a>`;

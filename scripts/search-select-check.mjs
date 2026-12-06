@@ -96,11 +96,11 @@ globalThis.MutationObserver=Observer;
 const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function key(target,value){const event=new Event("keydown",{bubbles:true,cancelable:true});Object.defineProperty(event,"key",{value});target.dispatchEvent(event);return event;}
-function fixture({value="",disabled=false,hidden=false,tabIndex=2,required=false}={}){
+function fixture({value="",disabled=false,hidden=false,tabIndex=2,required=false,picker={}}={}){
   const form=new Element("form"),field=new Element("div");field.className="field";const label=new Element("label");label.textContent="Month";const select=new Element("select");select.setAttribute("aria-label","Month");select.dataset.required="Choose a month";select.tabIndex=tabIndex;select.hidden=hidden;select.disabled=disabled;select.required=required;
   for(const [id,text,locked]of [["","All Months"],["alpha","Alpha <safe>"],["beta","Beta",true],["gamma","Gamma"],["delta","Delta"]]){const option=new Element("option");option.value=id;option.textContent=text;option.disabled=Boolean(locked);select.append(option);}select.value=value;field.append(label,select);form.append(field);
   let changes=0;select.addEventListener("change",()=>changes++);
-  const cleanup=searchSelect(select,{placeholder:"All Months",debounce:5});const root=select.nextElementSibling,trigger=root.querySelector('[role="combobox"]'),popup=root.querySelector("[data-popover]"),search=root.querySelector("input"),list=root.querySelector('[role="listbox"]'),clear=root.querySelector("[data-clear]");
+  const cleanup=searchSelect(select,{placeholder:"All Months",debounce:5,...picker});const root=select.nextElementSibling,trigger=root.querySelector('[role="combobox"]'),popup=root.querySelector("[data-popover]"),search=root.querySelector("input"),list=root.querySelector('[role="listbox"]'),clear=root.querySelector("[data-clear]");
   // Basecoat consumes these exact adjacent siblings; simulate its public aria contract.
   assert.equal(trigger.nextElementSibling,popup);trigger.addEventListener("click",()=>{const open=trigger.getAttribute("aria-expanded")!=="true";trigger.setAttribute("aria-expanded",String(open));popup.setAttribute("aria-hidden",String(!open));});
   return{form,field,select,root,trigger,popup,search,list,clear,cleanup,get changes(){return changes;}};
@@ -113,6 +113,18 @@ await check("Basecoat structure, prompt, escaped option labels and native select
 });
 await check("Debounced search, no-results and disabled-option selection",async()=>{
   const f=fixture();f.search.value="Gam";f.search.dispatchEvent(new Event("input"));assert.equal(f.list.querySelectorAll('[role="option"]').length,4);await delay(12);assert.deepEqual(f.list.querySelectorAll('[role="option"]').map(o=>o.dataset.value),["gamma"]);f.search.value="missing";f.search.dispatchEvent(new Event("input"));await delay(12);assert.equal(f.list.querySelectorAll('[role="option"]').length,0);assert(f.list.textContent.includes("No data"));f.search.value="";f.search.dispatchEvent(new Event("input"));await delay(12);f.list.querySelectorAll('[role="option"]').find(o=>o.dataset.value==="beta").click();assert.equal(f.select.value,"");assert.equal(f.changes,0);f.cleanup();
+});
+await check("A compact filter applies typed search immediately before keyboard selection", async () => {
+  const f = fixture({ picker: { containerClass: "w-full lg:w-52 lg:shrink-0", triggerClass: "h-9", debounce: 0 } });
+  assert(f.root.classList.contains("lg:shrink-0"));
+  assert(f.trigger.classList.contains("h-9"));
+  f.trigger.click();
+  await tick();
+  f.search.value = "Gam";
+  f.search.dispatchEvent(new Event("input"));
+  key(f.search, "Enter");
+  assert.equal(f.select.value, "gamma");
+  f.cleanup();
 });
 await check("Required select validation survives valid popup search",async()=>{
   const f=fixture({required:true});assert.equal(validate(f.form),false);assert.equal(f.field.getAttribute("data-invalid"),"");const alert=f.field.children.find(child=>child.getAttribute("role")==="alert");assert(alert);assert.equal(alert.textContent,"Choose a month");assert.equal(alert.hidden,false);f.cleanup();

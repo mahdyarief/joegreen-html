@@ -32,17 +32,25 @@ export function getImportResultSummary(result, domain) {
 }
 // MD-01: a skipped BC item names the rule that failed; R1–R3 link to the BC mapping with the value filled in.
 const canMap = () => auth.has("settings.system_setting.manage");
+export function bcMappingFixLink(fix) {
+  if (!fix || !canMap()) return "";
+  const href = `#/master-data/product/bc-mapping?${new URLSearchParams({ group: fix.group, key: fix.key })}`;
+  return html`<a class="text-xs text-primary underline" href="${href}" data-add-mapping data-tour="bc-import-add-mapping">Add mapping</a>`;
+}
 function skipNote(r, badge) {
   const s = r.localStatus ?? {};
   if (!s.skipReason) return badge;
-  const href = s.skipFix ? `#/master-data/product/bc-mapping?${new URLSearchParams({ group: s.skipFix.group, key: s.skipFix.key })}` : "";
-  return html`${badge}<p class="mt-1 max-w-64 text-xs text-muted-foreground">${s.skipReason}</p>${href && canMap() ? html`<a class="text-xs" href="${href}" data-add-mapping>Add mapping</a>` : ""}`;
+  return html`${badge}<p class="mt-1 max-w-64 text-xs text-muted-foreground">${s.skipReason}</p>${bcMappingFixLink(s.skipFix)}`;
 }
-export function openBcImport(domain, onImported) {
+export function openBcImport(domain, onImported, options = {}) {
   const config = configs[domain], selected = new Set(); let rows = [], busy = false, searching = false, timer, disposed = false, page = 1, resolvePoll;
   const modal = openModal({ title: config.title, size: "xl", dismissible: false, body: html`<form class="grid sm:grid-cols-2 ${domain === "products" ? "lg:grid-cols-3" : ""} gap-4" data-tour="bc-import-form" novalidate>${config.fields.map(([name,label,placeholder]) => field({ name, label, placeholder, size:"compact", floating:false, ...(name === "wiredNonWired" ? { options: [{ value: "Wired",label:"Wired"},{value:"Non-Wired",label:"Non-Wired"}] } : {}) }))}<div class="flex items-end"><button class="btn" type="submit" data-tour="bc-import-search">Search</button></div></form><p class="text-xs text-chart-3 my-4">${config.hint}</p><p class="text-right text-sm mb-3" id="bc-selected">0/5 selected</p><div id="bc-results" class="min-w-0" data-tour="bc-import-results"></div>`, footer: html`<button class="btn" data-variant="outline" data-close data-tour="bc-import-close">Close</button><button class="btn" data-import data-tour="bc-import-submit" disabled>Import Selected</button>` });
   emit("bc:import-opened", { domain });
   const form = modal.body.querySelector("form");
+  if (domain === "projects" && options.customerNo) {
+    form.elements.customerNoPrefix.value = options.customerNo;
+    form.elements.customerNoPrefix.readOnly = true;
+  }
   for (const [name] of config.fields) form.querySelector(`[name="${name}"]`).dataset.tour = `bc-import-field-${name}`;
   const target = modal.body.querySelector("#bc-results"), submit = modal.footer.querySelector("[data-import]"), close = modal.footer.querySelector("[data-close]");
   function cleanup() { disposed = true; clearTimeout(timer); resolvePoll?.(); }
@@ -51,7 +59,7 @@ export function openBcImport(domain, onImported) {
   const requestClose = () => { if (!busy) { cleanup(); modal.close(); emit("bc:import-closed", { domain }); } };
   close.onclick = requestClose; modal.el.addEventListener("cancel", e => { e.preventDefault(); requestClose(); }); modal.el.addEventListener("click", e => { if (e.target === modal.el) requestClose(); });
   if (domain === "products") for (const key of ["thickness","hollow","diameter","width","length"]) { const input = form.querySelector(`[name="${key}"]`); /* form.elements.length is the field count, not the "length" field */ input.inputMode = "numeric"; input.oninput = e => e.target.value = e.target.value.replace(/\D/g, ""); }
-  function disableReason(r) { if(!r.no)return domain==="projects"?"Missing BSO No.":"Missing BC reference."; if (domain === "products") return r.localStatus.status !== "NEW" ? statusHelp.products : ""; if (r.localStatus.isImported || domain==="projects"&&r.localStatus.projectId) return domain==="projects"?"This BC project already exists in E-Ordering and cannot be selected for import.":"This BC customer already exists in E-Ordering and cannot be selected for import."; if (domain === "projects" && r.bsoStatus !== "IN_PROGRESS") return r.bsoStatus === "COMPLETED" ? "This BSO is completed in BC and cannot be selected for new Project import." : "This BSO status is not supported for new Project import. Please sync/check BC status before importing."; return ""; }
+  function disableReason(r) { if(!r.no)return domain==="projects"?"Missing BSO No.":"Missing BC reference."; if (domain === "products") return r.localStatus.status !== "NEW" ? statusHelp.products : ""; if (r.localStatus.isImported || domain==="projects"&&r.localStatus.projectId) return domain==="projects"?"This BC project already exists in E-Ordering and cannot be selected for import.":"This BC customer already exists in E-Ordering and cannot be selected for import."; if (domain === "projects" && r.localStatus.customerMissing) return "Import the BC customer first."; if (domain === "projects" && r.bsoStatus !== "IN_PROGRESS") return r.bsoStatus === "COMPLETED" ? "This BSO is completed in BC and cannot be selected for new Project import." : "This BSO status is not supported for new Project import. Please sync/check BC status before importing."; return ""; }
   function render() {
     if (disposed) return;
     const selectColumn = { title: "", render: r => html`<input type="checkbox" data-bc-select="${r.no}" aria-label="Select ${r.no}" title="${disableReason(r) || (selected.size >= 5 && !selected.has(r.no) ? `Maximum 5 ${domain} can be selected.` : "")}" ${selected.has(r.no) ? "checked" : ""} ${busy || searching || disableReason(r) || selected.size >= 5 && !selected.has(r.no) ? "disabled" : ""}>` };
@@ -66,12 +74,12 @@ export function openBcImport(domain, onImported) {
     const filters = Object.fromEntries(Object.entries(values(form)).map(([k,v])=>[k,v.trim()]));
     if (!Object.values(filters).some(Boolean)) return toast("error",`Unable to Search BC ${config.singular}`,"Fill at least one search field.");
     searching=true;form.querySelector('button[type="submit"]').disabled=true;target.setAttribute("aria-busy","true");render();
-    try { const result = await api[domain].bcSearch({ ...filters,limit:50 }); if (disposed) return; rows = domain==="projects" ? result.items.filter(row=>row.no) : result.items; selected.clear(); page=1; }
+    try { const result = await api[domain].bcSearch({ ...filters,limit:50 }, options); if (disposed) return; rows = domain==="projects" ? result.items.filter(row=>row.no) : result.items; selected.clear(); page=1; emit("bc:searched", { domain }); }
     catch(err) { toast("error",`Unable to Search BC ${config.singular}`,err.message || `Failed to search BC ${domain==="products"?"items":domain}. Please try again.`); }
     finally { searching=false;if(!disposed){form.querySelector('button[type="submit"]').disabled=false;target.setAttribute("aria-busy","false");render();} }
   };
   submit.onclick = async () => { if (busy || searching || !selected.size) return; let submitted=false; busy = true; form.querySelectorAll("input,select,button").forEach(i=>i.disabled=true); render(); try {
-    const result = await api[domain].bcImport({ [config.key]: [...selected] });
+    const result = await api[domain].bcImport({ [config.key]: [...selected] }, options);
     if (!result.jobId) { toast("warning","Import Submitted","Import was submitted but no job status was returned."); await onImported(); return; }
     submitted=true; toast("info",`Importing ${config.plural}`,`Selected BC ${config.plural.toLowerCase()} are being imported.`);
     const deadline=Date.now()+60000;

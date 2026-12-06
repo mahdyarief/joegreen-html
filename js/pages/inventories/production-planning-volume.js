@@ -1,5 +1,7 @@
 // Port of production-plan-demo-summary.ts. Geometry is not concrete volume:
 // projected dry mass / confirmed concrete density supplies the volume.
+import { concreteDensity } from "../../mock/concrete-density.js";
+
 const positiveNumber = value => typeof value === "number" && Number.isFinite(value) && value > 0;
 const positiveInteger = value => Number.isSafeInteger(value) && value > 0;
 export function planningVolumeLine(source) {
@@ -14,13 +16,14 @@ export function calculateLineVolume(line, estimateDensity = false) {
   if (!positiveInteger(line.lengthMm)) return unavailable("Panel length is missing or invalid.");
   if (!positiveInteger(line.widthMm)) return unavailable("Panel width is missing or invalid.");
   if (!positiveNumber(line.dryWeightPerM2)) return unavailable("Dry weight is missing or invalid.");
-  const estimated = !positiveNumber(line.concreteDensityKgPerM3);
+  const estimated = line.isDensityEstimated === true || !positiveNumber(line.concreteDensityKgPerM3);
+  const density = positiveNumber(line.concreteDensityKgPerM3) ? line.concreteDensityKgPerM3 : line.fallbackDensityKgPerM3 ?? concreteDensity.fallback;
   if (estimated && !estimateDensity) return unavailable("Concrete density is unavailable.");
   const weightKg = line.dryWeightPerM2 * line.widthMm / 1000 * line.lengthMm / 1000 * line.quantity;
-  const volumeM3 = weightKg / (estimated ? 1000 : line.concreteDensityKgPerM3);
+  const volumeM3 = weightKg / density;
   if (!positiveNumber(weightKg) || !positiveNumber(volumeM3)) return unavailable("Concrete volume exceeds the supported calculation range.");
   return { line, volumeM3: estimateDensity ? Math.round(volumeM3 * 1e6) / 1e6 : volumeM3,
-    isDensityEstimated: estimated, error: estimated ? "Volume estimated using a density of 1,000 kg/m³ because the product density is not confirmed. Confirm the product density before processing this plan." : null };
+    isDensityEstimated: estimated, error: estimated ? `Volume estimated using ${density.toLocaleString("en-SG")} kg/m³. Confirm the product density before processing this plan.` : null };
 }
 export function summarizeConcreteVolume(lines, estimateDensity = false) {
   const rows = lines.map(line => calculateLineVolume(line, estimateDensity));

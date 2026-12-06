@@ -129,16 +129,18 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
   page, edit needs `settings.system_setting.manage`, minimum 1. The lead-time forms now share one renderer with it
   (same labels and messages as before).
 
-### MD-06 Concrete density per panel type — Gap (decided 2026-12-05, open question 7)
+### MD-06 Concrete density per panel type (decided 2026-12-05, open question 7)
 
-- [ ] **MD-06.1** Settings section **Concrete Density**: table panel type → kg/m³, add / edit / remove, seeded with
+The 2026-12-06 navigation decision moved this configuration to [Product → Concrete Density](../master-data/product.md#md-06-concrete-density).
+The original tasks record the implementation history.
+
+- [x] **MD-06.1** (2026-12-06, mock) Settings section **Concrete Density**: table panel type → kg/m³, add / edit / remove, seeded with
   today's backend values (XS 2370, X1 900, X2 1300, X3 1600 and their L / T shapes;
   `backend-feat-166/src/constants/AppConstants.ts`, `CONCRETE_DENSITY_KG_PER_M3_BY_PANEL_TYPE`).
-  Where: `js/pages/settings/` (same page as MD-05), `js/api/settings.js`, `js/mock/` settings. Backend B15.
-- [ ] **MD-06.2** Validation: positive number, one row per panel type; a type without a row keeps the "estimated
-  1,000 kg/m³" warning. Done when: duplicate type and 0 are rejected.
-- [ ] **MD-06.3** Processed plans keep `densityUsedKgPerM3`; only new or edited plans use a changed density.
-- [ ] **MD-06.4** (2026-12-06) Mock seed = today's backend values with a source comment
+  Current page: `js/pages/master-data/concrete-density.js`. Data remains in `js/api/settings.js` and `js/mock/concrete-density.js`. Backend B15.
+- [x] **MD-06.2** (2026-12-06, mock) Validation: positive number, one row per panel type; a type without a row keeps the estimate warning using the configured fallback density. Done when: duplicate type and 0 are rejected.
+- [x] **MD-06.3** (2026-12-06, mock) Processed plans keep `densityUsedKgPerM3`; only new or edited plans use a changed density.
+- [x] **MD-06.4** (2026-12-06) Mock seed = today's backend values with a source comment
   (`CONCRETE_DENSITY_KG_PER_M3_BY_PANEL_TYPE`, `AppConstants.ts:584`) plus a **Default density** row 1000
   (`ESTIMATED_DENSITY_KG_PER_M3`, `ProductionPlanningConstants.ts:30`), used for a type without a row (with the
   estimate warning). Done when: the table shows the 12 seeded types and the default.
