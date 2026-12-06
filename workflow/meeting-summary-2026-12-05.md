@@ -3,7 +3,7 @@
 - **Format:** Zoom, 114 min · [Recording (Fathom)](https://fathom.video/share/x_eETpaWkjJJZYzZA2ccSjiYP3hyitRD)
 - **Attendees:** Joe and the Joe Green team (shared "JOE Green Concrete Panel" account), Akhma, Fahzana/Farzana (planner), Mahdy Arief (Nusantech)
 - **Mentioned:** Chita (QR app), David Chong (logistics), Suryani (data entry), Mr. Desmond
-- **Sources:** `transcript.md`, `notes.md`
+- **Sources:** `transcript.md`, `notes.md`, `feedback/` (client WhatsApp messages `client#1.md` and 5 annotated screenshots, 5 Dec)
 
 ---
 
@@ -20,14 +20,17 @@
 | 1 | Customer PO Number mandatory | Placeholder format `COMPANY-PROJECT-XXX` |
 | 2 | New product configuration | Products from BC with codes the system doesn't know (e.g. **200 solid T45**, the "T" suffix next to W = wire / N = non-wire) get skipped at sync. Add a new button on the product page with a mapping interface so new codes are recognised. Then create the missing masters. Target: early next week. |
 | 3 | Number of loads per project | Currently capped at 20. Make the max number of loads **configurable per project** (Customer Management → Project), set by admin/sales at kickoff based on the customer's delivery pattern. Bulk orders are limited to about 1 month (e.g. 1 load/day ≈ 30, 2 loads/day ≈ 60). If more is needed, admin unlocks it or the customer raises a new PO. |
-| 4 | Highlight bulk duplicates | When a bulk order duplicates the same item across many loads, show the order count in red so the customer notices. |
+| 4 | Highlight bulk duplicates | When a bulk order duplicates the same item across many loads, show the order count in **red and bold** so the customer notices. *(feedback)* On the Review step this is the line `20 loads x 33,970.48 KG per load` under Total Weight. |
 | 5 | Max length from BC | Some BC items allow lengths beyond the real limit (e.g. 7,710 mm where the max is 5,200 mm). Since product data syncs from BC, fix or delete the bad items **in BC**. |
 | 6 | Order period | Customer creates orders by **Day** (one order) or **Week** (many orders that week). Earlier dates are blocked by a configurable block date. *(from notes)* |
+| 7 | Rename step titles | *(feedback)* Product step: "List of Panel" → **Select Panel Type**, "Chosen of Panel" → **Input Order**. Accessories step: "List of Accessories" → **Select Accessories**, "Choose Accessories" → **Input Order**. |
+| 8 | Self-collection periods | *(feedback)* Under Self Collection show two periods: **Collection Period for Panel** (follows block-out date / lead time setting) and **Collection Period for Accessories**. See section 7. |
+| 9 | User Guide placement | *(feedback)* Customers must see **User Guide** in their own login platform. Do not keep it under Settings (today it is Settings → User Guide). |
 
 ## 3. Production Planning
 
 **Sales Order Planning Monitor**
-- Rename **"Panel line" → "Order line"** (an SO can have many lines with different item, length or thickness).
+- Rename **"Panel line" → "Order line"** (an SO can have many lines with different item, length or thickness). *(client said "order line" in the meeting; notes' "Production Line" is superseded.)*
 - Full / Partial status is fine: it shows which SOs still have quantity left to plan.
 - If an order is **closed in BC**, the SO must disappear from Joe after sync. Closing is done in BC, not here.
 
@@ -51,7 +54,9 @@
 - Two readers: the **yard supervisor** (assigns machines to lanes; machine allocation stays with the supervisor, not in the system) and the **cutting operator** (cuts N pieces of length L, and writes any shortfall on the paper for the planner to update).
 - It is generated from planning together with QR generation (QR Generator merged into Production Planning, which saves the planner 2–3 hours of double work).
 - The bin/location column on the manual sheet can be ignored for now.
-- **Packing list** = the QR side (how many QR/bundles issued). The QR label should show the customer.
+- **Packing list** = the QR side (how many QR/bundles issued). The QR label should show the customer. *(notes: "Cutting List -> Packing List")*
+- **Packing team** *(feedback)*: pack per Standard or Special Instruction, paste the QR, then scan for **Stock In after packing**. Adjust the QR label if the bundle has extra or fewer pieces.
+- **Production bar chart** *(feedback)*: prioritise length in the selected sequence and lanes. Product ID must match within a lane; only length may differ, to fill the lane well.
 
 ## 5. Inventory Management (QR)
 
@@ -72,8 +77,8 @@ Master data grouped by entity (user, customer, product).
 
 ## 7. Self Collection *(from notes)*
 
-- Panels: split date, limited by the block date (minimum lead time, same as e-order).
-- Accessories: today's date can be selected.
+- Panels: split date, limited by the block date (minimum lead time, same as e-order). The collection period for panels is separate from the accessories one *(feedback)*.
+- Accessories: today's date can be selected (no lead time).
 
 ## 8. Reports (later)
 
@@ -98,6 +103,8 @@ Master data grouped by entity (user, customer, product).
 | 10 | Restructure menus (Order / Production / Inventory); move Project under Customer | Mahdy |
 | 11 | Prepare mockups of planning UI and cutting list and share with Joe and Akhma | Mahdy |
 | 12 | Send the outstanding-items summary (e-order / planning / inventory-QR) to Joe and Akhma | Mahdy |
+| 13 | Rename e-order step titles; red + bold duplicate-loads line; separate panel/accessory collection periods; move User Guide out of Settings to the customer login | Mahdy |
+| 14 | Liaise with Farzana on the QR app and comment, integrated with Production and Inventory Mgt | Chita |
 
 ## Next meetings
 
