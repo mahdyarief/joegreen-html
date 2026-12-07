@@ -1,0 +1,4 @@
+# app/sdk/model/v1-scan-reports-history-get200-response-data-records-inner.ts
+
+- V1ScanReportsHistoryGet200ResponseDataRecordsInner · interface · L34-L89 — interface V1ScanReportsHistoryGet200ResponseDataRecordsInner
+- V1ScanReportsHistoryGet200ResponseDataRecordsInnerMovementTypeEnum · type · L96-L96 — type V1ScanReportsHistoryGet200ResponseDataRecordsInnerMovementTypeEnum = typeof V1ScanReportsHistoryGet200ResponseDataRecordsInnerMovementTypeEnum[keyof typeof V1ScanReportsHistoryGet200ResponseDataRecordsInnerMovementTypeEnum];

@@ -1,0 +1,4 @@
+# app/sdk/model/v1-adjustments-id-get200-response-data-groups-inner-result-configs-inner.ts
+
+- V1AdjustmentsIdGet200ResponseDataGroupsInnerResultConfigsInner · interface · L25-L98 — interface V1AdjustmentsIdGet200ResponseDataGroupsInnerResultConfigsInner
+- V1AdjustmentsIdGet200ResponseDataGroupsInnerResultConfigsInnerClassificationEnum · type · L105-L105 — type V1AdjustmentsIdGet200ResponseDataGroupsInnerResultConfigsInnerClassificationEnum = typeof V1AdjustmentsIdGet200ResponseDataGroupsInnerResultConfigsInnerClassificationEnum[keyof typeof V1AdjustmentsIdGet200ResponseDataGroupsInnerResultConfigsInnerClassificationEnum];

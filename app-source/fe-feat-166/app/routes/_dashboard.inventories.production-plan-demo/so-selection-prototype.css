@@ -1,0 +1,88 @@
+.production-plan-demo .ppd-order-metadata.ppd-selection-metadata {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.production-plan-demo .ppd-so-header-layout {
+  display: inline-flex;
+  width: calc(100% - 24px);
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  vertical-align: middle;
+}
+.production-plan-demo .ppd-so-header-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+.production-plan-demo .ppd-selection-lines { min-width: 0; }
+.production-plan-demo .ppd-selection-information {
+  display: grid;
+  grid-template-columns: minmax(200px, 280px) minmax(0, 1fr);
+  align-items: end;
+  gap: 16px 24px;
+}
+.production-plan-demo .ppd-selection-entry-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+@media (max-width: 760px) {
+  .production-plan-demo .ppd-selection-information,
+  .production-plan-demo .ppd-order-metadata.ppd-selection-metadata {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.ppd-so-selection-modal .joe-green-table-body {
+  min-height: 420px;
+}
+.ppd-so-selection-modal .ppd-so-compact-table .joe-green-table-thead > tr > th {
+  padding: 8px 10px;
+  line-height: 18px;
+}
+.ppd-so-selection-modal .ppd-so-compact-table .joe-green-table-tbody > tr > td {
+  padding: 8px 10px;
+  vertical-align: middle;
+  line-height: 20px;
+}
+.ppd-so-selection-modal .ppd-so-compact-table .joe-green-table-cell {
+  font-variant-numeric: tabular-nums;
+}
+.ppd-so-selection-modal .ppd-so-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+}
+.ppd-so-selection-modal .ppd-so-modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-left: auto;
+}
+.ppd-so-selection-modal .ppd-so-modal-actions > .joe-green-btn {
+  min-width: 140px;
+  margin-inline-start: 0;
+}
+@media (max-width: 600px) {
+  .ppd-so-selection-modal .ppd-so-modal-actions {
+    width: 100%;
+  }
+  .ppd-so-selection-modal .ppd-so-modal-actions > .joe-green-btn {
+    flex: 1 1 140px;
+  }
+}
+.ppd-so-selection-modal .ppd-so-two-line-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 20px;
+}

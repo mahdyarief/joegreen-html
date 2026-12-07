@@ -1,0 +1,35 @@
+# Business Central Resource Smoke
+
+@tenantId = {{$dotenv BC_TENANT_ID}}
+@environment = {{$dotenv BC_ENVIRONMENT}}
+@companyId = {{$dotenv BC_PRODUCTION_COMPANY_ID}}
+@clientId = {{$dotenv BC_CLIENT_ID}}
+@clientSecret = {{$dotenv BC_CLIENT_SECRET}}
+@scope = {{$dotenv BC_SCOPE}}
+@resourceNo = A1-00
+
+@bcBaseUrl = https://api.businesscentral.dynamics.com/v2.0/{{tenantId}}/{{environment}}
+@bcApiBaseUrl = {{bcBaseUrl}}/api/appCentric/actJGP/v2.0/companies({{companyId}})
+
+### Get OAuth token
+# @name bcToken
+POST https://login.microsoftonline.com/{{tenantId}}/oauth2/v2.0/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=client_credentials
+&client_id={{clientId}}
+&client_secret={{clientSecret}}
+&scope={{scope}}
+
+### Get first resources
+# @name getResourcesTop
+GET {{bcApiBaseUrl}}/actJGPResources?$top=5
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### Get resource by no
+# Metadata confirms resource key = `no`.
+# @name getResourceByNo
+GET {{bcApiBaseUrl}}/actJGPResources?$filter=no eq '{{resourceNo}}'
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json

@@ -1,0 +1,6 @@
+# app/sdk/model/v1-qr-batches-id-get200-response-data.ts
+
+- V1QrBatchesIdGet200ResponseData · interface · L34-L233 — interface V1QrBatchesIdGet200ResponseData
+- V1QrBatchesIdGet200ResponseDataBcProductionOrderCreateStatusEnum · type · L242-L242 — type V1QrBatchesIdGet200ResponseDataBcProductionOrderCreateStatusEnum = typeof V1QrBatchesIdGet200ResponseDataBcProductionOrderCreateStatusEnum[keyof typeof V1QrBatchesIdGet200ResponseDataBcProductionOrderCreateStatusEnum];
+- V1QrBatchesIdGet200ResponseDataBcProductionOrderCreateStatusLabelEnum · type · L250-L250 — type V1QrBatchesIdGet200ResponseDataBcProductionOrderCreateStatusLabelEnum = typeof V1QrBatchesIdGet200ResponseDataBcProductionOrderCreateStatusLabelEnum[keyof typeof V1QrBatchesIdGet200ResponseDataBcProductionOrderCreateStatusLabelEnum];
+- V1QrBatchesIdGet200ResponseDataExportStatusEnum · type · L258-L258 — type V1QrBatchesIdGet200ResponseDataExportStatusEnum = typeof V1QrBatchesIdGet200ResponseDataExportStatusEnum[keyof typeof V1QrBatchesIdGet200ResponseDataExportStatusEnum];

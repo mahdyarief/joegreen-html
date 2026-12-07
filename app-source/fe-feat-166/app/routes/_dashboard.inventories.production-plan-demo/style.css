@@ -1,0 +1,263 @@
+.production-plan-demo .ppd-content { padding-block: 24px 32px; min-width: 0; }
+.real-production-planning .ppd-reset-notice { display: grid; gap: 12px; overflow-wrap: anywhere; }
+.real-production-planning .ppd-reset-notice ul { margin: 0; padding-inline-start: 20px; list-style: disc; }
+.real-production-planning .ppd-reset-notice p { margin: 0; }
+.real-production-planning .ppd-draft-issue-list { display: grid; gap: 8px; max-height: 240px; overflow-y: auto; }
+.real-production-planning .ppd-draft-issue-list li { padding-inline-start: 2px; }
+.real-production-planning .ppd-reset-effects { display: grid; gap: 6px; }
+@media (max-width: 760px) {
+  .real-production-planning .ppd-reset-notice-button { width: 100%; height: auto; min-height: 40px; white-space: normal; }
+}
+.production-plan-demo .ppd-steps { padding: 16px 20px; background: white; border: 1px solid #e5e7eb; border-radius: 8px; margin-bottom: 20px; }
+.production-plan-demo .ppd-step-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; list-style: none; padding: 0; margin: 0; }
+.production-plan-demo .ppd-step { display: flex; align-items: center; gap: 10px; min-width: 0; color: #909090; }
+.production-plan-demo .ppd-step-icon { width: 40px; height: 40px; flex: 0 0 40px; display: flex; align-items: center; justify-content: center; border: 2px solid #e5e7eb; border-radius: 50%; background: #f5f5f5; font-size: 18px; }
+.production-plan-demo .ppd-step-reached .ppd-step-icon { color: white; background: var(--color-green-500, #22c55e); border-color: var(--color-green-100, #dcfce7); }
+.production-plan-demo .ppd-step-title { min-width: 0; font-size: 16px; line-height: 24px; font-weight: 800; text-transform: uppercase; letter-spacing: 0; overflow-wrap: anywhere; }
+.production-plan-demo .ppd-step-reached .ppd-step-title { color: #1b1c22; }
+.production-plan-demo .ppd-step-arrow { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex-shrink: 0; border-radius: 50%; background: #f5f5f5; margin-left: auto; }
+.production-plan-demo .ppd-step-reached:not([aria-current]) .ppd-step-arrow { color: #16a34a; background: #f0fdf4; }
+.production-plan-demo .ppd-step-connector { display: contents; }
+.real-production-planning .ppd-step-connector { display: flex; flex: 1 0 20px; justify-content: center; align-items: center; margin-inline: -10px -24px; }
+.real-production-planning .ppd-step-connector .ppd-step-arrow { margin-left: 0; }
+.production-plan-demo .ppd-section { padding: 20px; background: white; border-bottom: 1px solid #dfe3e7; min-width: 0; }
+.production-plan-demo h3 { margin: 0 0 20px; font-size: 18px; line-height: 26px; font-weight: 600; letter-spacing: 0; }
+.production-plan-demo .ppd-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+.production-plan-demo .ppd-field { min-width: 0; }
+.ppd-product-modal-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 36px; }
+.ppd-product-modal-fields .joe-green-form-item { min-width: 0; overflow-wrap: anywhere; }
+.ppd-product-modal-fields .joe-green-input-number,
+.ppd-product-modal-fields .joe-green-select { width: 100%; min-width: 0; }
+.ppd-product-select .joe-green-select-selector,
+.ppd-product-select .joe-green-select-selection-item { min-width: 0; }
+.ppd-product-select .joe-green-select-selection-item { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ppd-product-select-popup .joe-green-select-item-option-content { min-width: 0; white-space: normal; }
+.ppd-product-option { display: grid; gap: 2px; padding-block: 2px; line-height: 20px; overflow-wrap: anywhere; }
+.ppd-product-option span { color: #475467; font-size: 13px; line-height: 20px; }
+.ppd-modal .joe-green-modal-content .joe-green-modal-header { padding-inline-end: 64px; }
+.ppd-modal .joe-green-modal-title { letter-spacing: 0; overflow-wrap: anywhere; }
+.ppd-reduce-modal .ppd-reduce-content { display: grid; gap: 16px; min-width: 0; }
+.ppd-reduce-modal .ppd-reduce-content > p { margin: 0; }
+.ppd-reduce-modal .ppd-reduce-source { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.ppd-reduce-modal .ppd-reduce-source .ppd-secondary { color: #62677a; }
+.ppd-reduce-modal .ppd-extra-preview { margin-top: 0; }
+.ppd-reduce-modal .joe-green-table-cell.ppd-reduce-source-cell { padding-inline-start: 20px; }
+.ppd-reduce-modal .joe-green-table-cell.ppd-reduce-reduction-cell { padding-inline-end: 20px; }
+.ppd-lane-selector .ppd-lane-selection-summary { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; color: #62677a; font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.ppd-lane-selector .ppd-lane-capacity-alert { margin-bottom: 12px; padding: 8px 12px; }
+.ppd-lane-selector .ppd-lane-capacity-alert .joe-green-alert-message { font-size: 13px; line-height: 20px; }
+.ppd-modal .ppd-lane-checkboxes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; width: 100%; max-height: min(340px, 45vh); overflow-y: auto; padding: 4px; }
+@media (max-width: 540px) {
+  .ppd-modal .ppd-lane-checkboxes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.ppd-modal .ppd-lane-checkboxes .joe-green-checkbox-wrapper { display: flex; align-items: flex-start; margin-inline: 0; min-width: 0; min-height: 88px; padding: 12px 10px; border: 1px solid #dfe3e7; border-radius: 6px; background: #fff; transition: background-color 120ms, border-color 120ms; }
+.ppd-lane-selector .ppd-lane-checkboxes .joe-green-checkbox { margin-top: 2px; }
+.ppd-lane-selector-capacity-only .ppd-lane-checkboxes .joe-green-checkbox-wrapper { min-height: 68px; padding-block: 10px; }
+.ppd-lane-selector-capacity-only .ppd-lane-option-label { gap: 4px; }
+.ppd-lane-selector .ppd-lane-option-help { display: flex; min-width: 0; border-radius: 6px; cursor: help; }
+.ppd-lane-selector .ppd-lane-option-help > .joe-green-checkbox-wrapper { width: 100%; height: 100%; cursor: help; }
+.ppd-lane-selector .ppd-lane-option-help:focus-visible { outline: 2px solid #488757; outline-offset: 1px; }
+.ppd-lane-selector .ppd-lane-checkboxes .ppd-lane-option-unready { border-color: #8795a7; background: #cbd3de; }
+.ppd-modal .ppd-lane-checkboxes .joe-green-checkbox-wrapper-checked { border-color: #67a976; background: #edf6ef; }
+.ppd-modal .ppd-lane-checkboxes .ppd-lane-option-assigned { border-color: #ead7b3; background: #fff7e8; color: #694515; }
+.ppd-modal .ppd-lane-checkboxes .joe-green-checkbox-wrapper:not(.joe-green-checkbox-wrapper-disabled):hover { border-color: #8295a3; background: #f0f5f8; }
+.ppd-modal .ppd-lane-checkboxes .joe-green-checkbox-wrapper-checked:not(.joe-green-checkbox-wrapper-disabled):hover { border-color: #488757; background: #def0e2; }
+.ppd-modal .ppd-lane-checkboxes .joe-green-checkbox-wrapper:focus-within { outline: 2px solid #488757; outline-offset: 1px; }
+.ppd-lane-option-label { display: grid; justify-items: stretch; gap: 8px; width: 100%; min-width: 0; line-height: 18px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.ppd-lane-option-label strong { color: #27273e; font-size: 14px; font-weight: 600; }
+.ppd-lane-selector .ppd-lane-checkboxes .joe-green-checkbox-wrapper > span:last-child { flex: 1; min-width: 0; }
+.ppd-lane-selector .ppd-lane-option-code { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; max-width: 100%; overflow: hidden; overflow-wrap: anywhere; }
+.ppd-lane-selector .ppd-lane-option-header { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: 4px 6px; min-width: 0; }
+.ppd-lane-selector .ppd-lane-option-header .ppd-lane-option-code { flex: 1; min-width: 42px; }
+.ppd-lane-selector .ppd-lane-option-metrics { display: grid; gap: 2px; align-content: start; }
+.ppd-lane-selector .ppd-lane-option-capacity { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0 8px; color: #62677a; font-size: 12px; line-height: 18px; white-space: normal; }
+.ppd-lane-selector .ppd-lane-option-capacity b { color: #444458; font-weight: 500; }
+.ppd-lane-selector .ppd-lane-option-unready-status { display: inline-block; max-width: 100%; padding: 1px 6px; border-radius: 4px; background: #475569; color: #fff; font-size: 11px; line-height: 16px; white-space: nowrap; overflow-wrap: normal; }
+.ppd-lane-option-status { display: inline-block; padding: 1px 6px; border-radius: 4px; background: #fff1d6; color: #815617; font-size: 11px; line-height: 16px; white-space: nowrap; }
+.ppd-lane-selector .joe-green-checkbox-wrapper-disabled:not(.ppd-lane-option-assigned) { border-color: #8795a7; background: #cbd3de; }
+.ppd-lane-selector .ppd-lane-option-unready .ppd-lane-option-capacity { color: #475569; }
+@media (max-width: 480px) {
+  .ppd-product-modal-fields { grid-template-columns: minmax(0, 1fr); }
+}
+.production-plan-demo .ppd-field-label { display: block; margin-bottom: 8px; font-size: 16px; line-height: 24px; font-weight: 600; }
+.production-plan-demo .ppd-field-label span { color: #b42318; }
+/* Native labels avoid the shared Form.Item floating-label overrides. */
+.production-plan-demo .ppd-field .joe-green-picker,
+.production-plan-demo .ppd-field .joe-green-select { width: 100%; height: 60px; min-width: 0; }
+.production-plan-demo .ppd-field .joe-green-picker { padding: 0 18px; }
+.production-plan-demo .ppd-field .joe-green-picker input { padding: 0; height: 58px; font-size: 16px; }
+.production-plan-demo .ppd-field .joe-green-select-selector { height: 100%; min-height: 58px; padding: 0 18px; display: flex; align-items: center; }
+.production-plan-demo .ppd-field .joe-green-select-single .joe-green-select-selection-item,
+.production-plan-demo .ppd-field .joe-green-select-single .joe-green-select-selection-placeholder { line-height: 58px; font-size: 16px; }
+.production-plan-demo .ppd-field .joe-green-select-selection-overflow { align-items: center; flex-wrap: nowrap; min-width: 0; }
+.production-plan-demo .ppd-field .joe-green-select-multiple .joe-green-select-selection-item { height: 32px; line-height: 30px; margin-block: 0; align-items: center; font-size: 14px; }
+.production-plan-demo .ppd-field .joe-green-select-selection-search-input { padding: 0; }
+.production-plan-demo .ppd-field .joe-green-select-selection-placeholder { font-size: 16px; }
+.real-production-planning .ppd-field .joe-green-picker { height: 56px; padding: 0 18px; }
+.real-production-planning .ppd-field .joe-green-picker input { height: auto; padding: 0; font-size: inherit; }
+.real-production-planning .ppd-field .joe-green-select { height: 56px; }
+.real-production-planning .ppd-field .joe-green-select-selector { min-height: 56px; height: 56px; }
+.real-production-planning .ppd-field .joe-green-select-single .joe-green-select-selection-item,
+.real-production-planning .ppd-field .joe-green-select-single .joe-green-select-selection-placeholder { line-height: 54px; }
+.production-plan-demo .ppd-order { border-bottom: 1px solid #e5e7eb; padding: 8px 0 16px; min-width: 0; }
+.production-plan-demo .ppd-order:last-child { border-bottom: 0; }
+.production-plan-demo .ppd-order > summary { cursor: pointer; font-size: 16px; font-weight: 600; line-height: 28px; overflow-wrap: anywhere; padding: 8px 12px; background: #f5f6f7; }
+.production-plan-demo .ppd-order > summary .joe-green-tag { margin-left: 12px; font-weight: 400; }
+.production-plan-demo .ppd-order-metadata { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; margin: 16px 0; font-size: 14px; line-height: 22px; }
+.production-plan-demo .ppd-order-metadata > div { min-width: 0; }
+.production-plan-demo .ppd-order-metadata dt { color: #27273e; font-size: 16px; line-height: 24px; font-weight: 600; }
+.production-plan-demo .ppd-order-metadata dd { margin: 8px 0 0; overflow-wrap: anywhere; }
+.production-plan-demo .ppd-order-metadata dd strong { display: block; font-weight: 500; }
+.production-plan-demo .ppd-order-metadata dd span { display: block; margin-top: 4px; color: #62677a; font-variant-numeric: tabular-nums; }
+.production-plan-demo .ppd-header-sample { margin-top: 12px; }
+.production-plan-demo .ppd-lane-extra-action { display: flex; justify-content: flex-end; margin-top: 12px; }
+.production-plan-demo .ppd-add-extra-button.joe-green-btn { flex: 0 0 auto; width: auto; max-width: 100%; height: 32px; padding: 0 12px; gap: 6px; font-size: 14px; line-height: 20px; font-weight: 600; border-radius: 4px; color: #fff; background: #27804a; border-color: transparent; box-shadow: none; }
+.production-plan-demo .ppd-add-extra-button.joe-green-btn:not(:disabled):hover { color: #fff; background: #216d3f; border-color: transparent; }
+.production-plan-demo .ppd-add-extra-button.joe-green-btn:not(:disabled):active { color: #fff; background: #195631; border-color: transparent; }
+.production-plan-demo .ppd-add-extra-button:focus-visible { outline: 2px solid #278561; outline-offset: 3px; }
+.ppd-extra-capacity { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; margin: 0 0 16px; font-size: 14px; line-height: 24px; }
+.ppd-extra-capacity > div { min-width: 0; }
+.ppd-extra-capacity dt { color: #62677a; }
+.ppd-extra-capacity dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.production-plan-demo .ppd-extra-product { min-width: 0; }
+.production-plan-demo .ppd-extra-product strong { display: block; }
+.production-plan-demo .ppd-extra-product .ppd-secondary { margin-top: 4px; }
+.production-plan-demo .ppd-content .ppd-extra-table .joe-green-table-cell.ppd-extra-actions { padding-inline: 12px; }
+.ppd-extra-preview { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 14px; line-height: 24px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+@media (pointer: coarse) {
+  .production-plan-demo .ppd-add-extra-button.joe-green-btn { min-height: 44px; }
+}
+@media (max-width: 480px) {
+  .ppd-extra-capacity { grid-template-columns: minmax(0, 1fr); }
+  .ppd-extra-preview { flex-direction: column; gap: 4px; }
+}
+.production-plan-demo .ppd-order-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin: 12px 0; }
+.production-plan-demo .ppd-order-toolbar > .joe-green-btn { flex-shrink: 0; }
+.production-plan-demo .ppd-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.production-plan-demo .ppd-heading h3 { margin: 0; }
+.production-plan-demo .ppd-section-heading { margin: -20px -20px 16px; padding: 12px 20px; background: #f5f6f7; border-bottom: 1px solid #e5e7eb; gap: 12px; }
+.production-plan-demo .ppd-heading-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; min-width: 0; }
+.production-plan-demo .ppd-heading-title h3 { font-size: 16px; line-height: 24px; font-weight: 700; overflow-wrap: anywhere; }
+.production-plan-demo .ppd-heading-icon { display: flex; align-items: center; justify-content: center; flex: 0 0 32px; height: 32px; font-size: 16px; border-radius: 50%; background: white; color: #444458; }
+.production-plan-demo .ppd-heading-title .joe-green-tag { margin: 0; }
+.production-plan-demo .ppd-section .joe-green-empty { margin-block: 16px; }
+.production-plan-demo .ppd-section .joe-green-empty-image { height: 48px; }
+.production-plan-demo .joe-green-table-summary { background: #edf6ef; }
+.production-plan-demo .ppd-content .joe-green-table-summary .joe-green-table-cell { font-size: 14px; padding: 12px; border-top: 1px solid #c2e7c7; }
+.production-plan-demo .joe-green-table { font-variant-numeric: tabular-nums; }
+.production-plan-demo .joe-green-table-cell { vertical-align: middle; overflow-wrap: anywhere; }
+.production-plan-demo .ppd-content .joe-green-table-thead .joe-green-table-cell { font-size: 13px; font-weight: 600; line-height: 20px; padding: 12px; text-transform: none; letter-spacing: 0; }
+.production-plan-demo .ppd-content .joe-green-table-tbody .joe-green-table-cell { font-size: 14px; line-height: 22px; padding: 12px; }
+.production-plan-demo .ppd-content .joe-green-table-thead .joe-green-table-cell:last-child:not(.joe-green-table-cell-scrollbar),
+.production-plan-demo .ppd-content .joe-green-table-thead .joe-green-table-cell:has(+ .joe-green-table-cell-scrollbar),
+.production-plan-demo .ppd-content .joe-green-table-tbody .joe-green-table-cell:last-child,
+.production-plan-demo .ppd-content .joe-green-table-summary .joe-green-table-cell:last-child { padding-inline-end: 28px; }
+.production-plan-demo .joe-green-table-cell strong { font-weight: 600; }
+.production-plan-demo .ppd-secondary { color: #667085; font-size: 14px; line-height: 22px; overflow-wrap: anywhere; }
+.production-plan-demo .ppd-line-metadata { margin: 6px 0 0; font-size: 12px; line-height: 18px; }
+.production-plan-demo .ppd-line-metadata > div { display: flex; flex-wrap: wrap; gap: 0 6px; }
+.production-plan-demo .ppd-line-metadata dt { color: #667085; }
+.production-plan-demo .ppd-line-metadata dt::after { content: ":"; }
+.production-plan-demo .ppd-line-metadata dd { margin: 0; color: #27273e; font-weight: 600; font-variant-numeric: tabular-nums; }
+.production-plan-demo .ppd-hint { display: inline-block; max-width: 100%; vertical-align: middle; cursor: help; border-radius: 2px; }
+.production-plan-demo .ppd-hint .joe-green-tag { margin-inline-end: 0; white-space: normal; }
+.production-plan-demo .ppd-hint:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+.production-plan-demo .ppd-line-metadata .ppd-hint { text-decoration: underline dotted; text-underline-offset: 3px; }
+.production-plan-demo .ppd-error { color: #b42318; font-size: 13px; line-height: 20px; margin-top: 4px; overflow-wrap: anywhere; }
+.production-plan-demo .ppd-alert { margin-block: 16px; }
+.production-plan-demo .ppd-alert ul { margin: 8px 0 0; padding-left: 20px; }
+.production-plan-demo .ppd-footer { margin-top: 16px; background: white; border-top: 2px solid var(--color-green-500); padding: 0 20px 16px; }
+.production-plan-demo .ppd-footer > .ppd-totals { margin-inline: -20px; padding: 12px 20px; background: #edf6ef; border-bottom: 1px solid #dbe9de; }
+.production-plan-demo .ppd-footer > .ppd-actions { justify-content: flex-end; padding-top: 16px; }
+.production-plan-demo .ppd-navigation-button { width: 180px; flex-shrink: 0; }
+.production-plan-demo .ppd-submit-button { width: auto; min-width: min(260px, 100%); }
+.production-plan-demo .ppd-totals { display: flex; align-items: center; gap: 12px 24px; flex-wrap: wrap; padding-block: 12px; font-size: 13px; color: #475467; }
+.production-plan-demo .ppd-totals > span { min-width: 90px; }
+.production-plan-demo .ppd-totals strong { display: block; font-size: 20px; line-height: 28px; font-weight: 700; color: #1b1c22; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.production-plan-demo .ppd-footer .ppd-totals > span { display: flex; align-items: baseline; gap: 10px; }
+.production-plan-demo .ppd-plan-totals { background: #edf6ef; }
+.production-plan-demo .ppd-plan-totals .ppd-section-heading { background: #e4f0e7; }
+.production-plan-demo .ppd-plan-totals .ppd-totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 4px 0; gap: 16px; }
+.production-plan-demo .ppd-plan-totals .ppd-totals > span { min-width: 0; padding-left: 12px; border-left: 2px solid #b7d9bf; }
+.production-plan-demo .ppd-actions { display: flex; flex-wrap: wrap; gap: 12px; min-width: 0; max-width: 100%; }
+.production-plan-demo .ppd-actions > .joe-green-btn { max-width: 100%; }
+.production-plan-demo .ppd-quantity-input { width: 100%; max-width: 128px; min-width: 0; }
+.production-plan-demo .ppd-lane-scroll { max-height: 520px; overflow-y: auto; padding-right: 8px; scrollbar-gutter: stable; }
+.production-plan-demo .ppd-lane { padding: 12px 0; border-bottom: 1px solid #e5e7eb; }
+.production-plan-demo .ppd-lane:last-child { border-bottom: 0; }
+.production-plan-demo .ppd-lane .ppd-heading { margin-bottom: 8px; gap: 4px 8px; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
+.production-plan-demo .ppd-track { display: flex; height: 40px; background: #f1f3f5; border: 1px solid #cbd5d1; border-radius: 4px; overflow: hidden; }
+.production-plan-demo .ppd-track-invalid { border-color: #cf1322; }
+.production-plan-demo .ppd-capacity-invalid { color: #cf1322; font-weight: 600; }
+.production-plan-demo .ppd-segment { flex: 0 0 auto; height: 100%; box-shadow: inset -1px 0 white; }
+.production-plan-demo .ppd-segment:hover { cursor: help; filter: brightness(1.22); box-shadow: inset 0 0 0 2px #27273e; }
+.production-plan-demo .ppd-segment-extra { background-image: repeating-linear-gradient(135deg, transparent, transparent 5px, rgba(255,255,255,.55) 5px, rgba(255,255,255,.55) 8px); }
+.production-plan-demo .ppd-lane-caption { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; margin-top: 8px; color: #475467; font-size: 13px; line-height: 20px; }
+.production-plan-demo .ppd-lane-products > .ppd-fields { margin-bottom: 16px; }
+.production-plan-demo .ppd-lane-products > .ppd-alert { margin-block: 12px 0; }
+.production-plan-demo .ppd-lane-tags { display: flex; flex-wrap: wrap; gap: 4px 6px; }
+.production-plan-demo .ppd-lane-tags .joe-green-tag { margin-inline-end: 0; }
+.production-plan-demo .ppd-lane-layout { container: ppd-lane-layout / inline-size; }
+.production-plan-demo .ppd-lane-feedback { padding: 12px 20px; background: white; }
+.production-plan-demo .ppd-lane-products-with-feedback { padding-bottom: 0; }
+.production-plan-demo .ppd-lane-feedback > .ppd-alert { margin: 0; }
+.production-plan-demo .ppd-lane-feedback .ppd-lane-issue-list { max-height: 200px; overflow-y: auto; }
+.production-plan-demo .ppd-lane-layout > .ppd-section-heading { margin-bottom: 12px; }
+.production-plan-demo .ppd-lane-layout .ppd-lane-subheading { margin-bottom: 8px; padding-bottom: 4px; }
+.production-plan-demo .ppd-lane-visualization { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+@container ppd-lane-layout (min-width: 880px) {
+  .production-plan-demo .ppd-lane-visualization { grid-template-columns: minmax(550px, 1fr) clamp(270px, 32%, 380px); }
+}
+.production-plan-demo .ppd-lane-visualization > div { min-width: 0; }
+.production-plan-demo .ppd-lane-subheading { margin: 0 0 12px; padding-bottom: 8px; border-bottom: 1px solid #e5e7eb; color: #27273e; font-size: 14px; line-height: 22px; font-weight: 600; }
+.production-plan-demo .ppd-content .ppd-lane-configuration-table .joe-green-table-cell { padding-inline: 8px; font-variant-numeric: tabular-nums; }
+.production-plan-demo .ppd-lane-configuration-table .ppd-lane-code { overflow-wrap: anywhere; }
+.production-plan-demo .ppd-source-legend { margin-top: 16px; padding-top: 12px; border-top: 1px solid #e5e7eb; font-size: 14px; line-height: 22px; }
+.production-plan-demo .ppd-source-legend summary { cursor: pointer; font-weight: 600; }
+.production-plan-demo .ppd-source-legend > div { display: flex; align-items: center; gap: 8px; padding-top: 8px; overflow-wrap: anywhere; }
+.production-plan-demo .ppd-swatch { display: inline-block; width: 12px; height: 12px; flex-shrink: 0; border-radius: 2px; }
+.production-plan-demo .ppd-planning-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px; margin: 0; }
+.production-plan-demo .ppd-planning-summary > div { min-width: 0; }
+.production-plan-demo .ppd-planning-summary dt { color: #475467; font-size: 14px; line-height: 22px; margin-bottom: 8px; }
+.production-plan-demo .ppd-planning-summary dd { margin: 0; font-size: 16px; line-height: 26px; overflow-wrap: anywhere; }
+.production-plan-demo .ppd-summary-lanes { grid-column: 1 / -1; }
+.production-plan-demo .ppd-summary-lanes dd { display: flex; flex-wrap: wrap; gap: 8px; }
+.production-plan-demo .ppd-summary-lanes .joe-green-tag { margin: 0; }
+.real-production-planning .ppd-lane-tags .joe-green-tag,
+.real-production-planning .ppd-summary-lanes .joe-green-tag { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.real-production-planning .ppd-lane-usage-title { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+@media (max-width: 1100px) {
+  .real-production-planning .ppd-step-connector { margin-inline-end: -20px; }
+  .production-plan-demo .ppd-step-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  .production-plan-demo .ppd-step:nth-child(2) .ppd-step-arrow { visibility: hidden; }
+}
+@media (max-width: 760px) {
+  .real-production-planning .ppd-step-connector { display: none; }
+  .production-plan-demo .ppd-order-metadata { grid-template-columns: minmax(0, 1fr); }
+  .production-plan-demo .ppd-content { padding: 16px 16px 24px; }
+  .production-plan-demo .ppd-section { padding: 16px; }
+  .production-plan-demo .ppd-section-heading { margin: -16px -16px 16px; padding: 12px 16px; }
+  .production-plan-demo .ppd-plan-totals .ppd-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .production-plan-demo .ppd-fields { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .production-plan-demo .ppd-order-toolbar { align-items: stretch; flex-direction: column; }
+  .production-plan-demo .ppd-footer { align-items: stretch; flex-direction: column; gap: 8px; }
+  .production-plan-demo .ppd-actions { justify-content: flex-end; }
+  .production-plan-demo .ppd-planning-summary { grid-template-columns: minmax(0, 1fr); }
+  .production-plan-demo .ppd-steps { padding: 16px; }
+  .production-plan-demo .ppd-step-list { gap: 16px 12px; }
+  .production-plan-demo .ppd-step { gap: 8px; }
+  .production-plan-demo .ppd-step-title { font-size: 14px; line-height: 20px; }
+  .production-plan-demo .ppd-step-arrow { display: none; }
+  .production-plan-demo .ppd-actions { flex-wrap: wrap; }
+  .production-plan-demo .ppd-footer > .ppd-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .production-plan-demo .ppd-footer > .ppd-actions > :only-child { grid-column: 1 / -1; }
+  .production-plan-demo .ppd-footer .ppd-submit-button { grid-column: 1 / -1; min-width: 0; padding-inline: 12px; white-space: normal; }
+  .production-plan-demo .ppd-navigation-button { width: auto; flex: 1; min-width: 0; }
+}
+@media (max-width: 480px) {
+  .production-plan-demo .ppd-footer > .ppd-actions { grid-template-columns: minmax(0, 1fr); }
+  .production-plan-demo .ppd-heading > .ppd-actions { width: 100%; }
+  .production-plan-demo .ppd-heading > .ppd-actions > .joe-green-btn { width: 100%; }
+  .real-production-planning .ppd-heading > .ppd-actions > .ppd-reset-action,
+  .real-production-planning .ppd-reset-action > .joe-green-btn { width: 100%; }
+}

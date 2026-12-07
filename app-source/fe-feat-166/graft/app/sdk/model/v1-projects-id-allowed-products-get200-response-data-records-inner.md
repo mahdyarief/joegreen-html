@@ -1,0 +1,5 @@
+# app/sdk/model/v1-projects-id-allowed-products-get200-response-data-records-inner.ts
+
+- V1ProjectsIdAllowedProductsGet200ResponseDataRecordsInner · interface · L25-L104 — interface V1ProjectsIdAllowedProductsGet200ResponseDataRecordsInner
+- V1ProjectsIdAllowedProductsGet200ResponseDataRecordsInnerCategoryEnum · type · L111-L111 — type V1ProjectsIdAllowedProductsGet200ResponseDataRecordsInnerCategoryEnum = typeof V1ProjectsIdAllowedProductsGet200ResponseDataRecordsInnerCategoryEnum[keyof typeof V1ProjectsIdAllowedProductsGet200ResponseDataRecordsInnerCategoryEnum];
+- V1ProjectsIdAllowedProductsGet200ResponseDataRecordsInnerStatusEnum · type · L118-L118 — type V1ProjectsIdAllowedProductsGet200ResponseDataRecordsInnerStatusEnum = typeof V1ProjectsIdAllowedProductsGet200ResponseDataRecordsInnerStatusEnum[keyof typeof V1ProjectsIdAllowedProductsGet200ResponseDataRecordsInnerStatusEnum];

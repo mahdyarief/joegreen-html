@@ -1,0 +1,9 @@
+# app/routes/_dashboard.inventories.production-plan-demo/debug/production-planning-debug-fixtures.ts
+
+- DebugProduct · type · L15-L22 — type DebugProduct = { id: string; code: string; name: string; panelType: SalesOrderLine["panelType"]; thicknessMm: number; diameterMm: number; widthMm: number | null; dryWeightPerM2: number | null; concreteDensityKgPerM3: number | null; minLengthMm: number; maxLengthMm: number; lengthStepMm: number; minPcsPerBundle: number; maxPcsPerBundle: number; };
+- DebugExpectation · type · L24-L30 — type DebugExpectation = { sourceCount: number; regularPcs: number; regularBundles: number; volume: "COMPLETE" | "ESTIMATED" | "NOT_CALCULATED"; allocation: "COMPLETE" | "INCOMPLETE"; canReachSummary: boolean; canSimulateProcess: boolean; exceededLimit?: "sources" | "lanes" | "bundles"; };
+- ProductionPlanningDebugFixture · type · L32-L44 — type ProductionPlanningDebugFixture = { scenario: ProductionPlanningDebugScenario; orders: PlanningOrder[]; orderLines: Map<number, SalesOrderLine[]>; /** Requested PCS stays separate from full ordered and committed quantities. */ requestedPcs: Map<string, number>; withoutSo: WithoutSoSource[]; products: DebugProduct[]; yard: RealPlanningYardOption; lanes: RealPlanningLaneOption[]; previewOccupancy?: Record<string, PreviewLaneOccupancy>; expected: DebugExpectation; };
+- order · function · L46-L52 — function order(id: number, long: boolean): PlanningOrder
+- line · function · L54-L66 — function line(product: DebugProduct, header: PlanningOrder, index: number, quantity: number, planned: number, length: number): SalesOrderLine
+- createProductionPlanningDebugFixture · function · L69-L147 — function createProductionPlanningDebugFixture(scenario: ProductionPlanningDebugScenario): ProductionPlanningDebugFixture
+- createBoundaryOverflowFixture · function · L150-L177 — function createBoundaryOverflowFixture(limit: "sources" | "lanes" | "bundles")

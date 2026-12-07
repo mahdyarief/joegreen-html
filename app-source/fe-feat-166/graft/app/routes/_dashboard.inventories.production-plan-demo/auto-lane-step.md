@@ -1,0 +1,11 @@
+# app/routes/_dashboard.inventories.production-plan-demo/auto-lane-step.tsx
+
+- dimensions · function · L29-L29 — dimensions = (group: LaneProductGroup)
+- sourceColor · function · L33-L39 — function sourceColor(id: string): string
+- LaneUsage · function · L41-L93 — function LaneUsage({ lane, regularLane, colors, allowExtras, extras, onAdd, real, localProducts, availability }: { availability: ReturnType<typeof planningLaneAvailability>; localProducts?: import("./debug/production-planning-debug-fixtures").DebugProduct[]; real?: boolean; lane: DemoLane; regularLane: DemoLane; colors: Map<string, string>; allowExtras: boolean; extras: ExtraItem[]; onAdd: (extra: ExtraItem) => void; })
+- Props · type · L95-L122 — type Props = { laneIssues?: string[]; yardUnavailable?: boolean; previewOccupancy?: Record<string, PreviewLaneOccupancy>; reductionState?: object; onPreviewReduce?: () => { result: ReduceResult; apply: () => void }; localProducts?: import("./debug/production-planning-debug-fixtures").DebugProduct[]; extrasEnabled?: boolean; realYards?: RealPlanningYardOption[]; realLanes?: RealPlanningLaneOption[]; lookupLoading?: boolean; lookupError?: string; onRetry?: () => void; onSearchYards?: (search: string) => void; bundles: BundleResult | null; yardCode: string | undefined; lanesByGroup: LaneSelections; result: LaneResult | null; error: string | null; blocked: boolean; extras: ExtraItem[]; onAddExtra: (extra: ExtraItem) => void; onRemoveExtra: (id: string) => void; onYard: (code: string | undefined) => void; onLanes: (groupKey: string, codes: string[]) => void; onProcess: () => void; onReset: () => void; };
+- AutoLaneStep · function · L124-L287 — function AutoLaneStep({ bundles, yardCode, lanesByGroup, result, error, blocked, onYard, onLanes, onProcess, onReset, extras, onAddExtra, onRemoveExtra, realYards, realLanes, lookupLoading, lookupError, onRetry, onSearchYards, extrasEnabled = true, localProducts, reductionState, onPreviewReduce, previewOccupancy, laneIssues = [], yardUnavailable = false, }: Props)
+- previewReduction · function · L133-L139 — previewReduction = ()
+- optionFor · function · L146-L146 — optionFor = (lane: DemoLane)
+- availabilityFor · function · L147-L147 — availabilityFor = (lane: DemoLane)
+- invalidLane · function · L148-L152 — invalidLane = (lane: DemoLane)

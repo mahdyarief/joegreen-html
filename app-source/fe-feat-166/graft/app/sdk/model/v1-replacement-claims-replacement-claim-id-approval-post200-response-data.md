@@ -1,0 +1,4 @@
+# app/sdk/model/v1-replacement-claims-replacement-claim-id-approval-post200-response-data.ts
+
+- V1ReplacementClaimsReplacementClaimIdApprovalPost200ResponseData · interface · L22-L41 — interface V1ReplacementClaimsReplacementClaimIdApprovalPost200ResponseData
+- V1ReplacementClaimsReplacementClaimIdApprovalPost200ResponseDataStatusEnum · type · L51-L51 — type V1ReplacementClaimsReplacementClaimIdApprovalPost200ResponseDataStatusEnum = typeof V1ReplacementClaimsReplacementClaimIdApprovalPost200ResponseDataStatusEnum[keyof typeof V1ReplacementClaimsReplacementClaimIdApprovalPost200ResponseDataStatusEnum];

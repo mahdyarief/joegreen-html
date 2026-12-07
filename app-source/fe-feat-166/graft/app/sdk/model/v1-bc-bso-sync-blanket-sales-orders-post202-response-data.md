@@ -1,0 +1,5 @@
+# app/sdk/model/v1-bc-bso-sync-blanket-sales-orders-post202-response-data.ts
+
+- V1BcBsoSyncBlanketSalesOrdersPost202ResponseData · interface · L22-L41 — interface V1BcBsoSyncBlanketSalesOrdersPost202ResponseData
+- V1BcBsoSyncBlanketSalesOrdersPost202ResponseDataQueueNameEnum · type · L47-L47 — type V1BcBsoSyncBlanketSalesOrdersPost202ResponseDataQueueNameEnum = typeof V1BcBsoSyncBlanketSalesOrdersPost202ResponseDataQueueNameEnum[keyof typeof V1BcBsoSyncBlanketSalesOrdersPost202ResponseDataQueueNameEnum];
+- V1BcBsoSyncBlanketSalesOrdersPost202ResponseDataTriggerTypeEnum · type · L52-L52 — type V1BcBsoSyncBlanketSalesOrdersPost202ResponseDataTriggerTypeEnum = typeof V1BcBsoSyncBlanketSalesOrdersPost202ResponseDataTriggerTypeEnum[keyof typeof V1BcBsoSyncBlanketSalesOrdersPost202ResponseDataTriggerTypeEnum];

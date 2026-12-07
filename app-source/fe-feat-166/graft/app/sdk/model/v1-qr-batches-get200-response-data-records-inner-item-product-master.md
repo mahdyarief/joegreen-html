@@ -1,0 +1,4 @@
+# app/sdk/model/v1-qr-batches-get200-response-data-records-inner-item-product-master.ts
+
+- V1QrBatchesGet200ResponseDataRecordsInnerItemProductMaster · interface · L22-L47 — interface V1QrBatchesGet200ResponseDataRecordsInnerItemProductMaster
+- V1QrBatchesGet200ResponseDataRecordsInnerItemProductMasterCategoryEnum · type · L54-L54 — type V1QrBatchesGet200ResponseDataRecordsInnerItemProductMasterCategoryEnum = typeof V1QrBatchesGet200ResponseDataRecordsInnerItemProductMasterCategoryEnum[keyof typeof V1QrBatchesGet200ResponseDataRecordsInnerItemProductMasterCategoryEnum];

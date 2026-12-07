@@ -1,0 +1,29 @@
+.page,
+.table {
+  min-width: 0;
+}
+
+.table :global(.joe-green-pagination) {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 639px) {
+  .page :global(.section) {
+    padding-inline: 16px;
+  }
+
+  .table :global(.joe-green-pagination-total-text) {
+    flex-basis: 100%;
+  }
+
+  .datePopup :global(.joe-green-picker-panel-container) {
+    max-width: calc(100vw - 16px);
+    max-height: 75vh;
+    overflow: auto;
+  }
+
+  .datePopup :global(.joe-green-picker-panels) {
+    flex-direction: column;
+  }
+}

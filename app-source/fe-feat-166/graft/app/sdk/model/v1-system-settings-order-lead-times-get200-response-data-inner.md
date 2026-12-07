@@ -1,0 +1,5 @@
+# app/sdk/model/v1-system-settings-order-lead-times-get200-response-data-inner.ts
+
+- V1SystemSettingsOrderLeadTimesGet200ResponseDataInner · interface · L22-L71 — interface V1SystemSettingsOrderLeadTimesGet200ResponseDataInner
+- V1SystemSettingsOrderLeadTimesGet200ResponseDataInnerValueTypeEnum · type · L79-L79 — type V1SystemSettingsOrderLeadTimesGet200ResponseDataInnerValueTypeEnum = typeof V1SystemSettingsOrderLeadTimesGet200ResponseDataInnerValueTypeEnum[keyof typeof V1SystemSettingsOrderLeadTimesGet200ResponseDataInnerValueTypeEnum];
+- V1SystemSettingsOrderLeadTimesGet200ResponseDataInnerStatusEnum · type · L85-L85 — type V1SystemSettingsOrderLeadTimesGet200ResponseDataInnerStatusEnum = typeof V1SystemSettingsOrderLeadTimesGet200ResponseDataInnerStatusEnum[keyof typeof V1SystemSettingsOrderLeadTimesGet200ResponseDataInnerStatusEnum];

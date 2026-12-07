@@ -1,0 +1,6 @@
+# app/sdk/model/v1-product-masters-get200-response-data-records-inner.ts
+
+- V1ProductMastersGet200ResponseDataRecordsInner · interface · L25-L122 — interface V1ProductMastersGet200ResponseDataRecordsInner
+- V1ProductMastersGet200ResponseDataRecordsInnerCategoryEnum · type · L129-L129 — type V1ProductMastersGet200ResponseDataRecordsInnerCategoryEnum = typeof V1ProductMastersGet200ResponseDataRecordsInnerCategoryEnum[keyof typeof V1ProductMastersGet200ResponseDataRecordsInnerCategoryEnum];
+- V1ProductMastersGet200ResponseDataRecordsInnerStatusEnum · type · L136-L136 — type V1ProductMastersGet200ResponseDataRecordsInnerStatusEnum = typeof V1ProductMastersGet200ResponseDataRecordsInnerStatusEnum[keyof typeof V1ProductMastersGet200ResponseDataRecordsInnerStatusEnum];
+- V1ProductMastersGet200ResponseDataRecordsInnerSourceEnum · type · L142-L142 — type V1ProductMastersGet200ResponseDataRecordsInnerSourceEnum = typeof V1ProductMastersGet200ResponseDataRecordsInnerSourceEnum[keyof typeof V1ProductMastersGet200ResponseDataRecordsInnerSourceEnum];

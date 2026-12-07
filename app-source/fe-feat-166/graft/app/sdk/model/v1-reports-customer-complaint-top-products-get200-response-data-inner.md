@@ -1,0 +1,4 @@
+# app/sdk/model/v1-reports-customer-complaint-top-products-get200-response-data-inner.ts
+
+- V1ReportsCustomerComplaintTopProductsGet200ResponseDataInner · interface · L22-L83 — interface V1ReportsCustomerComplaintTopProductsGet200ResponseDataInner
+- V1ReportsCustomerComplaintTopProductsGet200ResponseDataInnerCategoryEnum · type · L90-L90 — type V1ReportsCustomerComplaintTopProductsGet200ResponseDataInnerCategoryEnum = typeof V1ReportsCustomerComplaintTopProductsGet200ResponseDataInnerCategoryEnum[keyof typeof V1ReportsCustomerComplaintTopProductsGet200ResponseDataInnerCategoryEnum];

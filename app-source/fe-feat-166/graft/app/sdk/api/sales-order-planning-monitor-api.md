@@ -1,0 +1,20 @@
+# app/sdk/api/sales-order-planning-monitor-api.ts
+
+- SalesOrderPlanningMonitorApiAxiosParamCreator · function · L36-L199 — SalesOrderPlanningMonitorApiAxiosParamCreator = function (configuration?: Configuration)
+- SalesOrderPlanningMonitorApiFp · function · L205-L257 — SalesOrderPlanningMonitorApiFp = function(configuration?: Configuration)
+- getSalesOrderPlanningMonitor · method · L215-L220 — async getSalesOrderPlanningMonitor(id: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<PlanningMonitorOverviewResponse>>
+- listSalesOrderPlanningMonitorLines · method · L232-L237 — async listSalesOrderPlanningMonitorLines(id: number, page?: number, pageSize?: number, itemCode?: string, planningStatus?: ListSalesOrderPlanningMonitorLinesPlanningStatusEnum, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<PlanningMonitorLinesResponse>>
+- listSalesOrderPlanningMonitors · method · L250-L255 — async listSalesOrderPlanningMonitors(page?: number, pageSize?: number, search?: string, companyName?: string, projectName?: string, planningStatus?: ListSalesOrderPlanningMonitorsPlanningStatusEnum, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<PlanningMonitorListResponse>>
+- SalesOrderPlanningMonitorApiFactory · function · L263-L297 — SalesOrderPlanningMonitorApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance)
+- getSalesOrderPlanningMonitor · method · L273-L275 — getSalesOrderPlanningMonitor(requestParameters: SalesOrderPlanningMonitorApiGetSalesOrderPlanningMonitorRequest, options?: RawAxiosRequestConfig): AxiosPromise<PlanningMonitorOverviewResponse>
+- listSalesOrderPlanningMonitorLines · method · L283-L285 — listSalesOrderPlanningMonitorLines(requestParameters: SalesOrderPlanningMonitorApiListSalesOrderPlanningMonitorLinesRequest, options?: RawAxiosRequestConfig): AxiosPromise<PlanningMonitorLinesResponse>
+- listSalesOrderPlanningMonitors · method · L293-L295 — listSalesOrderPlanningMonitors(requestParameters: SalesOrderPlanningMonitorApiListSalesOrderPlanningMonitorsRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<PlanningMonitorListResponse>
+- SalesOrderPlanningMonitorApiGetSalesOrderPlanningMonitorRequest · interface · L304-L311 — interface SalesOrderPlanningMonitorApiGetSalesOrderPlanningMonitorRequest
+- SalesOrderPlanningMonitorApiListSalesOrderPlanningMonitorLinesRequest · interface · L318-L353 — interface SalesOrderPlanningMonitorApiListSalesOrderPlanningMonitorLinesRequest
+- SalesOrderPlanningMonitorApiListSalesOrderPlanningMonitorsRequest · interface · L360-L402 — interface SalesOrderPlanningMonitorApiListSalesOrderPlanningMonitorsRequest
+- SalesOrderPlanningMonitorApi · class · L410-L446 — class SalesOrderPlanningMonitorApi extends BaseAPI
+- getSalesOrderPlanningMonitor · method · L419-L421 — public getSalesOrderPlanningMonitor(requestParameters: SalesOrderPlanningMonitorApiGetSalesOrderPlanningMonitorRequest, options?: RawAxiosRequestConfig)
+- listSalesOrderPlanningMonitorLines · method · L431-L433 — public listSalesOrderPlanningMonitorLines(requestParameters: SalesOrderPlanningMonitorApiListSalesOrderPlanningMonitorLinesRequest, options?: RawAxiosRequestConfig)
+- listSalesOrderPlanningMonitors · method · L443-L445 — public listSalesOrderPlanningMonitors(requestParameters: SalesOrderPlanningMonitorApiListSalesOrderPlanningMonitorsRequest = {}, options?: RawAxiosRequestConfig)
+- ListSalesOrderPlanningMonitorLinesPlanningStatusEnum · type · L456-L456 — type ListSalesOrderPlanningMonitorLinesPlanningStatusEnum = typeof ListSalesOrderPlanningMonitorLinesPlanningStatusEnum[keyof typeof ListSalesOrderPlanningMonitorLinesPlanningStatusEnum];
+- ListSalesOrderPlanningMonitorsPlanningStatusEnum · type · L465-L465 — type ListSalesOrderPlanningMonitorsPlanningStatusEnum = typeof ListSalesOrderPlanningMonitorsPlanningStatusEnum[keyof typeof ListSalesOrderPlanningMonitorsPlanningStatusEnum];

@@ -1,0 +1,4 @@
+# app/sdk/model/list-user-guides200-response-data-records-inner-visible-to-roles-inner.ts
+
+- ListUserGuides200ResponseDataRecordsInnerVisibleToRolesInner · interface · L22-L41 — interface ListUserGuides200ResponseDataRecordsInnerVisibleToRolesInner
+- ListUserGuides200ResponseDataRecordsInnerVisibleToRolesInnerRoleTypeEnum · type · L48-L48 — type ListUserGuides200ResponseDataRecordsInnerVisibleToRolesInnerRoleTypeEnum = typeof ListUserGuides200ResponseDataRecordsInnerVisibleToRolesInnerRoleTypeEnum[keyof typeof ListUserGuides200ResponseDataRecordsInnerVisibleToRolesInnerRoleTypeEnum];

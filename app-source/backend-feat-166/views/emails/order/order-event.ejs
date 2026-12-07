@@ -1,0 +1,159 @@
+<%
+  const resolvedAssetBaseUrl = typeof assetBaseUrl === 'string' ? assetBaseUrl.replace(/\/$/, '') : ''
+  const logoWhiteUrl = `${resolvedAssetBaseUrl}/email-assets/joe-green-logo-white.png`
+  const logoColorUrl = `${resolvedAssetBaseUrl}/email-assets/joe-green-logo.png`
+  const truckImageUrl = `${resolvedAssetBaseUrl}/email-assets/truck.png`
+  const footerLocationIconUrl = `${resolvedAssetBaseUrl}/email-assets/icon/location.png`
+  const footerPhoneIconUrl = `${resolvedAssetBaseUrl}/email-assets/icon/call.png`
+  const footerEmailIconUrl = `${resolvedAssetBaseUrl}/email-assets/icon/sms-edit.png`
+  const footerFacebookIconUrl = `${resolvedAssetBaseUrl}/email-assets/icon/facebook.png`
+  const footerInstagramIconUrl = `${resolvedAssetBaseUrl}/email-assets/icon/instagram.png`
+  const footerYoutubeIconUrl = `${resolvedAssetBaseUrl}/email-assets/icon/youtube.png`
+  const whatChangedSynchronizeIconUrl = `${resolvedAssetBaseUrl}/email-assets/icon/synchronize.svg`
+  const whatChangedArrowRightIconUrl = `${resolvedAssetBaseUrl}/email-assets/icon/arrow-right.svg`
+  const whatChangedInfoCircleIconUrl = `${resolvedAssetBaseUrl}/email-assets/icon/info-circle.svg`
+  const preloadImages = [
+    logoWhiteUrl,
+    logoColorUrl,
+    truckImageUrl,
+    footerLocationIconUrl,
+    footerPhoneIconUrl,
+    footerEmailIconUrl,
+    footerFacebookIconUrl,
+    footerInstagramIconUrl,
+    footerYoutubeIconUrl,
+    whatChangedSynchronizeIconUrl,
+    whatChangedArrowRightIconUrl,
+    whatChangedInfoCircleIconUrl,
+  ]
+%>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html dir="ltr" lang="en">
+  <head>
+    <% preloadImages.filter(Boolean).forEach((imageUrl) => { %>
+      <link rel="preload" as="image" href="<%= imageUrl %>" />
+    <% }) %>
+    <meta content="text/html; charset=UTF-8" http-equiv="Content-Type" />
+    <meta name="x-apple-disable-message-reformatting" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><%= titleTag || 'JoeGreen Panel Email' %></title>
+  </head>
+  <body style="background-color:#f6f5f4;margin:0;padding:0;">
+    <table border="0" width="100%" cellpadding="0" cellspacing="0" role="presentation" align="center">
+      <tbody>
+        <tr>
+          <td style="background-color:#f6f5f4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Roboto','Oxygen','Ubuntu','Cantarell','Fira Sans','Droid Sans','Helvetica Neue',sans-serif;">
+            <% if (typeof preheader !== 'undefined' && preheader) { %>
+              <div
+                style="display:none;overflow:hidden;line-height:1px;opacity:0;max-height:0;max-width:0;"
+                data-skip-in-text="true"
+              >
+                <%= preheader %>
+              </div>
+            <% } %>
+            <table
+              align="center"
+              width="100%"
+              border="0"
+              cellpadding="0"
+              cellspacing="0"
+              role="presentation"
+              style="max-width:760px;background-color:#ffffff;margin:0 auto 64px auto;border-radius:10px;overflow:hidden;"
+            >
+              <tbody>
+                <tr>
+                  <td>
+                    <%- include('./partials/order-email-header', {
+                      logoWhiteUrl,
+                      truckImageUrl,
+                    }) %>
+                    <table
+                      align="center"
+                      width="100%"
+                      border="0"
+                      cellpadding="0"
+                      cellspacing="0"
+                      role="presentation"
+                      style="padding:24px 32px;color:#444458;"
+                    >
+                      <tbody>
+                        <tr>
+                          <td>
+                            <table
+                              align="center"
+                              width="100%"
+                              border="0"
+                              cellpadding="0"
+                              cellspacing="0"
+                              role="presentation"
+                              style="margin-bottom:20px;"
+                            >
+                              <tbody>
+                                <tr>
+                                  <td>
+                                    <% if (badgeText) { %>
+                                      <p
+                                        style="font-size:12px;line-height:24px;font-weight:700;color:#3ab049;padding:4px 12px;border-radius:100px;border:1px solid #e5e5e5;margin:0 0 8px 0;display:inline-block;"
+                                      >
+                                        <%= badgeText %>
+                                      </p>
+                                    <% } %>
+                                    <h1 style="font-size:24px;color:#0c0c26;font-weight:700;margin:0;">
+                                      <%= heading %>
+                                    </h1>
+                                    <p style="font-size:14px;line-height:24px;color:#444458;margin:0;">
+                                      <%= subtitle %>
+                                    </p>
+                                  </td>
+                                </tr>
+                              </tbody>
+                            </table>
+                            <%- include('./partials/order-summary-table', { rows }) %>
+                            <%- include('./partials/order-what-changed', {
+                              whatChanged: typeof whatChanged !== 'undefined' ? whatChanged : undefined,
+                              synchronizeIconUrl: whatChangedSynchronizeIconUrl,
+                              arrowRightIconUrl: whatChangedArrowRightIconUrl,
+                              infoCircleIconUrl: whatChangedInfoCircleIconUrl,
+                            }) %>
+                            <%- include('./partials/replacement-claim-items-table', {
+                              replacementClaimItems: typeof replacementClaimItems !== 'undefined' ? replacementClaimItems : [],
+                            }) %>
+                            <% if (mainMessage) { %>
+                              <p style="font-size:14px;line-height:24px;color:#444458;margin:0 0 6px 0;">
+                                <%= mainMessage %>
+                              </p>
+                            <% } %>
+                            <p style="font-size:14px;line-height:24px;color:#0c0c26;font-weight:700;margin:0 0 16px 0;">
+                              Thank you.
+                            </p>
+                            <% if (buttonUrl && buttonText) { %>
+                              <a
+                                href="<%= buttonUrl %>"
+                                style="display:inline-block;padding:12px 24px;background-color:#3ab049;border-radius:8px;color:#ffffff;text-decoration:none;font-size:14px;line-height:20px;font-weight:700;"
+                              >
+                                <%= buttonText %>
+                              </a>
+                            <% } %>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                    <%- include('./partials/order-email-footer', {
+                      logoColorUrl,
+                      footerLocationIconUrl,
+                      footerPhoneIconUrl,
+                      footerEmailIconUrl,
+                      footerFacebookIconUrl,
+                      footerInstagramIconUrl,
+                      footerYoutubeIconUrl,
+                    }) %>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </body>
+</html>

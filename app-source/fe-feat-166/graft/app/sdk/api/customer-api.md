@@ -1,0 +1,38 @@
+# app/sdk/api/customer-api.ts
+
+- CustomerApiAxiosParamCreator · function · L68-L418 — CustomerApiAxiosParamCreator = function (configuration?: Configuration)
+- CustomerApiFp · function · L424-L543 — CustomerApiFp = function(configuration?: Configuration)
+- v1CustomerBulkDeletePost · method · L435-L440 — async v1CustomerBulkDeletePost(v1CustomerBulkDeletePostRequest: V1CustomerBulkDeletePostRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<V1CustomerBulkDeletePost200Response>>
+- v1CustomerBulkRestorePost · method · L449-L454 — async v1CustomerBulkRestorePost(v1CustomerBulkRestorePostRequest: V1CustomerBulkRestorePostRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<V1CustomerBulkRestorePost200Response>>
+- v1CustomerGet · method · L466-L471 — async v1CustomerGet(page?: number, pageSize?: number, search?: string, status?: string, deletedScope?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<V1CustomerGet200Response>>
+- v1CustomerIdDelete · method · L480-L485 — async v1CustomerIdDelete(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<V1AccountIdDelete200Response>>
+- v1CustomerIdGet · method · L494-L499 — async v1CustomerIdGet(id: string, deletedScope?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<V1CustomerIdGet200Response>>
+- v1CustomerIdPatch · method · L508-L513 — async v1CustomerIdPatch(id: string, v1CustomerIdPatchRequest: V1CustomerIdPatchRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<V1CustomerIdPatch200Response>>
+- v1CustomerIdRestorePost · method · L522-L527 — async v1CustomerIdRestorePost(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<V1RoleIdRestorePost200Response>>
+- v1CustomerPost · method · L536-L541 — async v1CustomerPost(v1CustomerPostRequest: V1CustomerPostRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<V1CustomerPost201Response>>
+- CustomerApiFactory · function · L549-L638 — CustomerApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance)
+- v1CustomerBulkDeletePost · method · L560-L562 — v1CustomerBulkDeletePost(requestParameters: CustomerApiV1CustomerBulkDeletePostRequest, options?: RawAxiosRequestConfig): AxiosPromise<V1CustomerBulkDeletePost200Response>
+- v1CustomerBulkRestorePost · method · L571-L573 — v1CustomerBulkRestorePost(requestParameters: CustomerApiV1CustomerBulkRestorePostRequest, options?: RawAxiosRequestConfig): AxiosPromise<V1CustomerBulkRestorePost200Response>
+- v1CustomerGet · method · L581-L583 — v1CustomerGet(requestParameters: CustomerApiV1CustomerGetRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<V1CustomerGet200Response>
+- v1CustomerIdDelete · method · L592-L594 — v1CustomerIdDelete(requestParameters: CustomerApiV1CustomerIdDeleteRequest, options?: RawAxiosRequestConfig): AxiosPromise<V1AccountIdDelete200Response>
+- v1CustomerIdGet · method · L602-L604 — v1CustomerIdGet(requestParameters: CustomerApiV1CustomerIdGetRequest, options?: RawAxiosRequestConfig): AxiosPromise<V1CustomerIdGet200Response>
+- v1CustomerIdPatch · method · L612-L614 — v1CustomerIdPatch(requestParameters: CustomerApiV1CustomerIdPatchRequest, options?: RawAxiosRequestConfig): AxiosPromise<V1CustomerIdPatch200Response>
+- v1CustomerIdRestorePost · method · L623-L625 — v1CustomerIdRestorePost(requestParameters: CustomerApiV1CustomerIdRestorePostRequest, options?: RawAxiosRequestConfig): AxiosPromise<V1RoleIdRestorePost200Response>
+- v1CustomerPost · method · L634-L636 — v1CustomerPost(requestParameters: CustomerApiV1CustomerPostRequest, options?: RawAxiosRequestConfig): AxiosPromise<V1CustomerPost201Response>
+- CustomerApiV1CustomerBulkDeletePostRequest · interface · L645-L652 — interface CustomerApiV1CustomerBulkDeletePostRequest
+- CustomerApiV1CustomerBulkRestorePostRequest · interface · L659-L666 — interface CustomerApiV1CustomerBulkRestorePostRequest
+- CustomerApiV1CustomerGetRequest · interface · L673-L708 — interface CustomerApiV1CustomerGetRequest
+- CustomerApiV1CustomerIdDeleteRequest · interface · L715-L722 — interface CustomerApiV1CustomerIdDeleteRequest
+- CustomerApiV1CustomerIdGetRequest · interface · L729-L743 — interface CustomerApiV1CustomerIdGetRequest
+- CustomerApiV1CustomerIdPatchRequest · interface · L750-L764 — interface CustomerApiV1CustomerIdPatchRequest
+- CustomerApiV1CustomerIdRestorePostRequest · interface · L771-L778 — interface CustomerApiV1CustomerIdRestorePostRequest
+- CustomerApiV1CustomerPostRequest · interface · L785-L792 — interface CustomerApiV1CustomerPostRequest
+- CustomerApi · class · L800-L901 — class CustomerApi extends BaseAPI
+- v1CustomerBulkDeletePost · method · L810-L812 — public v1CustomerBulkDeletePost(requestParameters: CustomerApiV1CustomerBulkDeletePostRequest, options?: RawAxiosRequestConfig)
+- v1CustomerBulkRestorePost · method · L823-L825 — public v1CustomerBulkRestorePost(requestParameters: CustomerApiV1CustomerBulkRestorePostRequest, options?: RawAxiosRequestConfig)
+- v1CustomerGet · method · L835-L837 — public v1CustomerGet(requestParameters: CustomerApiV1CustomerGetRequest = {}, options?: RawAxiosRequestConfig)
+- v1CustomerIdDelete · method · L848-L850 — public v1CustomerIdDelete(requestParameters: CustomerApiV1CustomerIdDeleteRequest, options?: RawAxiosRequestConfig)
+- v1CustomerIdGet · method · L860-L862 — public v1CustomerIdGet(requestParameters: CustomerApiV1CustomerIdGetRequest, options?: RawAxiosRequestConfig)
+- v1CustomerIdPatch · method · L872-L874 — public v1CustomerIdPatch(requestParameters: CustomerApiV1CustomerIdPatchRequest, options?: RawAxiosRequestConfig)
+- v1CustomerIdRestorePost · method · L885-L887 — public v1CustomerIdRestorePost(requestParameters: CustomerApiV1CustomerIdRestorePostRequest, options?: RawAxiosRequestConfig)
+- v1CustomerPost · method · L898-L900 — public v1CustomerPost(requestParameters: CustomerApiV1CustomerPostRequest, options?: RawAxiosRequestConfig)

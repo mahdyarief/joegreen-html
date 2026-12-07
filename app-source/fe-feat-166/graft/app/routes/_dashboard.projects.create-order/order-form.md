@@ -1,0 +1,22 @@
+# app/routes/_dashboard.projects.create-order/order-form.tsx
+
+- StepKey · type · L31-L35 — type StepKey = | "information" | "select-product" | "select-accessories" | "review";
+- Step · type · L37-L42 — type Step = { key: StepKey; title: string; description: string; icon: ReactNode; };
+- SelfCollectionMode · type · L44-L48 — type SelfCollectionMode = | "NONE" | "ACCESSORY_ONLY" | "PANEL_ONLY" | "BOTH";
+- FormData · interface · L50-L55 — interface FormData
+- SubmittedFormData · interface · L57-L59 — interface SubmittedFormData extends FormData
+- SelfCollectionSwitch · function · L61-L75 — SelfCollectionSwitch = ({ checked, disabled, onChange }: { checked: boolean; disabled: boolean; onChange: (checked: boolean, currentInformation: InformationFields) => void; })
+- getInitialSelfCollection · function · L77-L78 — getInitialSelfCollection = (initialValues?: Partial<FormData>)
+- EMPTY_PRODUCT_FIELDS · function · L80-L83 — EMPTY_PRODUCT_FIELDS = (): ProductFields
+- EMPTY_ACCESSORIES_FIELDS · function · L85-L88 — EMPTY_ACCESSORIES_FIELDS = (): AccessoriesFields
+- EMPTY_SHIPPING_ADDRESS_FIELDS · function · L90-L98 — EMPTY_SHIPPING_ADDRESS_FIELDS = (): ShippingAddressFields
+- createInitialInformation · function · L100-L102 — createInitialInformation = ( initialValues?: Partial<FormData>, ): InformationFields | undefined
+- createInformationValues · function · L104-L111 — createInformationValues = ( values: Omit<InformationFields, "selfCollection">, selfCollection: boolean, isEdit: boolean, ): InformationFields
+- getSelfCollectionCapabilities · function · L140-L144 — getSelfCollectionCapabilities = (mode: SelfCollectionMode)
+- getSteps · function · L146-L169 — getSteps = ({ selfCollection, allowPanel, allowAccessory, }: { selfCollection: boolean; allowPanel: boolean; allowAccessory: boolean; }): Step[]
+- getStepIndex · function · L171-L172 — getStepIndex = (steps: Step[], stepKey: StepKey)
+- getSafeStepKey · function · L175-L195 — getSafeStepKey = (steps: Step[], stepKey: StepKey): StepKey
+- getAdjacentStepKey · function · L197-L205 — getAdjacentStepKey = ( steps: Step[], stepKey: StepKey, offset: -1 | 1, )
+- getSelfCollectionDescription · function · L207-L234 — getSelfCollectionDescription = (mode: SelfCollectionMode): ReactNode
+- isLastSelectionStep · function · L236-L245 — isLastSelectionStep = (steps: Step[], stepKey: StepKey)
+- OrderForm · function · L247-L696 — OrderForm = ({ isSubmitting = false, onSubmit, initialValues = undefined, availableProductsProjectId, informationBefore, informationNextDisabled = false, informationNextLoading = false, shippingDefaults, selfCollectionMode: selfCollectionModeOverride, resetKey, informationContext, useProfileShippingDefaults = true, canEditBcRelevantFields, canEditTruckFields, savedTotalWeightKg, customerPoSuffix, customerPoNumber, fulfillmentReadOnly = false, }: { isSubmitting: boolean; onSubmit: (values: SubmittedFormData) => void; initialValues?: Partial<FormData>; availableProductsProjectId?: string | null; informationBefore?: ReactNode; informationNextDisabled?: boolean; informationNextLoading?: boolean; shippingDefaults?: ShippingAddressFields; selfCollectionMode?: SelfCollectionMode; resetKey?: string | number; informationContext?: Pick<InformationFields, "CustomerId" | "ProjectId">; useProfileShippingDefaults?: boolean; canEditBcRelevantFields?: boolean; canEditTruckFields?: boolean; savedTotalWeightKg?: number; customerPoSuffix?: string | null; customerPoNumber?: string | null; fulfillmentReadOnly?: boolean; })

@@ -1,0 +1,36 @@
+# Node.js artifacts
+node_modules
+dist
+coverage
+logs
+*.log
+yarn-error.log
+tests
+tools
+
+# Env & config
+.env
+.env.*
+jest.config.*
+*.test.ts
+*.spec.ts
+.eslintrc.*
+.prettierrc.*
+.prettierignore
+vitest.config.ts
+
+# Git & IDE
+.git
+.gitignore
+.vscode
+.idea
+.agent
+.DS_Store
+
+# Docs & metadata
+README.md
+LICENSE
+CHANGELOG.md
+docs
+
+

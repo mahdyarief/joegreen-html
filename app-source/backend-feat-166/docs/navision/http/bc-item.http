@@ -1,0 +1,200 @@
+# Business Central Item Smoke
+# Source of truth: ../features/item-product-master-bc-sync.md
+
+@tenantId = {{$dotenv BC_TENANT_ID}}
+@environment = {{$dotenv BC_ENVIRONMENT}}
+@companyId = {{$dotenv BC_SALES_COMPANY_ID}}
+@salesCompanyId = {{$dotenv BC_SALES_COMPANY_ID}}
+@productionCompanyId = {{$dotenv BC_PRODUCTION_COMPANY_ID}}
+@clientId = {{$dotenv BC_CLIENT_ID}}
+@clientSecret = {{$dotenv BC_CLIENT_SECRET}}
+@scope = {{$dotenv BC_SCOPE}}
+@itemNo = PC10040046000100N0B
+@compareItemNo = 20000001
+@unknownPrefixItemNo = PG10064076000100N00
+@unknownPrefixYwItemNo = YW10064076000100N00
+@unknownWireTailItemNo = PC10000006000100V30
+@dimensionMismatchItemNo = PC20064083006500W60
+@itemPageSize = 100
+# Uncomment one `itemFilter` line below to test BC Item search filters.
+@itemFilter = no eq '10000001'
+# @itemFilter = startswith(no,'PC')
+# @itemFilter = contains(no,'070')
+# @itemFilter = thickness eq 70
+# @itemFilter = hollow eq 8
+# @itemFilter = diameter eq 40
+# @itemFilter = width eq 600
+# @itemFilter = length eq 100
+# @itemFilter = wiredNonWired eq 'Non-Wired'
+# @itemFilter = thickness eq 70 and hollow eq 8 and diameter eq 40 and width eq 600 and length eq 100
+# @itemFilter = startswith(no,'PC') and thickness eq 70 and hollow eq 8 and diameter eq 40 and width eq 600 and wiredNonWired eq 'Non-Wired'
+
+@bcBaseUrl = https://api.businesscentral.dynamics.com/v2.0/{{tenantId}}/{{environment}}
+@bcApiBaseUrl = {{bcBaseUrl}}/api/appCentric/actJGP/v2.0/companies({{companyId}})
+@bcSalesApiBaseUrl = {{bcBaseUrl}}/api/appCentric/actJGP/v2.0/companies({{salesCompanyId}})
+@bcProductionApiBaseUrl = {{bcBaseUrl}}/api/appCentric/actJGP/v2.0/companies({{productionCompanyId}})
+
+### Get OAuth token
+# @name bcToken
+POST https://login.microsoftonline.com/{{tenantId}}/oauth2/v2.0/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=client_credentials
+&client_id={{clientId}}
+&client_secret={{clientSecret}}
+&scope={{scope}}
+
+### Get first items
+# @name getItemsTop
+GET {{bcApiBaseUrl}}/actJGPItems?$top=5
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### Get first item UOMs
+# Item UOM is a separate endpoint. Key = `itemNo` + `code`.
+# @name getItemUomsTop
+GET {{bcApiBaseUrl}}/actJGPItemUOMs?$top=5
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### Get item by item no
+# Metadata confirms item key = `no`.
+# @name getItemByNo
+GET {{bcApiBaseUrl}}/actJGPItems?$filter=no eq '{{itemNo}}'
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### Search items by configurable filter
+# Keep only one `@itemFilter` active above, then run this request.
+# Verified filters: no, startswith(no), contains(no), thickness, hollow, diameter, width, length, wiredNonWired, and component `and` combinations.
+# @name searchItemsByFilter
+GET {{bcApiBaseUrl}}/actJGPItems?$top=10&$select=no,description,thickness,hollow,diameter,width,length,wiredNonWired&$filter={{itemFilter}}
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### Get item UOMs by item no
+# @name getItemUomsByItemNo
+GET {{bcApiBaseUrl}}/actJGPItemUOMs?$filter=itemNo eq '{{itemNo}}'
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### ============================================================
+### Cross-company Item/UOM comparison
+### ============================================================
+
+### Marketing SG - Get compare item by no
+# Read-only. Use this to compare an item code across Marketing SG and Precast MY.
+# Check fields: baseUOM, uom2nd, width, length.
+# @name sgGetCompareItem
+GET {{bcSalesApiBaseUrl}}/actJGPItems?$filter=no eq '{{compareItemNo}}'
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### Marketing SG - Get compare Item UOM rows
+# Key = itemNo + code.
+# Check fields: code, qtyPerUOM, uoM2nd, width, length.
+# @name sgGetCompareItemUoms
+GET {{bcSalesApiBaseUrl}}/actJGPItemUOMs?$filter=itemNo eq '{{compareItemNo}}'
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### Precast MY - Get compare item by no
+# Read-only. Use this to confirm whether the same item exists in the production company.
+# Check fields: baseUOM, uom2nd, width, length.
+# @name precastGetCompareItem
+GET {{bcProductionApiBaseUrl}}/actJGPItems?$filter=no eq '{{compareItemNo}}'
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### Precast MY - Get compare Item UOM rows
+# Key = itemNo + code.
+# Check fields: code, qtyPerUOM, uoM2nd, width, length.
+# @name precastGetCompareItemUoms
+GET {{bcProductionApiBaseUrl}}/actJGPItemUOMs?$filter=itemNo eq '{{compareItemNo}}'
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### Get items - page 1 with server-driven pagination
+# Business Central/OData can return `@odata.nextLink` when more rows exist.
+# Set `itemPageSize = 1` temporarily if you want to force `@odata.nextLink` during smoke.
+# @name getItemsPage1
+GET {{bcApiBaseUrl}}/actJGPItems
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+Prefer: odata.maxpagesize={{itemPageSize}}
+
+### Get item UOMs - page 1 with server-driven pagination
+# @name getItemUomsPage1
+GET {{bcApiBaseUrl}}/actJGPItemUOMs
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+Prefer: odata.maxpagesize={{itemPageSize}}
+
+### ============================================================
+### Vendor Question Verification Samples
+### ============================================================
+
+### Vendor question sample - unknown panel prefix
+# Real sample used in docs/navision/vendor-questions/bc-item-prefix-wire-tail-confirmation.md
+# @name getVendorQuestionUnknownPrefixSample
+GET {{bcApiBaseUrl}}/actJGPItems?$filter=no eq '{{unknownPrefixItemNo}}'
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### Vendor question sample - unknown YW panel prefix
+# YW currently looks like X2 Water Proofing by description, but still needs PM/BC confirmation.
+# @name getVendorQuestionUnknownYwPrefixSample
+GET {{bcApiBaseUrl}}/actJGPItems?$filter=no eq '{{unknownPrefixYwItemNo}}'
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### Vendor question check - unknown YW panel prefix list
+# Use this to inspect multiple YW rows directly from BC.
+# @name getVendorQuestionUnknownYwPrefixList
+GET {{bcApiBaseUrl}}/actJGPItems?$top=10&$select=no,description,description2,baseUOM,thickness,hollow,diameter,width,length,wiredNonWired,kgPerM2,panel,remarks&$filter=startswith(no,'YW')
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### Vendor question check - description contains X5
+# Audit only. Description is free text, so do not use it as ProductMaster source of truth.
+# @name getVendorQuestionDescriptionContainsX5
+GET {{bcApiBaseUrl}}/actJGPItems?$top=20&$select=no,description,description2,baseUOM,thickness,hollow,diameter,width,length,wiredNonWired,kgPerM2,panel,remarks&$filter=contains(description,'X5')
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### Vendor question check - description contains XS
+# Audit only. XS is currently treated as a BC Item No prefix candidate, not local panelType.
+# @name getVendorQuestionDescriptionContainsXS
+GET {{bcApiBaseUrl}}/actJGPItems?$top=20&$select=no,description,description2,baseUOM,thickness,hollow,diameter,width,length,wiredNonWired,kgPerM2,panel,remarks&$filter=contains(description,'XS')
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### Vendor question sample - unknown wire tail
+# Real sample used in docs/navision/vendor-questions/bc-item-prefix-wire-tail-confirmation.md
+# @name getVendorQuestionUnknownWireTailSample
+GET {{bcApiBaseUrl}}/actJGPItems?$filter=no eq '{{unknownWireTailItemNo}}'
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### Vendor question sample - code vs dimension mismatch
+# Real sample used in docs/navision/vendor-questions/bc-item-prefix-wire-tail-confirmation.md
+# @name getVendorQuestionDimensionMismatchSample
+GET {{bcApiBaseUrl}}/actJGPItems?$filter=no eq '{{dimensionMismatchItemNo}}'
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### Vendor question check - invalid Item UOM key candidates: empty itemNo
+# Guard check: vendor-facing docs must not invent Item UOM samples.
+# BC OData does not support `or` across distinct fields here, so check each key field separately.
+# @name getVendorQuestionInvalidItemUomEmptyItemNoCandidates
+GET {{bcApiBaseUrl}}/actJGPItemUOMs?$filter=itemNo eq ''
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### Vendor question check - invalid Item UOM key candidates: empty code
+# Guard check: vendor-facing docs must not invent Item UOM samples.
+# BC OData does not support `or` across distinct fields here, so check each key field separately.
+# @name getVendorQuestionInvalidItemUomEmptyCodeCandidates
+GET {{bcApiBaseUrl}}/actJGPItemUOMs?$filter=code eq ''
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json

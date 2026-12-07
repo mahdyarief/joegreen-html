@@ -1,0 +1,4 @@
+# app/sdk/model/v1-replacement-claims-replacement-claim-id-approval-post-request.ts
+
+- V1ReplacementClaimsReplacementClaimIdApprovalPostRequest · interface · L25-L44 — interface V1ReplacementClaimsReplacementClaimIdApprovalPostRequest
+- V1ReplacementClaimsReplacementClaimIdApprovalPostRequestActionEnum · type · L52-L52 — type V1ReplacementClaimsReplacementClaimIdApprovalPostRequestActionEnum = typeof V1ReplacementClaimsReplacementClaimIdApprovalPostRequestActionEnum[keyof typeof V1ReplacementClaimsReplacementClaimIdApprovalPostRequestActionEnum];

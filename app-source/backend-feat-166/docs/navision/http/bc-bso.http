@@ -1,0 +1,65 @@
+# Business Central Blanket Sales Order Smoke
+
+@tenantId = {{$dotenv BC_TENANT_ID}}
+@environment = {{$dotenv BC_ENVIRONMENT}}
+@companyId = {{$dotenv BC_SALES_COMPANY_ID}}
+@clientId = {{$dotenv BC_CLIENT_ID}}
+@clientSecret = {{$dotenv BC_CLIENT_SECRET}}
+@scope = {{$dotenv BC_SCOPE}}
+@bsoNo = BSO-JGMPL24-00043
+@bsoLineNo = 32187
+@customerNo = C-00497
+
+@bcBaseUrl = https://api.businesscentral.dynamics.com/v2.0/{{tenantId}}/{{environment}}
+@bcApiBaseUrl = {{bcBaseUrl}}/api/appCentric/actJGP/v2.0/companies({{companyId}})
+
+### Get OAuth token
+# @name bcToken
+POST https://login.microsoftonline.com/{{tenantId}}/oauth2/v2.0/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=client_credentials
+&client_id={{clientId}}
+&client_secret={{clientSecret}}
+&scope={{scope}}
+
+### Get BSO list with lines
+# @name getBsoWithLines
+GET {{bcApiBaseUrl}}/actJGPBSOs?$top=10&$expand=actJGPBSOLines
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### Get dummy BSO candidate with lines
+# Metadata confirms BSO no field = `no`, line collection = `actJGPBSOLines`.
+# @name getDummyBsoWithLines
+GET {{bcApiBaseUrl}}/actJGPBSOs?$filter=no eq '{{bsoNo}}'&$expand=actJGPBSOLines
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### Get BSO headers by customer no
+# Useful to find BSO candidates for one customer.
+# Header field used by BC metadata/API: sellToCustomerNo.
+# @name getBsoHeadersByCustomerNo
+GET {{bcApiBaseUrl}}/actJGPBSOs?$filter=sellToCustomerNo eq '{{customerNo}}'&$orderby=no desc
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### Get BSO by customer no with lines
+# Use this when you need allowed BSO lines/items for a customer.
+# @name getBsoByCustomerNoWithLines
+GET {{bcApiBaseUrl}}/actJGPBSOs?$filter=sellToCustomerNo eq '{{customerNo}}'&$orderby=no desc&$expand=actJGPBSOLines
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### Check BSO line availability
+# Return value follows BSO line primary UOM, e.g. M2.
+# @name checkBsoLineAvailability
+POST {{bcBaseUrl}}/ODataV4/JGPIntegrationMgt_fnGetBSOLineLineAvailability?company={{companyId}}
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+Content-Type: application/json
+
+{
+  "blanketOrderNo": "{{bsoNo}}",
+  "blanketOrderLineNo": {{bsoLineNo}}
+}

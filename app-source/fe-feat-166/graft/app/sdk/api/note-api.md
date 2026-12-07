@@ -1,0 +1,34 @@
+# app/sdk/api/note-api.ts
+
+- NoteApiAxiosParamCreator · function · L56-L346 — NoteApiAxiosParamCreator = function (configuration?: Configuration)
+- NoteApiFp · function · L352-L450 — NoteApiFp = function(configuration?: Configuration)
+- v1NoteBulkArchivePost · method · L362-L367 — async v1NoteBulkArchivePost(v1NoteBulkArchivePostRequest: V1NoteBulkArchivePostRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<V1NoteBulkArchivePost200Response>>
+- v1NoteGet · method · L377-L382 — async v1NoteGet(page?: number, pageSize?: number, search?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<V1NoteGet200Response>>
+- v1NoteIdArchivePatch · method · L390-L395 — async v1NoteIdArchivePatch(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<V1NoteIdPut200Response>>
+- v1NoteIdDelete · method · L403-L408 — async v1NoteIdDelete(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<V1NoteIdDelete200Response>>
+- v1NoteIdGet · method · L416-L421 — async v1NoteIdGet(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<V1NoteIdGet200Response>>
+- v1NoteIdPut · method · L430-L435 — async v1NoteIdPut(id: string, v1NoteIdPutRequest: V1NoteIdPutRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<V1NoteIdPut200Response>>
+- v1NotePost · method · L443-L448 — async v1NotePost(v1NotePostRequest: V1NotePostRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<V1NotePost201Response>>
+- NoteApiFactory · function · L456-L530 — NoteApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance)
+- v1NoteBulkArchivePost · method · L466-L468 — v1NoteBulkArchivePost(requestParameters: NoteApiV1NoteBulkArchivePostRequest, options?: RawAxiosRequestConfig): AxiosPromise<V1NoteBulkArchivePost200Response>
+- v1NoteGet · method · L476-L478 — v1NoteGet(requestParameters: NoteApiV1NoteGetRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<V1NoteGet200Response>
+- v1NoteIdArchivePatch · method · L486-L488 — v1NoteIdArchivePatch(requestParameters: NoteApiV1NoteIdArchivePatchRequest, options?: RawAxiosRequestConfig): AxiosPromise<V1NoteIdPut200Response>
+- v1NoteIdDelete · method · L496-L498 — v1NoteIdDelete(requestParameters: NoteApiV1NoteIdDeleteRequest, options?: RawAxiosRequestConfig): AxiosPromise<V1NoteIdDelete200Response>
+- v1NoteIdGet · method · L506-L508 — v1NoteIdGet(requestParameters: NoteApiV1NoteIdGetRequest, options?: RawAxiosRequestConfig): AxiosPromise<V1NoteIdGet200Response>
+- v1NoteIdPut · method · L516-L518 — v1NoteIdPut(requestParameters: NoteApiV1NoteIdPutRequest, options?: RawAxiosRequestConfig): AxiosPromise<V1NoteIdPut200Response>
+- v1NotePost · method · L526-L528 — v1NotePost(requestParameters: NoteApiV1NotePostRequest, options?: RawAxiosRequestConfig): AxiosPromise<V1NotePost201Response>
+- NoteApiV1NoteBulkArchivePostRequest · interface · L537-L544 — interface NoteApiV1NoteBulkArchivePostRequest
+- NoteApiV1NoteGetRequest · interface · L551-L572 — interface NoteApiV1NoteGetRequest
+- NoteApiV1NoteIdArchivePatchRequest · interface · L579-L586 — interface NoteApiV1NoteIdArchivePatchRequest
+- NoteApiV1NoteIdDeleteRequest · interface · L593-L600 — interface NoteApiV1NoteIdDeleteRequest
+- NoteApiV1NoteIdGetRequest · interface · L607-L614 — interface NoteApiV1NoteIdGetRequest
+- NoteApiV1NoteIdPutRequest · interface · L621-L635 — interface NoteApiV1NoteIdPutRequest
+- NoteApiV1NotePostRequest · interface · L642-L649 — interface NoteApiV1NotePostRequest
+- NoteApi · class · L657-L741 — class NoteApi extends BaseAPI
+- v1NoteBulkArchivePost · method · L666-L668 — public v1NoteBulkArchivePost(requestParameters: NoteApiV1NoteBulkArchivePostRequest, options?: RawAxiosRequestConfig)
+- v1NoteGet · method · L678-L680 — public v1NoteGet(requestParameters: NoteApiV1NoteGetRequest = {}, options?: RawAxiosRequestConfig)
+- v1NoteIdArchivePatch · method · L690-L692 — public v1NoteIdArchivePatch(requestParameters: NoteApiV1NoteIdArchivePatchRequest, options?: RawAxiosRequestConfig)
+- v1NoteIdDelete · method · L702-L704 — public v1NoteIdDelete(requestParameters: NoteApiV1NoteIdDeleteRequest, options?: RawAxiosRequestConfig)
+- v1NoteIdGet · method · L714-L716 — public v1NoteIdGet(requestParameters: NoteApiV1NoteIdGetRequest, options?: RawAxiosRequestConfig)
+- v1NoteIdPut · method · L726-L728 — public v1NoteIdPut(requestParameters: NoteApiV1NoteIdPutRequest, options?: RawAxiosRequestConfig)
+- v1NotePost · method · L738-L740 — public v1NotePost(requestParameters: NoteApiV1NotePostRequest, options?: RawAxiosRequestConfig)

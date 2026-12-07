@@ -1,0 +1,4 @@
+# app/sdk/model/v1-bc-integration-logs-run-id-get200-response-data-details-so-staging-entries-inner.ts
+
+- V1BcIntegrationLogsRunIdGet200ResponseDataDetailsSoStagingEntriesInner · interface · L22-L113 — interface V1BcIntegrationLogsRunIdGet200ResponseDataDetailsSoStagingEntriesInner
+- V1BcIntegrationLogsRunIdGet200ResponseDataDetailsSoStagingEntriesInnerStatusEnum · type · L122-L122 — type V1BcIntegrationLogsRunIdGet200ResponseDataDetailsSoStagingEntriesInnerStatusEnum = typeof V1BcIntegrationLogsRunIdGet200ResponseDataDetailsSoStagingEntriesInnerStatusEnum[keyof typeof V1BcIntegrationLogsRunIdGet200ResponseDataDetailsSoStagingEntriesInnerStatusEnum];

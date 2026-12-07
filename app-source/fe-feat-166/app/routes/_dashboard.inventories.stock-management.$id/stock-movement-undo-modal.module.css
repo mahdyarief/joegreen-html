@@ -1,0 +1,27 @@
+.reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.reasons :global(.joe-green-radio-button-wrapper) {
+  height: auto;
+  min-height: 36px;
+  max-width: 100%;
+  padding: 7px 14px;
+  border: 1px solid #e1e5eb;
+  border-radius: 6px;
+  font-weight: inherit;
+  line-height: 1.5;
+  white-space: normal;
+}
+
+.reasons :global(.joe-green-radio-button-wrapper)::before {
+  display: none;
+}
+
+.reasons :global(.joe-green-radio-button-wrapper-checked:not(.joe-green-radio-button-wrapper-disabled)) {
+  border-color: #3ab049;
+  background: #f0fdf4;
+  color: #238636;
+}

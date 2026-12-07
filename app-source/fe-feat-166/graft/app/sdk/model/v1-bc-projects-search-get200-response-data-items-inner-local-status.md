@@ -1,0 +1,4 @@
+# app/sdk/model/v1-bc-projects-search-get200-response-data-items-inner-local-status.ts
+
+- V1BcProjectsSearchGet200ResponseDataItemsInnerLocalStatus · interface · L22-L53 — interface V1BcProjectsSearchGet200ResponseDataItemsInnerLocalStatus
+- V1BcProjectsSearchGet200ResponseDataItemsInnerLocalStatusStatusEnum · type · L60-L60 — type V1BcProjectsSearchGet200ResponseDataItemsInnerLocalStatusStatusEnum = typeof V1BcProjectsSearchGet200ResponseDataItemsInnerLocalStatusStatusEnum[keyof typeof V1BcProjectsSearchGet200ResponseDataItemsInnerLocalStatusStatusEnum];

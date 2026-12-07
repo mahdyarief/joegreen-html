@@ -1,0 +1,97 @@
+stages:
+  - build
+
+cache:
+  paths:
+    - node_modules/
+
+build-dev:
+  image: docker:20.10.8
+  services:
+    - docker:20.10.8-dind
+  before_script:
+    - docker login ${CI_REGISTRY} -u ${CI_REGISTRY_USER} -p ${CI_REGISTRY_PASSWORD}
+  stage: build
+  script:
+    - docker build --build-arg ENV_TARGET=development -t ${CI_REGISTRY}/${CI_PROJECT_PATH}/dev:latest .
+    - docker push ${CI_REGISTRY}/${CI_PROJECT_PATH}/dev:latest
+  only:
+    - /^dev_[0-9]+(?:.[0-9]+)+$/
+
+build-staging:
+  image: docker:20.10.8
+  services:
+    - docker:20.10.8-dind
+  before_script:
+    - docker login ${CI_REGISTRY} -u ${CI_REGISTRY_USER} -p ${CI_REGISTRY_PASSWORD}
+  stage: build
+  script:
+    - docker build --build-arg ENV_TARGET=staging -t ${CI_REGISTRY}/${CI_PROJECT_PATH}/staging:latest .
+    - docker push ${CI_REGISTRY}/${CI_PROJECT_PATH}/staging:latest
+  only:
+    - /^staging_[0-9]+(?:.[0-9]+)+$/
+
+build-staging-id:
+  image: docker:20.10.8
+  services:
+    - docker:20.10.8-dind
+  before_script:
+    - docker login ${CI_REGISTRY} -u ${CI_REGISTRY_USER} -p ${CI_REGISTRY_PASSWORD}
+  stage: build
+  script:
+    - docker build --build-arg ENV_TARGET=staging-id  -t ${CI_REGISTRY}/${CI_PROJECT_PATH}/staging-id:latest .
+    - docker push ${CI_REGISTRY}/${CI_PROJECT_PATH}/staging-id:latest
+  only:
+    - /^staging-id_[0-9]+(?:.[0-9]+)+$/
+
+build-staging-my:
+  image: docker:20.10.8
+  services:
+    - docker:20.10.8-dind
+  before_script:
+    - docker login ${CI_REGISTRY} -u ${CI_REGISTRY_USER} -p ${CI_REGISTRY_PASSWORD}
+  stage: build
+  script:
+    - docker build --build-arg ENV_TARGET=staging-my -t ${CI_REGISTRY}/${CI_PROJECT_PATH}/staging-my:latest .
+    - docker push ${CI_REGISTRY}/${CI_PROJECT_PATH}/staging-my:latest
+  only:
+    - /^staging-my_[0-9]+(?:.[0-9]+)+$/
+
+build-prod:
+  image: docker:20.10.8
+  services:
+    - docker:20.10.8-dind
+  before_script:
+    - docker login ${CI_REGISTRY} -u ${CI_REGISTRY_USER} -p ${CI_REGISTRY_PASSWORD}
+  stage: build
+  script:
+    - docker build --build-arg ENV_TARGET=production-sg -t ${CI_REGISTRY}/${CI_PROJECT_PATH}/prod:latest .
+    - docker push ${CI_REGISTRY}/${CI_PROJECT_PATH}/prod:latest
+  only:
+    - /^prod_[0-9]+(?:.[0-9]+)+$/
+
+build-prod-id:
+  image: docker:20.10.8
+  services:
+    - docker:20.10.8-dind
+  before_script:
+    - docker login ${CI_REGISTRY} -u ${CI_REGISTRY_USER} -p ${CI_REGISTRY_PASSWORD}
+  stage: build
+  script:
+    - docker build --build-arg ENV_TARGET=production-id -t ${CI_REGISTRY}/${CI_PROJECT_PATH}/prod-id:latest .
+    - docker push ${CI_REGISTRY}/${CI_PROJECT_PATH}/prod-id:latest
+  only:
+    - /^prod-id_[0-9]+(?:.[0-9]+)+$/
+
+build-prod-my:
+  image: docker:20.10.8
+  services:
+    - docker:20.10.8-dind
+  before_script:
+    - docker login ${CI_REGISTRY} -u ${CI_REGISTRY_USER} -p ${CI_REGISTRY_PASSWORD}
+  stage: build
+  script:
+    - docker build --build-arg ENV_TARGET=production-my -t ${CI_REGISTRY}/${CI_PROJECT_PATH}/prod-my:latest .
+    - docker push ${CI_REGISTRY}/${CI_PROJECT_PATH}/prod-my:latest
+  only:
+    - /^prod-my_[0-9]+(?:.[0-9]+)+$/

@@ -1,0 +1,4 @@
+# app/sdk/model/planning-inventory-lookup-response-data-production-planning.ts
+
+- PlanningInventoryLookupResponseDataProductionPlanning · interface · L22-L41 — interface PlanningInventoryLookupResponseDataProductionPlanning
+- PlanningInventoryLookupResponseDataProductionPlanningStatusEnum · type · L47-L47 — type PlanningInventoryLookupResponseDataProductionPlanningStatusEnum = typeof PlanningInventoryLookupResponseDataProductionPlanningStatusEnum[keyof typeof PlanningInventoryLookupResponseDataProductionPlanningStatusEnum];

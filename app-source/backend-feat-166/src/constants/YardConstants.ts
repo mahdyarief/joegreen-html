@@ -1,0 +1,26 @@
+/** Approved Yard rules; no planning writer or operational queue activation. */
+export const YARD = {
+    STATUS: { ACTIVE: "ACTIVE", INACTIVE: "INACTIVE" },
+    LANE_STATUS: {
+        CONFIGURED: "CONFIGURED",
+        NEW: "NEW",
+        NEEDS_CONFIGURATION: "NEEDS_CONFIGURATION",
+        MISSING_FROM_BC: "MISSING_FROM_BC",
+    },
+    MAX_LANES: 1000,
+    NAME_MAX_LENGTH: 150,
+    SEARCH_MAX_LENGTH: 150,
+    CAPACITY_MIN: 0.001,
+    CAPACITY_MAX: 9999.999,
+    CAPACITY_DECIMALS: 3,
+    ELIGIBLE_RESOURCE_PATTERN: /^(?:M|A)\d+-\d+$/,
+} as const;
+
+export const BC_RESOURCE_SYNC = {
+    PAGE_SIZE: 500,
+    WRITE_CHUNK_SIZE: 500,
+    MAX_ROWS: 10000,
+    MAX_PAYLOAD_BYTES: 10 * 1024 * 1024,
+    GLOBAL_CONCURRENCY: 1,
+    SUPERSEDED_REASON: "RESOURCE_SYNC_SUPERSEDED",
+} as const;

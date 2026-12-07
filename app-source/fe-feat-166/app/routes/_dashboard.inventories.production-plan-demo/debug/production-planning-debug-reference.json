@@ -1,0 +1,475 @@
+{
+  "purpose": "Read-only LOCAL fixture samples for authoring isolated debug fixtures. Never send these as writer inputs; replace identities with synthetic IDs. Capacity 4000000 mm in fixture 00018 is synthetic, not operational.",
+  "samples": [
+    {
+      "fixtureCode": "PP-2611-00009",
+      "status": "DRAFT",
+      "totalPcs": 8,
+      "totalBundles": 2,
+      "sources": [
+        {
+          "sourceType": "WITHOUT_SO",
+          "productCode": "BS7F92P",
+          "itemCode": "PC10064067602250N00",
+          "productName": "BLOODSEEKER-20261123-7f92 XS",
+          "lengthMm": 2250,
+          "thicknessMm": 100,
+          "diameterMm": 64,
+          "minPcsPerBundle": 4,
+          "maxPcsPerBundle": 6,
+          "widthMm": 760,
+          "dryWeightPerM2": "79.00",
+          "densityUsedKgPerM3": 2370,
+          "isDensityEstimated": false,
+          "plannedQty": 8,
+          "concreteVolumeM3": "0.456000"
+        }
+      ],
+      "lanes": [
+        {
+          "laneCode": "MBS7F92-01",
+          "capacityMm": 10000,
+          "usedMm": 9000
+        },
+        {
+          "laneCode": "MBS7F92-02",
+          "capacityMm": 10000,
+          "usedMm": 9000
+        }
+      ],
+      "poTypes": [
+        "REGULAR",
+        "REGULAR"
+      ]
+    },
+    {
+      "fixtureCode": "PP-2611-00016",
+      "status": "DRAFT",
+      "totalPcs": 4,
+      "totalBundles": 1,
+      "sources": [
+        {
+          "sourceType": "WITHOUT_SO",
+          "productCode": "BS7F92E",
+          "itemCode": "PW10064067602250N00",
+          "productName": "BLOODSEEKER-20261123-7f92 XS_WATERPROOF",
+          "lengthMm": 2250,
+          "thicknessMm": 100,
+          "diameterMm": 64,
+          "minPcsPerBundle": 4,
+          "maxPcsPerBundle": 6,
+          "widthMm": 760,
+          "dryWeightPerM2": "79.00",
+          "densityUsedKgPerM3": 1000,
+          "isDensityEstimated": true,
+          "plannedQty": 4,
+          "concreteVolumeM3": "0.540360"
+        }
+      ],
+      "lanes": [
+        {
+          "laneCode": "MBS7F92-01",
+          "capacityMm": 10000,
+          "usedMm": 9000
+        }
+      ],
+      "poTypes": [
+        "REGULAR"
+      ]
+    },
+    {
+      "fixtureCode": "PP-2611-00017",
+      "status": "DRAFT",
+      "totalPcs": 4,
+      "totalBundles": 1,
+      "sources": [
+        {
+          "sourceType": "SO",
+          "productCode": "BS7F92P",
+          "itemCode": "PC10064067602250N00",
+          "productName": "BLOODSEEKER-20261123-NULLVOL",
+          "lengthMm": 2250,
+          "thicknessMm": 100,
+          "diameterMm": 64,
+          "minPcsPerBundle": 4,
+          "maxPcsPerBundle": 6,
+          "widthMm": 760,
+          "dryWeightPerM2": null,
+          "densityUsedKgPerM3": 2370,
+          "isDensityEstimated": false,
+          "plannedQty": 4,
+          "concreteVolumeM3": null
+        }
+      ],
+      "lanes": [
+        {
+          "laneCode": "MBS7F92-01",
+          "capacityMm": 10000,
+          "usedMm": 9000
+        }
+      ],
+      "poTypes": [
+        "REGULAR"
+      ]
+    },
+    {
+      "fixtureCode": "PP-2611-00018",
+      "status": "PROCESSED",
+      "totalPcs": 14,
+      "totalBundles": 5,
+      "sources": [
+        {
+          "sourceType": "SO",
+          "productCode": "BS7F92P",
+          "itemCode": "PC10064067602250N00",
+          "productName": "BLOODSEEKER-20261123-DETAIL",
+          "lengthMm": 2250,
+          "thicknessMm": 100,
+          "diameterMm": 64,
+          "minPcsPerBundle": 4,
+          "maxPcsPerBundle": 6,
+          "widthMm": 760,
+          "dryWeightPerM2": "79.00",
+          "densityUsedKgPerM3": 2370,
+          "isDensityEstimated": false,
+          "plannedQty": 4,
+          "concreteVolumeM3": "0.228000"
+        },
+        {
+          "sourceType": "SO",
+          "productCode": "BS7F92P",
+          "itemCode": "PC10064067602250N00",
+          "productName": "BLOODSEEKER-20261123-DETAIL",
+          "lengthMm": 2250,
+          "thicknessMm": 100,
+          "diameterMm": 64,
+          "minPcsPerBundle": 4,
+          "maxPcsPerBundle": 6,
+          "widthMm": 760,
+          "dryWeightPerM2": "79.00",
+          "densityUsedKgPerM3": 2370,
+          "isDensityEstimated": false,
+          "plannedQty": 4,
+          "concreteVolumeM3": "0.228000"
+        },
+        {
+          "sourceType": "WITHOUT_SO",
+          "productCode": "BS7F92P",
+          "itemCode": "PC10064067602250N00",
+          "productName": "BLOODSEEKER-20261123-7f92 XS",
+          "lengthMm": 2250,
+          "thicknessMm": 100,
+          "diameterMm": 64,
+          "minPcsPerBundle": 4,
+          "maxPcsPerBundle": 6,
+          "widthMm": 760,
+          "dryWeightPerM2": "79.00",
+          "densityUsedKgPerM3": 2370,
+          "isDensityEstimated": false,
+          "plannedQty": 4,
+          "concreteVolumeM3": "0.228000"
+        },
+        {
+          "sourceType": "EXTRA",
+          "productCode": "BS7F92P",
+          "itemCode": "PC10064067601000N00",
+          "productName": "BLOODSEEKER-20261123-7f92 XS",
+          "lengthMm": 1000,
+          "thicknessMm": 100,
+          "diameterMm": 64,
+          "minPcsPerBundle": null,
+          "maxPcsPerBundle": null,
+          "widthMm": 760,
+          "dryWeightPerM2": "79.00",
+          "densityUsedKgPerM3": 2370,
+          "isDensityEstimated": false,
+          "plannedQty": 1,
+          "concreteVolumeM3": "0.025333"
+        },
+        {
+          "sourceType": "EXTRA",
+          "productCode": "BS7F92P",
+          "itemCode": "PC10064067601000N00",
+          "productName": "BLOODSEEKER-20261123-7f92 XS",
+          "lengthMm": 1000,
+          "thicknessMm": 100,
+          "diameterMm": 64,
+          "minPcsPerBundle": null,
+          "maxPcsPerBundle": null,
+          "widthMm": 760,
+          "dryWeightPerM2": "79.00",
+          "densityUsedKgPerM3": 2370,
+          "isDensityEstimated": false,
+          "plannedQty": 1,
+          "concreteVolumeM3": "0.025333"
+        }
+      ],
+      "lanes": [
+        {
+          "laneCode": "MBS7F92-01",
+          "capacityMm": 10000,
+          "usedMm": 10000
+        },
+        {
+          "laneCode": "MBS7F92-02",
+          "capacityMm": 10000,
+          "usedMm": 10000
+        },
+        {
+          "laneCode": "MBS7F92-03",
+          "capacityMm": 4000000,
+          "usedMm": 9000
+        }
+      ],
+      "poTypes": [
+        "REGULAR",
+        "REGULAR",
+        "REGULAR",
+        "EXTRA"
+      ]
+    }
+  ],
+  "productMasters": [
+    {
+      "code": "BS7F92E",
+      "name": "BLOODSEEKER-20261123-7f92 XS_WATERPROOF",
+      "panelType": "XS_WATERPROOF",
+      "thicknessMm": 100,
+      "diameterMm": 64,
+      "widthMm": 760,
+      "dryWeightPerM2": "79.00",
+      "minLengthMm": 100,
+      "maxLengthMm": 6000,
+      "lengthStepMm": 50
+    },
+    {
+      "code": "BS7F92P",
+      "name": "BLOODSEEKER-20261123-7f92 XS",
+      "panelType": "XS",
+      "thicknessMm": 100,
+      "diameterMm": 64,
+      "widthMm": 760,
+      "dryWeightPerM2": "79.00",
+      "minLengthMm": 100,
+      "maxLengthMm": 6000,
+      "lengthStepMm": 50
+    },
+    {
+      "code": "BS7F92TAIL",
+      "name": "BLOODSEEKER-20261123-TAIL",
+      "panelType": "XS",
+      "thicknessMm": 100,
+      "diameterMm": 64,
+      "widthMm": 760,
+      "dryWeightPerM2": "79.00",
+      "minLengthMm": 100,
+      "maxLengthMm": 6000,
+      "lengthStepMm": 50
+    },
+    {
+      "code": "BS7F92TAIL150",
+      "name": "BLOODSEEKER-20261123-TAIL",
+      "panelType": "XS",
+      "thicknessMm": 150,
+      "diameterMm": 64,
+      "widthMm": 760,
+      "dryWeightPerM2": "79.00",
+      "minLengthMm": 100,
+      "maxLengthMm": 6000,
+      "lengthStepMm": 50
+    },
+    {
+      "code": "PL0804005300XXXXN00",
+      "name": "Joe Green Wall Panel - L Joint (NW)",
+      "panelType": "XS_L_SHAPE",
+      "thicknessMm": 80,
+      "diameterMm": 40,
+      "widthMm": 300,
+      "dryWeightPerM2": "132.95",
+      "minLengthMm": 100,
+      "maxLengthMm": 3000,
+      "lengthStepMm": 50
+    },
+    {
+      "code": "PL0905804300XXXXN00",
+      "name": "Joe Green Wall Panel - L Joint (NW)",
+      "panelType": "XS_L_SHAPE",
+      "thicknessMm": 90,
+      "diameterMm": 58,
+      "widthMm": 300,
+      "dryWeightPerM2": "133.74",
+      "minLengthMm": 100,
+      "maxLengthMm": 3000,
+      "lengthStepMm": 50
+    },
+    {
+      "code": "PL1006404300XXXXN00",
+      "name": "Joe Green Wall Panel - L Joint (NW)",
+      "panelType": "XS_L_SHAPE",
+      "thicknessMm": 100,
+      "diameterMm": 64,
+      "widthMm": 300,
+      "dryWeightPerM2": "148.36",
+      "minLengthMm": 100,
+      "maxLengthMm": 3350,
+      "lengthStepMm": 50
+    },
+    {
+      "code": "PL1504010300XXXXN00",
+      "name": "Joe Green Wall Panel - L Joint (NW)",
+      "panelType": "XS_L_SHAPE",
+      "thicknessMm": 150,
+      "diameterMm": 40,
+      "widthMm": 300,
+      "dryWeightPerM2": "249.21",
+      "minLengthMm": 100,
+      "maxLengthMm": 3300,
+      "lengthStepMm": 50
+    },
+    {
+      "code": "PL2006408300XXXXN00",
+      "name": "Joe Green Wall Panel - L Joint (NW)",
+      "panelType": "XS_L_SHAPE",
+      "thicknessMm": 200,
+      "diameterMm": 64,
+      "widthMm": 300,
+      "dryWeightPerM2": "281.84",
+      "minLengthMm": 100,
+      "maxLengthMm": 3300,
+      "lengthStepMm": 50
+    },
+    {
+      "code": "PL300-LIVE-1023-08ddd6-P",
+      "name": "PL300-LIVE-1023-08ddd6 Panel",
+      "panelType": "XS",
+      "thicknessMm": 80,
+      "diameterMm": 64,
+      "widthMm": 600,
+      "dryWeightPerM2": "44.20",
+      "minLengthMm": 1000,
+      "maxLengthMm": 6000,
+      "lengthStepMm": 100
+    },
+    {
+      "code": "PT0804005300XXXXN00",
+      "name": "Joe Green Wall Panel - T Joint (NW)",
+      "panelType": "XS_T_SHAPE",
+      "thicknessMm": 80,
+      "diameterMm": 40,
+      "widthMm": 300,
+      "dryWeightPerM2": "132.95",
+      "minLengthMm": 100,
+      "maxLengthMm": 3000,
+      "lengthStepMm": 50
+    },
+    {
+      "code": "PT0905804300XXXXN00",
+      "name": "Joe Green Wall Panel - T Joint (NW)",
+      "panelType": "XS_T_SHAPE",
+      "thicknessMm": 90,
+      "diameterMm": 58,
+      "widthMm": 300,
+      "dryWeightPerM2": "133.74",
+      "minLengthMm": 100,
+      "maxLengthMm": 3000,
+      "lengthStepMm": 50
+    },
+    {
+      "code": "PT1000000600XXXXN00",
+      "name": "Joe Green Wall Panel - T Solid (NW)",
+      "panelType": "XS_T_SHAPE",
+      "thicknessMm": 100,
+      "diameterMm": 0,
+      "widthMm": 600,
+      "dryWeightPerM2": "218.71",
+      "minLengthMm": 1450,
+      "maxLengthMm": 1450,
+      "lengthStepMm": 50
+    },
+    {
+      "code": "PT1006404300XXXXN00",
+      "name": "Joe Green Wall Panel - T Joint (NW)",
+      "panelType": "XS_T_SHAPE",
+      "thicknessMm": 100,
+      "diameterMm": 64,
+      "widthMm": 300,
+      "dryWeightPerM2": "143.81",
+      "minLengthMm": 100,
+      "maxLengthMm": 3350,
+      "lengthStepMm": 50
+    },
+    {
+      "code": "PT1504010300XXXXN00",
+      "name": "Joe Green Wall Panel - T Joint (NW)",
+      "panelType": "XS_T_SHAPE",
+      "thicknessMm": 150,
+      "diameterMm": 40,
+      "widthMm": 300,
+      "dryWeightPerM2": "249.21",
+      "minLengthMm": 100,
+      "maxLengthMm": 3300,
+      "lengthStepMm": 50
+    },
+    {
+      "code": "PT2006408300XXXXN00",
+      "name": "Joe Green Wall Panel - T Joint (NW)",
+      "panelType": "XS_T_SHAPE",
+      "thicknessMm": 200,
+      "diameterMm": 64,
+      "widthMm": 300,
+      "dryWeightPerM2": "272.75",
+      "minLengthMm": 100,
+      "maxLengthMm": 3300,
+      "lengthStepMm": 50
+    },
+    {
+      "code": "PW1000000600XXXXN00",
+      "name": "Joe Green Wall Panel - Water Proofing Solid (NW)",
+      "panelType": "XS_WATERPROOF",
+      "thicknessMm": 100,
+      "diameterMm": 0,
+      "widthMm": 600,
+      "dryWeightPerM2": "233.49",
+      "minLengthMm": 3000,
+      "maxLengthMm": 3000,
+      "lengthStepMm": 50
+    },
+    {
+      "code": "PW1004007600XXXXN00",
+      "name": "Joe Green Wall Panel - Water Proofing Hollow (N)",
+      "panelType": "XS_WATERPROOF",
+      "thicknessMm": 100,
+      "diameterMm": 40,
+      "widthMm": 600,
+      "dryWeightPerM2": "198.75",
+      "minLengthMm": 100,
+      "maxLengthMm": 3300,
+      "lengthStepMm": 50
+    },
+    {
+      "code": "PW1004007600XXXXW30",
+      "name": "Joe Green Wall Panel - Water Proofing Hollow (W)",
+      "panelType": "XS_WATERPROOF",
+      "thicknessMm": 100,
+      "diameterMm": 40,
+      "widthMm": 600,
+      "dryWeightPerM2": "198.75",
+      "minLengthMm": 100,
+      "maxLengthMm": 4500,
+      "lengthStepMm": 50
+    },
+    {
+      "code": "PW1004007600XXXXW45",
+      "name": "Joe Green Wall Panel - Water Proofing Hollow (W)",
+      "panelType": "XS_WATERPROOF",
+      "thicknessMm": 100,
+      "diameterMm": 40,
+      "widthMm": 600,
+      "dryWeightPerM2": "198.75",
+      "minLengthMm": 2500,
+      "maxLengthMm": 6000,
+      "lengthStepMm": 50
+    }
+  ],
+  "productCodePolicy": "Use exact code/name/technical metadata from productMasters for realistic debug display; keep all IDs and customer/SO identities synthetic. Length-specific item codes must use the existing generator and length rules. QA fixture BS codes are reference evidence only, not the preferred product samples."
+}

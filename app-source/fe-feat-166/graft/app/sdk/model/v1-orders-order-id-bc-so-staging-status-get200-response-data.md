@@ -1,0 +1,5 @@
+# app/sdk/model/v1-orders-order-id-bc-so-staging-status-get200-response-data.ts
+
+- V1OrdersOrderIdBcSoStagingStatusGet200ResponseData · interface · L22-L77 — interface V1OrdersOrderIdBcSoStagingStatusGet200ResponseData
+- V1OrdersOrderIdBcSoStagingStatusGet200ResponseDataOrderStatusEnum · type · L90-L90 — type V1OrdersOrderIdBcSoStagingStatusGet200ResponseDataOrderStatusEnum = typeof V1OrdersOrderIdBcSoStagingStatusGet200ResponseDataOrderStatusEnum[keyof typeof V1OrdersOrderIdBcSoStagingStatusGet200ResponseDataOrderStatusEnum];
+- V1OrdersOrderIdBcSoStagingStatusGet200ResponseDataBcSoStagingStatusEnum · type · L100-L100 — type V1OrdersOrderIdBcSoStagingStatusGet200ResponseDataBcSoStagingStatusEnum = typeof V1OrdersOrderIdBcSoStagingStatusGet200ResponseDataBcSoStagingStatusEnum[keyof typeof V1OrdersOrderIdBcSoStagingStatusGet200ResponseDataBcSoStagingStatusEnum];

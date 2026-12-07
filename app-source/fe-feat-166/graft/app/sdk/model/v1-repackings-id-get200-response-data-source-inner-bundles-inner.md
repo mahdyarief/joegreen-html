@@ -1,0 +1,4 @@
+# app/sdk/model/v1-repackings-id-get200-response-data-source-inner-bundles-inner.ts
+
+- V1RepackingsIdGet200ResponseDataSourceInnerBundlesInner · interface · L25-L56 — interface V1RepackingsIdGet200ResponseDataSourceInnerBundlesInner
+- V1RepackingsIdGet200ResponseDataSourceInnerBundlesInnerStatusEnum · type · L65-L65 — type V1RepackingsIdGet200ResponseDataSourceInnerBundlesInnerStatusEnum = typeof V1RepackingsIdGet200ResponseDataSourceInnerBundlesInnerStatusEnum[keyof typeof V1RepackingsIdGet200ResponseDataSourceInnerBundlesInnerStatusEnum];

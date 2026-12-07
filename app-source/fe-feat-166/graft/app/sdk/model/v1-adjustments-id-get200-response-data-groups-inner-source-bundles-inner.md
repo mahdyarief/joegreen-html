@@ -1,0 +1,4 @@
+# app/sdk/model/v1-adjustments-id-get200-response-data-groups-inner-source-bundles-inner.ts
+
+- V1AdjustmentsIdGet200ResponseDataGroupsInnerSourceBundlesInner · interface · L22-L71 — interface V1AdjustmentsIdGet200ResponseDataGroupsInnerSourceBundlesInner
+- V1AdjustmentsIdGet200ResponseDataGroupsInnerSourceBundlesInnerPreviousStatusEnum · type · L78-L78 — type V1AdjustmentsIdGet200ResponseDataGroupsInnerSourceBundlesInnerPreviousStatusEnum = typeof V1AdjustmentsIdGet200ResponseDataGroupsInnerSourceBundlesInnerPreviousStatusEnum[keyof typeof V1AdjustmentsIdGet200ResponseDataGroupsInnerSourceBundlesInnerPreviousStatusEnum];

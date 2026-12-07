@@ -1,0 +1,16 @@
+# app/routes/_dashboard.inventories.adjustment.$id/route.tsx
+
+- formatPieces · function · L30-L30 — formatPieces = (value?: number)
+- formatAdjustmentDate · function · L32-L33 — formatAdjustmentDate = (value?: string)
+- getItemDescription · function · L35-L44 — getItemDescription = ( group: V1AdjustmentsIdGet200ResponseDataGroupsInner, )
+- getLengthSummary · function · L46-L55 — getLengthSummary = ( group: V1AdjustmentsIdGet200ResponseDataGroupsInner, )
+- DetailCard · function · L57-L75 — DetailCard = ({ icon, label, value, }: { icon: ReactNode; label: string; value: ReactNode; })
+- GroupHeader · function · L77-L115 — GroupHeader = ({ group, }: { group: V1AdjustmentsIdGet200ResponseDataGroupsInner; })
+- SummaryMetric · function · L117-L122 — SummaryMetric = ({ label, value }: { label: string; value: string })
+- SourceBundleCard · function · L124-L156 — SourceBundleCard = ({ bundle, sourceLengthMm, }: { bundle: V1AdjustmentsIdGet200ResponseDataGroupsInnerSourceBundlesInner; sourceLengthMm?: number; })
+- ResultConfigCard · function · L158-L212 — ResultConfigCard = ({ config, sourceLengthMm, }: { config: V1AdjustmentsIdGet200ResponseDataGroupsInnerResultConfigsInner; sourceLengthMm?: number; })
+- BundleConfiguration · function · L214-L280 — BundleConfiguration = ({ group, }: { group: V1AdjustmentsIdGet200ResponseDataGroupsInner; })
+- ItemGroupSection · function · L282-L315 — ItemGroupSection = ({ groups, }: { groups?: V1AdjustmentsIdGet200ResponseDataGroupsInner[]; })
+- GeneratedQrSection · function · L317-L353 — GeneratedQrSection = ({ bundles, }: { bundles?: V1AdjustmentsIdGet200ResponseDataGeneratedBundlesInner[]; })
+- AdjustmentDetailV2 · function · L355-L387 — AdjustmentDetailV2 = ({ data, }: { data: V1AdjustmentsIdGet200ResponseData; })
+- AdjustmentDetailPage · function · L389-L430 — AdjustmentDetailPage = ()

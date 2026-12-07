@@ -1,0 +1,22 @@
+# app/routes/_dashboard.inventories.qr-generator.add/qr-form.tsx
+
+- isValidPanelLength · function · L43-L61 — function isValidPanelLength( lengthMm: number | null | undefined, product: V1DropdownProductMastersGet200ResponseDataInner | undefined, )
+- getBundleQtyError · function · L63-L75 — function getBundleQtyError( value: number | null | undefined, maxPcsPerBundle: number | null, )
+- QRFormFields · interface · L77-L93 — interface QRFormFields
+- AddRowModalFields · interface · L95-L98 — interface AddRowModalFields
+- QRFormProps · interface · L100-L104 — interface QRFormProps
+- toNumber · function · L106-L110 — function toNumber(value?: number | string | null)
+- formatDecimalQty · function · L112-L121 — function formatDecimalQty(value?: number | string | null, uom?: string | null)
+- formatPieceQty · function · L123-L131 — function formatPieceQty(value?: number | string | null, uom?: string | null)
+- getFinishedQuantity2nd · function · L133-L145 — function getFinishedQuantity2nd( line: V1DropdownBcProductionOrderLinesGet200ResponseDataInner, )
+- getRemainingQuantity2nd · function · L147-L155 — function getRemainingQuantity2nd( line: V1DropdownBcProductionOrderLinesGet200ResponseDataInner, )
+- SelectBcProductionOrderField · function · L157-L355 — function SelectBcProductionOrderField({ disabled }: { disabled: boolean })
+- SelectActualResourceField · function · L357-L437 — function SelectActualResourceField({ disabled, enabled = true, required = true, }: { disabled: boolean; enabled?: boolean; required?: boolean; })
+- SelectProductField · function · L439-L492 — function SelectProductField({ disabled }: { disabled: boolean })
+- InputLengthField · function · L563-L631 — function InputLengthField({ disabled }: { disabled: boolean })
+- AddRowModal · function · L633-L718 — function AddRowModal({ open, maxPcsPerBundle, onConfirm, onCancel, }: { open: boolean; maxPcsPerBundle: number | null; onConfirm: (values: AddRowModalFields) => void; onCancel: () => void; })
+- handleOk · function · L646-L654 — handleOk = ()
+- handleCancel · function · L656-L659 — handleCancel = ()
+- QRForm · function · L720-L997 — QRForm = ({ initialValues, onSubmit, loading = false }: QRFormProps)
+- handleFinish · function · L744-L764 — handleFinish = async (values: QRFormFields)
+- handleAddConfirm · function · L842-L847 — handleAddConfirm = (values: AddRowModalFields)

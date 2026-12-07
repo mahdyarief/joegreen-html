@@ -1,0 +1,4 @@
+# app/sdk/model/v1-stock-movements-stock-movement-id-undo-post201-response-data-movement.ts
+
+- V1StockMovementsStockMovementIdUndoPost201ResponseDataMovement · interface · L22-L59 — interface V1StockMovementsStockMovementIdUndoPost201ResponseDataMovement
+- V1StockMovementsStockMovementIdUndoPost201ResponseDataMovementMovementTypeEnum · type · L66-L66 — type V1StockMovementsStockMovementIdUndoPost201ResponseDataMovementMovementTypeEnum = typeof V1StockMovementsStockMovementIdUndoPost201ResponseDataMovementMovementTypeEnum[keyof typeof V1StockMovementsStockMovementIdUndoPost201ResponseDataMovementMovementTypeEnum];

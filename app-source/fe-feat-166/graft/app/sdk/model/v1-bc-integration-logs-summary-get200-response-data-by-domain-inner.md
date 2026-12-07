@@ -1,0 +1,4 @@
+# app/sdk/model/v1-bc-integration-logs-summary-get200-response-data-by-domain-inner.ts
+
+- V1BcIntegrationLogsSummaryGet200ResponseDataByDomainInner · interface · L22-L35 — interface V1BcIntegrationLogsSummaryGet200ResponseDataByDomainInner
+- V1BcIntegrationLogsSummaryGet200ResponseDataByDomainInnerDomainEnum · type · L49-L49 — type V1BcIntegrationLogsSummaryGet200ResponseDataByDomainInnerDomainEnum = typeof V1BcIntegrationLogsSummaryGet200ResponseDataByDomainInnerDomainEnum[keyof typeof V1BcIntegrationLogsSummaryGet200ResponseDataByDomainInnerDomainEnum];

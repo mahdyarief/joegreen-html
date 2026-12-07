@@ -1,0 +1,5 @@
+# app/sdk/model/v1-stock-movements-stock-in-post200-response-data-results-inner.ts
+
+- V1StockMovementsStockInPost200ResponseDataResultsInner · interface · L22-L41 — interface V1StockMovementsStockInPost200ResponseDataResultsInner
+- V1StockMovementsStockInPost200ResponseDataResultsInnerStatusEnum · type · L48-L48 — type V1StockMovementsStockInPost200ResponseDataResultsInnerStatusEnum = typeof V1StockMovementsStockInPost200ResponseDataResultsInnerStatusEnum[keyof typeof V1StockMovementsStockInPost200ResponseDataResultsInnerStatusEnum];
+- V1StockMovementsStockInPost200ResponseDataResultsInnerReasonEnum · type · L58-L58 — type V1StockMovementsStockInPost200ResponseDataResultsInnerReasonEnum = typeof V1StockMovementsStockInPost200ResponseDataResultsInnerReasonEnum[keyof typeof V1StockMovementsStockInPost200ResponseDataResultsInnerReasonEnum];

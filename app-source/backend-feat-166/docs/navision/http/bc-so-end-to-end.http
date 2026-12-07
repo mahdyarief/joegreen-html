@@ -1,0 +1,552 @@
+# Business Central SO End-to-End Smoke
+#
+# UAT/Trail ONLY.
+# This file writes SO staging rows to BC when POST requests are executed.
+#
+# Correct SO flow based on latest CRT confirmation + smoke:
+# - Use Sales/Marketing SG company for Customer, Item, BSO, and SO staging.
+# - Check BSO line availability with JGPIntegrationMgt_fnGetBSOLineLineAvailability before staging.
+# - Insert staging rows for exactly 1 E-Ordering SO.
+# - Call JGPIntegrationMgt_CreateSOFromStaging once after all rows for that 1 SO are inserted.
+# - Do not mix different customers/orders before one CreateSOFromStaging call.
+# - dueDate is intentionally omitted because BC accepts it as optional.
+# - customerPoNo is technically optional, but if sent it must be globally unique in BC.
+# - entryNo is mandatory, Int32, and must be unique.
+#
+# Important when re-running:
+# - Change entryNo, externalDocumentNo, and customerPoNo before re-running successful POSTs.
+# - CreateSOFromStaging returns HTTP 200 with a string value. The value can be a Sales Order No or an error message.
+
+@tenantId = {{$dotenv BC_TENANT_ID}}
+@environment = {{$dotenv BC_ENVIRONMENT}}
+@clientId = {{$dotenv BC_CLIENT_ID}}
+@clientSecret = {{$dotenv BC_CLIENT_SECRET}}
+@scope = {{$dotenv BC_SCOPE}}
+
+# Sales/commercial company: JOE Green Marketing Pte Ltd
+@companyId = {{$dotenv BC_SALES_COMPANY_ID}}
+
+@today = {{$localDatetime "YYYY-MM-DD"}}
+@bcBaseUrl = https://api.businesscentral.dynamics.com/v2.0/{{tenantId}}/{{environment}}
+@bcApiBaseUrl = {{bcBaseUrl}}/api/appCentric/actJGP/v2.0/companies({{companyId}})
+@bcStandardApiBaseUrl = {{bcBaseUrl}}/api/v2.0/companies({{companyId}})
+
+### =========================================================
+### 0. Auth / Sanity
+### =========================================================
+
+### 0.1 Get OAuth token
+# @name bcToken
+POST https://login.microsoftonline.com/{{tenantId}}/oauth2/v2.0/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=client_credentials
+&client_id={{clientId}}
+&client_secret={{clientSecret}}
+&scope={{scope}}
+
+### 0.2 Check company
+# Expected:
+# - displayName = JOE Green Marketing Pte Ltd
+# @name checkCompany
+GET {{bcStandardApiBaseUrl}}
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### 0.3 Check latest SO staging rows
+# @name checkLatestSoStagingRows
+GET {{bcApiBaseUrl}}/actJGPSOEntries?$orderby=entryNo desc&$top=10
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### 0.4 Check pending / uncreated SO staging rows
+# Correct usage expects no unrelated pending rows before processing a new SO.
+# @name checkPendingSoStagingRows
+GET {{bcApiBaseUrl}}/actJGPSOEntries?$filter=created eq false&$orderby=entryNo desc&$top=20
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### =========================================================
+### 1. Happy Flow - Single SO Line WITH customerPoNo
+### =========================================================
+### Data:
+### - Customer: C-00446
+### - BSO: BSO-JGMPL24-00043
+### - Line: 32187
+### - UOM: M2
+### - Second UOM: PC
+### - 1 PC = 0.555 M2, from width 300mm x length 1850mm.
+###
+### Change these hardcoded values together before re-running:
+### - entryNo 31101
+### - externalDocumentNo EO-SO-E2E-31101
+### - customerPoNo PO-SO-E2E-31101
+
+### 1.1 Read BSO line data
+# @name happyWithPoReadBso
+GET {{bcApiBaseUrl}}/actJGPBSOs?$filter=no eq 'BSO-JGMPL24-00043'&$expand=actJGPBSOLines
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### 1.2 Check BSO line availability before staging
+# Expected:
+# - value >= 0.555
+# @name happyWithPoAvailabilityBefore
+POST {{bcBaseUrl}}/ODataV4/JGPIntegrationMgt_fnGetBSOLineLineAvailability?company={{companyId}}
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+Content-Type: application/json
+
+{
+  "blanketOrderNo": "BSO-JGMPL24-00043",
+  "blanketOrderLineNo": 32187
+}
+
+### 1.3 Check entryNo is unused
+# Expected:
+# - value = []
+# @name happyWithPoCheckEntryBefore
+GET {{bcApiBaseUrl}}/actJGPSOEntries?$filter=entryNo eq 31101
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### 1.4 UAT ONLY - Create SO staging row WITH customerPoNo
+# Expected:
+# - HTTP 201
+# - created = false
+# - createdDocumentNo = ""
+# @name happyWithPoCreateStaging
+POST {{bcApiBaseUrl}}/actJGPSOEntries
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+Content-Type: application/json
+
+{
+  "entryNo": 31101,
+  "blanketOrderNo": "BSO-JGMPL24-00043",
+  "blanketOrderLineNo": 32187,
+  "postingDate": "{{today}}",
+  "orderDate": "{{today}}",
+  "documentDate": "{{today}}",
+  "externalDocumentNo": "EO-SO-E2E-31101",
+  "customerPoNo": "PO-SO-E2E-31101",
+  "quantity": 0.555,
+  "uomCode": "M2",
+  "quantity2nd": 1,
+  "uom2ndCode": "PC"
+}
+
+### 1.5 Read staging before process
+# @name happyWithPoReadStagingBeforeProcess
+GET {{bcApiBaseUrl}}/actJGPSOEntries?$filter=entryNo eq 31101
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### 1.6 UAT ONLY - Process exactly this one SO
+# Expected:
+# - HTTP 200
+# - value = created Sales Order No, e.g. SO-JGMPL26-xxxxx
+# Important:
+# - HTTP 200 can also return an error message in value.
+# @name happyWithPoProcess
+POST {{bcBaseUrl}}/ODataV4/JGPIntegrationMgt_CreateSOFromStaging?company={{companyId}}
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+Content-Type: application/json
+
+{}
+
+### 1.7 Read staging after process
+# Expected:
+# - created = true
+# - createdDocumentNo = happyWithPoProcess.response.body.value
+# @name happyWithPoReadStagingAfterProcess
+GET {{bcApiBaseUrl}}/actJGPSOEntries?$filter=entryNo eq 31101
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### 1.8 Read created Sales Order from standard BC API
+# Expected:
+# - customerNumber = C-00446
+# - externalDocumentNumber = EO-SO-E2E-31101
+# - one salesOrderLine with quantity 0.555 M2
+# @name happyWithPoReadCreatedSalesOrder
+GET {{bcStandardApiBaseUrl}}/salesOrders?$filter=number eq '{{happyWithPoProcess.response.body.$.value}}'&$expand=salesOrderLines
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### 1.9 Check BSO line availability after process
+# Expected:
+# - value reduced by 0.555 after success.
+# @name happyWithPoAvailabilityAfter
+POST {{bcBaseUrl}}/ODataV4/JGPIntegrationMgt_fnGetBSOLineLineAvailability?company={{companyId}}
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+Content-Type: application/json
+
+{
+  "blanketOrderNo": "BSO-JGMPL24-00043",
+  "blanketOrderLineNo": 32187
+}
+
+### =========================================================
+### 2. Happy Flow - Single SO Line WITHOUT customerPoNo
+### =========================================================
+### Data:
+### - Customer: C-00492
+### - BSO: BSO-JGMPL25-00044
+### - Line: 65000
+### - UOM: M2
+### - Second UOM: PC
+### - 1 PC = 3 M2, from width 600mm x length 5000mm.
+###
+### Change these hardcoded values together before re-running:
+### - entryNo 31102
+### - externalDocumentNo EO-SO-E2E-31102
+
+### 2.1 Read BSO line data
+# @name happyWithoutPoReadBso
+GET {{bcApiBaseUrl}}/actJGPBSOs?$filter=no eq 'BSO-JGMPL25-00044'&$expand=actJGPBSOLines
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### 2.2 Check BSO line availability before staging
+# Expected:
+# - value >= 3
+# @name happyWithoutPoAvailabilityBefore
+POST {{bcBaseUrl}}/ODataV4/JGPIntegrationMgt_fnGetBSOLineLineAvailability?company={{companyId}}
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+Content-Type: application/json
+
+{
+  "blanketOrderNo": "BSO-JGMPL25-00044",
+  "blanketOrderLineNo": 65000
+}
+
+### 2.3 Check entryNo is unused
+# Expected:
+# - value = []
+# @name happyWithoutPoCheckEntryBefore
+GET {{bcApiBaseUrl}}/actJGPSOEntries?$filter=entryNo eq 31102
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### 2.4 UAT ONLY - Create SO staging row WITHOUT customerPoNo
+# Expected:
+# - HTTP 201
+# - readback customerPoNo = ""
+# @name happyWithoutPoCreateStaging
+POST {{bcApiBaseUrl}}/actJGPSOEntries
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+Content-Type: application/json
+
+{
+  "entryNo": 31102,
+  "blanketOrderNo": "BSO-JGMPL25-00044",
+  "blanketOrderLineNo": 65000,
+  "postingDate": "{{today}}",
+  "orderDate": "{{today}}",
+  "documentDate": "{{today}}",
+  "externalDocumentNo": "EO-SO-E2E-31102",
+  "quantity": 3,
+  "uomCode": "M2",
+  "quantity2nd": 1,
+  "uom2ndCode": "PC"
+}
+
+### 2.5 Read staging before process
+# @name happyWithoutPoReadStagingBeforeProcess
+GET {{bcApiBaseUrl}}/actJGPSOEntries?$filter=entryNo eq 31102
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### 2.6 UAT ONLY - Process exactly this one SO
+# @name happyWithoutPoProcess
+POST {{bcBaseUrl}}/ODataV4/JGPIntegrationMgt_CreateSOFromStaging?company={{companyId}}
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+Content-Type: application/json
+
+{}
+
+### 2.7 Read staging after process
+# Expected:
+# - created = true
+# - customerPoNo = ""
+# - createdDocumentNo = happyWithoutPoProcess.response.body.value
+# @name happyWithoutPoReadStagingAfterProcess
+GET {{bcApiBaseUrl}}/actJGPSOEntries?$filter=entryNo eq 31102
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### 2.8 Read created Sales Order from standard BC API
+# Expected:
+# - customerNumber = C-00492
+# - externalDocumentNumber = EO-SO-E2E-31102
+# @name happyWithoutPoReadCreatedSalesOrder
+GET {{bcStandardApiBaseUrl}}/salesOrders?$filter=number eq '{{happyWithoutPoProcess.response.body.$.value}}'&$expand=salesOrderLines
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### 2.9 Check BSO line availability after process
+# Expected:
+# - value reduced by 3 after success.
+# @name happyWithoutPoAvailabilityAfter
+POST {{bcBaseUrl}}/ODataV4/JGPIntegrationMgt_fnGetBSOLineLineAvailability?company={{companyId}}
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+Content-Type: application/json
+
+{
+  "blanketOrderNo": "BSO-JGMPL25-00044",
+  "blanketOrderLineNo": 65000
+}
+
+### =========================================================
+### 3. Validation - Duplicate customerPoNo Across Different Customer
+### =========================================================
+### Purpose:
+### - Prove customerPoNo is globally unique in BC.
+### - Run 3.1-3.5 first. It should create SO for C-00446.
+### - Then run 3.6-3.10 with the same customerPoNo for C-00492.
+### - Expected second process result:
+###   Customer PO No. ... already exist in Sales Order ...
+###
+### Change these hardcoded values together before re-running:
+### - entryNo 31111, externalDocumentNo EO-SO-DUP-31111-A
+### - entryNo 31112, externalDocumentNo EO-SO-DUP-31112-B
+### - customerPoNo PO-SO-DUP-GLOBAL-31111
+
+### 3.1 Check first entryNo is unused
+# @name duplicatePoCheckEntryA
+GET {{bcApiBaseUrl}}/actJGPSOEntries?$filter=entryNo eq 31111
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### 3.2 UAT ONLY - Create staging A WITH customerPoNo
+# @name duplicatePoCreateA
+POST {{bcApiBaseUrl}}/actJGPSOEntries
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+Content-Type: application/json
+
+{
+  "entryNo": 31111,
+  "blanketOrderNo": "BSO-JGMPL24-00043",
+  "blanketOrderLineNo": 32187,
+  "postingDate": "{{today}}",
+  "orderDate": "{{today}}",
+  "documentDate": "{{today}}",
+  "externalDocumentNo": "EO-SO-DUP-31111-A",
+  "customerPoNo": "PO-SO-DUP-GLOBAL-31111",
+  "quantity": 0.555,
+  "uomCode": "M2",
+  "quantity2nd": 1,
+  "uom2ndCode": "PC"
+}
+
+### 3.3 UAT ONLY - Process staging A
+# Expected:
+# - value = SO-JGMPL...
+# @name duplicatePoProcessA
+POST {{bcBaseUrl}}/ODataV4/JGPIntegrationMgt_CreateSOFromStaging?company={{companyId}}
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+Content-Type: application/json
+
+{}
+
+### 3.4 Read staging A after process
+# @name duplicatePoReadA
+GET {{bcApiBaseUrl}}/actJGPSOEntries?$filter=entryNo eq 31111
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### 3.5 Read created SO A
+# @name duplicatePoReadSalesOrderA
+GET {{bcStandardApiBaseUrl}}/salesOrders?$filter=number eq '{{duplicatePoProcessA.response.body.$.value}}'&$expand=salesOrderLines
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### 3.6 Check second entryNo is unused
+# @name duplicatePoCheckEntryB
+GET {{bcApiBaseUrl}}/actJGPSOEntries?$filter=entryNo eq 31112
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### 3.7 UAT ONLY - Create staging B with SAME customerPoNo but different customer BSO
+# Expected:
+# - Staging create succeeds.
+# @name duplicatePoCreateB
+POST {{bcApiBaseUrl}}/actJGPSOEntries
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+Content-Type: application/json
+
+{
+  "entryNo": 31112,
+  "blanketOrderNo": "BSO-JGMPL25-00044",
+  "blanketOrderLineNo": 65000,
+  "postingDate": "{{today}}",
+  "orderDate": "{{today}}",
+  "documentDate": "{{today}}",
+  "externalDocumentNo": "EO-SO-DUP-31112-B",
+  "customerPoNo": "PO-SO-DUP-GLOBAL-31111",
+  "quantity": 3,
+  "uomCode": "M2",
+  "quantity2nd": 1,
+  "uom2ndCode": "PC"
+}
+
+### 3.8 UAT ONLY - Process staging B
+# Expected:
+# - HTTP 200
+# - value = Customer PO No. PO-SO-DUP-GLOBAL-31111 already exist in Sales Order ...
+# @name duplicatePoProcessB
+POST {{bcBaseUrl}}/ODataV4/JGPIntegrationMgt_CreateSOFromStaging?company={{companyId}}
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+Content-Type: application/json
+
+{}
+
+### 3.9 Read staging B after failed process
+# Expected:
+# - created = false
+# - createdDocumentNo = ""
+# @name duplicatePoReadB
+GET {{bcApiBaseUrl}}/actJGPSOEntries?$filter=entryNo eq 31112
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### 3.10 Check B availability after failed process
+# Expected:
+# - value does not reduce.
+# @name duplicatePoAvailabilityBAfter
+POST {{bcBaseUrl}}/ODataV4/JGPIntegrationMgt_fnGetBSOLineLineAvailability?company={{companyId}}
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+Content-Type: application/json
+
+{
+  "blanketOrderNo": "BSO-JGMPL25-00044",
+  "blanketOrderLineNo": 65000
+}
+
+### =========================================================
+### 4. Validation - Missing entryNo
+### =========================================================
+
+### 4.1 UAT ONLY - Missing entryNo should fail at staging create
+# Expected:
+# - Error contains: Entry No. must have a value.
+# @name invalidMissingEntryNo
+POST {{bcApiBaseUrl}}/actJGPSOEntries
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+Content-Type: application/json
+
+{
+  "blanketOrderNo": "BSO-JGMPL24-00043",
+  "blanketOrderLineNo": 32187,
+  "postingDate": "{{today}}",
+  "orderDate": "{{today}}",
+  "documentDate": "{{today}}",
+  "externalDocumentNo": "EO-SO-MISSING-ENTRY-NO",
+  "customerPoNo": "PO-SO-MISSING-ENTRY-NO",
+  "quantity": 0.555,
+  "uomCode": "M2",
+  "quantity2nd": 1,
+  "uom2ndCode": "PC"
+}
+
+### =========================================================
+### 5. Validation - Duplicate entryNo
+### =========================================================
+### Change entryNo/externalDocumentNo/customerPoNo before re-running.
+
+### 5.1 UAT ONLY - Create first row
+# @name duplicateEntryCreateA
+POST {{bcApiBaseUrl}}/actJGPSOEntries
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+Content-Type: application/json
+
+{
+  "entryNo": 31121,
+  "blanketOrderNo": "BSO-JGMPL24-00043",
+  "blanketOrderLineNo": 32187,
+  "postingDate": "{{today}}",
+  "orderDate": "{{today}}",
+  "documentDate": "{{today}}",
+  "externalDocumentNo": "EO-SO-DUP-ENTRY-31121-A",
+  "customerPoNo": "PO-SO-DUP-ENTRY-31121-A",
+  "quantity": 0.555,
+  "uomCode": "M2",
+  "quantity2nd": 1,
+  "uom2ndCode": "PC"
+}
+
+### 5.2 UAT ONLY - Create second row with same entryNo
+# Expected:
+# - Duplicate key/entity error.
+# @name duplicateEntryCreateB
+POST {{bcApiBaseUrl}}/actJGPSOEntries
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+Content-Type: application/json
+
+{
+  "entryNo": 31121,
+  "blanketOrderNo": "BSO-JGMPL24-00043",
+  "blanketOrderLineNo": 32187,
+  "postingDate": "{{today}}",
+  "orderDate": "{{today}}",
+  "documentDate": "{{today}}",
+  "externalDocumentNo": "EO-SO-DUP-ENTRY-31121-B",
+  "customerPoNo": "PO-SO-DUP-ENTRY-31121-B",
+  "quantity": 0.555,
+  "uomCode": "M2",
+  "quantity2nd": 1,
+  "uom2ndCode": "PC"
+}
+
+### 5.3 Read duplicate entryNo rows
+# @name duplicateEntryRead
+GET {{bcApiBaseUrl}}/actJGPSOEntries?$filter=entryNo eq 31121
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### =========================================================
+### 6. DO NOT USE AS SYSTEM FLOW - Mixed Customer Rows Before One Process
+### =========================================================
+### This section documents the anti-pattern we proved in smoke:
+### - Row A customer C-00446 WITH customerPoNo.
+### - Row B customer C-00492 WITHOUT customerPoNo.
+### - Both inserted before one CreateSOFromStaging call.
+### Observed result:
+### - Both staging rows can be marked created = true with same createdDocumentNo.
+### - Standard Sales Order only contained row A/customer A.
+### - Row B availability did not reduce.
+###
+### Conclusion:
+### - Do not run this as normal smoke.
+### - E-Ordering must process one SO at a time.
+### - Keep mixed customer/order staging rows out of the process window.
+
+### 6.1 Read known mixed-staging smoke rows from previous investigation
+# Known previous smoke:
+# - Entry 31081: created true, createdDocumentNo SO-JGMPL26-00666
+# - Entry 31082: created true, createdDocumentNo SO-JGMPL26-00666, but row B did not appear as SO line.
+# @name readKnownMixedStagingRows
+GET {{bcApiBaseUrl}}/actJGPSOEntries?$filter=entryNo eq 31081 or entryNo eq 31082
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### 6.2 Read known mixed-staging Sales Order
+# @name readKnownMixedStagingSalesOrder
+GET {{bcStandardApiBaseUrl}}/salesOrders?$filter=number eq 'SO-JGMPL26-00666'&$expand=salesOrderLines
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json

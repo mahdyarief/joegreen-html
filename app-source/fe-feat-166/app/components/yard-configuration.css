@@ -1,0 +1,16 @@
+.yard-config .yard-config-content { padding-block: 48px; }
+.yard-config .joe-green-alert { padding: 16px 20px; align-items: flex-start; }
+.yard-config .joe-green-alert-message { font-size: 16px; line-height: 24px; font-weight: 500; }
+.yard-config .joe-green-alert-description { font-size: 14px; line-height: 22px; }
+.yard-config .joe-green-alert-icon { font-size: 24px; }
+.yard-config .yard-config-fields .joe-green-form-item { min-width: 0; }
+.yard-config .yard-config-lanes .joe-green-table-cell { overflow-wrap: anywhere; }
+.yard-config .yard-config-lanes .joe-green-table .joe-green-table-cell.yard-lane-code { padding-inline-start: 24px; }
+.yard-config .yard-config-lanes .joe-green-table .joe-green-table-cell.yard-lane-capacity { padding-inline-end: 24px; }
+.yard-config .yard-config-lanes .joe-green-input-number-input { text-align: right; font-variant-numeric: tabular-nums; }
+.yard-config .yard-config-lanes .joe-green-table-body { scrollbar-gutter: stable; }
+.yard-config .yard-config-missing-row td { background: #fafafa; color: #777682; }
+.yard-config .yard-config-footer { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+@media (max-width: 575px) {
+  .yard-config .yard-config-footer { align-items: stretch; }
+}

@@ -1,0 +1,5 @@
+# app/sdk/model/stock-movement-undo-preview-response-data-movement.ts
+
+- StockMovementUndoPreviewResponseDataMovement · interface · L25-L86 — interface StockMovementUndoPreviewResponseDataMovement
+- StockMovementUndoPreviewResponseDataMovementMovementTypeEnum · type · L93-L93 — type StockMovementUndoPreviewResponseDataMovementMovementTypeEnum = typeof StockMovementUndoPreviewResponseDataMovementMovementTypeEnum[keyof typeof StockMovementUndoPreviewResponseDataMovementMovementTypeEnum];
+- StockMovementUndoPreviewResponseDataMovementRefTypeEnum · type · L101-L101 — type StockMovementUndoPreviewResponseDataMovementRefTypeEnum = typeof StockMovementUndoPreviewResponseDataMovementRefTypeEnum[keyof typeof StockMovementUndoPreviewResponseDataMovementRefTypeEnum];

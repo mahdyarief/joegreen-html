@@ -1,0 +1,38 @@
+# app/sdk/api/role-api.ts
+
+- RoleApiAxiosParamCreator · function · L62-L407 — RoleApiAxiosParamCreator = function (configuration?: Configuration)
+- RoleApiFp · function · L413-L527 — RoleApiFp = function(configuration?: Configuration)
+- v1RoleBulkDeletePost · method · L423-L428 — async v1RoleBulkDeletePost(v1RoleBulkDeletePostRequest: V1RoleBulkDeletePostRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<V1RoleBulkDeletePost200Response>>
+- v1RoleBulkRestorePost · method · L436-L441 — async v1RoleBulkRestorePost(v1RoleBulkRestorePostRequest: V1RoleBulkRestorePostRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<V1RoleBulkRestorePost200Response>>
+- v1RoleGet · method · L453-L458 — async v1RoleGet(page?: number, pageSize?: number, search?: string, roleType?: string, deletedScope?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<V1RoleGet200Response>>
+- v1RoleIdDelete · method · L466-L471 — async v1RoleIdDelete(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<V1NoteIdDelete200Response>>
+- v1RoleIdGet · method · L480-L485 — async v1RoleIdGet(id: string, deletedScope?: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<V1RoleIdGet200Response>>
+- v1RoleIdPatch · method · L494-L499 — async v1RoleIdPatch(id: string, v1RoleIdPatchRequest: V1RoleIdPatchRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<V1RoleIdPatch200Response>>
+- v1RoleIdRestorePost · method · L507-L512 — async v1RoleIdRestorePost(id: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<V1RoleIdRestorePost200Response>>
+- v1RolePost · method · L520-L525 — async v1RolePost(v1RolePostRequest: V1RolePostRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<V1RolePost201Response>>
+- RoleApiFactory · function · L533-L617 — RoleApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance)
+- v1RoleBulkDeletePost · method · L543-L545 — v1RoleBulkDeletePost(requestParameters: RoleApiV1RoleBulkDeletePostRequest, options?: RawAxiosRequestConfig): AxiosPromise<V1RoleBulkDeletePost200Response>
+- v1RoleBulkRestorePost · method · L553-L555 — v1RoleBulkRestorePost(requestParameters: RoleApiV1RoleBulkRestorePostRequest, options?: RawAxiosRequestConfig): AxiosPromise<V1RoleBulkRestorePost200Response>
+- v1RoleGet · method · L563-L565 — v1RoleGet(requestParameters: RoleApiV1RoleGetRequest = {}, options?: RawAxiosRequestConfig): AxiosPromise<V1RoleGet200Response>
+- v1RoleIdDelete · method · L573-L575 — v1RoleIdDelete(requestParameters: RoleApiV1RoleIdDeleteRequest, options?: RawAxiosRequestConfig): AxiosPromise<V1NoteIdDelete200Response>
+- v1RoleIdGet · method · L583-L585 — v1RoleIdGet(requestParameters: RoleApiV1RoleIdGetRequest, options?: RawAxiosRequestConfig): AxiosPromise<V1RoleIdGet200Response>
+- v1RoleIdPatch · method · L593-L595 — v1RoleIdPatch(requestParameters: RoleApiV1RoleIdPatchRequest, options?: RawAxiosRequestConfig): AxiosPromise<V1RoleIdPatch200Response>
+- v1RoleIdRestorePost · method · L603-L605 — v1RoleIdRestorePost(requestParameters: RoleApiV1RoleIdRestorePostRequest, options?: RawAxiosRequestConfig): AxiosPromise<V1RoleIdRestorePost200Response>
+- v1RolePost · method · L613-L615 — v1RolePost(requestParameters: RoleApiV1RolePostRequest, options?: RawAxiosRequestConfig): AxiosPromise<V1RolePost201Response>
+- RoleApiV1RoleBulkDeletePostRequest · interface · L624-L631 — interface RoleApiV1RoleBulkDeletePostRequest
+- RoleApiV1RoleBulkRestorePostRequest · interface · L638-L645 — interface RoleApiV1RoleBulkRestorePostRequest
+- RoleApiV1RoleGetRequest · interface · L652-L687 — interface RoleApiV1RoleGetRequest
+- RoleApiV1RoleIdDeleteRequest · interface · L694-L701 — interface RoleApiV1RoleIdDeleteRequest
+- RoleApiV1RoleIdGetRequest · interface · L708-L722 — interface RoleApiV1RoleIdGetRequest
+- RoleApiV1RoleIdPatchRequest · interface · L729-L743 — interface RoleApiV1RoleIdPatchRequest
+- RoleApiV1RoleIdRestorePostRequest · interface · L750-L757 — interface RoleApiV1RoleIdRestorePostRequest
+- RoleApiV1RolePostRequest · interface · L764-L771 — interface RoleApiV1RolePostRequest
+- RoleApi · class · L779-L875 — class RoleApi extends BaseAPI
+- v1RoleBulkDeletePost · method · L788-L790 — public v1RoleBulkDeletePost(requestParameters: RoleApiV1RoleBulkDeletePostRequest, options?: RawAxiosRequestConfig)
+- v1RoleBulkRestorePost · method · L800-L802 — public v1RoleBulkRestorePost(requestParameters: RoleApiV1RoleBulkRestorePostRequest, options?: RawAxiosRequestConfig)
+- v1RoleGet · method · L812-L814 — public v1RoleGet(requestParameters: RoleApiV1RoleGetRequest = {}, options?: RawAxiosRequestConfig)
+- v1RoleIdDelete · method · L824-L826 — public v1RoleIdDelete(requestParameters: RoleApiV1RoleIdDeleteRequest, options?: RawAxiosRequestConfig)
+- v1RoleIdGet · method · L836-L838 — public v1RoleIdGet(requestParameters: RoleApiV1RoleIdGetRequest, options?: RawAxiosRequestConfig)
+- v1RoleIdPatch · method · L848-L850 — public v1RoleIdPatch(requestParameters: RoleApiV1RoleIdPatchRequest, options?: RawAxiosRequestConfig)
+- v1RoleIdRestorePost · method · L860-L862 — public v1RoleIdRestorePost(requestParameters: RoleApiV1RoleIdRestorePostRequest, options?: RawAxiosRequestConfig)
+- v1RolePost · method · L872-L874 — public v1RolePost(requestParameters: RoleApiV1RolePostRequest, options?: RawAxiosRequestConfig)

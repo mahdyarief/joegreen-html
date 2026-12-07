@@ -1,0 +1,129 @@
+# Business Central Case Sensitivity Smoke
+#
+# Purpose:
+# - Verify whether BC custom API text filters are case-insensitive.
+# - Initial UAT smoke showed plain contains(...) behaved case-sensitively.
+# - Vendor later confirmed `@` + `*` for case-insensitive wildcard search.
+#
+# How to read:
+# - Plain contains(...) examples are kept as historical comparison checks.
+# - `tolower(...)` examples are kept to prove why app code does not use tolower.
+# - Vendor-confirmed syntax for case-insensitive wildcard text search is:
+#   field eq '@*keyword*'
+#   `@` makes the match case-insensitive, `*` is the wildcard.
+
+@tenantId = {{$dotenv BC_TENANT_ID}}
+@environment = {{$dotenv BC_ENVIRONMENT}}
+@companyId = {{$dotenv BC_SALES_COMPANY_ID}}
+@clientId = {{$dotenv BC_CLIENT_ID}}
+@clientSecret = {{$dotenv BC_CLIENT_SECRET}}
+@scope = {{$dotenv BC_SCOPE}}
+
+@bcBaseUrl = https://api.businesscentral.dynamics.com/v2.0/{{tenantId}}/{{environment}}
+@bcApiBaseUrl = {{bcBaseUrl}}/api/appCentric/actJGP/v2.0/companies({{companyId}})
+
+### Get OAuth token
+# @name bcToken
+POST https://login.microsoftonline.com/{{tenantId}}/oauth2/v2.0/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=client_credentials
+&client_id={{clientId}}
+&client_secret={{clientSecret}}
+&scope={{scope}}
+
+###############################################################################
+# CUSTOMER: name
+###############################################################################
+
+### Customer name - matching case returns data
+# Example found in UAT: C-00056 | Evergreen Engineering & Construction Pte Ltd
+# @name customerNameMatchingCase
+GET {{bcApiBaseUrl}}/actJGPCustomers?$top=5&$select=no,name&$filter=contains(name,'green')
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### Customer name - different case should return 0 if case-sensitive
+# If BC supported case-insensitive search, this would also find Evergreen.
+# @name customerNameDifferentCase
+GET {{bcApiBaseUrl}}/actJGPCustomers?$top=5&$select=no,name&$filter=contains(name,'GREEN')
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### Customer name - tolower test
+# Expected UAT result: 0 rows.
+# @name customerNameToLower
+GET {{bcApiBaseUrl}}/actJGPCustomers?$top=5&$select=no,name&$filter=contains(tolower(name),'green')
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### Customer name - vendor confirmed case-insensitive wildcard search
+# Smoke passed: finds Evergreen / Joe Green even when the searched text is GREEN.
+# @name customerNameCaseInsensitiveWildcard
+GET {{bcApiBaseUrl}}/actJGPCustomers?$top=5&$select=no,name&$filter=name eq '@*GREEN*'
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+###############################################################################
+# ITEM / PRODUCT: description
+###############################################################################
+
+### Item description - matching case returns data
+# Example found in UAT: descriptions containing "Green".
+# @name itemDescriptionMatchingCase
+GET {{bcApiBaseUrl}}/actJGPItems?$top=5&$select=no,description&$filter=contains(description,'Green')
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### Item description - different case should return 0 if case-sensitive
+# If BC supported case-insensitive search, this would also find "Green".
+# @name itemDescriptionDifferentCase
+GET {{bcApiBaseUrl}}/actJGPItems?$top=5&$select=no,description&$filter=contains(description,'green')
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### Item description - tolower test
+# Expected UAT result: 0 rows.
+# @name itemDescriptionToLower
+GET {{bcApiBaseUrl}}/actJGPItems?$top=5&$select=no,description&$filter=contains(tolower(description),'green')
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### Item description - vendor confirmed case-insensitive wildcard search
+# Smoke passed: finds descriptions containing Green/green regardless of casing.
+# @name itemDescriptionCaseInsensitiveWildcard
+GET {{bcApiBaseUrl}}/actJGPItems?$top=5&$select=no,description&$filter=description eq '@*green*'
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+###############################################################################
+# BSO: projectName
+###############################################################################
+
+### BSO projectName - matching case returns data
+# Example found in UAT: projectName contains "PROJECT".
+# @name bsoProjectNameMatchingCase
+GET {{bcApiBaseUrl}}/actJGPBSOs?$top=5&$select=no,projectName,sellToCustomerNo&$filter=contains(projectName,'PROJECT')
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### BSO projectName - different case should return 0 if case-sensitive
+# If BC supported case-insensitive search, this would also find PROJECT.
+# @name bsoProjectNameDifferentCase
+GET {{bcApiBaseUrl}}/actJGPBSOs?$top=5&$select=no,projectName,sellToCustomerNo&$filter=contains(projectName,'project')
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### BSO projectName - tolower test
+# Expected UAT result: 0 rows.
+# @name bsoProjectNameToLower
+GET {{bcApiBaseUrl}}/actJGPBSOs?$top=5&$select=no,projectName,sellToCustomerNo&$filter=contains(tolower(projectName),'project')
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json
+
+### BSO projectName - vendor confirmed case-insensitive wildcard search
+# Smoke passed: finds PROJECT/project regardless of casing.
+# @name bsoProjectNameCaseInsensitiveWildcard
+GET {{bcApiBaseUrl}}/actJGPBSOs?$top=5&$select=no,projectName,sellToCustomerNo&$filter=projectName eq '@*project*'
+Authorization: Bearer {{bcToken.response.body.$.access_token}}
+Accept: application/json

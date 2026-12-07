@@ -1,0 +1,248 @@
+<% if (
+  whatChanged
+  && (
+    (Array.isArray(whatChanged.orderInformationChanges) && whatChanged.orderInformationChanges.length > 0)
+    || whatChanged.panelItemsMessage
+    || whatChanged.accessoryItemsMessage
+  )
+) { %>
+  <%
+    const panelItemsBoldSegment = 'quantity and/or specifications'
+    const hasBoldPanelItemsSegment = Boolean(
+      whatChanged.panelItemsMessage && whatChanged.panelItemsMessage.includes(panelItemsBoldSegment)
+    )
+    const panelItemsMessageParts = hasBoldPanelItemsSegment
+      ? whatChanged.panelItemsMessage.split(panelItemsBoldSegment)
+      : []
+  %>
+  <table
+    align="center"
+    width="100%"
+    border="0"
+    cellpadding="0"
+    cellspacing="0"
+    role="presentation"
+    style="margin-bottom:20px;"
+  >
+    <tbody>
+      <tr>
+        <td>
+          <table
+            align="center"
+            width="100%"
+            border="0"
+            cellpadding="0"
+            cellspacing="0"
+            role="presentation"
+            style="margin-bottom:12px;"
+          >
+            <tbody>
+              <tr>
+                <td width="32" valign="middle" style="padding:0 8px 0 0;">
+                  <img
+                    src="<%= synchronizeIconUrl %>"
+                    alt=""
+                    width="24"
+                    height="24"
+                    style="display:block;border:0;outline:none;text-decoration:none;"
+                  />
+                </td>
+                <td valign="middle">
+                  <h2 style="font-size:18px;line-height:28px;color:#0c0c26;font-weight:700;margin:0;">
+                    What's changed
+                  </h2>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          <% if (Array.isArray(whatChanged.orderInformationChanges) && whatChanged.orderInformationChanges.length > 0) { %>
+            <p style="font-size:18px;line-height:28px;color:#0c0c26;font-weight:700;margin:0 0 4px 0;">
+              Order Information
+            </p>
+            <table
+              align="center"
+              width="100%"
+              border="0"
+              cellpadding="0"
+              cellspacing="0"
+              role="presentation"
+              style="margin-bottom:16px;border-radius:8px;overflow:hidden;border:1px solid rgb(235,235,235);"
+            >
+              <tbody>
+                <tr>
+                  <td>
+                    <table
+                      align="center"
+                      width="100%"
+                      border="0"
+                      cellpadding="0"
+                      cellspacing="0"
+                      role="presentation"
+                      style="padding:4px 16px;background-color:rgb(58, 176, 73);"
+                    >
+                      <tbody style="width:100%">
+                        <tr style="width:100%">
+                          <td width="30">
+                            <p style="font-size:12px;line-height:24px;margin:0;text-transform:uppercase;font-weight:600;color:#ffffff;">#</p>
+                          </td>
+                          <td width="180">
+                            <p style="font-size:12px;line-height:24px;margin:0;text-transform:uppercase;font-weight:600;color:#ffffff;">Field</p>
+                          </td>
+                          <td width="180">
+                            <p style="font-size:12px;line-height:24px;margin:0;text-transform:uppercase;font-weight:600;color:#ffffff;">Before</p>
+                          </td>
+                          <td width="60">
+                            <p style="font-size:12px;line-height:24px;margin:0;">&nbsp;</p>
+                          </td>
+                          <td>
+                            <p style="font-size:12px;line-height:24px;margin:0;text-transform:uppercase;font-weight:600;color:#ffffff;">After</p>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                    <% whatChanged.orderInformationChanges.forEach((row, index) => { %>
+                      <table
+                        align="center"
+                        width="100%"
+                        border="0"
+                        cellpadding="0"
+                        cellspacing="0"
+                        role="presentation"
+                        style="padding:6px 16px;background-color:#ffffff;"
+                      >
+                        <tbody style="width:100%">
+                          <tr style="width:100%">
+                            <td width="30" valign="top">
+                              <p style="font-size:14px;line-height:24px;margin:0;font-weight:500;color:rgb(39,39,62);"><%= index + 1 %></p>
+                            </td>
+                            <td width="180" valign="top">
+                              <p style="font-size:14px;line-height:24px;margin:0;font-weight:500;color:rgb(39,39,62);"><%= row.label %></p>
+                            </td>
+                          <td width="180" valign="top">
+                              <p style="font-size:14px;line-height:24px;margin:0;font-weight:500;color:rgb(39,39,62);"><%= row.before %></p>
+                            </td>
+                            <td width="60" valign="middle" align="center">
+                              <table
+                                border="0"
+                                cellpadding="0"
+                                cellspacing="0"
+                                role="presentation"
+                                style="border:1px solid #d3d3d9;border-radius:8px;"
+                              >
+                                <tbody>
+                                  <tr>
+                                    <td style="padding:6px;">
+                                      <img
+                                        src="<%= arrowRightIconUrl %>"
+                                        alt=""
+                                        width="16"
+                                        height="16"
+                                        style="display:block;border:0;outline:none;text-decoration:none;"
+                                      />
+                                    </td>
+                                  </tr>
+                                </tbody>
+                              </table>
+                            </td>
+                            <td valign="top">
+                              <p style="font-size:14px;line-height:24px;margin:0;font-weight:500;color:rgb(39,39,62);"><%= row.after %></p>
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    <% }) %>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          <% } %>
+
+          <% if (whatChanged.panelItemsMessage) { %>
+            <p style="font-size:18px;line-height:28px;color:#0c0c26;font-weight:700;margin:0 0 4px 0;">
+              Items
+            </p>
+            <table
+              align="center"
+              width="100%"
+              border="0"
+              cellpadding="0"
+              cellspacing="0"
+              role="presentation"
+              style="margin:0 0 16px 0;background-color:#ebf7ed;border-radius:8px;"
+            >
+              <tbody>
+                <tr>
+                  <td style="padding:8px 12px;">
+                    <table border="0" cellpadding="0" cellspacing="0" role="presentation">
+                      <tbody>
+                        <tr>
+                          <td width="28" valign="middle" style="padding:0 4px 0 0;">
+                            <img
+                              src="<%= infoCircleIconUrl %>"
+                              alt=""
+                              width="16"
+                              height="16"
+                              style="display:block;border:0;outline:none;text-decoration:none;"
+                            />
+                          </td>
+                          <td valign="middle" style="font-size:14px;line-height:24px;color:#0c0c26;font-weight:500;">
+                            <% if (hasBoldPanelItemsSegment) { %>
+                              <%= panelItemsMessageParts[0] %><strong style="font-weight:700;color:#0c0c26;"><%= panelItemsBoldSegment %></strong><%= panelItemsMessageParts[1] || '' %>
+                            <% } else { %>
+                              <%= whatChanged.panelItemsMessage %>
+                            <% } %>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          <% } %>
+
+          <% if (whatChanged.accessoryItemsMessage) { %>
+            <p style="font-size:18px;line-height:28px;color:#0c0c26;font-weight:700;margin:0 0 4px 0;">
+              Accessories
+            </p>
+            <table
+              align="center"
+              width="100%"
+              border="0"
+              cellpadding="0"
+              cellspacing="0"
+              role="presentation"
+              style="margin:0 0 16px 0;background-color:#ebf7ed;border-radius:8px;"
+            >
+              <tbody>
+                <tr>
+                  <td style="padding:8px 12px;">
+                    <table border="0" cellpadding="0" cellspacing="0" role="presentation">
+                      <tbody>
+                        <tr>
+                          <td width="28" valign="middle" style="padding:0 4px 0 0;">
+                            <img
+                              src="<%= infoCircleIconUrl %>"
+                              alt=""
+                              width="16"
+                              height="16"
+                              style="display:block;border:0;outline:none;text-decoration:none;"
+                            />
+                          </td>
+                          <td valign="middle" style="font-size:14px;line-height:24px;color:#0c0c26;font-weight:500;">
+                            <%= whatChanged.accessoryItemsMessage %>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          <% } %>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+<% } %>

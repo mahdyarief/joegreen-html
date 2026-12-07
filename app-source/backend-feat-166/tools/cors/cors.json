@@ -1,0 +1,23 @@
+[
+    {
+      "origin": [
+        "https://joe-green-fe.vercel.app",
+        "https://joe-green.ujiaplikasi.com",
+        "http://localhost:5173",
+        "https://joe-green-backend-575581022154.asia-southeast2.run.app",
+        "https://api-joe-green.ujiaplikasi.com"
+      ],
+      "method": ["GET", "PUT", "POST", "HEAD"],
+      "responseHeader": [
+        "Content-Type",
+        "Content-Length",
+        "Content-Disposition",
+        "Content-Range",
+        "Accept-Ranges"
+      ],
+      "maxAgeSeconds": 3600
+    }
+]
+
+
+  

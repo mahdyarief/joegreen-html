@@ -1,0 +1,9 @@
+# app/routes/_dashboard.projects.create-order/1-information-step.tsx
+
+- InformationFields · type · L38-L54 — type InformationFields = { selfCollection: boolean; TruckId: string; truckMaxLoadTon: number; truckBelowToleranceTon: number; truckAboveToleranceTon: number; truckSize: string; deliveryStartDate: Dayjs | null; deliveryEndDate: Dayjs | null; numberOfTrucks: number; isLorryCrane: boolean; customerPO: string; orderCreationMode?: OrderCreationMode; deliveryPeriod?: OrderDeliveryPeriod | null; CustomerId?: string; ProjectId?: string; };
+- isDateWithinBlackoutPeriod · function · L56-L68 — isDateWithinBlackoutPeriod = ( date: Dayjs, blackout: { startDate?: string; endDate?: string }, )
+- DeliveryPeriodField · function · L70-L332 — DeliveryPeriodField = ({ selfCollection, isEdit, embedded = false, leadingField, }: { selfCollection: boolean; isEdit: boolean; embedded?: boolean; leadingField?: ReactNode; })
+- isDateInBlackout · function · L113-L116 — isDateInBlackout = (date: Dayjs)
+- getBlackoutForDate · function · L118-L121 — getBlackoutForDate = (date: Dayjs)
+- cellRender · function · L123-L158 — cellRender: DatePickerProps<Dayjs>["cellRender"] = (current, info)
+- InformationStep · function · L334-L753 — InformationStep = ({ informationContext, initialValues, selfCollection, beforeFields, nextDisabled = false, nextLoading = false, isEdit = false, bcFieldsReadOnly = false, truckFieldsReadOnly = false, customerPoSuffix, customerPoNumber, }: { initialValues?: InformationFields; informationContext?: Pick<InformationFields, "CustomerId" | "ProjectId">; selfCollection: boolean; beforeFields?: ReactNode; nextDisabled?: boolean; nextLoading?: boolean; isEdit?: boolean; bcFieldsReadOnly?: boolean; truckFieldsReadOnly?: boolean; customerPoSuffix?: string | null; customerPoNumber?: string | null; })

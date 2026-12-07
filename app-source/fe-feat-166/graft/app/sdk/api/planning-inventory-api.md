@@ -1,0 +1,22 @@
+# app/sdk/api/planning-inventory-api.ts
+
+- PlanningInventoryApiAxiosParamCreator · function · L38-L230 — PlanningInventoryApiAxiosParamCreator = function (configuration?: Configuration)
+- PlanningInventoryApiFp · function · L236-L297 — PlanningInventoryApiFp = function(configuration?: Configuration)
+- listInventoryMovements · method · L251-L256 — async listInventoryMovements(itemId: string, search?: string, createdAt?: string, timezone?: string, page?: number, pageSize?: number, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<InventoryMovementHistoryResponse>>
+- lookupPlanningInventoryBundle · method · L264-L269 — async lookupPlanningInventoryBundle(code: string, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<PlanningInventoryLookupResponse>>
+- stockInPlanningInventoryBundles · method · L277-L282 — async stockInPlanningInventoryBundles(inventoryMovementSubmitBody: InventoryMovementSubmitBody, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<InventoryMovementSubmitResponse>>
+- stockOutPlanningInventoryBundles · method · L290-L295 — async stockOutPlanningInventoryBundles(inventoryMovementSubmitBody: InventoryMovementSubmitBody, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<InventoryMovementSubmitResponse>>
+- PlanningInventoryApiFactory · function · L303-L347 — PlanningInventoryApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance)
+- listInventoryMovements · method · L313-L315 — listInventoryMovements(requestParameters: PlanningInventoryApiListInventoryMovementsRequest, options?: RawAxiosRequestConfig): AxiosPromise<InventoryMovementHistoryResponse>
+- lookupPlanningInventoryBundle · method · L323-L325 — lookupPlanningInventoryBundle(requestParameters: PlanningInventoryApiLookupPlanningInventoryBundleRequest, options?: RawAxiosRequestConfig): AxiosPromise<PlanningInventoryLookupResponse>
+- stockInPlanningInventoryBundles · method · L333-L335 — stockInPlanningInventoryBundles(requestParameters: PlanningInventoryApiStockInPlanningInventoryBundlesRequest, options?: RawAxiosRequestConfig): AxiosPromise<InventoryMovementSubmitResponse>
+- stockOutPlanningInventoryBundles · method · L343-L345 — stockOutPlanningInventoryBundles(requestParameters: PlanningInventoryApiStockOutPlanningInventoryBundlesRequest, options?: RawAxiosRequestConfig): AxiosPromise<InventoryMovementSubmitResponse>
+- PlanningInventoryApiListInventoryMovementsRequest · interface · L354-L396 — interface PlanningInventoryApiListInventoryMovementsRequest
+- PlanningInventoryApiLookupPlanningInventoryBundleRequest · interface · L403-L410 — interface PlanningInventoryApiLookupPlanningInventoryBundleRequest
+- PlanningInventoryApiStockInPlanningInventoryBundlesRequest · interface · L417-L424 — interface PlanningInventoryApiStockInPlanningInventoryBundlesRequest
+- PlanningInventoryApiStockOutPlanningInventoryBundlesRequest · interface · L431-L438 — interface PlanningInventoryApiStockOutPlanningInventoryBundlesRequest
+- PlanningInventoryApi · class · L446-L494 — class PlanningInventoryApi extends BaseAPI
+- listInventoryMovements · method · L455-L457 — public listInventoryMovements(requestParameters: PlanningInventoryApiListInventoryMovementsRequest, options?: RawAxiosRequestConfig)
+- lookupPlanningInventoryBundle · method · L467-L469 — public lookupPlanningInventoryBundle(requestParameters: PlanningInventoryApiLookupPlanningInventoryBundleRequest, options?: RawAxiosRequestConfig)
+- stockInPlanningInventoryBundles · method · L479-L481 — public stockInPlanningInventoryBundles(requestParameters: PlanningInventoryApiStockInPlanningInventoryBundlesRequest, options?: RawAxiosRequestConfig)
+- stockOutPlanningInventoryBundles · method · L491-L493 — public stockOutPlanningInventoryBundles(requestParameters: PlanningInventoryApiStockOutPlanningInventoryBundlesRequest, options?: RawAxiosRequestConfig)

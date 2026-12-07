@@ -1,0 +1,5 @@
+# app/sdk/model/v1-bc-master-sync-customers-status-get200-response-data.ts
+
+- V1BcMasterSyncCustomersStatusGet200ResponseData · interface · L25-L50 — interface V1BcMasterSyncCustomersStatusGet200ResponseData
+- V1BcMasterSyncCustomersStatusGet200ResponseDataQueueNameEnum · type · L56-L56 — type V1BcMasterSyncCustomersStatusGet200ResponseDataQueueNameEnum = typeof V1BcMasterSyncCustomersStatusGet200ResponseDataQueueNameEnum[keyof typeof V1BcMasterSyncCustomersStatusGet200ResponseDataQueueNameEnum];
+- V1BcMasterSyncCustomersStatusGet200ResponseDataSyncDomainEnum · type · L61-L61 — type V1BcMasterSyncCustomersStatusGet200ResponseDataSyncDomainEnum = typeof V1BcMasterSyncCustomersStatusGet200ResponseDataSyncDomainEnum[keyof typeof V1BcMasterSyncCustomersStatusGet200ResponseDataSyncDomainEnum];

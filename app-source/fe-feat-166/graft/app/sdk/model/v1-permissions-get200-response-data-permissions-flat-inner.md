@@ -1,0 +1,4 @@
+# app/sdk/model/v1-permissions-get200-response-data-permissions-flat-inner.ts
+
+- V1PermissionsGet200ResponseDataPermissionsFlatInner · interface · L22-L65 — interface V1PermissionsGet200ResponseDataPermissionsFlatInner
+- V1PermissionsGet200ResponseDataPermissionsFlatInnerAudienceEnum · type · L73-L73 — type V1PermissionsGet200ResponseDataPermissionsFlatInnerAudienceEnum = typeof V1PermissionsGet200ResponseDataPermissionsFlatInnerAudienceEnum[keyof typeof V1PermissionsGet200ResponseDataPermissionsFlatInnerAudienceEnum];

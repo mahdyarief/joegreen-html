@@ -1,0 +1,83 @@
+-- Cleanup Project-BSO accessory mapping length from 0 to NULL.
+--
+-- Why:
+-- - BC sends accessory line length as 0.
+-- - E-Ordering domain treats accessory/non-panel length as not applicable.
+-- - Canonical local value for accessory mapping is NULL.
+-- - Backend resolver should also be fixed to be backward compatible with old 0 rows.
+--
+-- Scope:
+-- - Only tb_project_bso_line_product rows whose ProductMaster category is ACCESSORY.
+-- - Only rows with lengthMm = 0.
+--
+-- Recommended:
+-- - Run preview first.
+-- - If row count looks expected, run cleanup in one transaction.
+-- - If affected row count is unexpected, run ROLLBACK instead of COMMIT.
+
+START TRANSACTION;
+
+-- Step 1: Preview targeted rows.
+SELECT
+  pbslp.id,
+  pbslp.ProjectId,
+  pbslp.bcBlanketOrderNo,
+  pbslp.bcBlanketOrderLineNo,
+  pbslp.bcBlanketOrderLineItemNo,
+  pm.code AS productCode,
+  pm.name AS productName,
+  pm.category,
+  pbslp.lengthMm,
+  pbslp.isActiveFromBc
+FROM tb_project_bso_line_product pbslp
+JOIN tb_product_master pm ON pm.id = pbslp.ProductMasterId
+WHERE pm.category = 'ACCESSORY'
+  AND pbslp.lengthMm = 0
+ORDER BY
+  pbslp.bcBlanketOrderNo,
+  pbslp.bcBlanketOrderLineNo,
+  pbslp.id;
+
+-- Step 2: Cleanup accessory length.
+UPDATE tb_project_bso_line_product pbslp
+JOIN tb_product_master pm ON pm.id = pbslp.ProductMasterId
+SET
+  pbslp.lengthMm = NULL,
+  pbslp.updatedAt = NOW()
+WHERE pm.category = 'ACCESSORY'
+  AND pbslp.lengthMm = 0;
+
+-- Step 3: Verify aggregate result.
+SELECT
+  pm.category,
+  SUM(pbslp.lengthMm IS NULL) AS nullLen,
+  SUM(pbslp.lengthMm = 0) AS zeroLen,
+  MIN(pbslp.lengthMm) AS minLen,
+  MAX(pbslp.lengthMm) AS maxLen,
+  COUNT(*) AS totalRows
+FROM tb_project_bso_line_product pbslp
+JOIN tb_product_master pm ON pm.id = pbslp.ProductMasterId
+GROUP BY pm.category
+ORDER BY pm.category;
+
+-- Step 4: Verify BSO-JGMPL26-00030 accessory sample.
+SELECT
+  pbslp.id,
+  pbslp.ProjectId,
+  pbslp.bcBlanketOrderNo,
+  pbslp.bcBlanketOrderLineNo,
+  pbslp.bcBlanketOrderLineItemNo,
+  pm.code AS productCode,
+  pm.category,
+  pbslp.lengthMm,
+  pbslp.isActiveFromBc
+FROM tb_project_bso_line_product pbslp
+JOIN tb_product_master pm ON pm.id = pbslp.ProductMasterId
+WHERE pbslp.bcBlanketOrderNo = 'BSO-JGMPL26-00030'
+ORDER BY pbslp.bcBlanketOrderLineNo;
+
+-- Use COMMIT only if preview and verification are expected.
+COMMIT;
+
+-- Use this instead of COMMIT if the check/update result is not expected:
+-- ROLLBACK;

@@ -1,0 +1,124 @@
+-- Item/Product Master BC invalid pattern summary
+-- Purpose:
+-- - Read-only helper queries to summarize actionable BC panel mapping issues.
+-- - Use this output for PM/Navision confirmation instead of reviewing raw rows one by one.
+--
+-- Notes:
+-- - `externalNo` is the BC Item No.
+-- - Current panel code convention uses:
+--   - prefix = LEFT(externalNo, 2)
+--   - wireTail = RIGHT(externalNo, 3)
+-- - These queries intentionally do not update/delete data.
+
+-- 1) Overall actionable ITEM warning/error counts.
+SELECT
+  reasonCode,
+  COUNT(*) AS total
+FROM tb_bc_sync_logs
+WHERE entityType = 'ITEM'
+  AND reasonCode IN (
+    'UNKNOWN_PANEL_PREFIX',
+    'UNKNOWN_WIRE_TAIL',
+    'GROUP_ATTRIBUTE_MISMATCH',
+    'BC_CODE_DIMENSION_MISMATCH'
+  )
+GROUP BY reasonCode
+ORDER BY total DESC;
+
+-- 2) Unknown panel prefix recap for PM confirmation.
+-- Ask PM/Navision: each prefix should map to which E-Ordering panelType?
+SELECT
+  LEFT(externalNo, 2) AS prefix,
+  COUNT(*) AS total,
+  MIN(externalNo) AS sampleNo
+FROM tb_bc_sync_logs
+WHERE entityType = 'ITEM'
+  AND reasonCode = 'UNKNOWN_PANEL_PREFIX'
+GROUP BY LEFT(externalNo, 2)
+ORDER BY total DESC, prefix;
+
+-- 3) Unknown panel prefix recap split by wire tail.
+-- Useful when the same prefix appears with multiple wire patterns.
+SELECT
+  LEFT(externalNo, 2) AS prefix,
+  RIGHT(externalNo, 3) AS wireTail,
+  COUNT(*) AS total,
+  MIN(externalNo) AS sampleNo
+FROM tb_bc_sync_logs
+WHERE entityType = 'ITEM'
+  AND reasonCode = 'UNKNOWN_PANEL_PREFIX'
+GROUP BY LEFT(externalNo, 2), RIGHT(externalNo, 3)
+ORDER BY total DESC, prefix, wireTail;
+
+-- 4) Unknown wire tail recap for PM/Navision confirmation.
+-- Ask PM/Navision: each tail means which wireType and wiredCode?
+SELECT
+  RIGHT(externalNo, 3) AS wireTail,
+  COUNT(*) AS total,
+  MIN(externalNo) AS sampleNo
+FROM tb_bc_sync_logs
+WHERE entityType = 'ITEM'
+  AND reasonCode = 'UNKNOWN_WIRE_TAIL'
+GROUP BY RIGHT(externalNo, 3)
+ORDER BY total DESC, wireTail;
+
+-- 5) Unknown wire tail recap split by prefix.
+-- Useful when the same tail appears across different panel prefixes.
+SELECT
+  RIGHT(externalNo, 3) AS wireTail,
+  LEFT(externalNo, 2) AS prefix,
+  COUNT(*) AS total,
+  MIN(externalNo) AS sampleNo
+FROM tb_bc_sync_logs
+WHERE entityType = 'ITEM'
+  AND reasonCode = 'UNKNOWN_WIRE_TAIL'
+GROUP BY RIGHT(externalNo, 3), LEFT(externalNo, 2)
+ORDER BY total DESC, wireTail, prefix;
+
+-- 6) Group attribute mismatch examples.
+-- Use sample rows to inspect which product group has inconsistent attributes.
+SELECT
+  externalNo,
+  externalKey,
+  status,
+  message,
+  createdAt
+FROM tb_bc_sync_logs
+WHERE entityType = 'ITEM'
+  AND reasonCode = 'GROUP_ATTRIBUTE_MISMATCH'
+ORDER BY externalNo
+LIMIT 100;
+
+-- 7) BC code dimension mismatch examples.
+-- These are warnings: BC dimension fields are used as source of truth.
+SELECT
+  externalNo,
+  externalKey,
+  status,
+  message,
+  createdAt
+FROM tb_bc_sync_logs
+WHERE entityType = 'ITEM'
+  AND reasonCode = 'BC_CODE_DIMENSION_MISMATCH'
+ORDER BY externalNo
+LIMIT 100;
+
+-- 8) Raw sample rows per actionable reason.
+-- Use this only when PM/Navision asks for concrete examples.
+SELECT
+  reasonCode,
+  externalNo,
+  externalKey,
+  status,
+  message,
+  createdAt
+FROM tb_bc_sync_logs
+WHERE entityType = 'ITEM'
+  AND reasonCode IN (
+    'UNKNOWN_PANEL_PREFIX',
+    'UNKNOWN_WIRE_TAIL',
+    'GROUP_ATTRIBUTE_MISMATCH',
+    'BC_CODE_DIMENSION_MISMATCH'
+  )
+ORDER BY reasonCode, externalNo
+LIMIT 200;

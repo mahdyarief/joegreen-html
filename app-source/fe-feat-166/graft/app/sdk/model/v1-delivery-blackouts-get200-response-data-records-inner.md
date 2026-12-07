@@ -1,0 +1,5 @@
+# app/sdk/model/v1-delivery-blackouts-get200-response-data-records-inner.ts
+
+- V1DeliveryBlackoutsGet200ResponseDataRecordsInner · interface · L22-L71 — interface V1DeliveryBlackoutsGet200ResponseDataRecordsInner
+- V1DeliveryBlackoutsGet200ResponseDataRecordsInnerTypeEnum · type · L78-L78 — type V1DeliveryBlackoutsGet200ResponseDataRecordsInnerTypeEnum = typeof V1DeliveryBlackoutsGet200ResponseDataRecordsInnerTypeEnum[keyof typeof V1DeliveryBlackoutsGet200ResponseDataRecordsInnerTypeEnum];
+- V1DeliveryBlackoutsGet200ResponseDataRecordsInnerStatusEnum · type · L84-L84 — type V1DeliveryBlackoutsGet200ResponseDataRecordsInnerStatusEnum = typeof V1DeliveryBlackoutsGet200ResponseDataRecordsInnerStatusEnum[keyof typeof V1DeliveryBlackoutsGet200ResponseDataRecordsInnerStatusEnum];

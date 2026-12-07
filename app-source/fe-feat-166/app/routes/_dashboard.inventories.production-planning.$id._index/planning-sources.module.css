@@ -1,0 +1,25 @@
+.sourceTable :global(.joe-green-table-thead) > tr > th,
+.lineTable :global(.joe-green-table-thead) > tr > th {
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.sourceTable :global(.joe-green-table-tbody) > tr > td,
+.lineTable :global(.joe-green-table-tbody) > tr > td {
+  overflow-wrap: anywhere;
+}
+
+.sourceTable :global(.joe-green-table-thead) > tr > th,
+.lineTable :global(.joe-green-table-thead) > tr > th {
+  padding: 8px;
+}
+
+.sourceTable :global(.joe-green-table-tbody) > tr > td,
+.lineTable :global(.joe-green-table-tbody) > tr > td {
+  padding: 10px 8px;
+}
+
+.sourceTable :global(.joe-green-table-expanded-row) > td {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}

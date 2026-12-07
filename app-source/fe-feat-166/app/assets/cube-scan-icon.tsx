@@ -1,0 +1,54 @@
+import * as React from "react";
+
+function CubeScanIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      {...props}
+    >
+      <path
+        d="M2 9V7C2 4 4 2 7 2H17C20 2 22 4 22 7V9"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-miterlimit="10"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+      <path
+        d="M2 15V17C2 20 4 22 7 22H17C20 22 22 20 22 17V15"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-miterlimit="10"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+      <path
+        d="M6.69922 9.25977L11.9992 12.3298L17.2592 9.27979"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+      <path
+        d="M12 17.7703V12.3203"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+      <path
+        d="M10.7602 6.29055L7.56023 8.07058C6.84023 8.47058 6.24023 9.48057 6.24023 10.3106V13.7006C6.24023 14.5306 6.83023 15.5406 7.56023 15.9406L10.7602 17.7205C11.4402 18.1005 12.5602 18.1005 13.2502 17.7205L16.4502 15.9406C17.1702 15.5406 17.7702 14.5306 17.7702 13.7006V10.3106C17.7702 9.48057 17.1802 8.47058 16.4502 8.07058L13.2502 6.29055C12.5602 5.90055 11.4402 5.90055 10.7602 6.29055Z"
+        stroke="currentColor"
+        stroke-width="1.5"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  );
+}
+
+export default CubeScanIcon;

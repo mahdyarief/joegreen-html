@@ -1,0 +1,6 @@
+# app/sdk/model/v1-orders-get200-response-data-records-inner.ts
+
+- V1OrdersGet200ResponseDataRecordsInner · interface · L28-L149 — interface V1OrdersGet200ResponseDataRecordsInner
+- V1OrdersGet200ResponseDataRecordsInnerFulfillmentMethodEnum · type · L156-L156 — type V1OrdersGet200ResponseDataRecordsInnerFulfillmentMethodEnum = typeof V1OrdersGet200ResponseDataRecordsInnerFulfillmentMethodEnum[keyof typeof V1OrdersGet200ResponseDataRecordsInnerFulfillmentMethodEnum];
+- V1OrdersGet200ResponseDataRecordsInnerStatusEnum · type · L168-L168 — type V1OrdersGet200ResponseDataRecordsInnerStatusEnum = typeof V1OrdersGet200ResponseDataRecordsInnerStatusEnum[keyof typeof V1OrdersGet200ResponseDataRecordsInnerStatusEnum];
+- V1OrdersGet200ResponseDataRecordsInnerTruckSizeEnum · type · L175-L175 — type V1OrdersGet200ResponseDataRecordsInnerTruckSizeEnum = typeof V1OrdersGet200ResponseDataRecordsInnerTruckSizeEnum[keyof typeof V1OrdersGet200ResponseDataRecordsInnerTruckSizeEnum];

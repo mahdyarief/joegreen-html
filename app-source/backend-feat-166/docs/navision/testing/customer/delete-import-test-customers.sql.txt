@@ -1,0 +1,73 @@
+-- Delete BC-linked customers from tb_customer only, so they can be imported again
+-- from the BC import modal. Keep tb_bc_customers intact.
+--
+-- Target customers:
+-- C-00004  Debtor - Delete Document
+-- IC-0001  Joe Green Pte Ltd
+-- IC-0005  Joe Green Marketing Sdn Bhd
+-- C-00008  MTM Resources Sdn Bhd (Non-Trade)
+-- IC-0002  Joe Green Pte Ltd (Non-Trade)
+-- C-00007  MTM Resources Sdn Bhd (Trade)
+-- IC-0006  Joe Green Marketing Sdn Bhd (Non Trade)
+-- IC-0007  Linktopz Entertainment Ltd
+-- IC-0004  Joe Green Marketing Pte Ltd (Non-Trade)
+-- C-00002  Sundry Debtor (Non-Trade)
+
+START TRANSACTION;
+
+-- Step 1: Check relation usage first.
+-- Only delete rows where accountCount = 0 and projectCount = 0.
+SELECT
+  c.id,
+  c.registrationNumber,
+  c.company,
+  COUNT(DISTINCT a.id) AS accountCount,
+  COUNT(DISTINCT p.id) AS projectCount
+FROM tb_customer c
+LEFT JOIN tb_account a ON a.CustomerId = c.id
+LEFT JOIN tb_project p ON p.CustomerId = c.id
+WHERE c.registrationNumber IN (
+  'C-00004',
+  'IC-0001',
+  'IC-0005',
+  'C-00008',
+  'IC-0002',
+  'C-00007',
+  'IC-0006',
+  'IC-0007',
+  'IC-0004',
+  'C-00002'
+)
+  AND c.externalKey IS NOT NULL
+GROUP BY c.id, c.registrationNumber, c.company
+ORDER BY c.registrationNumber;
+
+-- Step 2: Delete only rows that are still safe and BC-linked.
+-- If the affected row count is unexpected, run ROLLBACK instead of COMMIT.
+DELETE c
+FROM tb_customer c
+LEFT JOIN tb_account a ON a.CustomerId = c.id
+LEFT JOIN tb_project p ON p.CustomerId = c.id
+WHERE c.registrationNumber IN (
+  'C-00004',
+  'IC-0001',
+  'IC-0005',
+  'C-00008',
+  'IC-0002',
+  'C-00007',
+  'IC-0006',
+  'IC-0007',
+  'IC-0004',
+  'C-00002'
+)
+  AND c.externalKey IS NOT NULL
+  AND a.id IS NULL
+  AND p.id IS NULL;
+
+-- Step 3: Confirm the affected rows first.
+-- Expected maximum affected rows: 10.
+-- Use COMMIT only if the deleted row count matches the rows you want to reset.
+COMMIT;
+
+-- Use this instead of COMMIT if the check/delete result is not expected:
+-- ROLLBACK;
