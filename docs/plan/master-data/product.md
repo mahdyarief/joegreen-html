@@ -103,7 +103,7 @@ the AntD default text `Please enter <Label>` (e.g. `Please enter Product Name`, 
 | | Width (mm) | `widthMm` | number 0–999 `e.g. 600` | PANEL | req | identity lock |
 | | Wired/Non Wire | `wireType` | select `Select`: Wired, V Shape, Twelve, Rear, Non Wire, Non Wire - V Edge, Non Wire - V Groove (`WIRE_TYPE_OPTIONS :80-109`) | PANEL | req | identity lock |
 | | Wired Thickness (mm) | `wiredCode` | select `Select Wired Thickness`: `3 mm (30)`, `4.5 mm (45)`, `5.4 mm (54)`, `6 mm (60)` | wireType ∈ WIRED, V_SHAPE, TWELVE, REAR | req | identity lock |
-| Panel Configuration `(Weight & Length)` in add; `(Weight, Length & Production)` when production params are passed (detail/edit) | Enter dimensions in whole mm. Panel weight in kg uses dry weight in kg/m² × width (mm) × length (mm) × pieces ÷ 1,000,000. | | | PANEL | | |
+| Panel Configuration `(Weight, Length & Production)` (detail/edit; Add Product removed 2026-12-07) | Enter dimensions in whole mm. Panel weight in kg uses dry weight in kg/m² × width (mm) × length (mm) × pieces ÷ 1,000,000. | | | PANEL | | |
 | | Dry Weight (kg/m²) | `dryWeightPerM2` | number ≥0 `e.g. 12.5` | PANEL | req | BC or form disabled |
 | | Concrete Density (kg/m³) | — | read-only text: `Not configured` or `formatNumber(v)`; help `Used to calculate concrete volume.` / amber `Concrete volume cannot be calculated until density is configured.` | PANEL + detail/edit | — | always |
 | | Minimum PCS per Bundle | — | read-only, `Not configured` or integer; help `Target minimum; a smaller remainder is allowed.` | same | — | always |
@@ -240,7 +240,7 @@ above still hold, read "mapping table" as the full table below.
 
 - [x] **MD-01 staging catalog example** (2026-12-07). Product Master and Import From BC use a curated sample from the
   dump described in `app-source/data/brief.md`. `PW1006407600XXXXW30` links to its 3,000, 3,300 and 5,200 mm Items.
-  `PG10064076003000N00` shows the unmapped prefix, `PC10040046000100N0B` the unsupported wire tail, and
+  `PG10064076003000N00` and `PC10040046000100N0B` were the unmapped prefix and unsupported tail (mapped since MD-01.9), and
   `PC08040082002160N00` the normalized item code based on the BC dimension fields. QX remains the guided recovery fixture.
 
 - [x] **MD-01 demo product identities** (2026-12-07). Seed the 28 local catalog slots from published staging masters.
@@ -255,6 +255,33 @@ above still hold, read "mapping table" as the full table below.
 - [x] **MD-01.7** (2026-12-06) Import preview shows the failed rule per skipped row ("R1: prefix QX not mapped"), with an
   "Add mapping" action. Where: Product → Import from BC modal. Done when: a skipped mock row names its rule and the
   action opens the mapping with the value filled.
+- [x] **MD-01.9** (2026-12-07) BC Mapping gains panel codes (R1a) and literal tails with wire type and wire code, so G2R1,
+  G8T10, U2002, U8003, U8004, U3004 and the 13 staging tails (source: dump `tb_bc_items`, `tb_bc_sync_logs`) are
+  rows, not code. Panel types G2R1 and G8T10 added. The Product Master keeps the BC tail and shows a read-only Groove Count.
+  Where: `js/mock/bc-mapping.js`, `js/api/bc-mapping.js`, `product-logic.js`, `bc-mapping-page.js`, `product-page.js`.
+  Done when: N0B imports as `…N0B` with groove 4, PG imports as G2R1, and a new tail row unblocks an item with no code change.
+  Backend (B20/B21): `wireTail` and `grooveCount` columns, `panelType` no longer an enum, seeder and worker read the setting.
+  Admin guide: [panel-types-guide.md](panel-types-guide.md).
+  Evidence (staging dump `tb_bc_items` and `tb_bc_sync_logs`, read 2026-12-07; tails are the end of the Item No):
+
+  | BC panel code | Description | Groove | Tails seen |
+  |---|---|---|---|
+  | G2R1 | Lintel and Stiffener | 0 | N00 |
+  | G8T10 | Lintel and Stiffener | 0 | N0A, W3A, W4A |
+  | U2002 | 2 Groove Hollow | 2 | N0A, W3A |
+  | U8003 | 3 Groove Hollow | 3 | N0C, R3C, R4C |
+  | U8004 | 4 Groove Hollow | 4 | N0B, R3B, R4B |
+  | U3004 | 4 Groove Hollow | 4 | W3D, W4D |
+  | V45E4 | V-Groove Hollow | not a count | N0V (already a tail) |
+  | none | Solid / Custom Hollow (NW) | 0 | N45, NW00 |
+
+  Notes and open points:
+  - Groove comes from the panel code only. The tail letter is not a groove count (`N0A` is 2 under U2002, none under G8T10).
+  - **To confirm in BC:** the wire code of the W and R tails (W3A, W4A, W3D, W4D, R3B, R4B, R3C, R4C) is read from the digit
+    (3 = 30, 4 = 45) and from description2 ("W-…"); BC does not state it. R is treated as Wired, not Rear (Rear is F).
+  - `NW00` and `N45` appear once to three times each; both are non-wire with no panel code. `W00` from the earlier proposal is not in the data.
+  - G2R1 and G8T10 share product prefix PG. Seeding allows it; the Add Panel Type form still requires unique prefixes.
+  - Journeys 0.3 and 0.10 start from a copy without the G2R1 and PG rows, because PG now imports.
 - [x] **MD-01.8** (2026-12-06, mock) Mock re-sync re-checks skipped rows against the mapping; BC Integration Logs list remaining skips
   with their rule. Done when: adding the mapping drops the skip count to 0 for that row.
 
@@ -302,6 +329,16 @@ above still hold, read "mapping table" as the full table below.
 - [x] **MD-09.3** (2026-12-06, mock) Add a Journey 0 chapter that opens the standard editor and walks status changes.
 - [ ] **MD-09.4** Implement the catalog in the production API and client (B21), including migration of existing
   references and compatibility between Product Master, Business Central and item code generation.
+
+### MD-11 Wire Types
+
+- [x] **MD-11.1** (2026-12-07, mock) Wire Types page in Product Settings (after Panel Types), seeded with the 7 types
+  that were hard-coded (`js/mock/wire-types.js`). Add, rename, deactivate; code and tail fixed.
+  A "How to fill Wire Types" panel with real BC examples. Persisted in Free use.
+- [x] **MD-11.2** (2026-12-07, mock) Product Master, BC Mapping, the BC item check, the product code tail and Panel
+  Weight read the catalog (`js/lib/wire-types.js`) instead of `wireOptions` / `isPatternWireType` / `isFixedWireType`.
+- [ ] **MD-11.3** Implement the catalog in the production API and client (B21): `wireType` no longer an enum, seeder
+  with the 7 types, preview and worker read it.
 
 ### MD-04 Product Settings navigation
 
@@ -357,15 +394,21 @@ labels before importing revisions.
 
 The 2026-12-07 decision uses Excel for the initial data and the application for subsequent changes.
 
-- [x] **MD-10.1** (2026-12-07, mock) Seed 280 documented profile weights at Product Master precision from
+- [x] **MD-10.4** (2026-12-07, mock) Removed Panel Weight and local product creation (user: every product comes from
+  BC). Deleted the page, API, mock and `panel-weight-check.mjs`; `/master-data/product/add` shows "Products Come From
+  Business Central"; `api.products` has no `create` and `update` accepts status only. The workbook is a reference
+  for BC Mapping and Panel Types only.
+- ~~[x] **MD-10.1** (2026-12-07, mock) Seed 280 documented profile weights at Product Master precision from
   Sheet1. Store the workbook's positive numeric values and leave missing Wired entries available for future
-  manual configuration. **Product Settings → Panel Weight** provides Add and Edit to authorized admins.
-- [x] **MD-10.2** (2026-12-07, mock) New local products suggest an exact match and can use a manual weight.
+  manual configuration. **Product Settings → Panel Weight** provides Add and Edit to authorized admins.~~
+  Removed 2026-12-07: every product comes from BC (MD-10.4).
+- ~~[x] **MD-10.2** (2026-12-07, mock) New local products suggest an exact match and can use a manual weight.
   Existing local products keep their saved weight until the user selects **Use configured weight**.
-  Updating a profile refreshes the local products using it. BC products keep their BC-owned value.
-- [x] **MD-10.3** (2026-12-07, mock) New orders and non-SO plans use the current applied weight. Plans from an
+  Updating a profile refreshes the local products using it. BC products keep their BC-owned value.~~ Removed
+  2026-12-07 (MD-10.4).
+- ~~[x] **MD-10.3** (2026-12-07, mock) New orders and non-SO plans use the current applied weight. Plans from an
   SO use the order item's saved weight. Saved reports and Cutting List use the processed plan snapshot.
-  Journey 0.9 uses the same editor.
+  Journey 0.9 uses the same editor.~~ Removed 2026-12-07 (MD-10.4); orders and plans use BC's `kgPerM2`.
 
 The workbook's dry weights cannot identify the concrete mix used by each product. Mix assignment and
 concrete density in kg/m³ remain distinct from dry weight in kg/m². See

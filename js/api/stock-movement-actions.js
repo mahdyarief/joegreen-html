@@ -4,6 +4,7 @@ import { salesOrders } from "../mock/production-plannings.js";
 import { stagedProductionOutputFailures } from "../mock/bc-production-output.js";
 import { delay } from "./_util.js";
 import { planSourceForBundle } from "./stock-bundle-quantity.js";
+import { bcPushRun, settleBcPushRun } from "./bc-pull.js";
 
 export const undoReasons = {
   WRONG_ITEM_SCANNED: "Wrong item scanned", WRONG_QUANTITY: "Wrong quantity", DUPLICATE_ENTRY: "Duplicate entry",
@@ -39,6 +40,7 @@ export function queueProductionOutput(bundle, movement) {
   movement.bcProductionEntryOutbox = {
     status: "PENDING", bcProdOrderNo: bundle.bcProdOrderNo, readyAt: Date.now() + 600,
     failNext: stagedProductionOutputFailures.delete(bundle.id),
+    runId: bcPushRun({ domain: "PRODUCTION_ENTRY", sourceType: "STOCK_MOVEMENT", sourceId: movement.id }).id,
   };
 }
 
@@ -49,6 +51,7 @@ function settleOutput(outbox, movementId) {
   else { outbox.bcEntryNo = `PE-${movementId}`; delete outbox.lastErrorMessage; }
   delete outbox.failNext;
   delete outbox.readyAt;
+  settleBcPushRun(outbox.runId, outbox.status, { error: outbox.lastErrorMessage ?? null, documentNo: outbox.bcEntryNo ?? null });
 }
 
 export function retryBcProductionEntry(id) {
@@ -57,6 +60,7 @@ export function retryBcProductionEntry(id) {
   settleOutput(outbox, movement?.id);
   if (outbox?.status !== "FAILED" || movement.undoneBy) throw new Error("Only a failed production output can be retried.");
   Object.assign(outbox, { status: "RETRY_SCHEDULED", readyAt: Date.now() + 600 });
+  settleBcPushRun(outbox.runId, "RETRY_SCHEDULED");
   return delay(outbox);
 }
 

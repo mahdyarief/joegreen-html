@@ -33,7 +33,7 @@ Playwright Chrome launch returned `spawn EPERM`. Native Chromium headless shell 
 
 Consequently clicks, live console output, chart rendering, dark-mode readability and 390px overflow remain **NOT RUN**. No screenshot or visual acceptance is claimed.
 
-Prepared local browser regression: serve `fe-html` on `http://127.0.0.1:5599`, run `node scripts/settings-check.mjs`. It reuses `../test-case/node_modules/playwright`, covers Settings form/mutation/navigation/permission flows and writes desktop/mobile screenshots to the OS temporary directory. Optional `WP8_CDP` connects to an already running local browser debugging endpoint. The browser suite has not yet reached execution because launch is blocked.
+Local browser regression: serve `fe-html` on `http://127.0.0.1:5599`, run `node scripts/settings-check.mjs`. It drives headless Chrome through the shared `scripts/cdp.mjs` DevTools driver (no npm dependencies), covers Settings form/mutation/navigation/permission flows and writes desktop/mobile screenshots to the OS temporary directory.
 
 ## Accepted limits
 

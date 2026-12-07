@@ -12,7 +12,7 @@ import { customers } from "./customers.js";
 import { projects } from "./projects.js";
 import { products } from "./products.js";
 import { panelTypes } from "./panel-types.js";
-import { panelWeights } from "./panel-weights.js";
+import { wireTypes } from "./wire-types.js";
 import { trucks } from "./trucks.js";
 import { yards } from "./yards.js";
 import { bcMapping } from "./bc-mapping.js";
@@ -22,12 +22,12 @@ import { notifications } from "./notifications.js";
 
 export const STATE_KEY = "jg-proto-staging-2026-12-07";
 export const MODE_KEY = "jg-mode";
-export const SEED_VERSION = 2;
+export const SEED_VERSION = 8; // 8: BC Integration Log labels from the backend Log Center; 7: BC mapping panelCodes, product grooveCount / wireTail
 
 const ARRAYS = {
   orders, orderLogs, replacementClaims, plannings, salesOrders,
   items, bundles, inventoryMovements, mobileBatches, adjustments,
-  brokenProducts, roles, accounts, customers, projects, products, panelTypes, panelWeights,
+  brokenProducts, roles, accounts, customers, projects, products, panelTypes, wireTypes,
   trucks, yards, systemSettings, deliveryBlackouts, userGuides,
   bcIntegrationLogs, notifications,
 };

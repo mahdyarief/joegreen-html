@@ -9,7 +9,7 @@ import { dataTable } from "../../components/data-table.js";
 import { statusBadge } from "../../components/status-badge.js";
 import { openModal } from "../../components/modal.js";
 import { loading, queryState } from "./settings-ui.js";
-import { mapApiLogToUi, mapDetailRows, parseDateRange, dateRangePatch } from "./bc-integration-logs-logic.js";
+import { mapApiLogToUi, mapDetailRows, groupDetailRows, parseDateRange, dateRangePatch } from "./bc-integration-logs-logic.js";
 
 const options = {
   searchField: [["ALL", "All fields"], ["RUN_ID", "Run ID"], ["SOURCE_ID", "Source ID"], ["REFERENCE_ID", "Reference ID"], ["QUEUE_JOB_ID", "Queue Job ID"], ["ERROR", "Error"]],
@@ -27,6 +27,7 @@ const help = {
   "TRIGGERED BY": "Shows whether the activity was started by schedule, system process, or an admin user.",
   ACTIONS: "Open details for investigation. Retry is only available for failed retryable activities.",
 };
+const statusLabels = Object.fromEntries(options.status);
 const badge = r => statusBadge(r.status === "PENDING" ? "BC_PENDING" : r.status, { label: r.statusLabel ?? (r.status === "SKIPPED" ? "Skipped" : r.status) });
 const title = label => html`<span title="${help[label]}">${label} ⓘ</span>`;
 export default async function Logs(el, ctx) {
@@ -77,8 +78,18 @@ export default async function Logs(el, ctx) {
       target.querySelectorAll('[aria-disabled="true"]').forEach(b => b.classList.add("opacity-50", "cursor-not-allowed"));
     } catch (err) { if (!disposed) target.innerHTML = html`<div class="alert" data-variant="destructive">Unable to load integration logs. <button class="btn" data-variant="outline" data-reload>Try Again</button></div>`; toast("error", "Unable to load integration logs", err.message); }
   }
+  function detailGroups(details, row) {
+    const groups = groupDetailRows(mapDetailRows(details), row);
+    if (!groups.length) return html`<p class="text-muted-foreground text-center">No details available for this activity</p>`;
+    const columns = [{ title: "Item", render: r => html`<span data-tour="bc-log-item-${r.label}">${r.label}</span>` }, { title: "Message", render: r => html`${r.message} ${bcMappingFixLink(r.skipFix, r.label)}` }, { title: "Reference", render: r => r.reference || "-" }];
+    return html`<div class="flex flex-col gap-3">${groups.map(g => html`<details class="rounded-lg border" data-detail-group="${g.status}" ${g.open ? "open" : ""}>
+      <summary class="flex cursor-pointer flex-wrap items-center gap-2 px-3 py-2">${badge({ status: g.status, statusLabel: statusLabels[g.status] })}
+        <strong>${g.total.toLocaleString()} ${g.total === 1 ? "item" : "items"}</strong>${g.total > g.rows.length ? html`<span class="text-xs text-muted-foreground">${g.rows.length} sample rows shown</span>` : ""}
+        <span class="flex flex-wrap gap-1">${g.reasons.filter(r => r.message !== "-").map(r => html`<span class="badge" data-variant="outline">${r.message} · ${r.count}</span>`)}</span></summary>
+      <div class="border-t">${dataTable({ rows: g.rows, columns })}</div></details>`)}</div>`;
+  }
   function renderDetail(current, row, details, error) {
-    current.body.innerHTML = html`<dl class="grid grid-cols-1 sm:grid-cols-2 border rounded-lg text-sm">${[["Activity", row.activityLabel], ["Status", badge(row)], ["Direction", row.directionLabel], ["Triggered by", row.triggeredByLabel], ["Created", formatDateTime(row.createdAt)], ["Finished", formatDateTime(row.finishedAt)], ["Summary", row.summaryText], ["Last error", row.lastErrorMessage || "-"]].map(([label, value]) => html`<div class="border-b p-3 min-w-0 break-words ${["Summary", "Last error"].includes(label) ? "sm:col-span-2" : ""}"><dt class="text-muted-foreground">${label}</dt><dd>${value}</dd></div>`)}</dl><h3 class="mt-5 mb-3 font-semibold">Details</h3>${details === undefined ? html`<p class="text-muted-foreground text-center">${error || "Loading details..."}</p>` : dataTable({ rows: mapDetailRows(details), empty: "No details available for this activity", columns: [{ title: "Item", render: r => html`<span data-tour="bc-log-item-${r.label}">${r.label}</span>` }, { title: "Status", render: badge }, { title: "Message", render: r => html`${r.message} ${bcMappingFixLink(r.skipFix, r.label)}` }, { title: "Reference", render: r => r.reference || "-" }] })}${row.technicalReference ? html`<p class="mt-4 break-all text-xs text-muted-foreground">Technical reference: ${row.technicalReference}</p>` : ""}`;
+    current.body.innerHTML = html`<dl class="grid grid-cols-1 sm:grid-cols-2 border rounded-lg text-sm">${[["Activity", row.activityLabel], ["Status", badge(row)], ["Direction", row.directionLabel], ["Triggered by", row.triggeredByLabel], ["Created", formatDateTime(row.createdAt)], ["Finished", formatDateTime(row.finishedAt)], ["Summary", row.summaryText], ["Last error", row.lastErrorMessage || "-"]].map(([label, value]) => html`<div class="border-b p-3 min-w-0 break-words ${["Summary", "Last error"].includes(label) ? "sm:col-span-2" : ""}"><dt class="text-muted-foreground">${label}</dt><dd>${value}</dd></div>`)}</dl><h3 class="mt-5 mb-3 font-semibold">Details</h3>${details === undefined ? html`<p class="text-muted-foreground text-center">${error || "Loading details..."}</p>` : detailGroups(details, row)}${row.technicalReference ? html`<p class="mt-4 break-all text-xs text-muted-foreground">Technical reference: ${row.technicalReference}</p>` : ""}`;
     current.footer.querySelector("[data-modal-retry]").disabled = !row.retryable || retrying;
   }
   async function detail(id) {

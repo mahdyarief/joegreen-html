@@ -30,3 +30,20 @@ export function dateRangePatch(from, to, hasCurrentRange = false) {
   if (from && to) return { dateRange: `${from},${to}` };
   return hasCurrentRange ? { dateRange: "" } : null;
 }
+// Detail rows grouped by status, problems first. `total` is the run counter when it has one: the staged detail is a
+// sample (scripts/extract-staging-fixtures.py keeps 5 rows per status and reason), the counters are the real totals.
+const GROUP_ORDER = ["FAILED", "SKIPPED", "PARTIAL_SUCCESS", "RETRY_SCHEDULED", "PROCESSING", "PENDING", "SUCCESS"];
+const GROUP_TOTAL = { FAILED: "failedCount", SKIPPED: "skippedCount", SUCCESS: "successCount" };
+export function groupDetailRows(rows, run = {}) {
+  const groups = new Map();
+  for (const row of rows) {
+    const group = groups.get(row.status) ?? groups.set(row.status, { status: row.status, rows: [], reasons: new Map() }).get(row.status);
+    group.rows.push(row);
+    group.reasons.set(row.message, (group.reasons.get(row.message) ?? 0) + 1);
+  }
+  const rank = status => (GROUP_ORDER.indexOf(status) + 1 || GROUP_ORDER.length) - 1;
+  return [...groups.values()].sort((a, b) => rank(a.status) - rank(b.status)).map(group => ({
+    ...group, reasons: [...group.reasons].sort((a, b) => b[1] - a[1]).map(([message, count]) => ({ message, count })),
+    total: Math.max(group.rows.length, Number(run[GROUP_TOTAL[group.status]] ?? 0)), open: group.status !== "SUCCESS" || group.rows.length <= 5, // a long success list starts collapsed
+  }));
+}

@@ -10,9 +10,12 @@ const settingsPath = "/master-data/product-settings";
 const productPath = "/master-data/product";
 const logsPath = "/settings/bc-integration-logs?domain=ITEM";
 
-async function omitRearMapping(api) {
+// Mock only: walkthroughs start with a missing rule. `lintel` drops the PG lintel rows (panel code G2R1, prefix PG),
+// which the saved mapping now covers. One save, so the chapter card appears as soon as setup ends.
+async function omitMappings(api, { rear = false, lintel = false }) {
   const mapping = await api.bcMapping.get();
-  delete mapping.wireLetters.F;
+  if (rear) delete mapping.wireLetters.F;
+  if (lintel) { delete mapping.panelCodes.G2R1; delete mapping.prefixes.PG; }
   await api.bcMapping.save(mapping);
 }
 
@@ -21,7 +24,7 @@ export const bcMappingChapter = {
   goal: "Use a real staging item to test and restore the confirmed Rear mapping.",
   async setup({ api }) {
     // Mock only: start this walkthrough with a missing rule. The staging item and its historical link are real.
-    await omitRearMapping(api);
+    await omitMappings(api, { rear: true });
   },
   steps: [
     { route: mappingPath, target: "bc-mapping-preview-item",
@@ -45,16 +48,19 @@ export const bcMappingChapter = {
 export const bcMappingSkipChapter = {
   id: "product-sync", no: "0.3", title: "Investigate a skipped BC item", persona: "Admin", role: "Admin", app: "Web",
   goal: "Trace a real staging skip to the setting that needs confirmation.",
+  async setup({ api }) {
+    await omitMappings(api, { lintel: true });
+  },
   steps: [
     { route: productPath, target: "product-bc-import", text: "Open Import From BC.",
       act: ["click"], done: { event: "bc:import-opened", match: { domain: "products" } } },
     { target: "bc-import-field-no", text: "Enter " + lintelItem + ", the staging lintel/stiffener example.",
       act: ["type", lintelItem], done: { input: lintelItem } },
-    { target: "bc-import-search", text: "Search. The item is skipped because R1 has no PG mapping.",
+    { target: "bc-import-search", text: "Search. The item is skipped because R1 has no mapping for its G2R1 panel code or PG prefix.",
       act: ["click"], done: { appear: "bc-import-add-mapping" } },
     { target: "bc-import-add-mapping", text: "Open Add mapping to review PG and the BC item reference.",
       act: ["click"], done: { route: mappingPath } },
-    { target: "bc-mapping-evidence", text: "BC calls this panel G2R1. Confirm which catalog panel type it belongs to before saving a PG mapping." },
+    { target: "bc-mapping-evidence", text: "BC calls this panel G2R1. Confirm which catalog panel type it belongs to before saving a G2R1 mapping." },
     { target: "bc-mapping-cancel", text: "Click Cancel while the panel type needs confirmation.",
       act: ["click"], done: { route: productPath } },
   ],
@@ -69,7 +75,7 @@ export const bcMappingRecoveryChapter = {
     const existing = products.findIndex(row => row.id === item.localStatus.productMasterId);
     if (existing >= 0) products.splice(existing, 1);
     item.localStatus = { status: "NEW", productMasterId: null, itemId: null };
-    await omitRearMapping(api);
+    await omitMappings(api, { rear: true, lintel: true });
     stagedBcPulls.set("ITEM", { itemNos: [rearItem, lintelItem] });
   },
   steps: [

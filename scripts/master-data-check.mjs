@@ -43,10 +43,8 @@ assert.deepEqual([hollow.code, hollow.name, hollow.dryWeightPerM2, hollow.minLen
 const hollowVariants = (await api.products.bcSearch({ no: "PC100640760005" })).items.filter(row=>[500,550].includes(row.length));
 assert.deepEqual(hollowVariants.map(item => [item.length, item.localStatus.productMasterId]).sort((a,b)=>a[0]-b[0]), [[500, hollow.id], [550, hollow.id]]);
 await assert.rejects(api.products.update(published.id,{name:"blocked"}),/Business Central|locked/);
-const created=await api.products.create({name:"QA Panel",category:"PANEL",status:"DRAFT",unitOfMeasure:"PC",panelType:"XS",thicknessMm:101,diameterMm:64,hollowCount:7,widthMm:600,wireType:"WIRED",wiredCode:"30",dryWeightPerM2:110,minLengthMm:500,maxLengthMm:3300});assert.equal(created.code,"PX1016407600XXXXW30");
-assert.equal(created.lengthStepMm, 50);
-await assert.rejects(api.products.update(created.id, { widthMm: 600.5 }), /whole millimetres/);
-assert.equal((await api.products.get(created.id)).widthMm, 600);
+await assert.rejects(api.products.update(published.id,{widthMm:600}),/Business Central/);
+assert.equal(api.products.create, undefined); // every product comes from BC (2026-12-07)
 const found = await api.products.bcSearch({ no: "PW1006407600" });
 found.items = found.items.filter(item => item.no.endsWith("W30"));
 assert([3000, 3300, 5200].every(length => found.items.some(item=>item.length===length)));
@@ -57,12 +55,19 @@ assert.deepEqual([stagedProduct.code, stagedProduct.widthMm, stagedProduct.maxLe
   ["PW1006407600XXXXW30", 600, 5400, "PC"]);
 const [mismatch] = (await api.products.bcSearch({ no: "PC08040082002160N00" })).items;
 assert.deepEqual([mismatch.hollow, mismatch.hasDimensionMismatch, mismatch.normalizedItemCode], [2, true, "PC08040022002160N00"]);
-for (const [no, rule] of [["PG10064076003000N00", "R1"], ["PC10040046000100N0B", "R2"], ["PC15000006000100W30", "R5"]]) {
-  const [item] = (await api.products.bcSearch({ no })).items;
-  assert.deepEqual([item.localStatus.status, item.localStatus.skipRule], ["SKIPPED", rule]);
+{ const [item] = (await api.products.bcSearch({ no: "PC15000006000100W30" })).items;
+  assert.deepEqual([item.localStatus.status, item.localStatus.skipRule], ["SKIPPED", "R5"]);
 }
-const [unsupportedTail] = (await api.products.bcSearch({ no: "PC10040046000100N0B" })).items;
-assert.deepEqual(unsupportedTail.localStatus.skipFix, { group: "wireTails", key: "N0B" });
+// Staging UNKNOWN_PANEL_PREFIX / UNKNOWN_WIRE_TAIL items map through panel codes and literal tails and keep the BC tail.
+for (const [no, panelType, groove, tail, wireType, wiredCode] of [
+  ["PG10064076003000N00", "G2R1", 0, "N00", "NON_WIRE", "00"],
+  ["PC10040046000100N0B", "XS", 4, "N0B", "NON_WIRE", "00"],
+]) {
+  const [item] = (await api.products.bcSearch({ no })).items;
+  assert.deepEqual([item.localStatus.status, item.panelType, item.grooveCount, item.wireTail, item.wireType, item.wiredCode],
+    ["NEW", panelType, groove, tail, wireType, wiredCode]);
+  assert.ok(item.normalizedProductCode.endsWith(tail), `${no} keeps its tail in ${item.normalizedProductCode}`);
+}
 const { Project } = orderData.orders[0];
 const company = Project.Customer;
 assert.equal((await api.customers.get(company.id)).company,company.company);
@@ -78,23 +83,37 @@ const allowed=project.allowedProducts[0];await api.projects.updateSelfCollection
 const customerUser=await api.customers.createUser({CustomerId:company.id,fullName:"QA Customer User",email:"customer-qa@joegreen.test",RoleId:"019bc01c-0bd3-734b-954f-f1c82c5b73bf",ProjectIds:[],status:"ACTIVE"});await api.projects.assignAccounts(project.id,{AccountIds:[customerUser.id]});assert((await api.projects.get(project.id)).Accounts.some(a=>a.id===customerUser.id));await api.projects.unassignAccounts(project.id,{AccountIds:[customerUser.id]});await api.customers.removeUser(customerUser.id);
 assert(validCapacity(0.001));assert(validCapacity(9999.999));assert(!validCapacity(0));assert(!validCapacity(10000));assert(!validCapacity(1.2345));
 assert.deepEqual(laneTotals([{BcResourceId:"a",laneStatus:"CONFIGURED"},{BcResourceId:"b",laneStatus:"CONFIGURED"},{BcResourceId:"c",laneStatus:"MISSING_FROM_BC"}],{a:0.1,b:0.2}),{available:2,valid:2,total:0.3,complete:true});
-const candidates=await api.yards.candidates(),candidate=await api.yards.candidateLanes(candidates[0].id);const payload={YardCandidateId:candidate.YardCandidateId,membershipVersion:candidate.membershipVersion,name:"QA Yard",status:"ACTIVE",lanes:candidate.lanes.map(l=>({BcResourceId:l.BcResourceId,capacityMeters:12.345}))};
-await assert.rejects(api.yards.create({...payload,membershipVersion:"stale"}),e=>e.status===409);const yard=await api.yards.create(payload);assert.equal((await api.yards.get(yard.id)).yardCapacityMeters,Math.round(candidate.lanes.length*12345)/1000);const yardRow=await api.yards.get(yard.id);await assert.rejects(api.yards.update(yard.id,{...payload,version:0}),e=>e.status===409);await api.yards.update(yard.id,{...payload,version:yardRow.version});
-assert(!(await api.yards.candidates()).some(c=>c.id===candidate.YardCandidateId));
+const candidates=await api.yards.candidates();
+if(candidates.length){
+ const candidate=await api.yards.candidateLanes(candidates[0].id);const payload={YardCandidateId:candidate.YardCandidateId,membershipVersion:candidate.membershipVersion,name:"QA Yard",status:"ACTIVE",lanes:candidate.lanes.map(l=>({BcResourceId:l.BcResourceId,capacityMeters:12.345}))};
+ await assert.rejects(api.yards.create({...payload,membershipVersion:"stale"}),e=>e.status===409);const yard=await api.yards.create(payload);assert.equal((await api.yards.get(yard.id)).yardCapacityMeters,Math.round(candidate.lanes.length*12345)/1000);const yardRow=await api.yards.get(yard.id);await assert.rejects(api.yards.update(yard.id,{...payload,version:0}),e=>e.status===409);await api.yards.update(yard.id,{...payload,version:yardRow.version});
+ assert(!(await api.yards.candidates()).some(c=>c.id===candidate.YardCandidateId));
+}else{
+ // Every seeded candidate already has a configuration, so exercise the update path instead.
+ const seeded=(await api.yards.list({pageSize:100})).records.find(row=>row.code==="M1"),yardRow=await api.yards.get(seeded.id);
+ const payload={membershipVersion:yardRow.membershipVersion,version:yardRow.version,name:yardRow.name,status:yardRow.status,lanes:yardRow.lanes.filter(l=>l.laneStatus!=="MISSING_FROM_BC").map(l=>({BcResourceId:l.BcResourceId,capacityMeters:12.345}))};
+ await assert.rejects(api.yards.update(seeded.id,{...payload,version:0}),e=>e.status===409);await api.yards.update(seeded.id,payload);
+ assert.equal((await api.yards.get(seeded.id)).yardCapacityMeters,Math.round(payload.lanes.length*12345)/1000);
+}
 // MD-01 BC mapping: each rule names itself; adding the mapping unblocks the item; bad input is refused.
 {const {checkBcItem}=await import("../js/api/bc-mapping.js");
  const panel={no:"PC07064076003000W30",thickness:70,diameter:64,hollow:7,width:600,length:3000,localStatus:{status:"NEW"}};
- assert.deepEqual(checkBcItem(panel),{status:"NEW",category:"PANEL",panelType:"XS",wireType:"WIRED",wiredCode:"30"});
+ assert.deepEqual(checkBcItem(panel),{status:"NEW",category:"PANEL",panelType:"XS",wireType:"WIRED",wiredCode:"30",grooveCount:0,wireTail:"W30"});
  assert.equal(checkBcItem({...panel,no:"PC20000006003000T45"}).wireType,"TWELVE");
  assert.equal(checkBcItem({...panel,no:"PC07064076003000N0V"}).wireType,"NON_WIRE_V_GROOVE");
  const r1=checkBcItem({...panel,no:"QX07064076003000W30"});assert.equal(r1.reason,"R1: prefix QX not mapped");assert.deepEqual(r1.fix,{group:"prefixes",key:"QX"});
  assert.equal(checkBcItem({...panel,no:"PC07064076003000K30"}).rule,"R2");assert.equal(checkBcItem({...panel,no:"PC07064076003000W99"}).rule,"R3");
  assert.equal(checkBcItem({...panel,thickness:0,no:"20000012"}).category,"ACCESSORY");assert.equal(checkBcItem({...panel,thickness:0,no:"XYZ"}).rule,"R4");
  assert.equal(checkBcItem({...panel,width:600.5}).rule,"R5");assert.equal(checkBcItem({...panel,localStatus:{deletedAt:"x"}}).rule,"R7");
- const skipped=(await api.products.bcSearch({no:"PG10064076003000N00"})).items[0];assert.equal(skipped.localStatus.skipRule,"R1");
- const m=await api.bcMapping.get();await assert.rejects(api.bcMapping.save({...m,prefixes:{...m.prefixes,PG:"NOPE"}}),/Panel type "NOPE"/);
- await api.bcMapping.save({...m,prefixes:{...m.prefixes,PG:"XS"}});assert.equal((await api.products.bcSearch({no:"PG10064076003000N00"})).items[0].localStatus.status,"NEW");
+ const m=await api.bcMapping.get();const bare=structuredClone(m);delete bare.panelCodes.G2R1;delete bare.prefixes.PG;
+ await api.bcMapping.save(bare);assert.equal((await api.products.bcSearch({no:"PG10064076003000N00"})).items[0].localStatus.skipRule,"R1");
+ await assert.rejects(api.bcMapping.save({...bare,prefixes:{...bare.prefixes,PG:"NOPE"}}),/Panel type "NOPE"/);
+ await assert.rejects(api.bcMapping.save({...bare,panelCodes:{...bare.panelCodes,U2002:{grooveCount:12}}}),/Groove count for U2002/);
+ await api.bcMapping.save({...bare,prefixes:{...bare.prefixes,PG:"XS"}});assert.equal((await api.products.bcSearch({no:"PG10064076003000N00"})).items[0].localStatus.status,"NEW");
  await api.products.bcImport({itemNos:["PG10064076003000N00"]});assert.equal((await api.products.bcSearch({no:"PG10064076003000N00"})).items[0].localStatus.status,"IMPORTED");
+ // A plain "tail → wire type" string (the older form) still works, and a panel code beats the prefix.
+ assert.equal(checkBcItem({...panel,no:"PC07064076003000N0Z"},{...m,wireTails:{...m.wireTails,N0Z:"NON_WIRE"}}).wireTail,"N0Z");
+ assert.deepEqual(checkBcItem({...panel,panel:"G8T10",no:"PG07064076003000W3A"}).panelType,"G8T10");
  await api.bcMapping.save(m);}
 const { routes } = await import("../js/routes.js");
 const masterDataRoutes = routes.filter(route => route.path.startsWith("/master-data/"));
@@ -107,7 +126,7 @@ const productReader = { permissionType: "INTERNAL", permissions: ["master_data.p
 const settingsItems = user => menus(null, user).flatMap(item => item.children ?? []).map(item => item.path);
 assert.ok(settingsItems(settingsReader).includes(PRODUCT_SETTINGS_PATH));
 assert.ok(!settingsItems(productReader).includes(PRODUCT_SETTINGS_PATH));
-assert.deepEqual(visibleProductSettingsLinks(settingsReader).map(link => link.slug), ["panel-types", "panel-weights", "concrete-density"]);
+assert.deepEqual(visibleProductSettingsLinks(settingsReader).map(link => link.slug), ["panel-types", "wire-types", "concrete-density"]);
 assert.equal(activeMenuPath("/master-data/product/panel-types", settingsReader), PRODUCT_SETTINGS_PATH);
 assert.equal(activeMenuPath("/master-data/product/bc-mapping", productReader), "/master-data/product/bc-mapping");
 console.log("PASS master data: permissions, roles, accounts, Product Settings navigation, BC mapping and import, customer/project assignments, yards and 36 route imports.");

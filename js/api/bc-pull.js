@@ -3,6 +3,7 @@ import { scheduleSave } from "../mock/persist.js";
 import { stagedBcPulls } from "../mock/bc-pull-responses.js";
 import { delay, fail } from "./_util.js";
 import { emit } from "../tour/events.js";
+import { bcRunLabels } from "../mock/bc-run-labels.js";
 
 // Mock only: share queue state and the Integration Logs record across master-data pulls.
 export function bcPull(syncDomain, queueName, apply) {
@@ -15,9 +16,8 @@ export function bcPull(syncDomain, queueName, apply) {
     stagedBcPulls.delete(syncDomain);
     active = true;
     const runId = crypto.randomUUID(), startedAt = new Date().toISOString();
-    const domainLabel = syncDomain.replaceAll("_", " ");
-    const run = { id: runId, domain: syncDomain, domainLabel, direction: "BC_TO_EORDERING", directionLabel: "BC to E-Ordering",
-      action: "PULL", actionLabel: "Pull", activityLabel: `${domainLabel} pull`, triggerType: "MANUAL", triggerTypeLabel: "Admin user",
+    const head = { domain: syncDomain, direction: "BC_TO_EORDERING", action: "PULL", triggerType: "MANUAL" };
+    const run = { id: runId, ...head, ...bcRunLabels(head),
       status: "PROCESSING", statusLabel: bcStatusLabels.PROCESSING, queueName, queueJobId: runId, startedAt,
       createdAt: startedAt, updatedAt: startedAt, totalCount: 0, successCount: 0, skippedCount: 0, failedCount: 0,
       actions: { canRetry: false } };
@@ -39,4 +39,29 @@ export function bcPull(syncDomain, queueName, apply) {
     return delay({ ok: true, runId, queueName, syncDomain, triggerType: "MANUAL" });
   }
   return { status, enqueue };
+}
+
+// Mock only: record an E-Ordering → BC push the way the backend's outbox helpers do (createRun with direction
+// EORDERING_TO_BC, action PUSH, trigger EVENT: OrderBcSoStagingOutboxHelper, StockMovementBcProductionEntryOutboxHelper).
+export function bcPushRun({ domain, sourceType, sourceId }) {
+  const id = crypto.randomUUID(), at = new Date().toISOString();
+  const head = { direction: "EORDERING_TO_BC", domain, action: "PUSH", triggerType: "EVENT" };
+  const run = { id, ...head, ...bcRunLabels(head),
+    sourceType, sourceId: String(sourceId), referenceType: "OUTBOX", referenceId: id, queueName: "bc-push-outbox", queueJobId: id,
+    status: "PENDING", statusLabel: bcStatusLabels.PENDING, startedAt: at, createdAt: at, updatedAt: at,
+    totalCount: 1, successCount: 0, skippedCount: 0, failedCount: 0, retryCount: 0, retryable: false, actions: { canRetry: false } };
+  bcIntegrationLogs.unshift(run);
+  bcDetails[id] = { outbox: { id, flowType: domain, sourceType, sourceId: String(sourceId), status: "PENDING" }, soStagingEntries: [], syncLogs: [] };
+  scheduleSave();
+  return run;
+}
+export function settleBcPushRun(runOrId, status, { error = null, documentNo = null } = {}) {
+  const run = typeof runOrId === "string" ? bcIntegrationLogs.find(r => r.id === runOrId) : runOrId;
+  if (!run) return;
+  delete run.displayStatus; delete run.displayStatusLabel;
+  const at = new Date().toISOString(), failed = status === "FAILED";
+  Object.assign(run, { status, statusLabel: bcStatusLabels[status], updatedAt: at, finishedAt: ["PENDING", "PROCESSING", "RETRY_SCHEDULED"].includes(status) ? null : at,
+    successCount: Number(status === "SUCCESS"), failedCount: Number(failed), retryable: failed, lastErrorMessage: error, actions: { canRetry: failed } });
+  if (bcDetails[run.id]?.outbox) Object.assign(bcDetails[run.id].outbox, { status, bcDocumentNo: documentNo, lastErrorCode: failed ? "BC_PUSH_FAILED" : null });
+  scheduleSave();
 }

@@ -1,9 +1,9 @@
-// Local WP-8 regression checks. Reuses the workspace's existing Playwright install.
+// Local WP-8 regression checks over the shared CDP driver (no npm dependencies).
 // Run a server on 127.0.0.1:5599, then: node scripts/settings-check.mjs
 import assert from "node:assert/strict";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildSummaryText, mapApiLogToUi, mapDetailRows } from "../js/pages/settings/bc-integration-logs-logic.js";
+import { buildSummaryText, mapApiLogToUi, mapDetailRows, groupDetailRows } from "../js/pages/settings/bc-integration-logs-logic.js";
 import { buildGuidePayload } from "../js/pages/settings/user-guide-form.js";
 
 assert.equal(buildSummaryText({}), "No item-level counts recorded");
@@ -11,6 +11,13 @@ assert.equal(buildSummaryText({ totalCount: 4, successCount: 4 }), "4 successful
 assert.equal(buildSummaryText({ totalCount: 4, successCount: 2, failedCount: 1, skippedCount: 1 }), "2 successful, 1 failed, 1 skipped");
 assert.deepEqual([mapApiLogToUi({ lastErrorCode: "RESOURCE_SYNC_SUPERSEDED", actions: { canRetry: true } }).status, mapApiLogToUi({ lastErrorCode: "RESOURCE_SYNC_SUPERSEDED", actions: { canRetry: true } }).retryable], ["SKIPPED", false]);
 assert.equal(mapDetailRows({ details: { syncLogs: [{ status: "CONFLICT" }] } })[0].status, "PARTIAL_SUCCESS");
+{ // Detail groups: problems first, real totals from the run counters, reasons counted within the sample.
+  const rows = mapDetailRows({ details: { syncLogs: [{ id: 1, status: "SYNCED" }, { id: 2, status: "SKIPPED", reasonCode: "UNKNOWN_WIRE_TAIL" },
+    { id: 3, status: "SKIPPED", reasonCode: "UNKNOWN_PANEL_PREFIX" }, { id: 4, status: "SKIPPED", reasonCode: "UNKNOWN_WIRE_TAIL" }] } });
+  const groups = groupDetailRows(rows, { successCount: 136, skippedCount: 1153 });
+  assert.deepEqual(groups.map(g => [g.status, g.rows.length, g.total, g.open]), [["SKIPPED", 3, 1153, true], ["SUCCESS", 1, 136, true]]);
+  assert.deepEqual(groups[0].reasons, [{ message: "UNKNOWN_WIRE_TAIL", count: 2 }, { message: "UNKNOWN_PANEL_PREFIX", count: 1 }]);
+}
 const guide = { PdfUpload: { id: "old" }, VisibleToRoles: [{ id: "role" }] };
 const slots = { pdf: { removed: false, pending: null }, video: { removed: false, pending: null } };
 assert.deepEqual(buildGuidePayload({ title: " Title ", description: " Description ", roleIds: ["role"], slots }, guide), { title: "Title", description: "Description" });
@@ -19,99 +26,100 @@ assert.equal(buildGuidePayload({ title: "Title", description: "Description", rol
 console.log("PASS: summary, superseded activity, detail mapping, guide PATCH payload");
 
 if (process.argv.includes("--logic-only")) process.exit(0);
-const { chromium } = await import(process.env.JG_PLAYWRIGHT_MODULE ?? "../../test-case/node_modules/playwright/index.mjs");
-const browser = process.env.WP8_CDP ? await chromium.connectOverCDP(process.env.WP8_CDP) : await chromium.launch({ channel: "chrome", headless: true });
-const context = process.env.WP8_CDP && browser.contexts()[0] ? browser.contexts()[0] : await browser.newContext({ viewport: { width: 1440, height: 900 } });
-const page = await context.newPage(), errors = [];
-await page.setViewportSize({ width: 1440, height: 900 });
-page.on("pageerror", e => errors.push(e.message));
-const base = "http://127.0.0.1:5599/";
-const wait = () => page.waitForTimeout(650);
-async function go(path) { await page.goto(`${base}#${path}`); await wait(); }
-async function login(email) {
-  await go("/auth/login"); await page.locator('[name="email"]').fill(email);
-  await page.locator('[name="password"]').fill("password"); await page.locator('button[type="submit"]').click(); await wait();
+const { launch, sleep } = await import("./cdp.mjs");
+const page = await launch({ width: 1440, height: 900, base: process.env.JG_BASE_URL ?? "http://127.0.0.1:5599/" });
+const wait = () => sleep(650);
+async function go(path) { await page.goto(path); await wait(); }
+const lastDialog = '[...document.querySelectorAll("dialog[open]")].at(-1)';
+const dialog = async () => (await page.evaluate(`${lastDialog}?.innerText ?? ""`)) ?? "";
+async function clickDialog(name) {
+  const wanted = JSON.stringify(name);
+  await page.waitFor(`(() => { const root = ${lastDialog}; return Boolean(root && [...root.querySelectorAll("button")].some((button) => button.textContent.replace(/\\s+/g, " ").trim() === ${wanted})); })()`);
+  await page.evaluate(`(() => { const root = ${lastDialog}; const el = [...root.querySelectorAll("button")].find((button) => button.textContent.replace(/\\s+/g, " ").trim() === ${wanted}); el.click(); })()`);
+  await wait();
 }
-const dialog = () => page.locator("dialog[open]").last();
-async function clickDialog(name) { await dialog().getByRole("button", { name, exact: true }).click(); await wait(); }
 try {
-  await login("admin@joegreen.test");
+  await page.login("admin@joegreen.test");
   await go("/settings/setting-calendar");
-  assert.equal(await page.getByLabel("Delivery", { exact: true }).inputValue(), "30");
-  await page.getByLabel("Delivery", { exact: true }).fill(""); await page.getByRole("button", { name: "SAVE", exact: true }).first().click();
-  assert(await page.getByRole("alert").filter({ hasText: /^Required$/ }).count());
-  await page.getByLabel("Delivery", { exact: true }).fill("5"); await page.getByRole("button", { name: "SAVE", exact: true }).first().click(); await wait();
+  assert.equal(await page.value('[aria-label="Delivery"]'), "30");
+  await page.fill('[aria-label="Delivery"]', ""); await page.click('form[data-field="0"] button[type="submit"]'); await wait();
+  assert(await page.evaluate("[...document.querySelectorAll('[role=alert]')].some(alert => !alert.hidden && alert.textContent.trim() === 'Required')"));
+  await page.fill('[aria-label="Delivery"]', "5"); await page.click('form[data-field="0"] button[type="submit"]'); await wait();
   assert.equal(await page.evaluate(async () => (await (await import("/js/api.js")).api.settings.leadTimes())[0].value), "5");
-  assert(await page.locator("#blackouts").getByText("No data", { exact: true }).count());
+  assert((await page.text("#blackouts"))?.includes("No data"));
   await page.reload(); await wait();
-  assert.equal(await page.getByLabel("Delivery", { exact: true }).inputValue(), "5");
-  await page.getByRole("button", { name: "Add Blackout Date", exact: true }).click(); await clickDialog("Save");
-  assert(await dialog().getByText("Type is required", { exact: true }).count());
-  await dialog().getByLabel("Type", { exact: true }).selectOption("HOLIDAY");
-  await dialog().getByLabel("Start Date", { exact: true }).fill("2026-12-25"); await dialog().getByLabel("End Date", { exact: true }).fill("2026-12-24");
-  await clickDialog("Save"); assert(await dialog().getByText("End date must be on or after start date").count());
-  await dialog().getByLabel("End Date", { exact: true }).fill("2026-12-26"); await dialog().getByLabel("Reason", { exact: true }).fill("QA holiday"); await clickDialog("Save");
-  assert.equal(await page.locator("#blackouts [data-edit]").count(), 1);
-  await page.locator("#blackouts [data-edit]").last().click(); await dialog().getByLabel("Reason", { exact: true }).fill("Updated QA holiday"); await clickDialog("Update");
-  assert(await page.getByText("Updated QA holiday", { exact: true }).count());
-  await page.locator("#blackouts [data-toggle]").last().uncheck(); await wait();
-  await page.locator("#blackouts [data-delete]").last().click(); await clickDialog("No");
-  await page.locator("#blackouts [data-delete]").last().click(); await clickDialog("Yes"); assert.equal(await page.locator("#blackouts [data-edit]").count(), 0);
+  assert.equal(await page.value('[aria-label="Delivery"]'), "5");
+  await page.click("#add-blackout"); await wait(); await clickDialog("Save");
+  assert((await dialog()).includes("Type is required"));
+  await page.select("#blackout-type", "HOLIDAY");
+  await page.fill("#blackout-startDate", "2026-12-25"); await page.fill("#blackout-endDate", "2026-12-24");
+  await clickDialog("Save"); assert((await dialog()).includes("End date must be on or after start date"));
+  await page.fill("#blackout-endDate", "2026-12-26"); await page.fill("#blackout-reason", "QA holiday"); await clickDialog("Save");
+  await page.waitFor('document.querySelectorAll("#blackouts [data-edit]").length === 1');
+  await page.click("#blackouts [data-edit]"); await wait(); await page.fill("#blackout-reason", "Updated QA holiday"); await clickDialog("Update");
+  await page.waitFor('document.body.innerText.includes("Updated QA holiday")');
+  await page.uncheck("#blackouts [data-toggle]"); await wait();
+  await page.click("#blackouts [data-delete]"); await clickDialog("No");
+  await page.click("#blackouts [data-delete]"); await clickDialog("Yes");
+  await page.waitFor('document.querySelectorAll("#blackouts [data-edit]").length === 0');
   console.log("PASS: calendar validation, save/reload, empty state, add/edit/toggle/delete");
 
-  await go("/settings/bc-integration-logs"); assert.equal(await page.locator("#logs tbody tr").count(), 10);
+  await go("/settings/bc-integration-logs"); await page.waitFor('document.querySelectorAll("#logs tbody tr").length === 10');
   const stagedRun = await page.evaluate(async () => (await (await import("/js/api.js")).api.settings.bcLogs({ pageSize: 1 })).data[0]);
-  await page.getByLabel("Status", { exact: true }).selectOption(stagedRun.status); await wait();
-  await page.locator("#logs [data-detail]").first().click(); await wait(); assert(await dialog().getByText("Details", { exact: true }).count()); await clickDialog("Close");
-  await page.getByLabel("Status", { exact: true }).selectOption("ALL"); await wait();
-  await page.getByLabel("Search field", { exact: true }).selectOption("RUN_ID"); await wait();
-  await page.getByLabel("Search logs").fill(stagedRun.id); await page.waitForTimeout(1000);
-  assert(page.url().includes("search=" + stagedRun.id));
-  await page.reload(); await wait(); assert.equal(await page.getByLabel("Search logs").inputValue(), stagedRun.id);
+  await page.select('[aria-label="Status"]', stagedRun.status); await wait();
+  await page.click("#logs [data-detail]"); await wait(); assert((await dialog()).includes("Details")); await clickDialog("Close");
+  await page.select('[aria-label="Status"]', "ALL"); await wait();
+  await page.select('[aria-label="Search field"]', "RUN_ID"); await wait();
+  await page.fill("#search", stagedRun.id); await sleep(1000);
+  assert((await page.url()).includes("search=" + stagedRun.id));
+  await page.reload(); await wait(); assert.equal(await page.value("#search"), stagedRun.id);
   console.log("PASS: staging BC log filters, details, search and reload");
 
-  await go("/settings/user-guide?page=abc&pageSize=500&format=x"); await wait(); assert(page.url().includes("page=1&pageSize=10") && !page.url().includes("format="));
-  await page.getByRole("button", { name: "Upload Guide", exact: true }).click();
-  await dialog().getByLabel("Upload PDF", { exact: true }).setInputFiles({ name: "bad.txt", mimeType: "text/plain", buffer: Buffer.from("invalid") }); await wait();
-  assert(await page.getByText("Unsupported File", { exact: true }).count());
-  await dialog().getByLabel("Upload PDF", { exact: true }).setInputFiles({ name: "guide.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%%EOF") }); await wait();
-  await clickDialog("Create Guide"); assert(await dialog().getByText("Title is required", { exact: true }).count());
-  await dialog().getByLabel("Guide Title", { exact: true }).fill("QA Guide"); await dialog().getByLabel("Short Description", { exact: true }).fill("QA description");
-  await dialog().getByRole("combobox", { name: "Visible to roles", exact: true }).click(); await dialog().getByText("Admin (INTERNAL)", { exact: true }).click(); await clickDialog("Create Guide");
-  assert(await page.getByText("QA Guide", { exact: true }).count());
-  await page.locator("#guides tbody tr").first().getByRole("button", { name: "More user guide actions" }).click();
-  await page.getByRole("menuitem", { name: "Edit guide & files" }).first().click();
-  await dialog().getByLabel("Guide Title", { exact: true }).fill("QA Updated Guide");
-  await dialog().getByRole("button", { name: "Remove PDF", exact: true }).click(); assert(await dialog().getByText("PDF will be deleted when you save.", { exact: true }).count());
-  await dialog().getByRole("button", { name: "Undo PDF removal", exact: true }).click();
-  await clickDialog("Cancel"); assert(await dialog().getByText("Discard Changes?", { exact: true }).count());
-  await clickDialog("Continue Editing"); await clickDialog("Save Changes"); assert(await page.getByText("QA Updated Guide", { exact: true }).count());
+  await go("/settings/user-guide?page=abc&pageSize=500&format=x"); await wait(); assert((await page.url()).includes("page=1&pageSize=10") && !(await page.url()).includes("format="));
+  await page.click("#upload-guide"); await wait();
+  await page.setFiles('[aria-label="Upload PDF"]', { name: "bad.txt", mime: "text/plain", base64: Buffer.from("invalid").toString("base64") }); await wait();
+  assert((await page.text("body"))?.includes("Unsupported File"));
+  await page.setFiles('[aria-label="Upload PDF"]', { name: "guide.pdf", mime: "application/pdf", base64: Buffer.from("%PDF-1.4\n%%EOF").toString("base64") }); await wait();
+  await clickDialog("Create Guide"); assert((await dialog()).includes("Title is required"));
+  await page.fill("#guide-title", "QA Guide"); await page.fill("#guide-description", "QA description");
+  await page.click("#guide-roles-trigger"); await sleep(400); await page.clickText("dialog[open] [role=listbox]", "Admin (INTERNAL)", "button"); await wait();
+  await clickDialog("Create Guide");
+  await page.waitFor('document.body.innerText.includes("QA Guide")');
+  await page.click('#guides tbody tr:first-child button[aria-label="More user guide actions"]'); await wait();
+  await page.clickText('#guides [data-popover] [role="menu"]', "Edit guide & files", '[role="menuitem"]'); await wait();
+  await page.fill("#guide-title", "QA Updated Guide");
+  await page.click('[aria-label="Remove PDF"]'); assert((await dialog()).includes("PDF will be deleted when you save."));
+  await page.click('[aria-label="Undo PDF removal"]');
+  await clickDialog("Cancel"); assert((await dialog()).includes("Discard Changes?"));
+  await clickDialog("Continue Editing"); await clickDialog("Save Changes");
+  await page.waitFor('document.body.innerText.includes("QA Updated Guide")');
   console.log("PASS: guide URL normalization, invalid/valid upload, validation, create/edit, roles, removal/undo, discard protection");
 
   for (const path of ["setting-calendar", "bc-integration-logs", "user-guide"]) {
     await go(`/settings/${path}`);
-    await page.setViewportSize({ width: 390, height: 844 }); await wait();
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), false, `${path}: mobile overflow`);
-    await page.evaluate(() => document.documentElement.classList.add("dark")); await wait();
-    await page.screenshot({ path: join(tmpdir(), `wp8-${path}-mobile-dark.png`), fullPage: true });
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.evaluate(() => document.documentElement.classList.remove("dark"));
-    await page.screenshot({ path: join(tmpdir(), `wp8-${path}-desktop.png`), fullPage: true });
+    await page.setViewport(390, 844); await wait();
+    assert.equal(await page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth"), false, `${path}: mobile overflow`);
+    await page.evaluate("document.documentElement.classList.add('dark')"); await wait();
+    await page.screenshot(join(tmpdir(), `wp8-${path}-mobile-dark.png`));
+    await page.setViewport(1440, 900);
+    await page.evaluate("document.documentElement.classList.remove('dark')");
+    await page.screenshot(join(tmpdir(), `wp8-${path}-desktop.png`));
   }
   // Exercise reduced permissions using a mock session, then restore the customer via real login.
   await page.evaluate(async () => { const { auth } = await import("/js/auth.js"); auth.save({ ...auth.user, permissions: ["settings.system_setting.read"] }); });
   await go("/settings/setting-calendar"); await page.reload(); await wait();
-  assert(await page.getByLabel("Delivery", { exact: true }).isDisabled()); assert.equal(await page.getByRole("button", { name: "SAVE", exact: true }).count(), 0); assert.equal(await page.locator("#blackouts").count(), 0);
-  await page.evaluate(async () => (await import("/js/auth.js")).auth.signout()); await page.reload(); await login("customer@joegreen.test");
+  assert(await page.disabled('[aria-label="Delivery"]')); assert.equal(await page.count('button[type="submit"]'), 0); assert.equal(await page.count("#blackouts"), 0);
+  await page.evaluate(async () => (await import("/js/auth.js")).auth.signout()); await page.reload(); await page.login("customer@joegreen.test");
   // Grant the read permission for this visibility check while the real role seeding task (MD-07) is pending.
   await page.evaluate(async () => {
     const { auth } = await import("/js/auth.js");
     auth.save({ ...auth.user, permissions: [...auth.user.permissions, "settings.user_guide.read"] }, auth.activeProjectId);
   });
-  await go("/settings/user-guide"); assert.equal(await page.getByRole("button", { name: "Upload Guide", exact: true }).count(), 0);
-  assert.equal(await page.getByRole("columnheader", { name: "VISIBLE TO", exact: true }).count(), 0); assert(await page.getByRole("columnheader", { name: "FILES", exact: true }).count());
+  await go("/settings/user-guide"); assert.equal(await page.count("#upload-guide"), 0);
+  const headings = await page.evaluate("[...document.querySelectorAll('th')].map(th => th.innerText.replace(/\\s+/g, ' ').trim())");
+  assert(!headings.includes("VISIBLE TO") && headings.includes("FILES"));
   assert.equal(await page.evaluate(async () => (await (await import("/js/api.js")).api.settings.userGuides({ pageSize: 100 })).meta.total), 0);
-  for (const path of ["setting-calendar", "bc-integration-logs"]) { await go(`/settings/${path}`); assert(page.url().endsWith("#/403")); }
-  assert.deepEqual(errors, []);
+  for (const path of ["setting-calendar", "bc-integration-logs"]) { await go(`/settings/${path}`); assert((await page.url()).endsWith("#/403")); }
+  assert.deepEqual(page.errors, []);
   console.log("PASS: 390px overflow, dark screenshots, reduced permissions, customer visibility and 403; zero page errors");
-} finally { await browser.close(); }
+} finally { await page.close(); }

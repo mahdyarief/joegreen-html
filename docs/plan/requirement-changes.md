@@ -513,3 +513,23 @@ The user moved the density editor beside BC Mapping on Master Data → Product. 
   stock references. Record the shared-source and simulation rules in [the requirement baseline](../../workflow/requirement.md).
 - Guided previews can exercise a local workflow against a staged product, project, yard or bundle. A workflow
   without a supportable example appears as unavailable. See [Guided Journey 1](guided-journey/journey-1-order-to-delivery.md).
+
+### 2026-12-07 — BC Mapping: panel codes, literal tails, groove
+
+- Add R1a (BC panel code → panel type and groove, wins over the prefix) and literal tails that carry wire type and wire
+  code. The product keeps the BC tail (N0B no longer becomes N00) and a read-only Groove Count. Rows come from the
+  staging dump's sync logs and BC items: panel types G2R1 and G8T10, panel codes U2002, U8003, U8004, U3004, and 13
+  tails. PG items now import, so Journeys 0.3 and 0.10 start from an isolated copy without the G2R1 rows. See
+  [Product Settings](master-data/product.md) (MD-01.9) and [Journey 0](guided-journey/journey-0-master-data-setup.md) (0-16).
+
+### 2026-12-07 — Wire Types catalog (MD-11)
+
+- Wire types move from a fixed list to **Product Settings → Wire Types**, like Panel Types. Product Master, BC Mapping
+  read the catalog. See [Product Settings](master-data/product.md#md-11-wire-types).
+
+### 2026-12-07 — Every product comes from BC: Panel Weight removed
+
+- MD-10 (Panel Weight) and local product creation removed: staging has no local product, so weights always come from
+  BC's `kgPerM2`. Add Product now shows that products come from BC; a product edit changes only its status. The
+  panel weight workbook is a reference for BC Mapping and Panel Types. Journey chapter 0.9 removed.
+  See [MD-10.4](master-data/product.md#panel-weight-configuration-workbook-review).

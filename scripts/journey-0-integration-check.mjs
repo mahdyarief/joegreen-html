@@ -7,6 +7,7 @@ import { master, orderData } from "../js/mock/staging-data.js";
 import { plannings } from "../js/mock/production-plannings.js";
 import { restoreMockSnapshot, saveNow, STATE_KEY } from "../js/mock/persist.js";
 import { generateItemCode } from "../js/pages/inventories/item-code-logic.js";
+import { generatePanelCode } from "../js/pages/master-data/product-logic.js";
 import { calculateLineVolume } from "../js/pages/inventories/production-planning-volume.js";
 import { firstAvailableCollectionDate } from "../js/pages/projects/order-logic.js";
 
@@ -31,17 +32,22 @@ async function pull(domain, enqueue, options) {
 
 const itemNo = "PG10064076003000N00";
 const readItem = async () => (await api.products.bcSearch({ no: itemNo })).items[0];
-const skipped = await readItem();
-assert.equal(skipped.localStatus.skipReason, "R1: prefix PG not mapped");
-assert.deepEqual(skipped.localStatus.skipFix, { group: "prefixes", key: "PG" });
 const mapping = await api.bcMapping.get();
+// Journeys 0.3 and 0.10 start without the PG lintel rows (mock only), so check the skip against those rules.
+const withoutLintel = structuredClone(mapping);
+delete withoutLintel.panelCodes.G2R1;
+delete withoutLintel.prefixes.PG;
+const skipped = await api.bcMapping.preview(itemNo, withoutLintel);
+assert.equal(skipped.reason, "R1: panel code G2R1 and prefix PG not mapped");
+assert.deepEqual(skipped.fix, { group: "panelCodes", key: "G2R1" });
+assert.deepEqual([(await readItem()).localStatus.status, (await readItem()).panelType], ["NEW", "G2R1"]);
 const rearItem = "PC10040022000100F30";
 const withoutRear = structuredClone(mapping);
 delete withoutRear.wireLetters.F;
 const [blockedRear, mappedRear, lintel, groove, zeroLength, custom] = await Promise.all([
   api.bcMapping.preview(rearItem, withoutRear),
   api.bcMapping.preview(rearItem),
-  api.bcMapping.preview(itemNo),
+  api.bcMapping.preview(itemNo, withoutLintel),
   api.bcMapping.preview("PC10040046000100N0B"),
   api.bcMapping.preview("PC15000006000100W30"),
   api.bcMapping.preview("XS10040054504300W30"),
@@ -49,8 +55,8 @@ const [blockedRear, mappedRear, lintel, groove, zeroLength, custom] = await Prom
 assert.deepEqual([blockedRear.status, blockedRear.rule, blockedRear.fix.key], ["SKIPPED", "R2", "F"]);
 assert.equal(blockedRear.linkedProductCode, "PX1004002200XXXXF30");
 assert.deepEqual([mappedRear.panelType, mappedRear.wireType, mappedRear.wiredCode], ["XS", "REAR", "30"]);
-assert.deepEqual([lintel.rule, lintel.bcPanelCode, groove.rule, groove.bcPanelCode, zeroLength.rule, zeroLength.fix],
-  ["R1", "G2R1", "R2", "U8004", "R5", undefined]);
+assert.deepEqual([lintel.rule, lintel.bcPanelCode, groove.status, groove.bcPanelCode, groove.grooveCount, zeroLength.rule, zeroLength.fix],
+  ["R1", "G2R1", "NEW", "U8004", 4, "R5", undefined]);
 assert.equal(custom.normalizedItemCode, "XC10040054504300W30");
 assert.equal((await api.bcMapping.preview("XS10040054504300W30", {
   ...mapping, standardLengths: [...mapping.standardLengths, 4300],
@@ -64,7 +70,7 @@ const type = await api.panelTypes.create(draftType);
 assert.equal(type.code, "TEST_PANEL");
 assert.equal(type.productPrefix, "QA");
 await assert.rejects(api.panelTypes.create(draftType), /already exists/);
-await api.bcMapping.save({ ...mapping, prefixes: { ...mapping.prefixes, PG: type.code } });
+await api.bcMapping.save({ ...withoutLintel, prefixes: { ...withoutLintel.prefixes, PG: type.code } });
 assert.equal((await readItem()).panelType, type.code);
 assert.equal((await readItem()).normalizedProductCode.slice(0, 2), "QA");
 await api.panelTypes.update(type.code, { label: "Test panel renamed", active: false });
@@ -155,26 +161,21 @@ assert.equal(estimated.isDensityEstimated, true);
 assert.match(estimated.error, /1,100 kg/);
 assert.equal(generateItemCode("PX0706407600XXXXW30", 3000), "PS07064076003000W30");
 
-const newProduct = { category: "PANEL", panelType: type.code, status: "DRAFT", name: type.label,
-  thicknessMm: 70, diameterMm: 64, hollowCount: 7, widthMm: 600, wireType: "WIRED", wiredCode: "30" };
-const catalogProduct = await api.products.create(newProduct);
-assert.equal(catalogProduct.code, "QA0706407600XXXXW30");
-assert.equal(generateItemCode(catalogProduct.code, 3100), "QD07064076003100W30");
+// Products come only from BC (decided 2026-12-07); the staged PG item is already imported by the pull above, so check
+// the codes a BC item mapped to the new type would get, and that its density survives deactivation.
+const catalogCode = generatePanelCode({ panelType: type.code, thicknessMm: 100, diameterMm: 64, hollowCount: 7, widthMm: 600, wireType: "NON_WIRE" });
+assert.equal(catalogCode, "QA1006407600XXXXN00");
+assert.equal(generateItemCode(catalogCode, 3100), "QD10064076003100N00");
+assert.equal(generateItemCode(catalogCode, 3000), "QB10064076003000N00");
 const newDensity = [...rows, { panelType: type.code, density: 2370 }];
 await api.settings.updateConcreteDensity({ fallback: 1100, rows: newDensity });
 await api.panelTypes.update(type.code, { label: "Test panel renamed", active: false });
 assert.ok(!(await api.panelTypes.options()).some(option => option.value === type.code));
 assert.deepEqual((await api.panelTypes.options({ include: [type.code] })).find(option => option.value === type.code),
   { value: type.code, label: "Test panel renamed (Inactive)", active: false });
-await assert.rejects(api.products.create(newProduct), /active panel type/);
-await assert.rejects(api.products.update(catalogProduct.id, { panelType: "UNKNOWN", name: "Invalid" }), /active panel type/);
-await assert.rejects(api.bcMapping.save({ ...mapping, prefixes: { ...mapping.prefixes, PG: type.code } }), /Panel type/);
+await assert.rejects(api.bcMapping.save({ ...mapping, prefixes: { ...mapping.prefixes, QZ: type.code } }), /Panel type/);
 await api.settings.updateConcreteDensity({ fallback: 1100, rows: newDensity });
-const existing = await api.products.get(catalogProduct.id);
-assert.equal(existing.concreteDensityKgPerM3, 2370);
-assert.equal(existing.name, newProduct.name);
-assert.equal(generateItemCode(existing.code, 3000), "QB07064076003000W30");
-await api.products.update(catalogProduct.id, { panelType: type.code, name: "Existing panel" });
+assert.equal((await api.settings.concreteDensity()).byPanelType[type.code], 2370);
 await api.panelTypes.update(type.code, { label: type.label, active: true });
 assert.ok((await api.panelTypes.options()).some(option => option.value === type.code));
 

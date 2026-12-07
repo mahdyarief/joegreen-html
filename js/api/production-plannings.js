@@ -11,6 +11,8 @@ import { calculateLineVolume, planningVolumeLine, summarizeConcreteVolume } from
 import { currentPlanDensity, inactiveProduct, planningProducts, planningYards } from "./planning-master-data.js";
 import { isOpenSalesOrder } from "./released-sales-orders.js";
 import { plannedBundlePieces } from "./stock-bundle-quantity.js";
+import { bcPushRun, settleBcPushRun } from "./bc-pull.js";
+import { scheduleSave } from "../mock/persist.js";
 const stockProduct = id => products.find(p => p.id === id);
 const productCodeOf = source => source.productCodeSnapshot ?? stockProduct(source.ProductMasterId)?.code;
 const activeOrderLines = order => order.lines.filter(line => !inactiveProduct(line.ProductMasterId));
@@ -172,6 +174,7 @@ function save(input, existing) {
       });
     }
   }
+  if (status === "PROCESSED") detail.pos.forEach(po => createBcProductionOrder(detail, po));
   detail.totalBundles = detail.bundles.length; detail.qrStatus = status === "PROCESSED" ? "GENERATED" : "NOT_GENERATED"; detail.exportStatus = detail.lanes.map(l => ({ id: l.id, laneCode: l.laneCode, exportStatus: status === "PROCESSED" ? "READY" : "PENDING", ExportUploadId: null }));
   if (status === "PROCESSED") for (const s of sources.filter(s => s.sourceType === "SO")) { const line = salesOrders.flatMap(o => o.lines).find(l => l.id === s.OrderItemId); line.qtyRemainingToPlan -= s.plannedQty; line.qtyProductionPlanned += s.plannedQty; }
   if (existing) Object.assign(existing, detail); else plannings.unshift(detail);
@@ -356,3 +359,16 @@ export const productionPlannings = {
   downloadLanePdf(id, laneId) { const blob = new Blob([productionPlannings.laneHtml(id, laneId)], { type: "text/html" }), url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href = url; a.download = `${id}-${laneId}.html`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); },
 };
 // Shortcut: mock lane PDF is printable HTML; replace with backend blob/URL when wired.
+
+// Mock only: a processed web plan creates one BC Production Order per lane plus EXTRA (SYNC-10) and logs it as the
+// QR-batch path does (QrBatchBcProductionOrderCreateOutboxHelper: PUSH PRODUCTION_ORDER, create status 1 → 3).
+// sourceType PRODUCTION_PLANNING is not in the backend's BC_INTEGRATION_RUN.SOURCE_TYPE yet: SYNC-10 adds it.
+function createBcProductionOrder(plan, po) {
+  const run = bcPushRun({ domain: "PRODUCTION_ORDER", sourceType: "PRODUCTION_PLANNING", sourceId: plan.id });
+  po.bcProductionOrderCreateStatus = 1;
+  setTimeout(() => {
+    po.bcProductionOrderCreateStatus = 3;
+    settleBcPushRun(run, "SUCCESS", { documentNo: po.bcProdOrderNo });
+    scheduleSave();
+  }, 900);
+}

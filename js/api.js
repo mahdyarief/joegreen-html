@@ -15,7 +15,7 @@ import { roles } from "./api/roles.js";
 import { permissions } from "./api/permissions.js";
 import { products } from "./api/products.js";
 import { panelTypes } from "./api/panel-types.js";
-import { panelWeights } from "./api/panel-weights.js";
+import { wireTypes } from "./api/wire-types.js";
 import { bcMappingApi as bcMapping } from "./api/bc-mapping.js";
 import { customers } from "./api/customers.js";
 import { yards } from "./api/yards.js";
@@ -41,7 +41,7 @@ export const api = {
   permissions,
   products,
   panelTypes,
-  panelWeights,
+  wireTypes,
   bcMapping,
   customers,
   yards,

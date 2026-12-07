@@ -10,8 +10,6 @@ export function currentPlanDensity(source) {
   const panelType = master?.panelType ?? source.panelType;
   if (!panelType) return source;
   return { ...source, ...bundleRange(master?.thicknessMm ?? source.thicknessMm), panelType, densityUsedKgPerM3: undefined, isDensityEstimated: false,
-    ...(["WITHOUT_SO", "EXTRA"].includes(source.sourceType) && master?.panelWeightProfileId
-      ? { dryWeightPerM2: master.dryWeightPerM2 } : {}),
     concreteDensityKgPerM3: concreteDensity.byPanelType[panelType] ?? null, fallbackDensityKgPerM3: concreteDensity.fallback };
 }
 

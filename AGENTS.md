@@ -57,8 +57,8 @@ Roles added or edited in Role Management show up until the page reloads. Landing
 ## Checks
 
 - After a change run the checks in `scripts/`: `node scripts/check-modules.mjs --complete`, the `*-check.mjs` files
-  for the area you touched, `node scripts/smoke.mjs`; `lifecycle-check.mjs` needs `--experimental-vm-modules`; the
-  Playwright checks need the server on 5599. When a check fails because the mock now matches reality, fix the check
+  for the area you touched, `node scripts/smoke.mjs`;   `lifecycle-check.mjs` needs `--experimental-vm-modules`; the browser checks (`settings-check.mjs`,
+  `journeys-check.mjs`) use the shared `scripts/cdp.mjs` headless-Chrome driver and need the server on 5599. When a check fails because the mock now matches reality, fix the check
   and say so; do not bend the data back.
 - Look at the screen at 1440×900.
 - Log the day's work in `journal/YYYY-MM-DD.md`.

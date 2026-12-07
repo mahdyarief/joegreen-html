@@ -67,10 +67,10 @@ FIELDS = {
     "tb_bc_blanket_sales_orders": "id no sellToCustomerNo status projectName projectCode shipToAddress shipToContact shipToPostCode bsoStatus isActiveFromBc",
     "tb_bc_blanket_sales_order_lines": "id documentNo lineNo itemNo ProductMasterId length isActiveFromBc",
     "tb_truck": "id size maxLoadTon status createdAt updatedAt deletedAt belowToleranceTon aboveToleranceTon",
-    "tb_yard_candidate": "id code suggestedName membershipVersion",
+    "tb_yard_candidate": "id code suggestedName availableLaneCount membershipVersion",
     "tb_yard_configuration": "id YardCandidateId name status version createdAt updatedAt",
-    "tb_yard_lane_configuration": "YardConfigurationId BcResourceId capacityMeters resourceNameSnapshot",
-    "tb_bc_resources": "id no name isActiveFromBc YardCandidateId",
+    "tb_yard_lane_configuration": "YardConfigurationId BcResourceId capacityMeters resourceAvailabilityVersion resourceNameSnapshot",
+    "tb_bc_resources": "id no name name2 isActiveFromBc YardCandidateId availabilityVersion",
     "tb_order": "id orderCode ProjectId TruckId CreatedByAccountId status truckMaxLoadTon lorryCrane totalWeightKg deliveryStartDate deliveryEndDate shippingName shippingCompany shippingAddress postalCode customerPoNumber actualDeliveryDate createdAt updatedAt isCustomerEditAllowed truckSize isFulfilled truckCount fulfillmentMethod truckBelowToleranceTon truckAboveToleranceTon bcBlanketOrderNo customerPoBase customerPoSuffix orderCreationMode deliveryPeriod firstConfirmedAt",
     "tb_order_item": "id OrderId ProductMasterId itemHash snapProductCode snapProductName snapDescription snapDisplaySpecification category snapWidthMm snapDryWeightPerM2 lengthMm snapUnitOfMeasure snapUnitWeightKg quantity totalWeightKg ItemId itemCode createdAt updatedAt qtyOut fulfillmentStatus displayOrder BcBlanketSalesOrderLineId bcBlanketOrderNo bcBlanketOrderLineNo bcBlanketOrderLineItemNo qtyProductionPlanned",
     "tb_order_status_log": "id OrderId fromStatus toStatus ActionByAccountId actorRole createdAt eventType OrderReplacementClaimId",
@@ -174,12 +174,14 @@ def sample(data):
     data["bcItemLinks"] = [dict(no=no, **{key: item[key] for key in ("id", "ProductMasterId", "itemCode")})
                            for no, item in sorted(linked_items.items()) if no in keep]
 
-    # Keep bounded detail per integration run, while the run counters retain the actual totals.
+    # Keep bounded detail per integration run, while the run counters retain the actual totals. Sample per status and
+    # reason so skipped rows (UNKNOWN_WIRE_TAIL, UNKNOWN_PANEL_PREFIX, ...) survive next to the synced ones.
     limits = defaultdict(int)
     logs = []
     for row in data["tb_bc_sync_logs"]:
-        key = row["BcIntegrationRunId"]
-        if key and limits[key] < 20:
+        run = row["BcIntegrationRunId"]
+        key = (run, row["status"], row["reasonCode"])
+        if run and limits[key] < 5:
             limits[key] += 1
             logs.append(row)
     data["tb_bc_sync_logs"] = logs

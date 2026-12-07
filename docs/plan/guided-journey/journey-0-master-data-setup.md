@@ -13,15 +13,15 @@ and what is configured when BC changes). Runs before Journey 1: orders need cust
 | 0.6 | Check product removal, failed pulls, and return | Admin | This staging preview has no lifecycle sample (MD-08) |
 | 0.7 | Set concrete density for planning | Admin | XS Waterproof, X2 and the fallback values are saved (MD-06) |
 | 0.8 | Manage the panel type catalog | Admin | Admin opens the add form, deactivates X2 and makes it active again (MD-09) |
-| 0.9 | Configure dry weight for a panel profile | Admin | The updated weight is saved for the XS L Shape profile (MD-10) |
+| ~~0.9~~ | ~~Configure dry weight for a panel profile~~ | Admin | Removed 2026-12-07 with Panel Weight (MD-10.4) |
 | 0.10 | Fix a BC mapping and verify the sync | Admin | The Rear item is imported as Draft and the unresolved PG skip is visible in the same sync log (MD-01) |
 
 All chapters are Web and start from staging data. Use Free use: Web for a continuous session. Chapter 0.1 starts
 with its own copy of BC Mapping with F omitted so the Admin can test the same real item before and after restoring the rule.
 
 The guided overlay uses the same pages and actions as Free use. **Sync From BC** and BC Integration Logs
-are available on Product. Chapter 0.1 opens the shared BC Mapping screen. Chapters 0.7, 0.8 and 0.9 use
-**Product Settings** to reach **Concrete Density**, **Panel Types** and **Panel Weight**. Chapter 0.3 uses
+are available on Product. Chapter 0.1 opens the shared BC Mapping screen. Chapters 0.7 and 0.8 use
+**Product Settings** to reach **Concrete Density** and **Panel Types**. Chapter 0.3 uses
 **Import From BC** to open **Add mapping** with the actual PG skip and G2R1 reference.
 
 ## What comes from BC and what is set here
@@ -80,3 +80,6 @@ selected imports against local fixtures.
   Use the actual PG lintel/stiffener skip and its G2R1 reference in 0.3.
 - [x] **0-15** (2026-12-07) Add the complete Add mapping → Save mapping → Sync From BC → BC Integration Logs
   walkthrough in 0.10. Its isolated session presents the real Rear item as a new arrival.
+- [x] **0-17** (2026-12-07) Removed chapter 0.9 (Panel Weight) with MD-10; 0.10 keeps its number so links stay valid.
+- [x] **0-16** (2026-12-07) PG now imports through panel code G2R1, so 0.3 and 0.10 start from an isolated copy
+  without the G2R1 and PG rows and Add mapping opens the G2R1 panel code.
