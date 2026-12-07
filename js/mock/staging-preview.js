@@ -31,20 +31,22 @@ export function stagingMasterData() {
   const products = read("tb_product_master").filter(row => !row.deletedAt).map(row => ({
     ...numeric(row, "thicknessMm diameterMm hollowCount widthMm dryWeightPerM2 lengthStepMm minLengthMm maxLengthMm unitWeightKg"),
     ...bundleRange(row.thicknessMm),
-    source: row.externalKey?.startsWith("BC:PRODUCT:") ? "BC" : "LOCAL", everPublished: boolean(row.everPublished),
-    isImported: boolean(row.isImported), updatedAt: iso(row.updatedAt), ImageUpload: null,
+    source: row.externalKey ? "BC" : "E_ORDERING", everPublished: boolean(row.everPublished),
+    isImported: boolean(row.isImported), createdAt: iso(row.createdAt), updatedAt: iso(row.updatedAt), ImageUpload: null,
   }));
   const productById = index(products);
+  const accessoriesByKey = index(products.filter(row => row.category === "ACCESSORY"), "externalKey");
   const bcItemLinks = index(read("bcItemLinks"), "no");
   const uomsFor = group(read("tb_bc_item_uoms"), "itemNo");
   const bcItems = read("tb_bc_items").map(row => {
     const linked = bcItemLinks.get(row.no);
-    const master = productById.get(linked?.ProductMasterId);
+    const master = productById.get(linked?.ProductMasterId) ?? accessoriesByKey.get(`BC:PRODUCT:${row.no}`);
     const uoms = uomsFor(row.no).map(uom => numeric(uom, "qtyPerUOM thickness width length"));
     return {
       ...numeric(row, "thickness hollow diameter width length kgPerM2"),
       description: row.description ?? "", uoms, pieceUom: uoms.find(uom => uom.code === "PC")?.code ?? null,
-      ...(master && { normalizedProductCode: master.code, normalizedItemCode: linked.itemCode, hasDimensionMismatch: row.no !== linked.itemCode }),
+      ...(master && { normalizedProductCode: master.code }),
+      ...(linked && { normalizedItemCode: linked.itemCode, hasDimensionMismatch: row.no !== linked.itemCode }),
       localStatus: { status: master ? "IMPORTED" : "NEW", productMasterId: master?.id ?? null, itemId: linked?.id ?? null },
     };
   });

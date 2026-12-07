@@ -13,6 +13,12 @@ How to record a change:
 
 ## Log
 
+### 2026-12-07 — Master Data Product from staging
+
+- Reviewed the full Product Master catalog against the dump for MD-01. Display saved panel and accessory weights
+  in their respective units. Link staged BC accessories by their Product Master key and keep length variants under
+  the existing master. See [Product](master-data/product.md#staging-catalog-review-2026-12-07).
+
 ### 2026-12-07 — Master Data customers with projects
 
 - Use staging project ownership to scope the customer seed for MD-03. Project Management loads all 353 staged

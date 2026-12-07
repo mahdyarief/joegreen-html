@@ -36,6 +36,39 @@ const actor=users.data[0];session.user.id=actor.id;await assert.rejects(api.acco
 const account=await api.accounts.create({fullName:"QA Account",email:"qa@joegreen.test",RoleId:actor.RoleId,status:"ACTIVE",password:"Secret123!",confirmPassword:"Secret123!"});assert(!("password"in account));await assert.rejects(api.accounts.create({email:account.email,fullName:"Duplicate"}),/already exists/);await api.accounts.update(account.id,{fullName:"Updated QA",email:account.email,RoleId:actor.RoleId,status:"ACTIVE"});await api.accounts.remove(account.id);
 assert.equal(generatePanelCode({panelType:"XS",thicknessMm:100,diameterMm:64,hollowCount:7,widthMm:600,wireType:"WIRED",wiredCode:"30"}),"PX1006407600XXXXW30");
 const products=await api.products.list({page:1,pageSize:100});assert.equal(products.meta.total,master.products.length);
+const [bcs, searched] = await Promise.all([
+  api.products.list({ category: "ACCESSORY", status: "PUBLISHED", pageSize: 100 }),
+  api.products.list({ search: "  XS Panel 2  " }),
+]);
+assert.equal(bcs.meta.total, master.products.filter(row => row.category === "ACCESSORY").length);
+assert.equal(searched.meta.total, 0);
+assert.equal(products.data[0].panelType, "XS");
+assert.deepEqual(bcs.data.map(row => row.code), bcs.data.map(row => row.code).sort().reverse());
+const [accessory] = (await api.products.bcSearch({ no: "20000001" })).items;
+const accessoryMaster = await api.products.get(accessory.localStatus.productMasterId);
+assert.deepEqual([accessory.localStatus.status, accessory.localStatus.itemId, accessoryMaster.code, accessoryMaster.unitWeightKg, accessoryMaster.unitOfMeasure],
+  ["IMPORTED", null, "20000001", 40, "BAG"]);
+const accessoryImport = await api.products.bcImport({ itemNos: [accessory.no] });
+assert.equal((await api.products.bcImportStatus(accessoryImport.jobId)).result.summary.synced, 0);
+
+const variantNos = ["PC0800000802520N00", "PC0800000801000N00"];
+const [beforeVariant] = (await api.products.bcSearch({ no: variantNos[0] })).items;
+assert.equal(beforeVariant.localStatus.status, "NEW");
+const existingPanel = master.products.find(row => row.code === beforeVariant.normalizedProductCode);
+const lengths = [existingPanel.minLengthMm, existingPanel.maxLengthMm];
+const variantImport = await api.products.bcImport({ itemNos: variantNos });
+const variantSummary = (await api.products.bcImportStatus(variantImport.jobId)).result.summary;
+assert.deepEqual([variantSummary.synced, variantSummary.merged], [0, 2]);
+assert.equal(master.products.length, products.meta.total);
+const { runId } = await api.products.bcSync({ itemNos: [accessory.no, ...variantNos] });
+for (let attempt = 0; attempt < 8 && (await api.products.bcSyncStatus()).isQueuedOrRunning; attempt++) {}
+const { details } = await api.settings.bcLogDetail(runId);
+assert.deepEqual(details.syncLogs.map(row => row.status), ["MERGED", "MERGED", "MERGED"]);
+assert.deepEqual([existingPanel.minLengthMm, existingPanel.maxLengthMm], lengths);
+for (const no of variantNos) {
+  const [variant] = (await api.products.bcSearch({ no })).items;
+  assert.deepEqual([variant.localStatus.status, variant.localStatus.productMasterId], ["IMPORTED", existingPanel.id]);
+}
 const published=products.data.find(r=>r.category==="PANEL"&&r.everPublished);
 const hollow = await api.products.get(master.products.find(row => row.code === "PX1006407600XXXXV30").id);
 assert.deepEqual([hollow.code, hollow.name, hollow.dryWeightPerM2, hollow.minLengthMm, hollow.maxLengthMm, hollow.lengthStepMm],

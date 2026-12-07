@@ -33,6 +33,7 @@ const MAP = {
   REJECTED: RED,
   CANCELLED: RED,
   // products / stock moves
+  PUBLISHED: GREEN,
   PANEL: BLUE,
   ACCESSORY: GREY,
   IN: GREEN,

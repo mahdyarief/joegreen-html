@@ -168,7 +168,11 @@ def sample(data):
         "PW10064076003300W30", "PW10064076005200W30", "PC08040082002160N00",
         "PG10064076003000N00", "PC10040046000100N0B", "PC15000006000100W30",
     }
-    keep = line_items | set(representatives.values()) | audit_examples
+    # Accessories link directly to Product Master (SearchBcItemsUseCase.resolveLocalStatus).
+    accessory_nos = {row["externalKey"].removeprefix("BC:PRODUCT:")
+                     for row in data["tb_product_master"] if row["category"] == "ACCESSORY"
+                     and row["externalKey"] and row["externalKey"].startswith("BC:PRODUCT:")}
+    keep = line_items | set(representatives.values()) | audit_examples | accessory_nos
     filter_rows(data, "tb_bc_items", "no", keep)
     filter_rows(data, "tb_bc_item_uoms", "itemNo", keep)
     data["bcItemLinks"] = [dict(no=no, **{key: item[key] for key in ("id", "ProductMasterId", "itemCode")})

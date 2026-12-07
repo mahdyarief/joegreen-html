@@ -42,7 +42,10 @@ assert.equal(projectList.meta.total, master.projects.length);
 assert.equal(customerDetail.projectCount, master.projects.filter(project => project.CustomerId === customerDetail.id).length);
 assert(customerDetail.Projects.some(project => project.id === order.ProjectId));
 assert(!master.products.some(row => /XS Panel 2/i.test(row.name)));
-assert(master.bcItems.every(row => !row.localStatus.productMasterId
+const accessories = master.products.filter(row => row.category === "ACCESSORY");
+assert(accessories.every(product => master.bcItems.some(item => product.externalKey === `BC:PRODUCT:${item.no}`
+  && item.localStatus.status === "IMPORTED" && item.localStatus.productMasterId === product.id && item.localStatus.itemId === null)));
+assert(master.bcItems.every(row => !row.localStatus.itemId
   || source("bcItemLinks", "no", row.no)?.ProductMasterId === row.localStatus.productMasterId));
 assert(!Object.hasOwn(master.accounts[0], "password"));
 assert.equal(order.Project.code, source("tb_project", "id", source("tb_order", "id", order.id).ProjectId).code);

@@ -12,31 +12,51 @@ import { canSelectPanelType } from "../lib/panel-types.js";
 import { findPanelWeight } from "./panel-weights.js";
 const identities = ["panelType", "thicknessMm", "diameterMm", "hollowCount", "widthMm", "wireType", "wiredCode"];
 const panelDimensions = ["thicknessMm", "diameterMm", "widthMm", "minLengthMm", "maxLengthMm", "lengthStepMm"];
+// ListProductMastersUseCase.execute orders these types first, then by descending code.
+const panelTypeOrder = new Map(["XS", "X3", "X2", "X1", "UL"].map((type, index) => [type, index]));
 const jobs = new Map();
-const linked = no => rows.find(row => row.source === "BC" && row.externalKey === no);
+const linkedVariant = (row, no) => row?.bcVariantNos?.includes(no);
+const linked = no => rows.find(row => (row.source === "BC" && row.externalKey === no) || linkedVariant(row, no));
 const stagedMaster = item => item.localStatus.status === "IMPORTED"
   ? rows.find(row => row.id === item.localStatus.productMasterId)
   : null;
 function withRules(r) {
-  const product = linked(r.no) ?? stagedMaster(r);
+  const product = stagedMaster(r) ?? linked(r.no);
   if (product?.deletedAt) r = { ...r, localStatus: { ...r.localStatus, status: "NEW", deletedAt: product.deletedAt } };
-  else if (product) return { ...r, localStatus: { ...r.localStatus, status: "IMPORTED", productMasterId: product.id } };
+  else if (product) return { ...r, normalizedProductCode: product.code,
+    localStatus: { ...r.localStatus, status: "IMPORTED", productMasterId: product.id } };
   else if (r.localStatus.status === "IMPORTED") {
     const existing = rows.find(row => row.code === r.normalizedProductCode);
     if (existing) return { ...r, localStatus: { status: "CONFLICT", productMasterId: existing.id,
       skipReason: "The local Product Master has the same code but a different BC identity." } };
     r = { ...r, localStatus: { status: "NEW", productMasterId: null, itemId: null } };
   }
-  const c = evaluateBcMapping(r);
+  let c = evaluateBcMapping(r);
+  if (c.status === "NEW") {
+    const code = c.normalizedProductCode ?? r.no;
+    const existing = rows.find(row => row.code === code);
+    if (existing?.deletedAt) c = evaluateBcMapping({ ...r, localStatus: { deletedAt: existing.deletedAt } });
+    else if (existing && existing.category !== c.category) {
+      return { ...r, ...c, localStatus: { status: "CONFLICT", productMasterId: existing.id,
+        skipReason: "The local Product Master has the same code but a different category." } };
+    }
+  }
   return { ...r, ...c, localStatus: { ...r.localStatus, status: c.status, skipRule: c.rule ?? null,
     skipReason: c.reason ?? null, skipFix: c.fix ?? null } };
 }
 
 function importItem(item) {
+  const mapped = mapBcItemToProduct(item);
+  const existing = rows.find(row => row.code === mapped.code);
+  if (existing) {
+    // Mock only: persist the variant link with the Product Master so it survives a Free use reload.
+    existing.bcVariantNos = [...(existing.bcVariantNos ?? []), item.no];
+    return { product: existing, merged: true };
+  }
   const now = new Date().toISOString();
-  const row = { ...mapBcItemToProduct(item), id: crypto.randomUUID(), createdAt: now, updatedAt: now };
-  rows.push(row);
-  return row;
+  const product = { ...mapped, id: crypto.randomUUID(), createdAt: now, updatedAt: now };
+  rows.push(product);
+  return { product, merged: false };
 }
 
 function pullItems({ incomplete, itemNos } = {}) {
@@ -48,7 +68,7 @@ function pullItems({ incomplete, itemNos } = {}) {
     if (preview.localStatus.status === "SKIPPED" || preview.localStatus.status === "CONFLICT") {
       return { externalNo: item.no, status: preview.localStatus.status, skipFix: preview.localStatus.skipFix, message: preview.localStatus.skipReason ?? "Product identity conflict" };
     }
-    const staged = stagedMaster(item);
+    const staged = stagedMaster(item) ?? (linkedVariant(existing, item.no) ? existing : null);
     if (staged) {
       // A single length variant does not define the staged Product Master's length range.
       const restored = staged.statusBeforeBcMissing;
@@ -68,8 +88,9 @@ function pullItems({ incomplete, itemNos } = {}) {
       if (restored) { existing.status = restored; delete existing.statusBeforeBcMissing; }
       return { externalNo: item.no, localEntityId: existing.id, status: "MERGED", message: restored ? `INACTIVE → ${restored}` : "BC product refreshed" };
     }
-    const imported = importItem(preview);
-    return { externalNo: item.no, localEntityId: imported.id, status: "SYNCED", message: "Product imported as Draft" };
+    const { product, merged } = importItem(preview);
+    return { externalNo: item.no, localEntityId: product.id, status: merged ? "MERGED" : "SYNCED",
+      message: merged ? "Linked to existing Product Master" : "Product imported as Draft" };
   });
   return details;
 }
@@ -111,9 +132,12 @@ function save(id, body) {
 }
 export const products = {
   list(f = {}) {
-    const matches = rows.filter(r => (!f.status || f.status === "ALL" || r.status === f.status)
-      && (!f.category || r.category === f.category)
-      && (!f.search || `${r.code} ${r.name} ${r.displaySpecification}`.toLowerCase().includes(f.search.toLowerCase())));
+    const search = f.search?.trim().toLowerCase();
+    const matches = rows.filter(row => (!f.status || f.status === "ALL" || row.status === f.status)
+      && (!f.category || f.category === "ALL" || row.category === f.category)
+      && (!search || [row.code, row.name, row.displaySpecification].some(value => value?.toLowerCase().includes(search))));
+    matches.sort((a, b) => (panelTypeOrder.get(a.panelType) ?? 99) - (panelTypeOrder.get(b.panelType) ?? 99)
+      || b.code.localeCompare(a.code));
     return delay(paginate(matches, f));
   },
   get(id) { const r = rows.find(r => r.id === id); return r ? delay({ ...r, ...bundleRange(r.thicknessMm), concreteDensityKgPerM3: r.panelType ? concreteDensity.byPanelType[r.panelType] ?? null : null }) : fail("Product not found"); },
@@ -125,9 +149,9 @@ export const products = {
   bcSearch(f) { return delay({ items: bcItems.map(withRules).filter(r => (!f.no || r.no.toLowerCase().startsWith(f.no.toLowerCase())) && (!f.description || r.description.toLowerCase().includes(f.description.toLowerCase())) && ["thickness", "hollow", "diameter", "width", "length", "wiredNonWired"].every(k => !f[k] || String(r[k]) === String(f[k]))).slice(0,50) }); },
   bcImport({ itemNos }) {
     const selected = bcItems.filter(r => itemNos.includes(r.no) && withRules(r).localStatus.status === "NEW");
-    for (const item of selected) importItem(withRules(item));
+    const merged = selected.map(item => importItem(withRules(item))).filter(result => result.merged).length;
     emit("product:imported", { itemNos: selected.map(r => r.no) });
-    const jobId = crypto.randomUUID(); jobs.set(jobId, { foundItemNos: selected.map(r => r.no), missingItemNos: itemNos.filter(no => !bcItems.some(r => r.no === no)), synced: selected.length, merged: 0, conflicted: 0, skipped: itemNos.length-selected.length, failed: 0 }); return delay({ jobId });
+    const jobId = crypto.randomUUID(); jobs.set(jobId, { foundItemNos: selected.map(r => r.no), missingItemNos: itemNos.filter(no => !bcItems.some(r => r.no === no)), synced: selected.length - merged, merged, conflicted: 0, skipped: itemNos.length-selected.length, failed: 0 }); return delay({ jobId });
   },
   bcImportStatus: jobId => delay({ jobId, state: "completed", isFinished: true, result: { summary: jobs.get(jobId) } }),
 };

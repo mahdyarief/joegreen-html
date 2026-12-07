@@ -1178,6 +1178,10 @@ products whose item code the system cannot read are **skipped** at sync, so they
   empty lists where staging has no records. Guided actions can simulate changes to staged references within
   that walkthrough. Application defaults and client-provided references such as the panel-weight workbook
   keep their own sources. Source: [staging dump notes](../app-source/data/brief.md).
+- **Prototype Product Master catalog (2026-12-07).** Load all 186 staged Product Masters, including the 16
+  accessories. List panel dry weight in kg/m² and accessory unit weight with the saved unit of measure. In
+  Import From BC, link accessories directly by their Product Master external key. Link a new panel length
+  to the existing Product Master when its normalized code matches and preserve the master's length range.
 - **Journey 1 staging walkthrough (2026-12-07).** Use a staging project, its BSO items, shipping details, truck,
   and configured yard to create a local sample order in 1.1. Carry that order through approval, planning,
   Cutting List, Packing List, Stock In, lane validation, and Stock Out. Standalone chapters prepare the same

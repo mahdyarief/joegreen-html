@@ -41,16 +41,16 @@ Register `/add` before `/:id`. There is **no Add button** in the list (the sourc
 | Title | Field | Render |
 |---|---|---|
 | `#` | — | `(page-1)*pageSize+i+1`, width 70 |
-| `PRODUCT MASTER CODE` | `code` | 48px thumb with zoom (`ImageUpload.url`; "No Image" when missing) + code |
+| `PRODUCT MASTER CODE` | `code` | Code with a thumbnail and zoom when `ImageUpload.url` exists |
 | `PRODUCT NAME` | `name` | text |
 | `DIMENSION` | `displaySpecification` | muted text |
 | `CATEGORY` | `category` | rounded-full outline pill with a 6px dot, `capitalize`. PANEL green, ACCESSORY blue (use `--chart-*` tokens, no hex) |
-| `DRY WEIGHT/m2` | `dryWeightPerM2` | right-aligned, width 140 |
+| `WEIGHT` | `dryWeightPerM2`, `unitWeightKg`, `unitOfMeasure` | Panel dry weight in kg/m² or accessory unit weight from staging |
 | `STATUS` | `status` | badge: PUBLISHED green, INACTIVE red, DRAFT default/grey |
 | `ACTIONS` | — | Detail (eye) → `/:id`; Edit (pencil) if `master_data.product_master.update`. **No delete.** |
 
-- List order: backend sorts by panel type (`XS, X3, X2, X1, …`, `backend usecases/productMaster/ListProductMastersUseCase.ts:111+`).
-  For the mock, order the seed array that way and do not sort at runtime.
+- List order follows `ListProductMastersUseCase.execute`: XS, X3, X2, X1, UL, then other types. Within each
+  group, sort by descending code before paginating, including products added or imported during the session.
 
 ### BC import modal (`bc-item-import-modal.tsx`)
 `openModal({ title: "Import Product From BC", size: "xl" /* 1200px */ })`. While importing, the modal cannot be closed
@@ -174,13 +174,12 @@ concreteDensityKgPerM3|null, minPcsPerBundle|null, maxPcsPerBundle|null, panelTy
 widthMm, wireType, wiredCode, dryWeightPerM2, lengthStepMm (50), minLengthMm, maxLengthMm, displaySpecification, unitOfMeasure,
 unitWeightKg, status: "DRAFT"|"PUBLISHED"|"INACTIVE", everPublished, source: "BC"|"E_ORDERING", isImported, notes,
 ImageUploadId, ImageUpload: { id, objectKey, isPublic, originalName, url } | null, createdAt, updatedAt, deletedAt`.
-Seed 14 rows: 10 PANEL (XS/X3/X2/X1, several wire types, 2 with `concreteDensityKgPerM3: null`) + 4 ACCESSORY. Cover all 3 statuses,
-both sources, everPublished true/false, and some rows without an image. Panels are shared with orders/planning WPs, so keep realistic codes
-such as `PX1006407600XXXXW30`. Use `assets/empty.svg` or an existing asset as the image url.
+The initial catalog contains all 186 `tb_product_master` rows from staging. All are BC-linked and Published.
+The dump has no product images. Panel codes and IDs are shared with orders and planning.
 
-`js/mock/bc-items.js`: about 12 items `{ no, description, baseUOM, thickness, hollow, diameter, width, length, wiredNonWired, panel, remarks,
+`js/mock/bc-items.js`: linked staging sample `{ no, description, baseUOM, thickness, hollow, diameter, width, length, wiredNonWired, panel, remarks,
 normalizedProductCode, normalizedItemCode, hasDimensionMismatch, localStatus: { status: NEW|IMPORTED|CONFLICT|SKIPPED, productMasterId, itemId, deletedAt } }`.
-Include at least 6 NEW (to test the 5-selection cap), one with `hasDimensionMismatch`, and one of each other status.
+Keep linked items, new lengths and actual mapping failures. A BC accessory uses the Product Master external key and has no Item ID.
 
 ## Business logic to port
 - `app/lib/product-source.ts` → `getProductSource(source)` returns `{ label: "BC"|"E-Ordering", color, isBcLinked }`. Port it into
@@ -241,10 +240,12 @@ above still hold, read "mapping table" as the full table below.
 - [x] **MD-01 staging catalog example** (2026-12-07). Product Master and Import From BC use a curated sample from the
   dump described in `app-source/data/brief.md`. `PW1006407600XXXXW30` links to its 3,000, 3,300 and 5,200 mm Items.
   `PG10064076003000N00` shows the unmapped prefix, `PC10040046000100N0B` the unsupported wire tail, and
-  `PC08040082002160N00` the normalized item code based on the BC dimension fields. QX remains the guided recovery fixture.
+  `PC08040082002160N00` the normalized item code based on the BC dimension fields. ~~QX remains the guided recovery
+  fixture.~~ (2026-12-07: Journey 0.10 uses the staged F30 item.)
 
-- [x] **MD-01 demo product identities** (2026-12-07). Seed the 28 local catalog slots from published staging masters.
-  Keep the mock's lifecycle examples. The panel used by Journey 1 has the staging name and length range, and its
+- [x] **MD-01 demo product identities** (2026-12-07). ~~Seed the 28 local catalog slots from published staging masters.
+  Keep the mock's lifecycle examples.~~ (2026-12-07: replaced by the full staging catalog.) The panel used by
+  Journey 1 has the staging name and length range, and its
   500 mm and 550 mm item codes link back to the same master in Import From BC.
 
 - [x] **MD-01.6** (2026-12-06) Mock "BC mapping" setting seeded with today's backend values (decided 2026-12-06: the hard-coded
@@ -268,6 +269,16 @@ above still hold, read "mapping table" as the full table below.
   2026-12-06: bulk pull rechecks the same item, writes per-row skip reasons and recovery outcomes to BC Integration Logs, and R6 controls item code generation.
   Fixed on the way: the Import From BC modal crashed on open (`form.elements.length` is the field count, not the
   Length field), so Search reloaded the page.
+
+### Staging catalog review (2026-12-07)
+
+- [x] **MD-01.9** Verify the catalog against `tb_product_master`. All 186 rows are Published and BC-linked, including
+  170 panels and 16 accessories. `XS Panel 2` has no match in the source. Follow backend list ordering, show the
+  code on detail, and show dry panel weight or accessory unit weight in the list. Keep the 12 recorded zero
+  accessory weights visible as zero.
+- [x] **MD-01.10** Include all 16 accessory BC item rows in Import From BC. Link them by Product Master external
+  key without an Item ID. Manual import and sync attach a new panel length to the matching normalized Product
+  Master. The published master, dry weight, and allowed length range stay intact.
 
 ### MD-08 Product no longer in BC becomes inactive — Gap
 

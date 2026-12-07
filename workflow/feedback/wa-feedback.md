@@ -1,0 +1,4 @@
+##Cutting List
+What are those number in the product  and  Bundle ?   1.  Concrete volume to reflect different mix type of product 2. Change Bundle to Packing Instead - for special remark such as spit packing in 1 bundle...etc. 3.  Insert - Column for Machine No, - Supervisor can use this print out to write the record or later they can use apps to update.  Will discuss with Farzana - any other detail required.
+Bundle is not necessary here for production as packing team follow std pcs/bundle unless special instruction given to them to pack less qty / bundle or spit / double packing/ bundle.
+That's why if remark for Packing Instruction can be input - this cutting list is given to yard supervisor and cutting operator for cutting and packing.
