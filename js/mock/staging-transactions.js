@@ -1,6 +1,7 @@
 import { read, index, group, numeric, boolean, iso } from "./staging-preview.js";
+import { volumeOrders } from "./staging-order-volume.js";
 
-export function stagingOrders({ products, customers, projects, accounts }) {
+export function stagingOrders({ products, customers, projects, accounts, roles, trucks }) {
   const productById = index(products);
   const customerById = index(customers);
   const projectByStagingId = index(projects, "stagingId");
@@ -24,6 +25,11 @@ export function stagingOrders({ products, customers, projects, accounts }) {
   const orderLogs = read("tb_order_status_log").map(row => ({
     ...numeric(row, "id OrderId"), createdAt: iso(row.createdAt), ActionByAccount: actors.get(row.ActionByAccountId),
   }));
+  const volume = volumeOrders({ products, customers, projects, accounts, roles, trucks }, {
+    firstId: Math.max(0, ...orders.map(row => row.id)) + 1, takenProjects: new Set(orders.map(row => row.ProjectId)),
+  });
+  orders.push(...volume.orders);
+  orderLogs.push(...volume.orderLogs);
   const salesOrders = orders.filter(row => row.status === "order_confirmed" && row.bcSalesOrderNo).map(row => ({
     ...row, orderCode: row.bcSalesOrderNo, lines: row.Items.filter(item => item.category === "PANEL").map(item => {
       const product = productById.get(item.ProductMasterId);

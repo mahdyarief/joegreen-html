@@ -50,6 +50,8 @@ def load(dump, wanted):
 
 
 # Use explicit fields so credentials, raw BC payloads, and contact channels are never exported.
+DERIVED_FIELDS = {"bcItemLinks": "no id ProductMasterId itemCode",
+                  "bsoDeliveredLines": "id documentNo lineNo itemNo ProductMasterId length quantity outstandingQuantity uom"}
 FIELDS = {
     "tb_account": "id fullName status RoleId CustomerId createdAt updatedAt deletedAt",
     "tb_role": "id name roleType createdAt updatedAt deletedAt",
@@ -65,7 +67,7 @@ FIELDS = {
     "tb_project_allowed_product": "ProjectId ProductMasterId selfCollectionEnabled",
     "tb_project_bso_line_product": "ProjectId ProductMasterId BcBlanketSalesOrderLineId bcBlanketOrderNo bcBlanketOrderLineNo bcBlanketOrderLineItemNo lengthMm isActiveFromBc",
     "tb_bc_blanket_sales_orders": "id no sellToCustomerNo status projectName projectCode shipToAddress shipToContact shipToPostCode bsoStatus isActiveFromBc",
-    "tb_bc_blanket_sales_order_lines": "id documentNo lineNo itemNo ProductMasterId length isActiveFromBc",
+    "tb_bc_blanket_sales_order_lines": "id documentNo lineNo itemNo ProductMasterId length quantity outstandingQuantity uom isActiveFromBc",
     "tb_truck": "id size maxLoadTon status createdAt updatedAt deletedAt belowToleranceTon aboveToleranceTon",
     "tb_yard_candidate": "id code suggestedName availableLaneCount membershipVersion",
     "tb_yard_configuration": "id YardCandidateId name status version createdAt updatedAt",
@@ -138,6 +140,20 @@ def sample(data):
     sample_bso_ids = {row["BcBlanketSalesOrderId"] for row in previous_projects}
     sample_bso_ids.update(row["id"] for row in candidates)
     sample_bso_numbers = {row["no"] for row in orders if row["id"] in sample_bso_ids}
+    # Order volume: the BSO lines each linked project has already received from BC (quantity minus outstanding).
+    # BC holds placeholders (999999999000) and credit lines (negative); only plain partial or full deliveries count.
+    project_bsos = {row["bcBlanketOrderNo"] for row in projects if row["bsoStatus"] == "IN_PROGRESS"}
+    delivered = defaultdict(list)
+    for row in data["tb_bc_blanket_sales_order_lines"]:
+        quantity, outstanding = float(row["quantity"] or 0), float(row["outstandingQuantity"] or 0)
+        if (row["documentNo"] in project_bsos and row["ProductMasterId"] and row["isActiveFromBc"] == "1"
+                and 0 < quantity < 1e9 and 0 <= outstanding < quantity):
+            delivered[row["documentNo"]].append(row)
+    data["bsoDeliveredLines"] = []
+    for no in sorted(delivered):
+        rows = sorted(delivered[no], key=lambda row: (row["uom"] != "M2", float(row["outstandingQuantity"]) - float(row["quantity"]), int(row["lineNo"])))
+        panels = [row for row in rows if row["uom"] == "M2"][:6]
+        data["bsoDeliveredLines"] += panels + [row for row in rows if row["uom"] != "M2"][:2]
     filter_rows(data, "tb_bc_blanket_sales_order_lines", "documentNo", sample_bso_numbers)
 
     item_ids = {row["ItemId"] for table in ("tb_order_item", "tb_production_planning_source", "tb_inventory_movement") for row in data[table]}
@@ -199,11 +215,11 @@ def main():
     data = sample(load(dump, {key: value.split() for key, value in FIELDS.items()}))
     output = Path(__file__).resolve().parents[1] / "js/mock/staging-snapshot.js"
     with output.open("w", encoding="utf-8") as handle:
-        handle.write(f"// Generated from {dump.name} by scripts/extract-staging-fixtures.py. Each tb_* key names its source table. bcItemLinks uses tb_item.externalKey. previewId preserves local references.\n")
+        handle.write(f"// Generated from {dump.name} by scripts/extract-staging-fixtures.py. Each tb_* key names its source table. bcItemLinks uses tb_item.externalKey. bsoDeliveredLines are tb_bc_blanket_sales_order_lines with delivered quantity, per linked project. previewId preserves local references.\n")
         handle.write("export const staging = {\n")
         for table, rows in data.items():
             # Project table rows into tuples to avoid shipping repeated field names.
-            fields = FIELDS.get(table, "no id ProductMasterId itemCode").split()
+            fields = (FIELDS.get(table) or DERIVED_FIELDS[table]).split()
             if table in {"tb_customer", "tb_project"}:
                 fields.append("previewId")
             handle.write(f"  {table}: [{json.dumps(fields, separators=(',', ':'))}, [\n")

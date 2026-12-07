@@ -23,7 +23,7 @@ for (const [rows, table, key] of [
   [master.products, "tb_product_master", "id"], [master.customers, "tb_customer", "stagingId"],
   [master.projects, "tb_project", "stagingId"], [master.trucks, "tb_truck", "id"],
   [master.roles, "tb_role", "id"], [master.accounts, "tb_account", "id"],
-  [orderData.orders, "tb_order", "id"], [production.plannings, "tb_production_planning", "id"],
+  [orderData.orders.filter(row => !row.Items.every(item => item.id.startsWith("vol-"))), "tb_order", "id"], [production.plannings, "tb_production_planning", "id"],
   [production.bundles, "tb_production_planning_bundle", "id"], [production.items, "tb_item", "id"],
   [activity.bcIntegrationLogs, "tb_bc_integration_runs", "id"],
 ]) {
@@ -31,6 +31,18 @@ for (const [rows, table, key] of [
   assert(rows.length > 0 && rows.every(row => stagedIds.has(String(row[key]))), table);
 }
 assert.equal(master.products.length, read("tb_product_master").filter(row => !row.deletedAt).length);
+// Sample orders: every item is a staging BSO line with delivered quantity, never more than BC delivered, all in December.
+const deliveredLines = new Map(read("bsoDeliveredLines").map(line => [line.id, line]));
+const samples = orderData.orders.filter(row => row.Items.every(item => item.id.startsWith("vol-")));
+assert(samples.length === 62 && new Set(samples.map(row => row.Project.Customer.id)).size === 62);
+for (const row of samples) {
+  assert(row.createdAt.startsWith("2026-12") && row.deliveryStartDate.startsWith("2026-12") && row.deliveryStartDate >= row.createdAt.slice(0, 10), row.orderCode);
+  for (const item of row.Items) {
+    const line = deliveredLines.get(item.BcBlanketSalesOrderLineId), delivered = line.quantity - line.outstandingQuantity;
+    assert(line && item.itemCode === line.itemNo && item.ProductMasterId === line.ProductMasterId, item.id);
+    assert(item.quantity <= (item.category === "PANEL" ? delivered / (item.snapWidthMm * item.lengthMm / 1e6) : delivered), item.id);
+  }
+}
 const owners = new Set(master.projects.map(project => project.CustomerId));
 assert.deepEqual(new Set(master.customers.map(customer => customer.id)), owners);
 assert.deepEqual(new Set(master.bcCustomers.map(customer => customer.no)), new Set(master.customers.map(customer => customer.registrationNumber)));

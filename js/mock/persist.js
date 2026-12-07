@@ -22,7 +22,7 @@ import { notifications } from "./notifications.js";
 
 export const STATE_KEY = "jg-proto-staging-2026-12-07";
 export const MODE_KEY = "jg-mode";
-export const SEED_VERSION = 8; // 8: BC Integration Log labels from the backend Log Center; 7: BC mapping panelCodes, product grooveCount / wireTail
+export const SEED_VERSION = 9; // 9: volume orders from delivered BSO lines; 8: BC Integration Log labels from the backend Log Center; 7: BC mapping panelCodes, product grooveCount / wireTail
 
 const ARRAYS = {
   orders, orderLogs, replacementClaims, plannings, salesOrders,

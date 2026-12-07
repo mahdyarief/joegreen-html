@@ -310,3 +310,24 @@ No third-party libraries are needed. The PDF print becomes `window.print()`.
 ## Requirement changes — 2026-12-05
 
 - [ ] **ORD-07.4** Order detail (`js/pages/orders/order-detail-view.js`) shows the panel collection date and the accessory collection date when both exist. Rule tasks: [projects/create-order.md](../projects/create-order.md#requirement-changes--2026-12-05).
+
+## Requirement changes — 2026-12-07
+
+- [x] **ORD-05 sample orders from staging references** (2026-12-07). Staging holds one order. Order List now shows 62
+  more sample orders that use staging as reference only (user decision 2026-12-07: "data actual itu dijadikan
+  referensi untuk membuat sample data"). Rules: one admin-created delivery order per customer, two a day from 1 to
+  31 December 2026, delivered 0–4 days later in December. That breaks the 30-day `delivery.leadTimeDays` on purpose
+  (user decision). Items are real BSO lines the project already received from BC (`bsoDeliveredLines`). Pieces =
+  delivered M² ÷ panel area, capped to the order's trucks and never more than BC delivered. Statuses stop at the
+  order stage: sent, confirmed, rejected by admin and cancelled. Confirmed sample orders have no BC Sales Order
+  number yet, so Planning does not list them. Code: `js/mock/staging-order-volume.js`; staging-data-check asserts
+  the rules.
+- [x] **Compact Order Detail and Shipping Address** (2026-12-07, user request). The two cards stack vertically, full
+  width (user follow-up the same day: one column, not two).
+  Each shows label-over-value pairs in a 5-column grid (4 below xl) with no row icons or dividers, and the order status sits in
+  the Order Detail header (DESIGN.md "Metadata block", rule 1 `gap-4`). Two repeated rows are dropped: ORDER ID,
+  already in the page title, and Shipping PROJECT, the same value as PROJECT NAME. That departs from the source
+  layout described above.
+- [x] **Order List column ORDER TYPE** (2026-12-07, user request). The FULFILMENT column is renamed ORDER TYPE, the
+  label the detail page and the "All Order Type" filter use. It shows Delivery / Self Collection, with the trucks
+  muted underneath.

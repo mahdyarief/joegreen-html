@@ -13,6 +13,13 @@ How to record a change:
 
 ## Log
 
+### 2026-12-07 — Sample orders from staging references
+
+- Order List gets 62 sample orders in December 2026, built from staging references: BSO lines with delivered
+  quantity, active trucks, internal accounts by permission, project ship-to fields. One order per customer, two
+  a day. Statuses stop at the order stage. Source: user decision 2026-12-07. See
+  [Order List & Tracking](orders/order-list-and-tracking.md#requirement-changes--2026-12-07).
+
 ### 2026-12-07 — Master Data Product from staging
 
 - Reviewed the full Product Master catalog against the dump for MD-01. Display saved panel and accessory weights

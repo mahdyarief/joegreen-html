@@ -13,11 +13,12 @@ globalThis.localStorage = { getItem: k => storage.get(k) ?? null, setItem: (k,v)
 auth.save({ roleName: "Admin", permissions: ["*"] });
 const stagedDate = todayInput(new Date(reportOrders[0].orderDate));
 const f = { dateFrom: stagedDate, dateTo: stagedDate, page: 1, pageSize: 10 };
+const dayOrders = reportOrders.filter(order => todayInput(new Date(order.orderDate)) === stagedDate);
 const [summary, history, trend, volume, productRows, top] = await Promise.all([reports.orderTrendSummary(f), reports.orderHistory(f), reports.orderTrendSeries(f), reports.volumeTrendSeries({ ...f, metric: "pieces" }), reports.productContributionList(f), reports.productContributionTop({ ...f, limit: 10 })]);
-assert.equal(summary.totalOrders, reportOrders.length); assert.equal(history.data.length, Math.min(f.pageSize, reportOrders.length)); assert.equal(summary.totalOrders, history.meta.total);
+assert.equal(summary.totalOrders, dayOrders.length); assert.equal(history.data.length, Math.min(f.pageSize, dayOrders.length)); assert.equal(summary.totalOrders, history.meta.total);
 assert.equal(trend.reduce((s,r) => s + r.value, 0), summary.totalOrders);
 assert.equal(volume.reduce((s,r) => s + r.value, 0), summary.totalPieces);
-assert.equal(productRows.meta.total, new Set(reportOrders.flatMap(order => order.productIds)).size); assert.equal(top.items.length, productRows.meta.total);
+assert.equal(productRows.meta.total, new Set(dayOrders.flatMap(order => order.productIds)).size); assert.equal(top.items.length, Math.min(10, productRows.meta.total));
 const slices = buildContributionSlices(Array.from({ length: 8 }, (_,i) => ({ value: i + 1, percentage: i + 1 })), null);
 assert.equal(slices.length, 6); assert.equal(slices[5].productName, "Others"); assert.equal(slices[5].value, 21);
 assert.equal(bucket("2026-11-29", "weekly"), "2026-11-23");
