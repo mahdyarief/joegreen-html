@@ -1,0 +1,67 @@
+<table
+  align="center"
+  width="100%"
+  border="0"
+  cellpadding="0"
+  cellspacing="0"
+  role="presentation"
+  style="margin-bottom:20px;border-radius:8px;overflow:hidden;border:1px solid rgb(235,235,235);"
+>
+  <tbody>
+    <tr>
+      <td>
+        <table
+          align="center"
+          width="100%"
+          border="0"
+          cellpadding="0"
+          cellspacing="0"
+          role="presentation"
+          style="padding:4px 32px 4px 16px;background-color:rgb(58, 176, 73);"
+        >
+          <tbody style="width:100%">
+            <tr style="width:100%">
+              <td width="30">
+                <p style="font-size:12px;line-height:24px;margin:0;text-transform:uppercase;font-weight:600;color:#ffffff;">#</p>
+              </td>
+              <td width="220">
+                <p style="font-size:12px;line-height:24px;margin:0;text-transform:uppercase;font-weight:600;color:#ffffff;">Order Information</p>
+              </td>
+              <td>
+                <p style="font-size:12px;line-height:24px;margin:0;text-transform:uppercase;font-weight:600;color:#ffffff;">Details</p>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <% rows.forEach((row, index) => { %>
+          <table
+            align="center"
+            width="100%"
+            border="0"
+            cellpadding="0"
+            cellspacing="0"
+            role="presentation"
+            style="padding:6px 32px 6px 16px;background-color:#ffffff;"
+          >
+            <tbody style="width:100%">
+              <tr style="width:100%">
+                <td width="30" valign="top">
+                  <p style="font-size:14px;line-height:24px;margin:0;font-weight:500;color:rgb(39,39,62);"><%= index + 1 %></p>
+                </td>
+                <td width="220" valign="top">
+                  <p style="font-size:14px;line-height:24px;margin:0;font-weight:500;color:rgb(39,39,62);"><%= row.label %></p>
+                </td>
+                <td width="12" valign="top">
+                  <p style="font-size:14px;line-height:24px;margin:0;font-weight:500;color:rgb(39,39,62);">:</p>
+                </td>
+                <td valign="top">
+                  <p style="font-size:14px;line-height:24px;margin:0;font-weight:500;color:rgb(39,39,62);"><%= row.value %></p>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        <% }) %>
+      </td>
+    </tr>
+  </tbody>
+</table>
