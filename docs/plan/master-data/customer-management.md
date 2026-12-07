@@ -209,3 +209,8 @@ Reuse:
 ## Requirement changes — 2026-12-05
 
 - [x] (2026-12-06) **MD-03.3** Customer → Projects tab (exists, `customer-page.js:26`) links to project detail / edit; it provides customer-scoped access alongside Project Management (MENU.10). Done when: a project can be viewed and edited from its customer. Verified in the Journey 0 · 0.4 walk (Projects tab → Edit → load cap saved). Cap field: MD-03.1 in [project-management.md](project-management.md#requirement-changes--2026-12-05).
+
+
+## Requirement changes — 2026-12-07 (MD-03)
+
+- [x] (2026-12-07) Seed Customer Management and BC customer lookup with the 188 staging customers referenced by at least one project. Upgrade existing Free Use saves while retaining edits for customers with projects.

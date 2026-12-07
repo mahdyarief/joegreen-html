@@ -226,3 +226,8 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 - [x] **MD-03.6** (2026-12-06) Project Management is accessible from the Master Data sidebar and the Customer → Projects tab. Both paths use the same project routes and permissions. Back follows the entry path.
 
 - [x] **MD-03.5** (2026-12-06) Import and sync BC projects from the selected customer. Populate Allowed Products from active BSO lines and preserve the local settings across pulls.
+
+
+## Requirement changes — 2026-12-07 (MD-03)
+
+- [x] (2026-12-07) Seed all 353 staged projects and their owners using the database foreign key. Preserve existing prototype links, customer assignments, and the staging BSO product lines for each project.

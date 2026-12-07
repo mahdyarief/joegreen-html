@@ -9,7 +9,10 @@ const jobs = new Map();
 function syncCustomer(r) {
   const existing = rows.find(c => c.registrationNumber === r.no);
   const details = { businessRegistrationNumber: r.businessRegistrationNumber, company: r.name, name: r.name,
-    phone: r.phoneNo ?? null, fullAddress: r.address ?? null, postalCode: r.postCode ?? null, email: r.email ?? null };
+    phone: r.phoneNo === undefined ? existing?.phone ?? null : r.phoneNo,
+    fullAddress: r.address === undefined ? existing?.fullAddress ?? null : r.address,
+    postalCode: r.postCode ?? null,
+    email: r.email === undefined ? existing?.email ?? null : r.email };
   const now = new Date().toISOString();
   if (existing) { Object.assign(existing, details, { updatedAt: now }); return existing; }
   const customer = { ...details, id: nextId(rows), registrationNumber: r.no, otherDetails: "", status: "ACTIVE", source: "BC",

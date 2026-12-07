@@ -6,7 +6,8 @@ const item = (label, path, permission, icon, children) => ({ label, path, permis
 const productSettings = item("Product Settings", "/master-data/product-settings", "settings.system_setting.read", "settings");
 const productSettingsLinks = [
   { slug: "panel-types", label: "Panel Types", permission: "settings.system_setting.read", description: "Manage panel types and the prefixes used to generate product and item codes." },
-  { slug: "concrete-density", label: "Concrete Density", permission: "settings.system_setting.read", description: "Set density by panel type and the fallback for production planning." },
+  { slug: "panel-weights", label: "Panel Weight", permission: "settings.system_setting.read", description: "Set dry weight per panel profile for locally managed products." },
+  { slug: "concrete-density", label: "Concrete Density", permission: "settings.system_setting.read", description: "Set panel density, the planning fallback and the concrete volume limit per shift." },
   { slug: "bc-mapping", label: "BC Mapping", permission: "master_data.product_master.read", description: "Configure how Business Central item codes map to products." },
 ].map(link => ({ ...link, path: `/master-data/product/${link.slug}` }));
 export const PRODUCT_SETTINGS_PATH = productSettings.path;

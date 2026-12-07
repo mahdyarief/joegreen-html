@@ -1,7 +1,7 @@
 // Free-use persistence (plan: docs/plan/guided-journey/auto-save.md).
 // Restores mutable mock exports in place at boot when not in journey mode, and debounces saves to localStorage.
 import { orders, orderLogs, replacementClaims } from "./orders.js";
-import { plannings, products as planningProducts, refreshPlanningVolumeSnapshot, salesOrders } from "./production-plannings.js";
+import { plannings, salesOrders } from "./production-plannings.js";
 import { validations } from "./production-plan-reports.js";
 import { items, bundles, inventoryMovements, mobileBatches } from "./stock.js";
 import { adjustments } from "./adjustments.js";
@@ -12,6 +12,7 @@ import { customers } from "./customers.js";
 import { projects } from "./projects.js";
 import { products } from "./products.js";
 import { panelTypes } from "./panel-types.js";
+import { panelWeights } from "./panel-weights.js";
 import { trucks } from "./trucks.js";
 import { yards } from "./yards.js";
 import { bcMapping } from "./bc-mapping.js";
@@ -19,61 +20,42 @@ import { concreteDensity, initialShiftVolumeLimitM3 } from "./concrete-density.j
 import { systemSettings, deliveryBlackouts, userGuides, bcIntegrationLogs, bcDetails } from "./settings.js";
 import { notifications } from "./notifications.js";
 
-export const STATE_KEY = "jg-proto-state";
+export const STATE_KEY = "jg-proto-staging-2026-12-07";
 export const MODE_KEY = "jg-mode";
-export const SEED_VERSION = 1;
+export const SEED_VERSION = 2;
 
 const ARRAYS = {
   orders, orderLogs, replacementClaims, plannings, salesOrders,
   items, bundles, inventoryMovements, mobileBatches, adjustments,
-  brokenProducts, roles, accounts, customers, projects, products, panelTypes,
+  brokenProducts, roles, accounts, customers, projects, products, panelTypes, panelWeights,
   trucks, yards, systemSettings, deliveryBlackouts, userGuides,
   bcIntegrationLogs, notifications,
 };
 const OBJECTS = { bcMapping, bcDetails, concreteDensity };
 const MAPS = { validations };
 
-// Mock only: replace the old Yard L wrapping fixture in saved previews, preserving user edits.
-const yardLSeedName = yards.find(yard => yard.id === "yard-12").name;
-const legacyYardLName = "Yard with an exceptionally long operational configuration name for checking responsive wrapping and readable table alignment ".padEnd(150, "x");
-const planningProductById = new Map(planningProducts.map(product => [product.id, product]));
-
-// Mock only: repair the old planning fixture dimensions when reopening a saved preview.
-function restorePlanningDimensions() {
-  for (const order of salesOrders) {
-    for (const line of order.lines) {
-      const product = planningProductById.get(line.ProductMasterId);
-      if (!product || line.snapProductCode !== product.code || line.diameterMm !== 7 || line.snapWidthMm !== 640) continue;
-      Object.assign(line, { thicknessMm: product.thicknessMm, diameterMm: product.diameterMm,
-        snapWidthMm: product.widthMm, snapDisplaySpecification: product.displaySpecification });
-    }
-  }
-  for (const plan of plannings) {
-    const corrected = new Map();
-    for (const source of plan.sources) {
-      const product = planningProductById.get(source.ProductMasterId);
-      if (!product || source.diameterMm !== 7 || source.widthMm !== 640
-        || source.itemCodeSnapshot?.slice(2, 12) !== product.code.slice(2, 12)) continue;
-      const { thicknessMm, diameterMm, widthMm, displaySpecification } = product;
-      Object.assign(source, { thicknessMm, diameterMm, widthMm, displaySpecification });
-      corrected.set(source.id, { thicknessMm, diameterMm });
-    }
-    if (!corrected.size) continue;
-    const byLane = new Map(plan.poLines.filter(line => corrected.has(line.ProductionPlanningSourceId))
-      .map(line => [line.ProductionPlanningLaneId, corrected.get(line.ProductionPlanningSourceId)]));
-    for (const lane of plan.lanes) Object.assign(lane, byLane.get(lane.id));
-    refreshPlanningVolumeSnapshot(plan);
-  }
-}
-
 let timer = 0, quotaBlocked = false, quotaHandler = null;
 
 export const isJourneyMode = () =>
-  (typeof location !== "undefined" && new URLSearchParams(location.search).has("scenario"))
-  || (typeof sessionStorage !== "undefined" && sessionStorage.getItem(MODE_KEY) === "journey");
+  typeof location !== "undefined" && new URLSearchParams(location.search).has("scenario");
 
 export function onQuotaError(fn) {
   quotaHandler = fn;
+}
+
+function upgradeProjectSeed(data) {
+  const saved = data.arrays ?? {};
+  const priorProjects = new Map((Array.isArray(saved.projects) ? saved.projects : []).map(project => [project.id, project]));
+  const priorCustomers = new Map((Array.isArray(saved.customers) ? saved.customers : []).map(customer => [customer.id, customer]));
+  const joinedProjects = projects.map(project => priorProjects.get(project.id) ?? project);
+  const stagedProjectIds = new Set(projects.map(project => project.id));
+  joinedProjects.push(...[...priorProjects.values()].filter(project => !stagedProjectIds.has(project.id)));
+  const customerIds = new Set(joinedProjects.map(project => project.CustomerId ?? project.customerId));
+  const joinedCustomers = new Map(customers.map(customer => [customer.id, customer]));
+  for (const [id, customer] of priorCustomers) {
+    if (customerIds.has(id)) joinedCustomers.set(id, customer);
+  }
+  return { ...data, arrays: { ...saved, projects: joinedProjects, customers: [...joinedCustomers.values()] } };
 }
 
 export function restoreState() {
@@ -87,11 +69,11 @@ export function restoreState() {
     localStorage.removeItem(STATE_KEY);
     return false;
   }
-  if (!parsed || parsed.seed !== SEED_VERSION || typeof parsed.data !== "object" || !parsed.data) {
+  if (!parsed || ![1, SEED_VERSION].includes(parsed.seed) || typeof parsed.data !== "object" || !parsed.data) {
     localStorage.removeItem(STATE_KEY);
     return false;
   }
-  restoreMockSnapshot(parsed.data);
+  restoreMockSnapshot(parsed.seed === 1 ? upgradeProjectSeed(parsed.data) : parsed.data);
   return true;
 }
 
@@ -106,8 +88,6 @@ export function restoreMockSnapshot({ arrays = {}, objects = {}, maps = {} }) {
   for (const [key, target] of Object.entries(ARRAYS)) {
     if (Array.isArray(arrays[key])) target.splice(0, target.length, ...arrays[key]);
   }
-  const yardL = yards.find(yard => yard.id === "yard-12" && yard.name === legacyYardLName);
-  if (yardL) yardL.name = yardLSeedName;
   for (const [key, target] of Object.entries(OBJECTS)) {
     if (objects[key] && typeof objects[key] === "object" && !Array.isArray(objects[key])) {
       for (const k of Object.keys(target)) delete target[k];
@@ -115,7 +95,6 @@ export function restoreMockSnapshot({ arrays = {}, objects = {}, maps = {} }) {
     }
   }
   concreteDensity.shiftVolumeLimitM3 ??= initialShiftVolumeLimitM3;
-  if (Array.isArray(arrays.plannings) || Array.isArray(arrays.salesOrders)) restorePlanningDimensions();
   for (const [key, target] of Object.entries(MAPS)) {
     if (Array.isArray(maps[key])) {
       target.clear();

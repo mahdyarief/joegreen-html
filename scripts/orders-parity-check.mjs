@@ -16,35 +16,39 @@ const { orders } = await import("../js/api/orders.js");
 const { projects } = await import("../js/mock/projects.js");
 const { products } = await import("../js/mock/products.js");
 auth.save(users[0]);
-const first = projects.find(p => p.id === 1), other = projects.find(p => p.id === 4);
-const catalog = (await orders.availableProducts({ projectId: 1, pageSize: 100 })).data;
-assert(catalog.length >= 12 && catalog.every(p => p.status === "PUBLISHED" && products.some(real => real.id === p.id)));
-assert.equal((await orders.availableProducts({ projectId: other.id })).meta.total, 0);
+const projectId = users[1].projectIds[0], first = projects.find(p => p.id === projectId);
+const other = projects.find(p => p.id !== projectId);
+const catalog = (await orders.availableProducts({ projectId, pageSize: 100 })).data;
+assert(catalog.length > 0 && catalog.every(p => p.status === "PUBLISHED" && products.some(real => real.id === p.id)));
 await assert.rejects(orders.availableProducts({}), /select a project/);
-const collection = (await orders.availableProducts({ projectId: 1, fulfillmentMethod: "SELF_COLLECTION", pageSize: 100 })).data;
-assert(collection.length > 0 && collection.length < catalog.length);
-assert(collection.every(p => first.allowedProducts.some(a => a.ProductMasterId === p.id && a.selfCollectionEnabled)));
+assert.equal((await orders.availableProducts({ projectId, fulfillmentMethod: "SELF_COLLECTION" })).meta.total, 0);
 const product = catalog.find(p => p.category === "PANEL"), originalStatus = product.status;
 products.find(p => p.id === product.id).status = "INACTIVE";
-assert(!(await orders.availableProducts({ projectId: 1, pageSize: 100 })).data.some(p => p.id === product.id));
+assert(!(await orders.availableProducts({ projectId, pageSize: 100 })).data.some(p => p.id === product.id));
 products.find(p => p.id === product.id).status = originalStatus;
 const entry = first.allowedProducts.find(a => a.ProductMasterId === product.id), originalMapping = entry.bsoLineSummary;
 entry.bsoLineSummary = [];
-assert(!(await orders.availableProducts({ projectId: 1 })).data.some(p => p.id === product.id)); entry.bsoLineSummary = originalMapping;
-const mode = first.selfCollectionMode; first.selfCollectionMode = "ACCESSORY_ONLY";
-assert((await orders.availableProducts({ projectId: 1, fulfillmentMethod: "SELF_COLLECTION" })).data.every(p => p.category === "ACCESSORY")); first.selfCollectionMode = mode;
-auth.save(users[1], 1);
-await assert.rejects(orders.availableProducts({ projectId: 2 }), /Invalid project selection/);
-const payload = { ProjectId: 1, fulfillmentMethod: "SELF_COLLECTION", customerPoBase: "ACME-TOWER-001", items: [{ ProductMasterId: product.id, lengthMm: 3000, quantity: 1 }] };
-const denied = first.allowedProducts.find(a => !a.selfCollectionEnabled && catalog.some(p => p.id === a.ProductMasterId));
-await assert.rejects(orders.create({ ...payload, items: [{ ProductMasterId: denied.ProductMasterId, lengthMm: 3000, quantity: 1 }] }), /Invalid order items/);
+assert(!(await orders.availableProducts({ projectId })).data.some(p => p.id === product.id)); entry.bsoLineSummary = originalMapping;
+const accessory = catalog.find(item => item.category === "ACCESSORY");
+const accessoryEntry = first.allowedProducts.find(row => row.ProductMasterId === accessory.id);
+accessoryEntry.selfCollectionEnabled = true;
+assert.deepEqual((await orders.availableProducts({ projectId, fulfillmentMethod: "SELF_COLLECTION" })).data.map(row => row.id), [accessory.id]);
+auth.save(users[1], projectId);
+await assert.rejects(orders.availableProducts({ projectId: other.id }), /Invalid project selection/);
+const payload = { ProjectId: projectId, fulfillmentMethod: "SELF_COLLECTION", customerPoBase: first.code,
+  items: [{ ProductMasterId: product.id, lengthMm: 3000, quantity: 1 }] };
+await assert.rejects(orders.create(payload), /Invalid order items/);
+entry.selfCollectionEnabled = true;
+const collection = (await orders.availableProducts({ projectId, fulfillmentMethod: "SELF_COLLECTION" })).data;
+assert(collection.length > 0 && collection.length < catalog.length);
+assert(collection.every(p => first.allowedProducts.some(a => a.ProductMasterId === p.id && a.selfCollectionEnabled)));
+const { trucks } = await import("../js/mock/trucks.js");
 const deliveryDate = logic.firstAvailableCollectionDate(await orders.config(), false);
-const created = await orders.create({ ...payload, fulfillmentMethod: "DELIVERY", TruckId: "trk-02", truckCount: 1,
+const created = await orders.create({ ...payload, fulfillmentMethod: "DELIVERY", TruckId: trucks[0].id, truckCount: 1,
   deliveryStartDate: deliveryDate, deliveryEndDate: deliveryDate });
 const saved = await orders.get(created.orders[0].id);
 assert.equal(saved.Items[0].ProductMasterId, product.id);
 assert.equal(saved.Items[0].totalWeightKg, logic.roundWeightKg(product.dryWeightPerM2 * product.widthMm / 1000 * 3));
-const accessory = collection.find(item => item.category === "ACCESSORY");
 const { currentDateBusiness: today } = await orders.config();
 const panelItems = [{ id: product.id, length: 3000, quantity: 1 }];
 const accessoryItems = [{ id: accessory.id, quantity: 1 }];
@@ -52,7 +56,7 @@ const collectionPayload = (panels, accessories, suffix) => logic.buildCreateOrde
   information: { selfCollection: true, customerPO: `COLLECTION-${suffix}`, deliveryStartDate: deliveryDate,
     deliveryEndDate: deliveryDate, accessoryCollectionDate: today },
   product: { items: panels }, accessories: { items: accessories }, shippingAddress: {},
-}, 1);
+}, projectId);
 const panelOnly = collectionPayload(panelItems, [], "PANEL");
 const accessoryOnly = collectionPayload([], accessoryItems, "ACCESSORY");
 const bothCategories = collectionPayload(panelItems, accessoryItems, "BOTH");
@@ -71,9 +75,9 @@ for (const body of [panelOnly, accessoryOnly, bothCategories]) {
   assert.equal(result.accessoryCollectionDate, body.accessoryCollectionDate);
 }
 await assert.rejects(orders.update(saved.id, { items: [] }), /between 1 and 50/);
-const legacy = await orders.get(4), legacyItem = legacy.Items[0];
+const legacy = await orders.get(saved.id), legacyItem = legacy.Items[0];
 await orders.update(legacy.id, { items: legacy.Items.map(i => ({ ProductMasterId: i.ProductMasterId, lengthMm: i.lengthMm, quantity: i.quantity, displayOrder: i.displayOrder })) });
-assert.equal((await orders.get(4)).Items[0].snapProductName, legacyItem.snapProductName);
+assert.equal((await orders.get(legacy.id)).Items[0].snapProductName, legacyItem.snapProductName);
 auth.save(users[0]);
 for (const direction of ["ASC", "DESC"]) {
   const claims = (await orders.listReplacementClaims({ sortBy: "createdAt", sortOrder: direction, pageSize: 100 })).data;

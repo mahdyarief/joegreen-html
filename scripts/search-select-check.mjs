@@ -5,7 +5,8 @@ import { searchSelect as currentSearchSelect } from "../js/components/search-sel
 import { validate } from "../js/lib/form.js";
 import { readFileSync } from "node:fs";
 import { html } from "../js/lib/dom.js";
-import { icon } from "../js/lib/icons.js";
+import { selectTrigger } from "../js/components/select-trigger.js";
+import { observePopoverViewport } from "../js/components/popover-viewport.js";
 
 let searchSelect=currentSearchSelect;
 // Optional red replay of the reviewed pre-fix behaviors. This evaluates an isolated
@@ -18,7 +19,7 @@ if(process.argv.includes("--reviewed-baseline")){
     .replace('trigger.addEventListener("keydown", onTriggerKey);',"")
     .replace(/active = active < 0 \?[^;]+;/,'active = (active + (e.key === "ArrowDown" ? 1 : -1) + options.length) % options.length;')
     .replace("select.hidden = originalHidden;","select.hidden = false;");
-  searchSelect=Function("html","icon",`${source};return searchSelect;`)(html,icon);
+  searchSelect=Function("html","selectTrigger","observePopoverViewport",`${source};return searchSelect;`)(html,selectTrigger,observePopoverViewport);
   console.log("REPLAY: reviewed pre-fix behaviors in isolated memory (expected failures)");
 }
 
@@ -96,8 +97,9 @@ globalThis.MutationObserver=Observer;
 const tick=()=>new Promise(resolve=>setTimeout(resolve,0));
 const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function key(target,value){const event=new Event("keydown",{bubbles:true,cancelable:true});Object.defineProperty(event,"key",{value});target.dispatchEvent(event);return event;}
-function fixture({value="",disabled=false,hidden=false,tabIndex=2,required=false,picker={}}={}){
+function fixture({value="",disabled=false,hidden=false,tabIndex=2,required=false,picker={},multiple=false}={}){
   const form=new Element("form"),field=new Element("div");field.className="field";const label=new Element("label");label.textContent="Month";const select=new Element("select");select.setAttribute("aria-label","Month");select.dataset.required="Choose a month";select.tabIndex=tabIndex;select.hidden=hidden;select.disabled=disabled;select.required=required;
+  select.multiple = multiple;
   for(const [id,text,locked]of [["","All Months"],["alpha","Alpha <safe>"],["beta","Beta",true],["gamma","Gamma"],["delta","Delta"]]){const option=new Element("option");option.value=id;option.textContent=text;option.disabled=Boolean(locked);select.append(option);}select.value=value;field.append(label,select);form.append(field);
   let changes=0;select.addEventListener("change",()=>changes++);
   const cleanup=searchSelect(select,{placeholder:"All Months",debounce:5,...picker});const root=select.nextElementSibling,trigger=root.querySelector('[role="combobox"]'),popup=root.querySelector("[data-popover]"),search=root.querySelector("input"),list=root.querySelector('[role="listbox"]'),clear=root.querySelector("[data-clear]");
@@ -108,11 +110,11 @@ function fixture({value="",disabled=false,hidden=false,tabIndex=2,required=false
 const failures=[];
 async function check(name,run){const before=observers.size;try{await run();console.log(`PASS: ${name}`);}catch(error){failures.push({name,error});console.error(`FAIL: ${name}: ${error.message}`);}finally{for(const observer of [...observers])if(observers.size>before)observer.disconnect();}}
 await check("Basecoat structure, prompt, escaped option labels and native selection",async()=>{
-  const f=fixture();assert.equal(f.root.children[0],f.trigger);assert.equal(f.root.children[1],f.popup);assert.equal(f.root.children.at(-1),f.clear);assert(f.select.hidden);assert.equal(f.select.tabIndex,-1);assert.equal(f.root.querySelector("[data-value]").textContent,"All Months");assert(f.clear.hidden);assert.equal(f.list.querySelectorAll('[role="option"]').length,4);assert.equal(f.list.querySelector('[role="option"]').textContent,"Alpha <safe>");assert.equal(f.list.querySelectorAll("safe").length,0);
-  f.trigger.click();await tick();assert.equal(document.activeElement,f.search);const gamma=f.list.querySelectorAll('[role="option"]').find(o=>o.dataset.value==="gamma");gamma.click();await tick();assert.equal(f.select.value,"gamma");assert.equal(f.changes,1);assert.equal(f.trigger.getAttribute("aria-expanded"),"false");assert.equal(f.root.querySelector("[data-value]").textContent,"Gamma");assert(!f.clear.hidden);f.clear.click();assert.equal(f.select.value,"");assert.equal(f.changes,2);assert(f.clear.hidden);f.cleanup();
+  const f=fixture();assert.equal(f.root.children[0],f.trigger);assert.equal(f.root.children[1],f.popup);assert.equal(f.root.children.at(-1),f.clear);assert(f.select.hidden);assert.equal(f.select.tabIndex,-1);assert.equal(f.root.querySelector("[data-selection]").textContent,"All Months");assert(f.clear.hidden);assert.equal(f.list.querySelectorAll('[role="option"]').length,4);assert.equal(f.list.querySelector('[role="option"]').textContent,"Alpha <safe>");assert.equal(f.list.querySelectorAll("safe").length,0);
+  f.trigger.click();await tick();assert.equal(document.activeElement,f.search);const gamma=f.list.querySelectorAll('[role="option"]').find(o=>o.dataset.value==="gamma");gamma.click();await tick();assert.equal(f.select.value,"gamma");assert.equal(f.changes,1);assert.equal(f.trigger.getAttribute("aria-expanded"),"false");assert.equal(f.root.querySelector("[data-selection]").textContent,"Gamma");assert(!f.clear.hidden);f.clear.click();assert.equal(f.select.value,"");assert.equal(f.changes,2);assert(f.clear.hidden);f.cleanup();
 });
 await check("Debounced search, no-results and disabled-option selection",async()=>{
-  const f=fixture();f.search.value="Gam";f.search.dispatchEvent(new Event("input"));assert.equal(f.list.querySelectorAll('[role="option"]').length,4);await delay(12);assert.deepEqual(f.list.querySelectorAll('[role="option"]').map(o=>o.dataset.value),["gamma"]);f.search.value="missing";f.search.dispatchEvent(new Event("input"));await delay(12);assert.equal(f.list.querySelectorAll('[role="option"]').length,0);assert(f.list.textContent.includes("No data"));f.search.value="";f.search.dispatchEvent(new Event("input"));await delay(12);f.list.querySelectorAll('[role="option"]').find(o=>o.dataset.value==="beta").click();assert.equal(f.select.value,"");assert.equal(f.changes,0);f.cleanup();
+  const f=fixture();f.search.value="Gam";f.search.dispatchEvent(new Event("input"));assert.equal(f.list.querySelectorAll('[role="option"]').length,4);await delay(12);assert.deepEqual(f.list.querySelectorAll('[role="option"]').map(o=>o.dataset.value),["gamma"]);f.search.value="missing";f.search.dispatchEvent(new Event("input"));await delay(12);assert.equal(f.list.querySelectorAll('[role="option"]').length,0);assert(f.list.textContent.includes("No results found"));f.search.value="";f.search.dispatchEvent(new Event("input"));await delay(12);f.list.querySelectorAll('[role="option"]').find(o=>o.dataset.value==="beta").click();assert.equal(f.select.value,"");assert.equal(f.changes,0);f.cleanup();
 });
 await check("A compact filter applies typed search immediately before keyboard selection", async () => {
   const f = fixture({ picker: { containerClass: "w-full lg:w-52 lg:shrink-0", triggerClass: "h-9", debounce: 0 } });
@@ -138,7 +140,23 @@ await check("Trigger keyboard opens/focuses and navigation skips disabled option
 await check("Disabled state closes open popup, disables search/options/clear and prevents events",async()=>{
   const f=fixture({value:"gamma"});f.trigger.click();await tick();f.select.disabled=true;await tick();assert(f.trigger.disabled&&f.search.disabled&&f.clear.disabled);assert.equal(f.trigger.getAttribute("aria-expanded"),"false");assert(f.list.querySelectorAll('[role="option"]').every(option=>option.disabled));f.clear.click();f.list.querySelectorAll('[role="option"]').at(-1).click();assert.equal(f.select.value,"gamma");assert.equal(f.changes,0);f.select.disabled=false;await tick();assert(!f.trigger.disabled&&!f.search.disabled);f.cleanup();
 });
+await check("Multiple options stay selected and the popup stays open while toggling them", async () => {
+  const f = fixture({ multiple: true });
+  f.trigger.click();
+  await tick();
+  const option = value => f.list.querySelectorAll('[role="option"]').find(row => row.dataset.value === value);
+  option("alpha").click();
+  option("gamma").click();
+  assert.deepEqual(f.select.selectedOptions.filter(row => row.value).map(row => row.value), ["alpha", "gamma"]);
+  assert.equal(f.trigger.getAttribute("aria-expanded"), "true");
+  assert.equal(document.activeElement, f.search);
+  option("alpha").click();
+  assert.deepEqual(f.select.selectedOptions.filter(row => row.value).map(row => row.value), ["gamma"]);
+  f.clear.click();
+  assert.equal(f.select.selectedOptions.length, 0);
+  f.cleanup();
+});
 await check("External native changes/options update label, and cleanup restores native state and cancels work",async()=>{
-  const f=fixture({hidden:true,tabIndex:7});f.select.value="gamma";f.select.dispatchEvent(new Event("change"));assert.equal(f.root.querySelector("[data-value]").textContent,"Gamma");const extra=new Element("option");extra.value="extra";extra.textContent="Extra";f.select.append(extra);await tick();assert.equal(f.list.querySelectorAll('[role="option"]').length,5);f.search.value="Alpha";f.search.dispatchEvent(new Event("input"));const listText=f.list.textContent,changes=f.changes;f.cleanup();assert.equal(f.select.hidden,true);assert.equal(f.select.tabIndex,7);assert.equal(f.root.parentElement,null);await delay(12);assert.equal(f.list.textContent,listText);f.clear.click();f.list.querySelectorAll('[role="option"]').at(-1).click();key(f.trigger,"ArrowDown");assert.equal(f.changes,changes);assert.equal([...observers].filter(o=>o.target===f.select||o.target===f.trigger).length,0);
+  const f=fixture({hidden:true,tabIndex:7});f.select.value="gamma";f.select.dispatchEvent(new Event("change"));assert.equal(f.root.querySelector("[data-selection]").textContent,"Gamma");const extra=new Element("option");extra.value="extra";extra.textContent="Extra";f.select.append(extra);await tick();assert.equal(f.list.querySelectorAll('[role="option"]').length,5);f.search.value="Alpha";f.search.dispatchEvent(new Event("input"));const listText=f.list.textContent,changes=f.changes;f.cleanup();assert.equal(f.select.hidden,true);assert.equal(f.select.tabIndex,7);assert.equal(f.root.parentElement,null);await delay(12);assert.equal(f.list.textContent,listText);f.clear.click();f.list.querySelectorAll('[role="option"]').at(-1).click();key(f.trigger,"ArrowDown");assert.equal(f.changes,changes);assert.equal([...observers].filter(o=>o.target===f.select||o.target===f.trigger).length,0);
 });
 if(failures.length){for(const failure of failures)console.error(failure.error.stack);process.exitCode=1;}else console.log("PASS: real shared searchSelect DOM/event regressions; browser/library visual QA remains NOT RUN");

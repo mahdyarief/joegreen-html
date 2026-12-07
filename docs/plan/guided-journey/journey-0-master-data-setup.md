@@ -5,24 +5,24 @@ and what is configured when BC changes). Runs before Journey 1: orders need cust
 
 | # | Chapter | Signed in as | Ends when |
 |---|---|---|---|
-| 0.1 | Set the BC mapping rules | Admin | QX mapping is saved (MD-01) |
-| 0.2 | Sync customers from BC | Admin | C-00015 appears in Customer Management |
-| 0.3 | Recover a skipped BC item and publish it | Admin | QX is published and the same pull is reviewed in BC Integration Logs (MD-01, MD-02) |
-| 0.4 | Import a BSO and onboard the customer | Admin → Customer Creator | BSO-25002 is imported for C-00015, QX is allowed, the customer user is assigned and places a self-collection order (MD-03, ORD-03, ORD-07) |
-| 0.5 | Sync a lane and verify its planning capacity | Admin | YRD-B-L01 can be picked with the saved capacity, then becomes unavailable after BC removes it |
-| 0.6 | Check product removal, failed pulls, and return | Admin | Failed pull preserves QX, complete pull marks it inactive, return restores Published (MD-08) |
+| 0.1 | Configure and verify a BC mapping | Admin | The staged Rear item passes R2 and F → Rear is saved (MD-01) |
+| 0.2 | Review staged customers | Admin | The customer tied to the staged order is reviewed |
+| 0.3 | Investigate a skipped BC item | Admin | The PG item is traced from the R1 skip to the BC reference in the editor (MD-01, MD-02) |
+| 0.4 | Inspect a project and its BC products | Admin | The staged project's BSO and allowed products are reviewed |
+| 0.5 | Inspect a configured yard | Admin | The staged yard and its capacity are reviewed |
+| 0.6 | Check product removal, failed pulls, and return | Admin | This staging preview has no lifecycle sample (MD-08) |
 | 0.7 | Set concrete density for planning | Admin | XS Waterproof, X2 and the fallback values are saved (MD-06) |
 | 0.8 | Manage the panel type catalog | Admin | Admin opens the add form, deactivates X2 and makes it active again (MD-09) |
+| 0.9 | Configure dry weight for a panel profile | Admin | The updated weight is saved for the XS L Shape profile (MD-10) |
+| 0.10 | Fix a BC mapping and verify the sync | Admin | The Rear item is imported as Draft and the unresolved PG skip is visible in the same sync log (MD-01) |
 
-All chapters are Web and start on their own seed. Use Free use: Web for a continuous session. Chapters 0.4 and
-0.6 set up the QX product so they can be started on their own. Chapter 0.4 also imports the demo customer and
-prepares an unassigned account using its BC fixture. The customer user is assigned during the chapter.
+All chapters are Web and start from staging data. Use Free use: Web for a continuous session. Chapter 0.1 starts
+with its own copy of BC Mapping with F omitted so the Admin can test the same real item before and after restoring the rule.
 
-The guided overlay uses the same pages and actions as Free use. Product pulls use **Sync From BC** and the
-real integration run detail. Yard verification uses **View Lane Usage** on the standard yard detail and opens
-the lane in Production Plan Report. Project onboarding uses **Preview Create Order** and the order form's
-regular date fields. Chapters 0.1, 0.7 and 0.8 use **Product Settings** in the Master Data sidebar to reach
-**BC Mapping**, **Concrete Density** and **Panel Types**. Walkthrough preparation can stage a BC response without changing the app screen.
+The guided overlay uses the same pages and actions as Free use. **Sync From BC** and BC Integration Logs
+are available on Product. Chapter 0.1 opens the shared BC Mapping screen. Chapters 0.7, 0.8 and 0.9 use
+**Product Settings** to reach **Concrete Density**, **Panel Types** and **Panel Weight**. Chapter 0.3 uses
+**Import From BC** to open **Add mapping** with the actual PG skip and G2R1 reference.
 
 ## What comes from BC and what is set here
 
@@ -76,3 +76,7 @@ selected imports against local fixtures.
 - [x] **0-12** (2026-12-06) Guide Admin through the Panel Types editor, explain the item prefix fields, then
   deactivate and reactivate X2 using the same controls as Free use.
 - [x] **0-13** (2026-12-06) Point chapters 0.1, 0.7 and 0.8 at the Product Settings sidebar menu and its index.
+- [x] **0-14** (2026-12-07) Restore editable BC Mapping in 0.1 with the staged F30 Rear item.
+  Use the actual PG lintel/stiffener skip and its G2R1 reference in 0.3.
+- [x] **0-15** (2026-12-07) Add the complete Add mapping → Save mapping → Sync From BC → BC Integration Logs
+  walkthrough in 0.10. Its isolated session presents the real Rear item as a new arrival.

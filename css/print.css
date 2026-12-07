@@ -11,4 +11,20 @@
   .cutting-list th, .cutting-list td { padding: 3pt 4pt; white-space: normal !important; }
   .cutting-list thead th, .cutting-list tbody tr { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .cutting-list tr { break-inside: avoid; }
+  .cutting-sheet table { table-layout: fixed; font-size: 9pt; line-height: 1.2; }
+  .cutting-sheet th, .cutting-sheet td { padding: 1.5pt 3pt; }
+  .cutting-sheet td { overflow-wrap: anywhere; }
+  .cutting-sheet th { font-size: 8pt; line-height: 1.2; }
+  .cutting-sheet td p { font-size: 8pt; line-height: 1.2; }
+  .cutting-sheet td.cutting-product { font-size: 8.5pt; }
+  .cutting-sheet .cutting-lane { width: 5.5%; }
+  .cutting-sheet .cutting-machine { width: 8.5%; }
+  .cutting-sheet .cutting-product { width: 23%; }
+  .cutting-sheet .cutting-length { width: 8.25%; }
+  .cutting-sheet .cutting-pieces { width: 5%; }
+  .cutting-sheet .cutting-volume { width: 6%; }
+  .cutting-sheet .cutting-customer { width: 12.5%; }
+  .cutting-sheet .cutting-packing { width: 17.25%; }
+  .cutting-sheet .cutting-actual { width: 7.5%; }
+  .cutting-sheet .cutting-short { width: 6.5%; }
 }

@@ -1,24 +1,41 @@
-import { roles } from "./roles.js";
+// Prototype login aliases use the active staging accounts and the staging order's customer/project.
+import { master, orderData } from "./staging-data.js";
+import { permissions } from "./permissions.js";
+
+const role = name => master.roles.find(row => row.name === name);
+const account = name => master.accounts.find(row => row.RoleId === role(name)?.id && row.status === "ACTIVE");
+const companyProject = orderData.orders[0]?.Project;
+const customer = companyProject?.Customer;
+const internalPermissions = permissions.filter(permission => permission.audience !== "EXTERNAL").map(permission => permission.id);
+const externalPermissions = {
+  "Customer Creator": ["order.order.create", "order.order.read_active_project", "order.order.update_own", "order.order.update_shipping", "order.order.print_detail", "order.replacement_claim.create", "order.replacement_claim.read_active_project"],
+  "Customer Approver": ["order.order.read_active_project", "order.order.approve_customer", "order.order.print_detail", "order.replacement_claim.read_active_project"],
+};
+
+export function profileFor(roleData) {
+  if (!roleData) return null;
+  const actor = account(roleData.name);
+  const external = roleData.roleType === "EXTERNAL";
+  // The export has no customer accounts. The customer preview uses the actual project and its company.
+  const base = external ? customer : actor ?? account("Admin");
+  if (!base) return null;
+  return {
+    id: external ? "preview-" + roleData.id : base.id,
+    fullName: external ? base.name || base.company : base.fullName,
+    company: external ? base.company : null,
+    postalCode: external ? base.postalCode : null,
+    avatar: "assets/default-avatar.png", roleName: roleData.name, RoleId: roleData.id, permissionType: roleData.roleType,
+    permissions: roleData.name === "Admin" ? internalPermissions
+      : external && !roleData.PermissionIds.length ? externalPermissions[roleData.name] ?? [] : roleData.PermissionIds,
+    ...(external && { CustomerId: base.id, projectIds: [companyProject.id] }),
+  };
+}
 
 export const users = [
-  {
-    id: 1, email: "admin@joegreen.test", password: "password", fullName: "Admin Joe Green",
-    roleName: "Admin", permissionType: "INTERNAL", avatar: "assets/default-avatar.png",
-    company: "JOE Green", phone: "6221 5550 100", address: "Jl. Industri Hijau No. 8, Jakarta", postalCode: "13920", landmark: "Gate 2",
-    permissions: roles.find((r) => r.name === "Admin").PermissionIds, // every INTERNAL/BOTH code, see mock/roles.js
-  },
-  {
-    id: 2, email: "customer@joegreen.test", password: "password", fullName: "Budi Santoso",
-    roleName: "Customer Creator", permissionType: "EXTERNAL", avatar: "assets/default-avatar.png",
-    company: "PT Bangun Hijau", phone: "0812 3456 7890", address: "Jl. Sudirman Kav. 21, Jakarta", postalCode: "10220", landmark: "Tower B, Lt. 12",
-    permissions: roles.find((r) => r.name === "Customer Creator").PermissionIds, // seeded mapping, see mock/roles.js
-    projectIds: [1, 2],
-  },
-  // Scanner app user (packer / picker / repacking team), Warehouse role: see mock/roles.js.
-  {
-    id: 3, email: "warehouse@joegreen.test", password: "password", fullName: "Warehouse Joe Green",
-    roleName: "Warehouse", permissionType: "INTERNAL", avatar: "assets/default-avatar.png",
-    company: "JOE Green", phone: "6221 5550 100", address: "Jl. Industri Hijau No. 8, Jakarta", postalCode: "13920", landmark: "Gate 2",
-    permissions: roles.find((r) => r.name === "Warehouse").PermissionIds,
-  },
-];
+  ["Admin", "admin@joegreen.test"],
+  ["Customer Creator", "customer@joegreen.test"],
+  ["Loading Team", "warehouse@joegreen.test"],
+].flatMap(([name, email]) => {
+  const profile = profileFor(role(name));
+  return profile ? [{ ...profile, email, password: "password" }] : [];
+});

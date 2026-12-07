@@ -32,15 +32,17 @@ export function getImportResultSummary(result, domain) {
 }
 // MD-01: a skipped BC item names the rule that failed; R1–R3 link to the BC mapping with the value filled in.
 const canMap = () => auth.has("settings.system_setting.manage");
-export function bcMappingFixLink(fix) {
+export function bcMappingFixLink(fix, itemNo) {
   if (!fix || !canMap()) return "";
-  const href = `#/master-data/product/bc-mapping?${new URLSearchParams({ group: fix.group, key: fix.key })}`;
+  const query = new URLSearchParams({ group: fix.group, key: fix.key });
+  if (itemNo) query.set("itemNo", itemNo);
+  const href = `#/master-data/product/bc-mapping?${query}`;
   return html`<a class="text-xs text-primary underline" href="${href}" data-add-mapping data-tour="bc-import-add-mapping">Add mapping</a>`;
 }
 function skipNote(r, badge) {
   const s = r.localStatus ?? {};
   if (!s.skipReason) return badge;
-  return html`${badge}<p class="mt-1 max-w-64 text-xs text-muted-foreground">${s.skipReason}</p>${bcMappingFixLink(s.skipFix)}`;
+  return html`${badge}<p class="mt-1 max-w-64 text-xs text-muted-foreground">${s.skipReason}</p>${bcMappingFixLink(s.skipFix, r.no)}`;
 }
 export function openBcImport(domain, onImported, options = {}) {
   const config = configs[domain], selected = new Set(); let rows = [], busy = false, searching = false, timer, disposed = false, page = 1, resolvePoll;
@@ -63,7 +65,7 @@ export function openBcImport(domain, onImported, options = {}) {
   function render() {
     if (disposed) return;
     const selectColumn = { title: "", render: r => html`<input type="checkbox" data-bc-select="${r.no}" aria-label="Select ${r.no}" title="${disableReason(r) || (selected.size >= 5 && !selected.has(r.no) ? `Maximum 5 ${domain} can be selected.` : "")}" ${selected.has(r.no) ? "checked" : ""} ${busy || searching || disableReason(r) || selected.size >= 5 && !selected.has(r.no) ? "disabled" : ""}>` };
-    const columns = domain === "products" ? [{ title: "ITEM NO.",render:r=>r.no },{title:"DESCRIPTION",render:r=>r.description||"-"},{title:"DIMENSION",render:r=>html`${[r.thickness,r.diameter,r.hollow,r.width,r.length].filter(v=>v!=null).join(" x ")}${r.hasDimensionMismatch ? html`<span class="badge" data-variant="outline" title="BC Item No differs from BC dimension fields. Import uses BC dimensions and maps to ${r.normalizedItemCode}.">Uses BC dimensions</span>`:""}`},{title:"UOM",render:r=>r.baseUOM||"-"},{title:"WIRE",render:r=>r.wiredNonWired||"-"}] : domain === "customers" ? [{title:"CUSTOMER NO.",render:r=>r.no},{title:"CUSTOMER NAME",render:r=>r.name||"-"},{title:"BUSINESS REGISTRATION NO.",render:r=>r.businessRegistrationNumber||"-"},{title:"EMAIL",render:r=>r.email||"-"},{title:"PHONE",render:r=>r.phoneNo||"-"}] : [{title:"PROJECT CODE",render:r=>r.projectCode||"-"},{title:"BSO NO",render:r=>r.no},{title:"PROJECT NAME",render:r=>r.displayName||r.projectName||r.projectCode||r.no},{title:"CUSTOMER NO.",render:r=>r.sellToCustomerNo},{title:"BSO STATUS",render:r=>r.bsoStatus ? bsoStatusBadge(r.bsoStatus) : statusBadge("FAILED",{label:"Unknown"})}];
+    const columns = domain === "products" ? [{ title: "ITEM NO.",render:r=>r.no },{title:"DESCRIPTION",render:r=>r.description||"-"},{title:"DIMENSION",render:r=>html`${[r.thickness,r.diameter,r.hollow,r.width,r.length].filter(v=>v!=null).join(" x ")}${r.hasDimensionMismatch ? html`<p class="mt-1 text-xs text-muted-foreground">Uses BC dimensions · <span class="break-all">${r.normalizedItemCode}</span></p>`:""}`},{title:"UOM",render:r=>html`${r.baseUOM||"-"}${r.pieceUom ? html`<p class="text-xs text-muted-foreground">Pieces: ${r.pieceUom}</p>` : ""}`},{title:"WIRE",render:r=>r.wiredNonWired||"-"}] : domain === "customers" ? [{title:"CUSTOMER NO.",render:r=>r.no},{title:"CUSTOMER NAME",render:r=>r.name||"-"},{title:"BUSINESS REGISTRATION NO.",render:r=>r.businessRegistrationNumber||"-"},{title:"EMAIL",render:r=>r.email||"-"},{title:"PHONE",render:r=>r.phoneNo||"-"}] : [{title:"PROJECT CODE",render:r=>r.projectCode||"-"},{title:"BSO NO",render:r=>r.no},{title:"PROJECT NAME",render:r=>r.displayName||r.projectName||r.projectCode||r.no},{title:"CUSTOMER NO.",render:r=>r.sellToCustomerNo},{title:"BSO STATUS",render:r=>r.bsoStatus ? bsoStatusBadge(r.bsoStatus) : statusBadge("FAILED",{label:"Unknown"})}];
     columns.push({ title: html`<span title="${statusHelp[domain]}">STATUS ⓘ</span>`, render: r => { const label = domain === "products" ? ({NEW:"New",IMPORTED:"Imported",CONFLICT:"Conflict",SKIPPED:"Skipped"}[r.localStatus.status]) : (r.localStatus.isImported || domain==="projects" && r.localStatus.projectId) ? "Imported" : domain === "projects" && r.bsoStatus !== "IN_PROGRESS" ? r.bsoStatus === "COMPLETED" ? "Completed" : "Unknown" : "New"; const badge = statusBadge(label==="Imported"?"PROCESSING":["Conflict","Unknown"].includes(label)?"FAILED":label==="Completed"?"STALE":"BC_PENDING",{label}); return skipNote(r, badge); } });
     target.innerHTML = dataTable({ rows: rows.slice((page-1)*10,page*10), meta: { page,pageSize:10,total:rows.length }, columns: [selectColumn,...columns] }); modal.body.querySelector("#bc-selected").textContent = `${selected.size}/5 selected`; submit.disabled = busy || searching || !selected.size; close.disabled = busy;
   }

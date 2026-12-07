@@ -6,7 +6,7 @@ import { api } from "../../api.js";
 import { pageTitle } from "../../components/page-title.js";
 import { getReplacementClaimReasonOptions } from "../orders/replacement-claim-reasons.js";
 import { pageRoot } from "../orders/order-ui.js";
-import { mountSearchSelect } from "../orders/search-select.js";
+import { mountSearchSelect } from "../../components/async-search-select.js";
 const blank = () => ({ key: crypto.randomUUID(), OrderItemId: "", claimQty: 1, reasonCode: "", files: [], search: "", options: null });
 export default async function CreateReplacement(el, ctx) {
   el = pageRoot(el);

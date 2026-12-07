@@ -25,7 +25,7 @@ export function writeStockMovement(bundle, item, direction, actor, extra = {}) {
     refType: bundle.ProductionPlanning ? "PRODUCTION_PLANNING" : "QR_BATCH",
     refId: bundle.ProductionPlanning?.id ?? bundle.Batch?.id,
     refCode: bundle.ProductionPlanning?.code ?? bundle.Batch?.batchCode ?? bundle.bundleCode,
-    createdAt: new Date().toISOString(), CreatedByAccount: { id: actor?.id ?? 1, fullName: actor?.fullName ?? "Admin Joe Green" },
+    createdAt: new Date().toISOString(), CreatedByAccount: actor ? { id: actor.id, fullName: actor.fullName } : null,
     ...extra,
   };
   inventoryMovements.unshift(row);

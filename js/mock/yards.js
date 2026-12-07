@@ -1,6 +1,6 @@
-export const yards=Array.from({length:12},(_,i)=>({id:`yard-${i+1}`,code:`YRD-${String.fromCharCode(65+i)}`,name:`Production Yard ${i+1}`,status:i%4?"ACTIVE":"INACTIVE",YardCandidateId:`configured-${i+1}`,version:1,membershipVersion:`membership-${i+1}`,lanes:i===3?[]:Array.from({length:3+i%5},(_,j)=>({BcResourceId:`resource-${i+1}-${j+1}`,no:`YRD-${String.fromCharCode(65+i)}-L${String(j+1).padStart(2,"0")}`,name:`Lane ${j+1}`,laneStatus:i===1&&j===0?"NEW":i===1&&j===1?"NEEDS_CONFIGURATION":i===2&&j===0?"MISSING_FROM_BC":"CONFIGURED",capacityMeters:i===1&&j<2?null:12.345+j}))}));
-export const yardCandidates=Array.from({length:4},(_,i)=>({id:`candidate-${i+1}`,code:`NEW-YRD-${i+1}`,suggestedName:`New Production Yard ${i+1}`,membershipVersion:`candidate-membership-${i+1}`,lanes:i===3?[]:Array.from({length:3+i},(_,j)=>({BcResourceId:`candidate-resource-${i+1}-${j+1}`,no:`NEW-YRD-${i+1}-L${j+1}`,name:`Lane ${j+1}`}))}));
-// Resource pull snapshot from these existing yard fixtures. A missing lane is absent from BC's response.
-export const bcResourceGroups = yards.map(yard => ({
- id:yard.YardCandidateId, lanes:yard.lanes.filter(lane=>lane.laneStatus!=="MISSING_FROM_BC").map(({BcResourceId,no,name})=>({BcResourceId,no,name})),
-}));
+import { master } from "./staging-data.js";
+
+// Source: staging tb_yard_configuration, tb_yard_candidate and tb_bc_resources.
+export const { yards } = master;
+export const yardCandidates = master.candidates.filter(candidate => !yards.some(yard => yard.YardCandidateId === candidate.id));
+export const bcResourceGroups = master.candidates;

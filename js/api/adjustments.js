@@ -21,7 +21,7 @@ export const adjustments = {
       const sourceRows = g.sourceBundles.map(b => { const previousStatus = b.status; if (b.status === "IN_STOCK") { b.hasBeenStockedIn = true; const item = items.find(i => i.id === b.Item.id); item.stockPcs = Math.max(0, item.stockPcs - b.piecesCount); if (item.ProductMaster.category === "PANEL") item.totalAreaM2 = Number((item.stockPcs * item.lengthMm / 1000 * item.ProductMaster.widthMm / 1000).toFixed(4)); } b.status = "INVALID"; return { rowId: crypto.randomUUID(), QrBundleId: b.id, bundleCode: b.bundleCode, batchCode: b.Batch.batchCode, piecesCount: b.piecesCount, totalLengthMm: b.piecesCount * g.sourceLengthMm, previousStatus, isStockDeducted: previousStatus === "IN_STOCK" }; });
       return { id: crypto.randomUUID(), groupNo: i+1, ProductMasterId: g.ProductMasterId, sourceItem: { ...source.Item, name: source.ProductMaster.name, displaySpecification: source.ProductMaster.displaySpecification }, summary: { ...summary, sourceBundleCount: sourceRows.length, resultBundleCount: resultConfigs.reduce((n,c)=>n+c.qty,0) }, sourceBundles: sourceRows, resultConfigs };
     });
-    records.unshift({ id, code, CreatedByAccountId: auth.user?.id ?? 1, CreatedByAccount: { id: auth.user?.id ?? 1, fullName: auth.user?.fullName ?? "Admin Joe Green" }, createdAt, summary: { sourceBundleCount: seen.size, resultBundleCount: generatedBundles.length }, groups: detailGroups, generatedBundles });
+    records.unshift({ id, code, CreatedByAccountId: auth.user?.id ?? null, CreatedByAccount: auth.user ? { id: auth.user.id, fullName: auth.user.fullName } : null, createdAt, summary: { sourceBundleCount: seen.size, resultBundleCount: generatedBundles.length }, groups: detailGroups, generatedBundles });
     return delay({ id, code });
   },
 };

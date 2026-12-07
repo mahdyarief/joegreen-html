@@ -1,4 +1,5 @@
-import { orders as rows, orderLogs, replacementClaims, availableProducts, snapshotItem } from "../mock/orders.js";
+import { orders as rows, orderLogs, replacementClaims, snapshotItem } from "../mock/orders.js";
+import { selfCollectionMode } from "./projects.js";
 import { projects } from "../mock/projects.js";
 import { customers } from "../mock/customers.js";
 import { products as masterProducts } from "../mock/products.js";
@@ -32,7 +33,7 @@ const decorate = r => ({ ...r, Project: projectView(r), permissions: permissions
 function log(r, status, note, eventType = "ORDER_STATUS_CHANGED") { orderLogs.push({ id: crypto.randomUUID(), OrderId: r.id, fromStatus: r.status, toStatus: status, note: note ?? null, eventType, createdAt: now() }); r.status = status; r.updatedAt = now(); }
 const claim = r => ({ ...r, Order: decorate(rows.find(o => o.id === r.OrderId)), permissions: { canMarkUnderReview: auth.has("order.replacement_claim.approve") && r.status === "SUBMITTED", canApprove: auth.has("order.replacement_claim.approve") && ["SUBMITTED", "UNDER_REVIEW"].includes(r.status), canReject: auth.has("order.replacement_claim.approve") && ["SUBMITTED", "UNDER_REVIEW"].includes(r.status) }, items: r.items.map(i => ({ ...i, OrderItem: rows.find(o => o.id === r.OrderId)?.Items.find(oi => oi.id === i.OrderItemId) })) });
 function sort(list, key = "createdAt", order = "ASC", replacement = false) { return list.sort((a, b) => { const value = r => { const o = replacement ? r.Order : r; return key === "companyName" ? o.Project?.Customer?.company : key === "projectName" ? o.Project?.name : o.createdAt; }; return String(value(a) ?? "").localeCompare(String(value(b) ?? "")) * (order === "DESC" ? -1 : 1); }); }
-const productById = id => masterProducts.find(p => p.id === id) ?? availableProducts.find(p => p.id === id);
+const productById = id => masterProducts.find(p => p.id === id);
 function catalogProject(projectId) {
   if (!projectId) throw new Error("Please select a project");
   if (!internal() && Number(projectId) !== Number(auth.activeProjectId)) throw new Error("Invalid project selection");
@@ -45,7 +46,8 @@ function catalogFor(project, fulfillmentMethod = "DELIVERY") {
   const allowed = new Set((project.allowedProducts ?? []).filter(entry =>
     (!self || entry.selfCollectionEnabled) && (!project.externalKey || (entry.bsoLineSummary ?? []).some(line => line.isActiveFromBc !== false && (!line.status || line.status === "ACTIVE")))
   ).map(entry => entry.ProductMasterId));
-  return masterProducts.filter(p => p.status === "PUBLISHED" && allowed.has(p.id) && (!self || project.selfCollectionMode === "BOTH" || project.selfCollectionMode === "PANEL_ONLY" && p.category === "PANEL" || project.selfCollectionMode === "ACCESSORY_ONLY" && p.category === "ACCESSORY"));
+  const mode = self ? selfCollectionMode(project) : null;
+  return masterProducts.filter(p => p.status === "PUBLISHED" && allowed.has(p.id) && (!self || mode === "BOTH" || mode === p.category + "_ONLY"));
 }
 function validateItems(items, project, method, savedItems = []) {
   const eligible = new Set(catalogFor(project, method).map(p => p.id));
@@ -105,8 +107,21 @@ export const orders = {
     if (internal()) {
       if (["quantity_shortage", "line_mapping_required", "availability_check_failed"].includes(r.bcScenario)) {
         const mapping = r.bcScenario === "line_mapping_required", unavailable = r.bcScenario === "availability_check_failed";
-        const items = Array.from({ length: mapping ? 20 : 2 }, (_, i) => ({ productName: r.Items[0].snapProductName, itemCode: r.Items[0].itemCode, productCode: r.Items[0].snapProductCode, displaySpecification: "600 x 75 mm", lengthMm: 3000, requestedQty: 40, availableQty: 25, shortageQty: 15, uom2ndCode: "PC" }));
-        return error(unavailable ? "Unable to verify BSO availability from Business Central. Please try again." : mapping ? "Update the BSO if needed, synchronize the relevant Item/BSO data, and confirm again." : "Quantity is not available for this order.", unavailable ? "ORDER_BSO_AVAILABILITY_CHECK_FAILED" : mapping ? "ORDER_BSO_LINE_MAPPING_REQUIRED" : "ORDER_BSO_QUANTITY_INSUFFICIENT", { retryable: unavailable, items, unavailableItems: items, unmappedItems: items, summary: { totalItems: mapping ? 25 : 2, fulfilledItems: 0, unavailableItems: 2, unmappedItems: mapping ? 25 : 0, displayedUnmappedItems: mapping ? 20 : 0, truncated: mapping } });
+        const items = r.Items.slice(0, 20).map(item => {
+          const requestedQty = item.quantity;
+          const availableQty = mapping || unavailable ? null : Math.max(0, requestedQty - 1);
+          return { productName: item.snapProductName, itemCode: item.itemCode, productCode: item.snapProductCode,
+            displaySpecification: item.snapDisplaySpecification, lengthMm: item.lengthMm, requestedQty, availableQty,
+            shortageQty: availableQty == null ? null : requestedQty - availableQty, uom2ndCode: item.snapUnitOfMeasure };
+        });
+        return error(
+          unavailable ? "Unable to verify BSO availability from Business Central. Please try again."
+            : mapping ? "Update the BSO if needed, synchronize the relevant Item/BSO data, and confirm again." : "Quantity is not available for this order.",
+          unavailable ? "ORDER_BSO_AVAILABILITY_CHECK_FAILED" : mapping ? "ORDER_BSO_LINE_MAPPING_REQUIRED" : "ORDER_BSO_QUANTITY_INSUFFICIENT",
+          { retryable: unavailable, items, unavailableItems: items, unmappedItems: mapping ? items : [],
+            summary: { totalItems: r.Items.length, fulfilledItems: 0, unavailableItems: r.Items.length,
+              unmappedItems: mapping ? r.Items.length : 0, displayedUnmappedItems: mapping ? items.length : 0, truncated: items.length < r.Items.length } },
+        );
       }
       bcRuns.set(r.id, { status: "PENDING", calls: 0 }); return delay({ id: r.id, orderCode: r.orderCode, status: r.status, bcSoStagingStatus: "PENDING", isBcProcessing: true });
     }
@@ -140,7 +155,7 @@ export const orders = {
     for (let n = 0; n < count; n++) {
       const id = nextId(rows), truck = trucks.find(t => String(t.id) === String(body.TruckId)), suffix = `PID${id.toString(36).toUpperCase().padStart(6, "0")}`;
       const Items = body.items.map((r, i) => snapshotItem(productById(r.ProductMasterId), r.quantity, r.lengthMm, id, i));
-      const row = { ...body, id, orderCode: `ORD${String(id).padStart(6, "0")}`, ProjectId: projectId, Project: { ...project, Customer: customers.find(c => String(c.id) === String(project.customerId ?? project.CustomerId)) ?? { company: "PT Bangun Hijau" } }, status: "order_created", truckCount: body.orderCreationMode === "SPLIT" ? 1 : body.truckCount,
+      const row = { ...body, id, orderCode: `ORD${String(id).padStart(6, "0")}`, ProjectId: projectId, Project: { ...project, Customer: customers.find(c => String(c.id) === String(project.customerId ?? project.CustomerId)) }, status: "order_created", truckCount: body.orderCreationMode === "SPLIT" ? 1 : body.truckCount,
         truckSize: truck?.size ?? null, truckMaxLoadTon: truck?.maxLoadTon ?? null, truckBelowToleranceTon: truck?.belowToleranceTon ?? null, truckAboveToleranceTon: truck?.aboveToleranceTon ?? null, customerPoSuffix: suffix, customerPoNumber: body.customerPoBase ? `${body.customerPoBase}-${suffix}` : null, Items, CreatedByAccountId: auth.user?.id, createdAt: now(), updatedAt: null, bcSalesOrderNo: null, rejectNote: null };
       delete row.items; rows.push(row); log(row, "order_created"); if (internal()) log(row, "order_sent"); created.push({ id, orderCode: row.orderCode });
     }

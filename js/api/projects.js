@@ -8,10 +8,19 @@ import { emit } from "../tour/events.js";
 import { bcPull } from "./bc-pull.js";
 import { auth } from "../auth.js";
 
-const view = r => ({ ...r, Customer: customers.find(c => String(c.id) === String(r.customerId)), Accounts: accounts.filter(a => r.accountIds?.includes(a.id)).map(a => ({ ...a, Role: roles.find(role => role.id === a.RoleId) })), accountCount: r.accountIds?.length ?? 0, allowedProductCount: r.allowedProducts?.length ?? 0 });
+export function selfCollectionMode(project) {
+  if (project.selfCollectionMode != null) return project.selfCollectionMode;
+  const allowed = new Set(project.allowedProducts.filter(entry => entry.selfCollectionEnabled).map(entry => entry.ProductMasterId));
+  const categories = new Set(products.filter(product => product.status === "PUBLISHED" && allowed.has(product.id)).map(product => product.category));
+  if (categories.has("PANEL") && categories.has("ACCESSORY")) return "BOTH";
+  if (categories.has("PANEL")) return "PANEL_ONLY";
+  return categories.has("ACCESSORY") ? "ACCESSORY_ONLY" : "NONE";
+}
+
+const view = r => ({ ...r, selfCollectionMode: selfCollectionMode(r), Customer: customers.find(c => String(c.id) === String(r.customerId)), Accounts: accounts.filter(a => r.accountIds?.includes(a.id)).map(a => ({ ...a, Role: roles.find(role => role.id === a.RoleId) })), accountCount: r.accountIds?.length ?? 0, allowedProductCount: r.allowedProducts?.length ?? 0 });
 const jobs = new Map();
 const bcCustomer = r => customers.find(c => c.registrationNumber === r.sellToCustomerNo);
-const existingProject = r => rows.find(p => p.externalKey === r.no || p.id === r.linkedProjectId);
+const existingProject = r => rows.find(p => p.externalKey === r.no || p.bcBlanketOrderNo === r.no || p.id === r.linkedProjectId);
 const preview = r => {
   const project = existingProject(r);
   return { ...r, projectName: r.displayName, localStatus: { isImported: !!project, projectId: project?.id, customerMissing: !bcCustomer(r) } };

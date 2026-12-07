@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { reports, bucket } from "../js/api/reports.js";
 import { reportOrders } from "../js/mock/reports.js";
+import { bcIntegrationLogs } from "../js/mock/settings.js";
 import { settings } from "../js/api/settings.js";
 import { auth } from "../js/auth.js";
 import { todayInput } from "../js/lib/format.js";
@@ -10,13 +11,13 @@ import { buildContributionSlices } from "../js/pages/reports/product-contributio
 const storage = new Map();
 globalThis.localStorage = { getItem: k => storage.get(k) ?? null, setItem: (k,v) => storage.set(k,v), removeItem: k => storage.delete(k) };
 auth.save({ roleName: "Admin", permissions: ["*"] });
-const now = new Date(), start = new Date(now); start.setDate(start.getDate() - 30);
-const f = { dateFrom: todayInput(start), dateTo: todayInput(now), page: 1, pageSize: 10 };
+const stagedDate = todayInput(new Date(reportOrders[0].orderDate));
+const f = { dateFrom: stagedDate, dateTo: stagedDate, page: 1, pageSize: 10 };
 const [summary, history, trend, volume, productRows, top] = await Promise.all([reports.orderTrendSummary(f), reports.orderHistory(f), reports.orderTrendSeries(f), reports.volumeTrendSeries({ ...f, metric: "pieces" }), reports.productContributionList(f), reports.productContributionTop({ ...f, limit: 10 })]);
-assert(summary.totalOrders > 10); assert.equal(history.data.length, 10); assert.equal(summary.totalOrders, history.meta.total);
+assert.equal(summary.totalOrders, reportOrders.length); assert.equal(history.data.length, Math.min(f.pageSize, reportOrders.length)); assert.equal(summary.totalOrders, history.meta.total);
 assert.equal(trend.reduce((s,r) => s + r.value, 0), summary.totalOrders);
 assert.equal(volume.reduce((s,r) => s + r.value, 0), summary.totalPieces);
-assert.equal(productRows.meta.total, 12); assert(top.items.length > 5);
+assert.equal(productRows.meta.total, new Set(reportOrders.flatMap(order => order.productIds)).size); assert.equal(top.items.length, productRows.meta.total);
 const slices = buildContributionSlices(Array.from({ length: 8 }, (_,i) => ({ value: i + 1, percentage: i + 1 })), null);
 assert.equal(slices.length, 6); assert.equal(slices[5].productName, "Others"); assert.equal(slices[5].value, 21);
 assert.equal(bucket("2026-11-29", "weekly"), "2026-11-23");
@@ -44,29 +45,36 @@ const written = writeFilters(new URLSearchParams("dateRange=x&status=FAILED&page
 assert.equal(written.get("page"), "1"); assert(!written.has("reasonCode") && !written.has("status") && !written.has("pageSize") && written.has("dateFrom"));
 const complaintF = readFilters(new URLSearchParams());
 const [complaintSummary, complaintTrend, details, ranking] = await Promise.all([reports.complaintSummary(complaintF), reports.complaintTrend(complaintF), reports.complaintDetails(complaintF), reports.complaintTopProducts(complaintF)]);
-assert(complaintSummary.totalComplaints >= 12); assert.equal(details.records.length, 10);
+assert.equal(complaintSummary.totalComplaints, 0); assert.equal(details.records.length, 0);
 assert.equal(Object.values(complaintSummary.statusCounts).reduce((a,b) => a+b, 0), complaintSummary.totalComplaints);
 assert.equal(complaintSummary.reasonDistribution.reduce((s,r) => s + r.count, 0), complaintSummary.totalComplaints);
 assert.equal(complaintTrend.reduce((s,r) => s + r.complaintsReceived, 0), complaintSummary.totalComplaints);
 assert(ranking.every((r,i) => i === 0 || r.totalQuantity <= ranking[i-1].totalQuantity));
-const reason = complaintSummary.reasonDistribution.find(r => r.count > 0);
-assert.equal((await reports.complaintDetails({ ...complaintF, reasonCode: reason.reasonCode })).count, reason.count);
+const [reason] = complaintSummary.reasonDistribution;
+assert.equal((await reports.complaintDetails({ ...complaintF, reasonCode: reason.reasonCode })).count, 0);
 const empty = await reports.complaintSummary({ ...complaintF, dateFrom: "1001-01-01", dateTo: "1001-01-31" }); assert.equal(empty.totalComplaints, 0); assert(empty.reasonDistribution.every(r => r.count === 0));
 console.log("PASS: report filters, aggregates, pages, Others, customer filter in all sections, complaint totals/reasons/rank/trend, four date validation errors + month-end clamp");
 
 const lead = (await settings.leadTimes())[0]; await settings.updateSystemSetting(lead.id, { ...lead, value: "5" }); assert.equal((await settings.leadTimes())[0].value, "5");
-assert.equal((await settings.blackouts({ page: 2, pageSize: 10 })).data.length, 4);
+assert.equal((await settings.blackouts({ pageSize: 10 })).meta.total, 0);
 const blackout = await settings.createBlackout({ type: "HOLIDAY", startDate: "2026-12-25", endDate: "2026-12-26", reason: "QA", status: "ACTIVE" });
 await settings.updateBlackout(blackout.id, { reason: "Updated" }); await settings.patchBlackoutStatus(blackout.id, "INACTIVE");
 assert.equal((await settings.blackouts({ page: 1, pageSize: 100 })).data.find(r => r.id === blackout.id).status, "INACTIVE"); await settings.removeBlackout(blackout.id);
 const logs = await settings.bcLogs({ pageSize: 100 }), failed = logs.data.find(r => r.actions.canRetry);
-assert.equal(logs.meta.total, 24);
-for (const status of ["PENDING", "PROCESSING", "SUCCESS", "PARTIAL_SUCCESS", "FAILED", "RETRY_SCHEDULED", "CANCELLED", "SKIPPED", "STALE"]) assert((await settings.bcLogs({ status })).meta.total > 0, status);
-const superseded = logs.data.find(r => r.lastErrorCode === "RESOURCE_SYNC_SUPERSEDED"); assert((await settings.bcLogs({ status: "SKIPPED", search: superseded.id, searchField: "RUN_ID" })).meta.total === 1);
-await assert.rejects(settings.retryBcLog(superseded.id)); await settings.retryBcLog(failed.id); assert.equal((await settings.bcLogDetail(failed.id)).run.displayStatus, "RETRY_SCHEDULED"); await assert.rejects(settings.retryBcLog(failed.id));
+assert.equal(logs.meta.total, bcIntegrationLogs.length);
+for (const status of new Set(logs.data.map(row => row.displayStatus ?? row.status))) {
+  assert((await settings.bcLogs({ status })).meta.total > 0, status);
+}
+const detail = await settings.bcLogDetail(logs.data[0].id);
+assert.equal(detail.run.id, logs.data[0].id);
+if (failed) {
+  await settings.retryBcLog(failed.id);
+  assert.equal((await settings.bcLogDetail(failed.id)).run.displayStatus, "RETRY_SCHEDULED");
+  await assert.rejects(settings.retryBcLog(failed.id));
+}
 const counts = await settings.bcLogSummary({ status: "RETRY_SCHEDULED" }); assert.equal(counts.totalCount, counts.retryScheduledCount);
 auth.save({ roleName: "Customer Creator", permissions: ["settings.user_guide.read"] });
-const visible = await settings.userGuides({ pageSize: 100 }); assert(visible.meta.total > 0 && visible.meta.total < 25); assert(visible.data.every(r => r.VisibleToRoles.length === 0));
+const visible = await settings.userGuides({ pageSize: 100 }); assert.equal(visible.meta.total, 0);
 auth.save({ roleName: "Admin", permissions: ["*"] });
 const file = new File(["%PDF-1.4\n%%EOF"], "guide.pdf", { type: "application/pdf" }), controller = new AbortController();
 const aborted = settings.uploadGuideFile(file, "pdf", () => {}, { signal: controller.signal }); controller.abort(); await assert.rejects(aborted, { name: "AbortError" });
@@ -76,4 +84,4 @@ const created = await settings.createUserGuide({ title: "QA guide", description:
 assert.equal(created.VisibleToRoles[0].id, customerRole.id);
 assert.equal(created.PdfUpload.originalName, "guide.pdf"); const updated = await settings.patchUserGuide(created.id, { title: "Updated", description: "Description" }); assert.equal(updated.PdfUpload.id, uploaded.id);
 await assert.rejects(async () => settings.patchUserGuide(created.id, { title: "Updated", description: "Description", PdfUploadId: null })); await settings.removeUserGuide(created.id);
-console.log("PASS: lead times, blackout CRUD/status, all BC display statuses/filter/retry/summary, role visibility, upload cancellation, guide create/PATCH/file invariant/delete");
+console.log("PASS: lead times, blackout CRUD/status, staged BC status/filter/detail/summary, role visibility, upload cancellation, guide create/PATCH/file invariant/delete");

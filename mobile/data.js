@@ -1,12 +1,13 @@
 // Mock backend for the scanner app. Reuses the web mock (plans, bundles, adjustments, products) so the same
 // bundle codes and batches appear on web and mobile. Free-use mutations persist via js/mock/persist.js.
 import { bundles as stockBundles, mobileBatches } from "../js/mock/stock.js";
-import { plannings, products, yards } from "../js/mock/production-plannings.js";
+import { plannings, products } from "../js/mock/production-plannings.js";
 import { generateItemCode } from "../js/pages/inventories/item-code-logic.js";
+import { yards } from "../js/mock/yards.js";
 import { adjustments as webAdjustments } from "../js/mock/adjustments.js";
 import { users } from "../js/mock/users.js";
 import { stock } from "../js/api/stock.js";
-import { scheduleSave } from "../js/mock/persist.js";
+import { scheduleSave, isJourneyMode } from "../js/mock/persist.js";
 import { emit } from "../js/tour/events.js";
 
 const wait = (ms = 250) => new Promise(r => setTimeout(r, ms));
@@ -34,7 +35,7 @@ export function rebuildMobileData() {
       itemCode: b.Item?.itemCode ?? null, lengthMm: b.Item?.lengthMm ?? null,
       productName: b.ProductMaster?.name ?? null, spec: b.ProductMaster?.displaySpecification ?? null,
       // BC prod. line "10000": inventory-scanner src/dev/stockInFixtures.ts (bcProdOrderLineNo).
-      batchId: b.Batch?.id ?? b.QrBatchId, batchCode: b.Batch?.batchCode ?? b.batchCode, bcPo: b.bcProdOrderNo ?? null, bcLine: b.bcProdOrderNo ? "10000" : null,
+      batchId: b.Batch?.id ?? b.QrBatchId, batchCode: b.Batch?.batchCode ?? b.batchCode, bcPo: b.bcProdOrderNo ?? null, bcLine: b.bcProdOrderLineNo ?? null,
       planId: plan?.id, laneCode: b.Lane?.laneCode, customer: source?.Customer?.company, validationLocked: b.validationLocked,
       stockedIn: b.hasBeenStockedIn, createdAt: b.createdAt ?? plan?.createdAt ?? today(),
     };
@@ -47,7 +48,7 @@ export function rebuildMobileData() {
       itemCode: p.sources[0]?.itemCodeSnapshot ?? "-", productName: p.sources[0]?.productNameSnapshot ?? "-",
       lengthMm: p.sources[0]?.lengthMm ?? null, spec: p.sources[0] ? `${p.sources[0].thicknessMm} mm thickness / ${p.sources[0].widthMm} mm width / ${p.sources[0].lengthMm} mm length` : "-",
       createdBy: p.CreatedByAccount?.fullName ?? "-", createdAt: p.createdAt,
-      bcPo: BC(p).bcProdOrderNo ?? null, bcLine: BC(p).bcProdOrderNo ? "10000" : null, bcStatus: BC(p).bcProductionOrderCreateStatus ?? null,
+      bcPo: BC(p).bcProdOrderNo ?? null, bcLine: BC(p).bcProdOrderLineNo ?? null, bcStatus: BC(p).bcProductionOrderCreateStatus ?? null,
       bcDueDate: p.productionDueDate, bcResource: { code: p.lanes[0]?.laneCode ?? "-", name: p.yardName },
       pdfReady: true,
     });
@@ -79,7 +80,7 @@ const adjustments = webAdjustments;
 
 // Login: same mock users as the web app (internal staff only).
 export const session = {
-  get user() { try { return JSON.parse(localStorage.getItem("jg-mobile-user")); } catch { return null; } },
+  get user() { try { return JSON.parse(localStorage.getItem("jg-mobile-user-staging")); } catch { return null; } },
   async login(email, password) {
     await wait(500);
     const u = users.find(x => x.email === email && x.password === password && x.permissionType === "INTERNAL");
@@ -89,10 +90,10 @@ export const session = {
   // Mock only: signed in from the web login's role switcher (api.auth.demoUser).
   loginAs(u) {
     const user = { id: u.id, fullName: u.fullName, email: u.email, role: u.roleName, permissions: u.permissions, status: "active", env: localStorage.getItem("jg-mobile-env") ?? "stg-sg" };
-    localStorage.setItem("jg-mobile-user", JSON.stringify(user));
+    localStorage.setItem("jg-mobile-user-staging", JSON.stringify(user));
     return user;
   },
-  logout() { localStorage.removeItem("jg-mobile-user"); Object.keys(localStorage).filter(k => k.startsWith("jg-mobile-draft")).forEach(k => localStorage.removeItem(k)); },
+  logout() { localStorage.removeItem("jg-mobile-user-staging"); const storage = isJourneyMode() ? sessionStorage : localStorage; Object.keys(storage).filter(k => k.startsWith("jg-mobile-draft-staging")).forEach(k => storage.removeItem(k)); },
 };
 
 export const ACCEPT = { "stock-in": ["QR_GENERATED", "STOCK_OUT"], "stock-out": ["IN_STOCK"], adjustment: ["QR_GENERATED", "IN_STOCK"] };
@@ -138,7 +139,7 @@ export async function listBatches({ search = "", stockIn = "" } = {}) {
 export const getBatch = async id => { await wait(); const b = batches.find(x => x.id === id); return b ? batchView(b) : null; };
 export const planProducts = products.filter(p => p.category === "PANEL");
 // BC resources = yard lanes from the web mock (a lane is a BC resource, `BcResourceId`).
-export const resources = yards.flatMap(y => y.lanes.map(l => ({ code: `${y.code}-${l.laneCode}`, name: y.name })));
+export const resources = yards.flatMap(y => y.lanes.filter(l => l.laneStatus === "CONFIGURED").map(l => ({ code: l.no, name: l.name ?? y.name })));
 // Same rule as the scanner's src/constants/panelCode.ts (web port: item-code-logic.js).
 export const previewItemCode = (product, lengthMm) => product && lengthMm ? generateItemCode(product.code, lengthMm) : null;
 // Server list: inventory-scanner src/constants/environments.ts (Development hidden until the logo is tapped 5x).

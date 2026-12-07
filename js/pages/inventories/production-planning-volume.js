@@ -1,9 +1,14 @@
 // Port of production-plan-demo-summary.ts. Geometry is not concrete volume:
 // projected dry mass / confirmed concrete density supplies the volume.
 import { concreteDensity } from "../../mock/concrete-density.js";
+import { formatNumber } from "../../lib/format.js";
 
 const positiveNumber = value => typeof value === "number" && Number.isFinite(value) && value > 0;
 const positiveInteger = value => Number.isSafeInteger(value) && value > 0;
+export function estimatedDensityMessage(density) {
+  const estimate = positiveNumber(density) ? ` using ${formatNumber(density)} kg/m³` : "";
+  return `Volume estimated${estimate}. Confirm the product density before processing this plan.`;
+}
 export function planningVolumeLine(source) {
   return { ...source, quantity: source.plannedQty ?? source.quantity,
     widthMm: source.widthMm ?? source.snapWidthMm,
@@ -23,7 +28,7 @@ export function calculateLineVolume(line, estimateDensity = false) {
   const volumeM3 = weightKg / density;
   if (!positiveNumber(weightKg) || !positiveNumber(volumeM3)) return unavailable("Concrete volume exceeds the supported calculation range.");
   return { line, volumeM3: estimateDensity ? Math.round(volumeM3 * 1e6) / 1e6 : volumeM3,
-    isDensityEstimated: estimated, error: estimated ? `Volume estimated using ${density.toLocaleString("en-SG")} kg/m³. Confirm the product density before processing this plan.` : null };
+    isDensityEstimated: estimated, error: estimated ? estimatedDensityMessage(density) : null };
 }
 export function summarizeConcreteVolume(lines, estimateDensity = false) {
   const rows = lines.map(line => calculateLineVolume(line, estimateDensity));

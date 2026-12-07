@@ -20,7 +20,7 @@ const row = (c) => html`<tr>
   <td class="tabular-nums">${c.steps?.length || "-"}</td>
   <td class="text-right">${c.steps?.length
     ? html`<a class="btn" data-variant="outline" data-size="sm" href="${scenarioUrl(c.id)}">${icon("play", 'class="size-4"')}Start</a>`
-    : html`<span class="badge" data-variant="outline">Planned</span>`}</td>
+    : html`<span class="badge" data-variant="outline">${c.unavailable ? "No staging example" : "Planned"}</span>`}</td>
 </tr>`;
 
 export default function JourneysPage(el, ctx) {
@@ -28,7 +28,7 @@ export default function JourneysPage(el, ctx) {
   const q = queryTools(ctx), get = (k) => ctx.query.get(k) ?? "";
   const shown = filterChapters(journeys, { search: get("search"), journey: get("journey"), app: get("app"), status: get("status") });
   const total = journeys.reduce((n, j) => n + j.chapters.length, 0), count = shown.reduce((n, j) => n + j.chapters.length, 0);
-  el.innerHTML = html`${pageTitle({ title: "Guided journeys", description: "Follow a business flow step by step on the prototype, or explore on your own.",
+  el.innerHTML = html`${pageTitle({ title: "Guided journeys", description: "Explore records from the staging snapshot. Actions in a guided preview are local simulations.",
       action: html`<a href="#/auth/login" class="btn" data-variant="outline">${icon("layout", 'class="size-4"')}Free use: Web</a><a href="mobile/" class="btn" data-variant="outline">${icon("qr", 'class="size-4"')}Free use: Mobile</a><button type="button" class="btn" data-variant="outline" data-reset-data>${icon("history", 'class="size-4"')}Reset data</button>` })}
     ${filterBar({ statuses: ["ALL", "READY", "PLANNED"], status: get("status") || "ALL", search: get("search"), searchPlaceholder: "Search chapter, role or data",
       selects: [

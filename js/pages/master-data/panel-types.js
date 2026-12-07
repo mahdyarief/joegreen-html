@@ -17,6 +17,7 @@ export default async function PanelTypes(el) {
     ? html`<button class="btn" type="button" data-tour="panel-type-add">Add panel type</button>` : "" })}
     <div class="flex flex-col gap-4 p-4 lg:px-6">
       ${breadcrumb([{ label: "Master Data" }, { label: "Product Settings", href: PRODUCT_SETTINGS_PATH }, { label: "Panel Types" }])}
+      ${manage ? html`<p class="max-w-3xl text-sm text-muted-foreground">Choose <strong>Add panel type</strong>, enter a unique type code and the prefixes for new product and item codes, then save. Use <strong>Edit</strong> to rename, deactivate or reactivate a type. Set the incoming BC prefix in <strong>BC Mapping</strong> and the density in <strong>Concrete Density</strong>.</p>` : ""}
       <section data-panel-types>${skeleton()}</section>
     </div>`;
   const target = el.querySelector("[data-panel-types]");

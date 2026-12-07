@@ -222,8 +222,9 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 
 ### MD-01 Product code mapping for new BC products — Gap
 
-- [x] **MD-01.1** (2026-12-06; "200 solid T45" is added but imports, because T is already mapped in the backend; the skipped example is prefix QX, the requirement's own) Mock data: mapping table (W = wire, N = non-wire) and one skipped BC item "200 solid T45" with
-  letter T. Where: `js/mock/bcItems.js`, `js/api/products.js`. Done when: the item is listed as skipped.
+- [x] **MD-01.1** (2026-12-06) Mock the BC mapping table and a skipped BC item. ~~Use "200 solid T45" as a skipped
+  item.~~ (2026-12-07: T is already mapped and the staging catalog has no T45 item. Use the staging skip examples
+  and retain the requirement's QX recovery fixture.) Where: `js/mock/bc-items.js`, `js/api/products.js`.
 - [x] **MD-01.2** (2026-12-06) Product page button "BC code mapping" opens a list of code letter → attributes (wire / non-wire,
   type). Where: `pages/master-data/product-page.js`. Done when: the list shows W and N.
 - [x] **MD-01.3** (2026-12-06) Add a mapping (T → attributes). Done when: it is saved and listed.
@@ -236,6 +237,15 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 
 MD-01 now covers every hard-coded mapping rule (R1–R7 in the requirement), not only the wire letter. MD-01.1–01.4
 above still hold, read "mapping table" as the full table below.
+
+- [x] **MD-01 staging catalog example** (2026-12-07). Product Master and Import From BC use a curated sample from the
+  dump described in `app-source/data/brief.md`. `PW1006407600XXXXW30` links to its 3,000, 3,300 and 5,200 mm Items.
+  `PG10064076003000N00` shows the unmapped prefix, `PC10040046000100N0B` the unsupported wire tail, and
+  `PC08040082002160N00` the normalized item code based on the BC dimension fields. QX remains the guided recovery fixture.
+
+- [x] **MD-01 demo product identities** (2026-12-07). Seed the 28 local catalog slots from published staging masters.
+  Keep the mock's lifecycle examples. The panel used by Journey 1 has the staging name and length range, and its
+  500 mm and 550 mm item codes link back to the same master in Import From BC.
 
 - [x] **MD-01.6** (2026-12-06) Mock "BC mapping" setting seeded with today's backend values (decided 2026-12-06: the hard-coded
   values are the seeder's initial data, source comment per group): prefix → panel type
@@ -300,6 +310,66 @@ above still hold, read "mapping table" as the full table below.
   Keep the three settings URLs and their existing permission guards.
 - [x] **MD-04.2** (2026-12-06, mock) Keep Import From BC, Sync From BC and integration logs in the Product header.
   Start chapters 0.1, 0.7 and 0.8 through Product Settings. Chapter 0.3 still opens BC Mapping from the failed import row.
+
+### Configuration review (2026-12-07)
+
+- **Panel Types (MD-09)**. Add the type and its output prefixes, then save. Edit its name or status from the
+  same list. Assign its incoming prefix in **BC Mapping** and its density in **Concrete Density**.
+- **BC Mapping (MD-01)**. Confirm skipped values in Business Central, use **Add mapping** in Import From BC or
+  BC Integration Logs, then save and retry the import or sync. Edit the comma-separated wire thickness codes
+  (R3) and standard lengths (R6) directly. R3 also controls new wire thickness selections in Product Master.
+  Existing Product Masters display their saved wire code even after an Admin removes it from R3. R4 uses the
+  configured accessory pattern. Correct dimensions in Business Central (R5) or restore deleted products (R7).
+  The setup instructions link to Journey 0.10 for the complete mapping and sync workflow.
+- **Staging verification (2026-12-07)**. **Check BC Item** evaluates the values in the BC Mapping
+  editor, including unsaved edits. The staging links confirm thirteen existing BC prefixes and eleven
+  existing wire tails. For example, `PC10040022000100F30` resolves to XS, Rear and code 30. The Product
+  Master link is shown separately for historical items. The main standard-length list at `Sheet1!D52:D55`
+  corroborates 3000/3300/5200/6000 mm. The staging item `XS10040054504300W30` converts to the custom
+  code `XC10040054504300W30`. Keep the current R6 seed while the workbook header's mention of 2700 mm
+  remains unconfirmed. Staging records PG lintel/stiffener (`G2R1`) as `UNKNOWN_PANEL_PREFIX`,
+  N0B 4 Groove Hollow (`U8004`) as `UNKNOWN_WIRE_TAIL`, and the 150 mm solid item with length zero as
+  `DIMENSION_OUT_OF_RANGE`. Show each issue for review and leave the default rules based on confirmed mappings.
+- **Concrete Density (MD-06, PRD-08)**. Add or edit a density in kg/m³ by panel type. Edit the fallback and the
+  shift volume limit in m³ in the same form, then save. New and edited plans use the latest density and
+  processed plans retain their saved volume inputs. Cutting List reads the current shift limit.
+- **Related settings**. Edit the net casting length in metres in **Yard Configuration** (PRD-08). Use
+  **Project Management** or **Customer Management → customer → Projects** for the project's order load cap
+  (ORD-03). Set delivery and self-collection lead times and the draft auto-save interval in
+  **Settings → Delivery Calendar** (ORD-01, MD-05). Start or reopen a planning draft to pick up a changed interval.
+
+#### Panel weight configuration (workbook review)
+
+Source: [Panel weight for E Order System.xlsx](../../../app-source/data/Panel%20weight%20for%20E%20Order%20System.xlsx),
+`Sheet1!B8:S46`. The sheet has 34 profiles across five panel families. Column C encodes thickness, hollow
+diameter, hollow count and width. Its L/T prefix distinguishes shaped profiles. Columns F/G, I/J, L/M, O/P
+and R/S contain the corresponding NW and Wired dry weights in kg/m². Twelve profiles have unavailable Wired
+values in all five families. Wired cells with numbers add either 0.74 or 1.665 kg/m² to the NW value for that
+row. Many base weights are cached references to the external workbook `All PANEL DENSITY 6Oct2025.xlsx`.
+
+Today, local products save a manually entered `dryWeightPerM2`. Imports use BC's `kgPerM2` for that
+field. Order weight and the plan's concrete volume both depend on it. A matching profile can already
+have different values in the two sources. `PL1504010300XXXXN00` is 249.21 kg/m² in the staging Product
+Master and 257.797073 kg/m² at `Sheet1!F37`. The waterproof staging products have no exact column in
+the workbook. `Sheet1!V3` also mentions 2700 mm as standard while `D52:D55` lists 3000, 3300, 5200 and
+6000 mm, matching BC Mapping R6. The workbook labels PC/PS as XS in F3 and X5 in F4. Review these source
+labels before importing revisions.
+
+The 2026-12-07 decision uses Excel for the initial data and the application for subsequent changes.
+
+- [x] **MD-10.1** (2026-12-07, mock) Seed 280 documented profile weights at Product Master precision from
+  Sheet1. Store the workbook's positive numeric values and leave missing Wired entries available for future
+  manual configuration. **Product Settings → Panel Weight** provides Add and Edit to authorized admins.
+- [x] **MD-10.2** (2026-12-07, mock) New local products suggest an exact match and can use a manual weight.
+  Existing local products keep their saved weight until the user selects **Use configured weight**.
+  Updating a profile refreshes the local products using it. BC products keep their BC-owned value.
+- [x] **MD-10.3** (2026-12-07, mock) New orders and non-SO plans use the current applied weight. Plans from an
+  SO use the order item's saved weight. Saved reports and Cutting List use the processed plan snapshot.
+  Journey 0.9 uses the same editor.
+
+The workbook's dry weights cannot identify the concrete mix used by each product. Mix assignment and
+concrete density in kg/m³ remain distinct from dry weight in kg/m². See
+[PRD-08.27](../inventory-planning/cutting-list.md#requirement-changes--2026-12-07-whatsapp-pdf-review).
 
 ### MD-02 BC master data clean-up — Data
 

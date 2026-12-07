@@ -7,8 +7,9 @@ function save(id, body) {
   const row = rows.find(r => r.id === id), type = row?.roleType ?? body.roleType;
   if (!body.name?.trim()) return fail("Role name cannot be empty");
   if (rows.some(r => r.id !== id && r.name.toLowerCase() === body.name.trim().toLowerCase())) return fail(`name '${body.name.trim()}' already exists`);
-  if (!body.PermissionIds.every(id => permissions.some(p => p.id === id && (p.audience === type || p.audience === "BOTH")))) return fail("One or more permissions are not allowed for the selected role type");
-  const PermissionIds = collectImpliedPermissionCodes(body.PermissionIds, permissions);
+  const legacy = (row?.PermissionIds ?? []).filter(id => !permissions.some(p => p.id === id));
+  if (!body.PermissionIds.every(id => legacy.includes(id) || permissions.some(p => p.id === id && (p.audience === type || p.audience === "BOTH")))) return fail("One or more permissions are not allowed for the selected role type");
+  const PermissionIds = collectImpliedPermissionCodes([...body.PermissionIds, ...legacy], permissions);
   if (row) Object.assign(row, { name: body.name.trim(), PermissionIds, updatedAt: new Date().toISOString() });
   else rows.unshift({ id: crypto.randomUUID(), name: body.name.trim(), roleType: type, PermissionIds, createdAt: new Date().toISOString(), updatedAt: null, deletedAt: null });
   return delay(row ?? rows[0]);

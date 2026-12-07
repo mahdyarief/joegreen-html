@@ -40,7 +40,7 @@ export default function Scanner(ctx) {
     title: f.title, back: ctx.flow === "adjustment" ? "/adjustment" : "/home",
     body: html`<div class="p-4 pb-24"><div data-camera>${cameraBox()}</div>
       <label for="manual" class="mt-5 block text-sm text-neutral-70">Or enter bundle ID manually</label>
-      <input id="manual" data-tour="mobile-scan-code" class="mt-1.5 w-full rounded-xl border border-neutral-30 bg-neutral-10 px-4 py-4 uppercase outline-none placeholder:normal-case focus:border-green-500" placeholder="e.g. ${demoCodes(ctx.flow).ok?.bundleCode ?? "BATCH-26020012-B0001"}" autocapitalize="characters" autocomplete="off">
+      <input id="manual" data-tour="mobile-scan-code" class="mt-1.5 w-full rounded-xl border border-neutral-30 bg-neutral-10 px-4 py-4 uppercase outline-none placeholder:normal-case focus:border-green-500" placeholder="${demoCodes(ctx.flow).ok?.bundleCode ?? "Enter bundle code"}" autocapitalize="characters" autocomplete="off">
       <div class="mt-3" data-manual data-tour="mobile-scan-add">${button("Add Manually", { variant: "success", iconName: "add", disabled: true })}</div>
       <section data-list>${listHtml()}</section></div>`,
     bottom: bottomBar(html`<div data-next data-tour="mobile-scan-review">${button(f.next, { disabled: !list.length })}</div>`),
@@ -82,7 +82,7 @@ export default function Scanner(ctx) {
         else if (e.target.closest("[data-demo]")) {
           const kind = e.target.closest("[data-demo]").dataset.demo, demo = demoCodes(ctx.flow);
           const pick = kind === "next" ? demo.pick(new Set(list.map(b => b.bundleCode))) ?? list[0] : demo.wrong;
-          scan(kind === "invalid" ? "JG-QR:v1?type=batch&code=BATCH-PP-202612-001" : payload(pick?.bundleCode ?? "UNKNOWN"), true);
+          scan(kind === "invalid" ? "JG-QR:v1?type=batch&code=INVALID" : payload(pick?.bundleCode ?? "UNKNOWN"), true);
         }
         else if (e.target.closest("[data-manual] button")) { setManual(true); await scan($("#manual").value, false); setManual(false); }
         else if (e.target.closest("[data-remove]")) {

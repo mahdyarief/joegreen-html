@@ -55,22 +55,13 @@ function userMenu(user) {
     </div>`;
 }
 
-function projectMenu(projects, active) {
+function projectPicker(projects, active) {
   if (!active) return "";
   if (projects.length < 2)
     return html`<span class="badge max-w-60 truncate" data-variant="secondary" title="${active.name}">${active.name}</span>`;
-  return html`
-    <div class="dropdown-menu">
-      <button type="button" id="project-trigger" class="btn max-w-28 sm:max-w-44 lg:max-w-60" data-variant="secondary" data-size="sm" aria-haspopup="menu" aria-controls="project-menu" aria-expanded="false" title="${active.name}">
-        <span class="truncate">${active.name}</span>${icon("chevronDown", 'data-icon="inline-end"')}
-      </button>
-      <div id="project-popover" data-popover aria-hidden="true" data-align="end" class="min-w-60">
-        <div role="menu" id="project-menu" aria-labelledby="project-trigger">
-          <div role="heading">Select project</div>
-          ${projects.map((p) => html`<div role="menuitem" data-project="${p.id}" aria-checked="${p.id === active.id}">${p.id === active.id ? icon("check") : ""}${p.name}</div>`)}
-        </div>
-      </div>
-    </div>`;
+  return html`<select id="active-project" class="select h-9 max-w-28 sm:max-w-44 lg:max-w-60" aria-label="Active project" title="${active.name}">
+    ${projects.map(p => html`<option value="${p.id}" ${p.id === active.id ? "selected" : ""}>${p.name}</option>`)}
+  </select>`;
 }
 
 async function loadNotifications(root) {
@@ -111,7 +102,7 @@ export default async function mount(root) {
         <button type="button" id="sidebar-toggle" class="btn" data-variant="ghost" data-size="icon-lg" aria-label="Toggle sidebar">${icon("menu", 'class="size-6"')}</button>
         <div class="flex min-w-0 items-center justify-end gap-2 sm:gap-4">
           ${isExternal && user.company ? html`<span class="badge hidden max-w-60 truncate xl:inline-flex" data-variant="outline">${user.company}</span>` : ""}
-          ${isExternal ? projectMenu(projects, active) : ""}
+          ${isExternal ? projectPicker(projects, active) : ""}
           ${/* Mock only: guided journeys from any page; leaving a running chapter resets the mock like Exit. */ ""}
           <a href="${journeysUrl()}" class="btn" data-variant="outline" data-size="icon-lg" aria-label="Guided journeys" title="Guided journeys" data-journeys-trigger>${icon("map")}</a>
           ${notificationPopover()}
@@ -121,17 +112,20 @@ export default async function mount(root) {
       <main id="outlet" class="min-w-0 flex-1"></main>
     </div>`;
 
+  const activeProject = root.querySelector("#active-project");
+  const onProjectChange = async () => {
+    auth.setProject(Number(activeProject.value));
+    const { resetLayout, refresh } = await import("../router.js");
+    resetLayout();
+    return refresh();
+  };
+  activeProject?.addEventListener("change", onProjectChange);
+
   const onClick = async (e) => {
-    const t = e.target.closest("[data-action],[data-project],#sidebar-toggle,#notif-all");
+    const t = e.target.closest("[data-action],#sidebar-toggle,#notif-all");
     if (!t) return;
     if (t.id === "sidebar-toggle") return root.querySelector(".sidebar").toggle?.();
     if (t.id === "notif-all") return api.notifications.markAllRead().then(() => loadNotifications(root));
-    if (t.dataset.project) {
-      auth.setProject(Number(t.dataset.project));
-      const { resetLayout, refresh } = await import("../router.js");
-      resetLayout();
-      return refresh();
-    }
     if (t.dataset.action === "theme") return window.basecoat?.theme.toggle();
     if (t.dataset.action === "reset") {
       if (!await confirm({ title: "Reset prototype data?", description: "All free-use changes (orders, plans, stock, master data and mobile scan drafts) will return to the original seed.", action: "Reset data", destructive: true })) return;
@@ -155,7 +149,10 @@ export default async function mount(root) {
   const links = [...root.querySelectorAll(".sidebar a[data-path]")];
   return {
     outlet: root.querySelector("#outlet"),
-    destroy: () => root.removeEventListener("click", onClick),
+    destroy() {
+      activeProject?.removeEventListener("change", onProjectChange);
+      root.removeEventListener("click", onClick);
+    },
     // Highlight the longest menu path that prefixes the current path, open its group.
     update(pathname) {
       const menuPath = activeMenuPath(pathname, user);

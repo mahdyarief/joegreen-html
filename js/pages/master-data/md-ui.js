@@ -1,6 +1,5 @@
 import { html, toast } from "../../lib/dom.js";
 import { icon } from "../../lib/icons.js";
-import { observePopoverViewport } from "../../components/popover-viewport.js";
 import { breadcrumb } from "../../components/breadcrumb.js";
 export const masterBreadcrumb = (section,title,href) => breadcrumb([{label:"Master Data"},{label:section,href},{label:title}]);
 export const categoryBadge = value => html`<span class="badge status-badge" style="--tone: var(--${value === "PANEL" ? "chart-2" : "chart-4"})">${value === "PANEL" ? "Panel" : "Accessory"}</span>`;
@@ -25,43 +24,6 @@ export const statusOptions = [{ value: "ACTIVE", label: "Active" }, { value: "IN
 export function createRequestGuard() {
   let generation = 0;
   return { begin() { const mine = ++generation; return () => mine === generation; }, invalidate() { generation++; } };
-}
-// Basecoat popover combobox retaining the original select for validation/FormData.
-export function searchableSelect(select, { placeholder = "Select", searchLabel = "Search", onSearch, empty = "No results found" } = {}) {
-  const wrapper = document.createElement("div");
-  wrapper.className = "popover relative min-w-0 w-full";
-  const fieldLabel = select.closest(".field")?.querySelector("label")?.textContent || select.getAttribute("aria-label") || placeholder;
-  const triggerClass = select.dataset.mdFloating === "true" ? sourceControlClass({ size:select.dataset.mdSize, floating:true }) : "h-14 w-full min-w-0";
-  wrapper.innerHTML = html`<button type="button" class="btn justify-between text-left ${triggerClass}" data-variant="outline" aria-label="${fieldLabel}" aria-haspopup="listbox" aria-expanded="false"><span class="truncate" data-combo-value></span>${icon("chevronDown")}</button><div data-popover aria-hidden="true" class="w-full min-w-52 p-2"><div class="field"><input class="input mb-2" type="search" aria-label="${searchLabel}" placeholder="${searchLabel}" autocomplete="off"></div><div role="listbox" class="max-h-60 overflow-y-auto" ${select.multiple ? html`aria-multiselectable="true"` : ""}></div><button type="button" class="btn mt-2 w-full" data-variant="ghost" data-clear>Clear</button></div>`;
-  select.after(wrapper); select.hidden = true; select.tabIndex = -1;
-  const trigger = wrapper.querySelector("button"), search = wrapper.querySelector("input"), list = wrapper.querySelector("[role=listbox]"), clear = wrapper.querySelector("[data-clear]");
-  const stopPositioning = observePopoverViewport(trigger, wrapper.querySelector("[data-popover]"));
-  function render() {
-    trigger.disabled = select.disabled;
-    const selected = [...select.selectedOptions].filter(o => o.value);
-    wrapper.querySelector("[data-combo-value]").textContent = selected.length ? selected.map(o=>o.label).join(", ") : placeholder;
-    const rows = [...select.options].filter(o=>o.value && o.label.toLowerCase().includes(search.value.toLowerCase()));
-    list.innerHTML = rows.length ? html`${rows.map(o=>html`<button class="btn w-full justify-start text-left whitespace-normal h-auto min-h-9" data-variant="ghost" type="button" role="option" data-option="${o.value}" aria-selected="${o.selected}" ${select.disabled || o.disabled ? "disabled" : ""}>${select.multiple ? html`<span aria-hidden="true">${o.selected ? "☑" : "☐"}</span>` : ""}${o.label}</button>`)}` : html`<p class="p-3 text-sm text-muted-foreground">${empty}</p>`;
-    clear.disabled = select.disabled || !selected.length;
-  }
-  search.oninput = () => { render(); onSearch?.(search.value); };
-  list.onclick = e => {
-    const button = e.target.closest("[data-option]"); if (!button || select.disabled) return;
-    const option = [...select.options].find(o=>o.value===button.dataset.option); if (!option || option.disabled) return;
-    if (select.multiple) option.selected = !option.selected; else select.value = option.value;
-    select.dispatchEvent(new Event("change", { bubbles:true })); render();
-    if (!select.multiple) {
-      // Let Basecoat close its popover so its native/popover state stays in sync.
-      if (trigger.getAttribute("aria-expanded") === "true") trigger.click();
-      else wrapper.querySelector("[data-popover]").setAttribute("aria-hidden","true");
-      trigger.focus();
-    }
-  };
-  clear.onclick = () => { if (select.disabled) return; [...select.options].forEach(o=>o.selected=false); if (!select.multiple) select.value=""; select.dispatchEvent(new Event("change", { bubbles:true })); render(); };
-  select.addEventListener("change",render);
-  const observer = new MutationObserver(render); observer.observe(select,{attributes:true,childList:true,subtree:true});
-  render();
-  return () => { observer.disconnect(); stopPositioning(); select.removeEventListener("change",render); wrapper.remove(); select.hidden=false; };
 }
 // Preserve identity/read-only locks when the foundation busy helper restores controls.
 export async function lockedBusy(form, task) {

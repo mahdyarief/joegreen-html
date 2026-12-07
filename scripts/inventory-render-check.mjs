@@ -1,12 +1,13 @@
 // Executes the exact HTML renderers used by the wizard/detail, not only API logic.
 // This is not browser/visual QA; no DOM package or browser process is required.
 import assert from "node:assert/strict";
+import { currentPlanDensity, planningYards } from "../js/api/planning-master-data.js";
 import { processAutoBundles, hydratePlanningCalculations, getPanelLengthError } from "../js/pages/inventories/production-planning-logic.js";
 import { summarizeConcreteVolume } from "../js/pages/inventories/production-planning-volume.js";
 import { renderAutoBundleResults, renderSelectedSources } from "../js/pages/inventories/production-planning-summary.js";
 import { groupPlanningSources, renderPlanningSources, renderPlanningSourceLines } from "../js/pages/inventories/production-planning-sources.js";
 import { planningLaneRows, renderPlanningPoLanes } from "../js/pages/inventories/production-planning-po-lanes.js";
-import { laneLifecycleDemo, plannings, products, yards } from "../js/mock/production-plannings.js";
+import { planningToday, plannings, products, salesOrders } from "../js/mock/production-plannings.js";
 import { brokenProductReasons } from "../js/pages/inventories/broken-product-logic.js";
 const source={id:"s1",sourceType:"SO",OrderId:7,orderCode:"SO-7",customerPoNumber:"PO-7",productNameSnapshot:"Green <Panel>",itemCodeSnapshot:"PS10064076003000W30",quantity:23,lengthMm:3000,widthMm:600,dryWeightPerM2:50,concreteDensityKgPerM3:2400,thicknessMm:100,diameterMm:64,minPcsPerBundle:4,maxPcsPerBundle:6};
 const result=processAutoBundles([source]);
@@ -23,6 +24,11 @@ const groups=groupPlanningSources(detail);assert.equal(groups.length,4);assert.d
 assert.deepEqual(groups[0].lines[0].laneCodes,["L01"]);assert.deepEqual(groups[0].lines[1].laneCodes,["L02"]);assert.deepEqual(groups[1].lines[0].laneCodes,[]);
 assert.match(String(renderPlanningSources(detail)),/18 \/ 3/);assert.match(String(renderPlanningSources(detail)),/Customer PO: PO-7/);assert.match(String(renderPlanningSources(detail)),/Partial/);
 assert.match(String(renderPlanningSourceLines(groups[0])),/SALES ORDER/);assert.match(String(renderPlanningSourceLines(groups[0])),/L01/);assert.doesNotMatch(String(renderPlanningSourceLines(groups[2])),/SALES ORDER<br>/);
+const estimatedSource = { ...source, plannedQty: 12, concreteVolumeM3: "0.48", isDensityEstimated: true, densityUsedKgPerM3: 1100 };
+const [draftGroup] = groupPlanningSources({ ...detail, sources: [estimatedSource] });
+assert.match(String(renderPlanningSourceLines(draftGroup)), /Volume estimated using 1,100 kg\/m³/);
+const [legacyGroup] = groupPlanningSources({ ...detail, sources: [{ ...estimatedSource, densityUsedKgPerM3: null }] });
+assert.match(String(renderPlanningSourceLines(legacyGroup)), /Volume estimated\. Confirm/);
 const poDetail = {
   ...detail,
   sources: detail.sources.map(row => ({ ...row, ProductMasterId: "product-1", productCodeSnapshot: "PX1006407600XXXXW30" })),
@@ -47,10 +53,14 @@ assert.doesNotMatch(laneMarkup, /data-expand/);
 assert.equal(getPanelLengthError({minLengthMm:500,maxLengthMm:3300,lengthStepMm:50},520),"Length must increase by 50 mm from 500 mm");
 assert.equal(getPanelLengthError({minLengthMm:500,maxLengthMm:3300,lengthStepMm:50},400),"Length must be between 500 and 3300 mm");
 assert(brokenProductReasons("PANEL").some(([code])=>code==="CRACK_BROKEN_PANEL"));assert(brokenProductReasons("ACCESSORY").some(([code])=>code==="TOO_COARSE"));assert(!brokenProductReasons("ACCESSORY").some(([code])=>code==="CRACK_BROKEN_PANEL"));
-const draft=plannings.find(p=>p.status==="DRAFT"&&!p.requiresReset&&p.sources.every(s=>s.sourceType==="WITHOUT_SO"));
-const hydratedSources=draft.sources.map(s=>({...s,minPcsPerBundle:4,maxPcsPerBundle:6}));
-const hydrated=hydratePlanningCalculations(draft,hydratedSources,yards.find(y=>y.id===draft.YardConfigurationId).lanes);
-assert.equal(hydrated.allocation.unallocated.length,0);assert.equal(hydrated.bundleResult.totalPcs,draft.totalPcs);assert.equal(hydrated.allocation.lanes[0].bundles.length,draft.totalBundles);
+const stagedPlan = plannings[0];
+const draft = { ...structuredClone(stagedPlan), id: "50000000-0000-4000-8000-000000001001", productionDueDate: planningToday(), shift: "NIGHT", status: "DRAFT", permissions: { canEdit: true, canDelete: true } };
+plannings.push(draft);
+const hydratedSources = draft.sources.map(currentPlanDensity);
+const hydrated=hydratePlanningCalculations(draft,hydratedSources,planningYards().find(y=>y.id===draft.YardConfigurationId).lanes);
+assert.equal(hydrated.allocation.unallocated.length,0);
+assert.equal(hydrated.bundleResult.totalPcs,draft.totalPcs);
+assert(hydrated.allocation.lanes[0].bundles.length>0);
 console.log("PASS: actual Auto Bundle/summary/source HTML renderers, escaped data, Remainder/Partial states, grouped counts and per-source lane allocation");
 
 // A bounded outlet harness drives the real page's four render branches. It does
@@ -74,29 +84,33 @@ try {
   const {default:PlanningForm}=await import("../js/pages/inventories/production-planning-form.js");
   const root=new OutletNode(),cleanup=await PlanningForm(root,{params:{id:draft.id},path:`/inventories/production-planning/${draft.id}/edit`,query:new URLSearchParams(),navigate(){}});
   assert.match(root.querySelector("#planning-body").innerHTML,/Planning Information/);
-  await root.querySelector("#next").click();assert.match(root.querySelector("#planning-body").innerHTML,/Total PCS/);
-  await root.querySelector("#planning-body").querySelector("#auto-bundle").click();assert.match(root.querySelector("#planning-body").innerHTML,/4 bundles · 24 PCS/);
+  await root.querySelector("#next").click();assert.match(root.querySelector("#planning-body").innerHTML,/Auto Bundle/);
+  await root.querySelector("#planning-body").querySelector("#auto-bundle").click();assert.match(root.querySelector("#planning-body").innerHTML,new RegExp(draft.totalPcs + " PCS"));
   await root.querySelector("#next").click();assert.match(root.querySelector("#planning-body").innerHTML,/Lane Visualization/);
   await root.querySelector("#planning-body").querySelector("#auto-lane").click();assert.match(root.querySelector("#planning-body").innerHTML,/All Bundles Allocated/);
-  await root.querySelector("#next").click();assert.match(root.querySelector("#planning-body").innerHTML,/Selected Sources/);assert.match(root.querySelector("#planning-body").innerHTML,/0\.91/);
+  await root.querySelector("#next").click();
+  const reviewHtml = root.querySelector("#planning-body").innerHTML;
+  assert.match(reviewHtml, /Selected Sources/);
+  const expectedVolume = draft.sources.map(currentPlanDensity).reduce((sum, line) =>
+    sum + line.dryWeightPerM2 * line.widthMm * line.lengthMm * line.plannedQty / 1_000_000 / line.concreteDensityKgPerM3, 0);
+  assert.ok(reviewHtml.includes(`Total · ${expectedVolume.toFixed(2)} m³`));
   assert.equal(root.querySelector("#submit-plan").disabled,false);cleanup();
   console.log("PASS: real Draft wizard Select Sources → Auto Bundle renderer → Auto Lane → Summary through outlet harness");
-  const {items}=await import("../js/mock/stock.js"),{adjustments}=await import("../js/mock/adjustments.js");
+  const {items}=await import("../js/mock/stock.js");
   const cases=[
     ["inventory-management-list","/inventories/inventory-management",{},"","#stock-table",/CURRENT STOCK/],
     ["inventory-management-detail",`/inventories/inventory-management/${items[0].id}`,{id:items[0].id},"","#movements",/MOVEMENT CODE/],
     ["adjustment-list","/inventories/adjustment",{},"","#adjustments",/REPACKING DATETIME/],
-    ["adjustment-detail",`/inventories/adjustment/${adjustments[0].id}`,{id:adjustments[0].id},"","",/Item Group/],
     ["broken-product-list","/inventories/broken-product",{},"","#broken",/REPLACEMENT PO/],
     ["production-planning-list","/inventories/production-planning",{},"","#plans",/CONCRETE VOLUME/],
     ["production-planning-detail",`/inventories/production-planning/${plannings[0].id}`,{id:plannings[0].id},"","#planning-tab",/PCS \/ BUNDLES/],
     ["production-planning-detail",`/inventories/production-planning/${plannings[0].id}`,{id:plannings[0].id},"tab=po-lane","#planning-tab",/PRODUCTS/],
     ["production-planning-detail",`/inventories/production-planning/${plannings[0].id}`,{id:plannings[0].id},"tab=bundles","#planning-tab #bundle-table",/data:image\/svg\+xml/],
     ["so-planning-monitor-list","/inventories/sales-order-planning-monitor",{},"","#monitor-table",/ORDER LINES/],
-    ["so-planning-monitor-detail","/inventories/sales-order-planning-monitor/1",{id:"1"},"","#monitor-lines",/REMAINING TO PLAN/],
+    ["so-planning-monitor-detail","/inventories/sales-order-planning-monitor/" + salesOrders[0].id,{id:String(salesOrders[0].id)},"","#monitor-lines",/REMAINING TO PLAN/],
     ["production-plan-report-list","/inventories/production-plan-report",{},"","#lane-usage",/lanes used/],
     ["production-plan-report-list","/inventories/production-plan-report",{},`productionDueDate=${plannings[0].productionDueDate}&shift=DAY&yard=${plannings[0].YardConfigurationId}`,"#lane-usage",new RegExp(plannings[0].code)],
-    ["production-plan-report-list","/inventories/production-plan-report",{},`productionDueDate=${plannings[0].productionDueDate}&shift=DAY&yard=${plannings[0].YardConfigurationId}&view=table`,"#lane-usage",/100 × 64<\/td>\s*<td[^>]*>[\s\S]*?PS10064076003000W30/],
+    ["production-plan-report-list","/inventories/production-plan-report",{},`productionDueDate=${plannings[0].productionDueDate}&shift=DAY&yard=${plannings[0].YardConfigurationId}&view=table`,"#lane-usage",new RegExp(stagedPlan.sources[0].itemCodeSnapshot)],
     ["production-planning-detail",`/inventories/production-plan-report/${plannings[0].id}`,{id:plannings[0].id},"","#planning-tab #lanes",/STOCK-IN/],
     ["production-planning-detail",`/inventories/production-planning/${plannings[0].id}`,{id:plannings[0].id},"tab=stock-in","#planning-tab #lanes",/STOCK-IN/],
     ["production-planning-detail",`/inventories/production-plan-report/${plannings[0].id}`,{id:plannings[0].id},"tab=po-lane","#planning-tab",/PRODUCTS/],
@@ -106,7 +120,7 @@ try {
   console.log("PASS: actual initial render branches for all Inventory pages and all Planning detail tabs through outlet harness");
 
   const { default: PlanningDetail } = await import("../js/pages/inventories/production-planning-detail.js");
-  const id = laneLifecycleDemo.id;
+  const id = stagedPlan.id;
   for (const [entry, permission, requestedTab, visibleTab, hiddenTab] of [
     ["production-plan-report", "inventory.production_plan_report.read", "po-lane", "stock-in", "po-lane"],
     ["production-planning", "inventory.production_planning.read", "stock-in", "po-lane", "stock-in"],

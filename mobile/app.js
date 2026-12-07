@@ -2,7 +2,7 @@
 // inventory-scanner/app. Open /mobile/ ; routes are #/home, #/stock-in, #/planning/:id, ...
 import { html, icon, frame, toast } from "./ui.js";
 import { session, rebuildMobileData } from "./data.js";
-import { restoreState, onQuotaError } from "../js/mock/persist.js";
+import { restoreState, onQuotaError, isJourneyMode } from "../js/mock/persist.js";
 import { bootScenario, startChapter } from "../js/tour/tour.js";
 
 onQuotaError((msg) => toast("error", msg));
@@ -39,10 +39,11 @@ const TABS = [
 ];
 
 // Scanned lists persist per flow (MMKV in the app, localStorage here).
+const draftStorage = () => isJourneyMode() ? sessionStorage : localStorage;
 export const drafts = {
-  get: flow => { try { return JSON.parse(localStorage.getItem(`jg-mobile-draft-${flow}`)) ?? []; } catch { return []; } },
-  set: (flow, list) => localStorage.setItem(`jg-mobile-draft-${flow}`, JSON.stringify(list)),
-  clear: flow => localStorage.removeItem(`jg-mobile-draft-${flow}`),
+  get: flow => { try { return JSON.parse(draftStorage().getItem(`jg-mobile-draft-staging-${flow}`)) ?? []; } catch { return []; } },
+  set: (flow, list) => draftStorage().setItem(`jg-mobile-draft-staging-${flow}`, JSON.stringify(list)),
+  clear: flow => draftStorage().removeItem(`jg-mobile-draft-staging-${flow}`),
 };
 
 export const go = (path, { replace = false } = {}) => replace ? location.replace(`#${path}`) : (location.hash = path);

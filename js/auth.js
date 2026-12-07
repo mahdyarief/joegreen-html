@@ -1,5 +1,5 @@
 // Session kept in localStorage (mock only, no real token).
-const KEY = "jg.session";
+const KEY = "jg.session.staging-2026-12-07";
 
 function read() {
   try { return JSON.parse(localStorage.getItem(KEY)) ?? null; } catch { return null; }

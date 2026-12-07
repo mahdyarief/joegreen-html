@@ -1,24 +1,25 @@
 // Source-compatible searchable select using Basecoat's popover markup. The
 // controller owns its events so component auto-init cannot double-toggle it.
-import { html } from "../../lib/dom.js";
-import { icon } from "../../lib/icons.js";
-import { trackPopoverViewport } from "../../components/popover-viewport.js";
+import { html } from "../lib/dom.js";
+import { icon } from "../lib/icons.js";
+import { selectTrigger } from "./select-trigger.js";
+import { trackPopoverViewport } from "./popover-viewport.js";
 
 export function searchSelectMarkup({ id, name, label, placeholder, searchPlaceholder = placeholder, required = false, requiredMessage = "Please select an option", disabled = false }) {
-  return html`<div class="popover relative min-w-0 w-full" data-search-select="${id}">
-    <button id="${id}" type="button" class="btn min-h-11 w-full justify-between gap-2 pr-14 text-left" data-variant="outline" role="combobox" aria-label="${label}" aria-haspopup="listbox" aria-expanded="false" aria-controls="${id}-options" ${disabled ? "disabled" : ""}><span data-selection class="min-w-0 flex-1 truncate">${placeholder}</span>${icon("chevronDown", 'class="size-4 shrink-0"')}</button>
+  return html`<div class="select popover relative min-w-0 w-full" data-search-select="${id}" data-select-initialized="true" data-app-select>
+    ${selectTrigger({ id, label, controls: `${id}-options`, placeholder, disabled })}
     <div data-popover aria-hidden="true" hidden class="absolute inset-x-0 top-full z-50 mt-1 min-w-0 w-full rounded-lg border bg-popover p-1 text-popover-foreground shadow-md">
       <div class="relative p-1">${icon("search", 'class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"')}<input type="search" class="input w-full min-w-0 pl-8" data-search placeholder="${searchPlaceholder}" aria-label="Search ${label.toLowerCase()}" autocomplete="off" ${disabled ? "disabled" : ""}></div>
       <div id="${id}-options" role="listbox" aria-label="${label} options" class="max-h-64 overflow-y-auto p-1" data-options></div><div data-pager class="flex justify-between gap-2"></div>
     </div>
-    <button type="button" class="btn absolute right-7 top-1/2 -translate-y-1/2" data-variant="ghost" data-size="icon-sm" data-clear aria-label="Clear ${label.toLowerCase()}" hidden>×</button>
+    <button type="button" class="btn absolute right-8 top-1/2 -translate-y-1/2" data-variant="ghost" data-size="icon-sm" data-clear aria-label="Clear ${label.toLowerCase()}" hidden>×</button>
     <input class="sr-only pointer-events-none absolute" tabindex="-1" type="text" name="${name}" data-value aria-label="${label} value" ${required ? html`required data-required="${requiredMessage}"` : ""} ${disabled ? "disabled" : ""}>
   </div>`;
 }
 
 export function mountSearchSelect(host, options) {
   host.innerHTML = searchSelectMarkup(options);
-  const root = host.querySelector("[data-search-select]"), trigger = root.querySelector("[role=combobox]"), panel = root.querySelector("[data-popover]"), search = root.querySelector("[data-search]"), value = root.querySelector("[data-value]"), clear = root.querySelector("[data-clear]"), result = root.querySelector("[data-options]"), pager = root.querySelector("[data-pager]");
+  const root = host.querySelector("[data-search-select]"), trigger = root.querySelector("[role=combobox]"), panel = root.querySelector("[data-popover]"), search = root.querySelector("[data-search]"), value = root.querySelector("input[data-value]"), clear = root.querySelector("[data-clear]"), result = root.querySelector("[data-options]"), pager = root.querySelector("[data-pager]");
   const viewport = trackPopoverViewport(trigger, panel);
   let selected = options.selected ?? null, rows = [], meta, opened = false, loading = false, error = "", disabled = Boolean(options.disabled), disposed = false, request = 0, page = 1, timer;
   const text = row => options.getText?.(row) ?? row?.label ?? row?.name ?? String(row?.id ?? "");
@@ -37,7 +38,7 @@ export function mountSearchSelect(host, options) {
     else if (error) result.innerHTML = html`<div class="p-3 text-sm"><p class="text-destructive">${error}</p><button type="button" class="btn mt-2" data-variant="outline" data-retry>Retry</button></div>`;
     else {
       const visible = selected && !rows.some(row => String(row.id) === String(selected.id)) ? [selected, ...rows] : rows;
-      result.innerHTML = visible.length ? html`${visible.map(row => html`<button type="button" class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-accent focus:bg-accent disabled:opacity-50" role="option" aria-selected="${String(row.id) === String(selected?.id)}" data-option="${row.id}" ${options.isDisabled?.(row) ? "disabled" : ""}><span class="min-w-0 flex-1">${content(row)}</span>${String(row.id) === String(selected?.id) ? icon("check", 'class="size-4 shrink-0"') : ""}</button>`)}` : html`<p role="status" class="p-3 text-sm text-muted-foreground">${options.emptyText ?? "No results found"}</p>`;
+      result.innerHTML = visible.length ? html`${visible.map(row => html`<button type="button" class="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-accent focus:bg-accent disabled:opacity-50" role="option" aria-selected="${String(row.id) === String(selected?.id)}" data-option="${row.id}" data-value="${row.id}" ${options.isDisabled?.(row) ? "disabled" : ""}><span class="min-w-0 flex-1">${content(row)}</span></button>`)}` : html`<p role="status" class="p-3 text-sm text-muted-foreground">${options.emptyText ?? "No results found"}</p>`;
     }
     pager.innerHTML = meta && meta.total > meta.pageSize ? html`<button type="button" class="btn" data-variant="ghost" data-size="sm" data-select-page="${meta.page - 1}" ${meta.page <= 1 ? "disabled" : ""}>Prev</button><span class="text-xs">${meta.page} / ${Math.ceil(meta.total / meta.pageSize)}</span><button type="button" class="btn" data-variant="ghost" data-size="sm" data-select-page="${meta.page + 1}" ${meta.page * meta.pageSize >= meta.total ? "disabled" : ""}>Next</button>` : "";
     renderSelection();
@@ -60,7 +61,12 @@ export function mountSearchSelect(host, options) {
     if (opened && panel.isConnected !== false && panel.getAttribute("popover") !== null) panel.hidePopover?.();
     viewport.stop();
     opened = false; panel.hidden = true; panel.setAttribute("aria-hidden", "true"); trigger.setAttribute("aria-expanded", "false");
-    clearTimeout(timer);
+    if (timer != null) {
+      clearTimeout(timer);
+      timer = undefined;
+      loading = false;
+      renderResults();
+    }
     if (options.resetSearchOnClose) search.value = "";
     if (focus) trigger.focus();
   }
@@ -75,7 +81,16 @@ export function mountSearchSelect(host, options) {
     search.focus(); load(search.value, 1);
   }
   const triggerClick = event => { event.preventDefault(); event.stopImmediatePropagation(); opened ? close() : open(); };
-  const input = () => { clearTimeout(timer); timer = setTimeout(() => load(search.value, 1), options.debounce ?? 500); };
+  const input = () => {
+    clearTimeout(timer);
+    const debounce = options.debounce ?? 500;
+    if (!debounce) return void load(search.value, 1);
+    ++request;
+    loading = true;
+    error = "";
+    renderResults();
+    timer = setTimeout(() => { timer = undefined; void load(search.value, 1); }, debounce);
+  };
   function select(row, notify = true) {
     selected = row; value.setCustomValidity(""); renderSelection(); renderResults(); close();
     if (notify) options.onChange?.(row);

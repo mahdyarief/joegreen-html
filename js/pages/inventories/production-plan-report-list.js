@@ -79,12 +79,12 @@ export default async function PlanReports(el, ctx) {
   document.title = "Production Plan Report | JOE Green";
   saveSearch("report-list-search", ctx.query);
 
-  const productionDueDate = ctx.query.get("productionDueDate") ?? planningToday();
-  const shift = ctx.query.get("shift") ?? "DAY";
+  const latest = ctx.query.has("productionDueDate") ? null : api.productionPlannings.latestProcessedSlot();
+  const productionDueDate = ctx.query.get("productionDueDate") ?? latest?.date ?? planningToday();
+  const shift = ctx.query.get("shift") ?? latest?.shift ?? "DAY";
   const yards = await api.productionPlannings.yards();
   if (!el.isConnected) return;
-  // Default to the first yard so the report never opens empty.
-  const yardId = yards.some(yard => yard.id === ctx.query.get("yard")) ? ctx.query.get("yard") : yards[0]?.id ?? "";
+  const yardId = yards.some(yard => yard.id === ctx.query.get("yard")) ? ctx.query.get("yard") : latest?.yardId ?? yards[0]?.id ?? "";
 
   const q = new URLSearchParams({ productionDueDate, shift, yard: yardId });
   const action = html`<div class="ml-auto grid w-full min-w-0 max-w-lg grid-cols-[minmax(0,1fr)_minmax(0,0.65fr)_minmax(0,1.3fr)] items-end gap-2 sm:gap-3 [&_input]:w-full [&_select]:w-full">

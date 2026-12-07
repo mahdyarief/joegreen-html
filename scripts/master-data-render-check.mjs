@@ -12,14 +12,16 @@ import { bsoStatusBadge } from "../js/pages/master-data/project-bso-status.js";
 import { field } from "../js/pages/master-data/md-ui.js";
 import { formatNumber } from "../js/lib/format.js";
 import { renderTruckForm } from "../js/pages/master-data/truck-form.js";
-import { DEFAULT_PANEL_LENGTH_STEP_MM, wireOptions } from "../js/pages/master-data/product-logic.js";
+import { DEFAULT_PANEL_LENGTH_STEP_MM, isPatternWireType, wireOptions } from "../js/pages/master-data/product-logic.js";
+import { panelWeightControl } from "../js/pages/master-data/product-weight-field.js";
 import { api } from "../js/api.js";
 const panelTypeOptions = await api.panelTypes.options();
 const productSource=readFileSync(new URL("../js/pages/master-data/product-page.js",import.meta.url),"utf8");
-const productTemplate=productSource.slice(productSource.indexOf("  const lengthStepMm ="),productSource.indexOf('  const form=el.querySelector("form"),uploads='));
+const { thicknessCodes } = await api.bcMapping.get();
+const productTemplate=productSource.slice(productSource.indexOf("  const wireCodes ="),productSource.indexOf('  const form=el.querySelector("form"),uploads='));
 function productMarkup(patch={}) {
   const initial={name:"Panel <safe>",category:"PANEL",status:"PUBLISHED",panelType:"XS",wireType:"WIRED",wiredCode:"30",thicknessMm:100,diameterMm:64,hollowCount:7,widthMm:600,dryWeightPerM2:110,minLengthMm:500,maxLengthMm:3300,unitOfMeasure:"PC",concreteDensityKgPerM3:null};
-  const scope={initial,add:false,readonly:true,bc:false,identity:true,disabled:true,title:"Detail Product",BASE:"/master-data/product",html,pageTitle,breadcrumb,uploadField,field,panelTypeOptions,DEFAULT_PANEL_LENGTH_STEP_MM,wireOptions,formatNumber,el:{innerHTML:""},...patch};
+  const scope={initial,add:false,readonly:true,bc:false,identity:true,disabled:true,title:"Detail Product",BASE:"/master-data/product",html,pageTitle,breadcrumb,uploadField,field,panelTypeOptions,thicknessCodes,DEFAULT_PANEL_LENGTH_STEP_MM,isPatternWireType,wireOptions,formatNumber,panelWeightControl,el:{innerHTML:""},...patch};
   return Function(...Object.keys(scope),`${productTemplate};return el.innerHTML.toString();`)(...Object.values(scope));
 }
 let markup=productMarkup();assert(markup.includes("Panel &lt;safe&gt;"));assert(markup.includes("Core Information")&&markup.includes("Dimension Components")&&markup.includes("Logistics")&&markup.includes("Optional"));assert(markup.includes("Weight, Length &amp; Production"));assert(markup.includes("Concrete volume cannot be calculated until density is configured."));assert(markup.includes("Not configured"));
@@ -27,6 +29,9 @@ assert.match(markup,/<input[^>]+name="name"[^>]+disabled/);assert.match(markup,/
 markup=productMarkup({readonly:false,disabled:true,identity:true});assert.match(markup,/<select[^>]+name="status"(?:(?!<\/select>).)*>/s);assert(!/<select[^>]+name="status"[^>]+disabled/.test(markup));assert(!/<option value="00"/.test(markup));
 markup=productMarkup({add:true,readonly:false,disabled:false,identity:false,initial:{category:"PANEL",status:"DRAFT"}});assert(markup.includes("Weight &amp; Length"));assert(!markup.includes("Concrete Density"));assert(markup.includes("e.g. 100")&&markup.includes("e.g. 500"));
 assert.match(markup, /<input[^>]+name="minLengthMm"[^>]+step="50"/);
+markup = productMarkup({ thicknessCodes: ["42"] });
+assert.match(markup, /value="42"\s*>4\.2 mm \(42\)/);
+assert.match(markup, /value="30"\s+selected>3 mm \(30\) \(Existing\)/);
 // Source useFormItemStyle: label top12/left18, 18px bold; large controls79px with content below43px.
 for(const type of ["text","number","password","textarea"]){const rendered=String(field({label:"Source Label",name:`source-${type}`,type}));assert(rendered.includes("absolute left-[18px] top-3")&&rendered.includes("text-lg font-bold"));assert(rendered.includes("px-[18px] pt-[43px] pb-3 text-base"));assert(rendered.includes(type==="textarea"?"min-h-[151px]":"h-[79px]"));}
 const sourceSelect=String(field({label:"Role",name:"role",options:[{value:"internal",label:"Internal"}]}));assert(sourceSelect.includes('data-md-floating="true"')&&sourceSelect.includes('data-md-size="large"'));assert(sourceSelect.includes("h-[79px]"));

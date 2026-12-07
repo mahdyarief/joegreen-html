@@ -6,14 +6,17 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { journeys } from "../js/tour/journeys.js";
+import { orderData } from "../js/mock/staging-data.js";
+import { deliveryExample, deliveryPanelLines } from "../js/tour/order-to-delivery-setup.js";
 import { filterChapters } from "../js/tour/filter-chapters.js";
 
 const ids = (list) => list.flatMap((j) => j.chapters.map((c) => c.id));
 const all = ids(journeys);
 assert.deepEqual(ids(filterChapters(journeys)), all, "no filter keeps every chapter");
-assert.deepEqual(ids(filterChapters(journeys, { search: "c-00015" })), ["customer-sync", "project-setup"], "search reads step text, any case");
-assert.deepEqual(ids(filterChapters(journeys, { search: "qx" })), ["bc-mapping", "product-sync", "project-setup", "product-lifecycle"], "QX finds all relevant chapters");
-assert.deepEqual(ids(filterChapters(journeys, { search: "qx publish" })), ["product-sync", "product-lifecycle"], "every word must match");
+const [stagingOrder] = orderData.orders;
+assert(ids(filterChapters(journeys, { search: stagingOrder.Project.code.toLowerCase() })).includes("order-create"));
+assert(ids(filterChapters(journeys, { search: deliveryExample.productCode.toLowerCase() })).includes("order-create"));
+assert.deepEqual(ids(filterChapters(journeys, { search: "packing expand" })), ["print"]);
 assert.deepEqual(ids(filterChapters(journeys, { journey: "0" })), journeys[0].chapters.map((c) => c.id), "journey filter");
 assert.ok(ids(filterChapters(journeys, { app: "Mobile" })).every((id) => /mobile/i.test(journeys.flatMap((j) => j.chapters).find((c) => c.id === id).app)), "app filter");
 const ready = ids(filterChapters(journeys, { status: "READY" })), planned = ids(filterChapters(journeys, { status: "PLANNED" }));
@@ -44,7 +47,6 @@ const walk = (plan, useNext) => `(async()=>{
     }
     const findControl=()=>arg&&act!=="type"?q(t)?.querySelector(arg):q(t);
     let f=findControl();
-    if(!f) return "step "+(i+1)+": "+arg+" not found in "+t;
     for(let n=0;n<40&&(!f?.isConnected||f.disabled);n++){await sleep(200);f=findControl();}
     if(!f?.isConnected||f.disabled) return "step "+(i+1)+": target "+t+" is disabled or disconnected";
     if(act==="type"){const c=f.matches("input,select,textarea")?f:f.querySelector("input,select,textarea");c.focus();if(dynamicValue)c.value=card.dataset.tourValue;else if(arg!==null)c.value=typeof arg==="object"?c.getAttribute(arg.from)??"":arg;c.dispatchEvent(new Event("input",{bubbles:true}));c.dispatchEvent(new Event("change",{bubbles:true}));}
@@ -103,7 +105,7 @@ if (args.includes("--chain")) {
     }
     for (const [index, chapter] of chapters.entries()) {
       await page.setViewportSize({ width: chapter.app === "Mobile" ? 440 : 1440, height: 900 });
-      await page.waitForSelector("[data-tour-target]");
+      await page.waitForSelector("[data-tour-step-next]");
       if (auto) {
         assert.equal(await page.locator("[data-tour-delay]").inputValue(), "0.5");
         try { await page.locator("[data-tour-journeys]").waitFor({ timeout: 50000 }); }
@@ -118,67 +120,60 @@ if (args.includes("--chain")) {
     }
     const state = await page.evaluate(async () => {
       const { api } = await import("/js/api.js");
+      const { STATE_KEY } = await import("/js/mock/persist.js");
       const { delivery } = await import("/js/tour/order-to-delivery-setup.js");
+      const { orders } = await import("/js/mock/orders.js");
+      const order = orders.find(row => row.id === delivery.orderId);
       const plan = await api.productionPlannings.get(delivery.planId);
       const report = await api.productionPlanReports.get(plan.id);
-      const bundle = await api.stock.lookupBundle(delivery.bundleCode);
-      const cancelled = await api.stock.lookupBundle(delivery.unusedCode);
-      const { records } = await api.stock.inventoryMovements({ itemId: bundle.Item.id, search: plan.code });
-      const sources = await api.productionPlannings.salesOrderLines(delivery.orderId);
+      const scanned = await api.stock.lookupBundle(delivery.bundleCode);
+      const unused = await api.stock.lookupBundle(delivery.unusedCode);
+      const { records } = await api.stock.inventoryMovements({ itemId: scanned.Item.id, search: plan.code });
       const slot = { date: plan.productionDueDate, shift: plan.shift, yardId: plan.YardConfigurationId };
       const [cutting, packing] = await Promise.all([api.productionPlannings.cuttingList(slot), api.productionPlannings.packingList(slot)]);
-      const [lane] = plan.lanes;
-      const laneCutting = cutting.rows.filter(row => row.laneCode === lane.laneCode);
-      const lanePacking = packing.rows.filter(row => row.laneCode === lane.laneCode);
-      const mixedPacking = packing.rows.find(row => row.productName === "X3 Panel 6" && row.lengthMm === 500);
-      const replacementStock = packing.rows.find(row => row.productName === "XS Panel 3" && row.lengthMm === 3000 && row.customer === "Stock");
-      return { planOrder: plan.sources[0].orderCode, salesOrder: delivery.so, bundle: bundle.status, shift: plan.shift,
-        cancelled: cancelled.status, returned: report.lanes[0].returnedPcs, remaining: sources.reduce((sum, source) => sum + source.qtyRemainingToPlan, 0),
-        packingInstruction: bundle.packingInstruction,
-        cutProducts: new Set(cutting.rows.map(row => row.ProductMasterId)).size,
-        planLanes: plan.lanes.length,
-        laneCode: lane.laneCode,
-        laneProducts: new Set(laneCutting.map(row => row.ProductMasterId)).size,
-        laneCutting: laneCutting.map(row => [row.lengthMm, row.pcs]),
-        lanePacking: lanePacking.map(row => [row.lengthMm, row.bundles, row.pcs]),
-        laneInstructions: lanePacking.map(row => row.instruction),
-        cutRows: cutting.rows.length,
-        cutLanes: new Set(cutting.rows.map(row => row.laneCode)).size,
-        mixedPacking: { sizes: mixedPacking?.bundleSizes, pieces: mixedPacking?.bundleDetails.map(row => row.plannedPieces) },
-        replacementStock: { instruction: replacementStock?.instruction, sizes: replacementStock?.bundleSizes, ready: replacementStock?.qrReady },
-        cuttingTotals: [cutting.totalPcs, cutting.totalBundles], packingTotals: [packing.rows.reduce((sum, row) => sum + row.pcs, 0), packing.totalBundles],
-        printOpened: sessionStorage.getItem("jg-test-printed"),
-        printed: report.qrBundles.filter(row => row.printedAt).length,
-        movements: records.map(row => [row.movementType, row.qty, row.CreatedByAccount.fullName]), pieces: bundle.piecesCount,
-        freeUseState: localStorage.getItem("jg-proto-state") };
+      const lines = await api.productionPlannings.salesOrderLines(order.id);
+      return {
+        order: { code: order.orderCode, project: order.Project?.code, status: order.status, bcNumber: order.bcSalesOrderNo,
+          postalCode: order.postalCode, address: order.shippingAddress, contact: order.shippingName, po: order.customerPoBase,
+          items: order.Items.map(item => [item.ProductMasterId, item.lengthMm, item.quantity]) },
+        slot, sourceIds: plan.sources.map(source => source.OrderId), orderId: order.id, lane: plan.lanes[0].laneCode,
+        planCode: plan.code, pieces: cutting.totalPcs, packingPieces: packing.rows.reduce((sum, row) => sum + row.pcs, 0),
+        lengths: cutting.rows.map(row => row.lengthMm), bundleCodes: packing.rows.flatMap(row => row.bundleDetails.map(bundle => bundle.bundleCode)),
+        scanned: scanned.status, unused: unused.status, returned: report.lanes[0].returnedPcs,
+        remaining: lines.reduce((sum, row) => sum + row.qtyRemainingToPlan, 0),
+        movements: records.map(row => [row.movementType, row.qty]),
+        freeUseState: localStorage.getItem(STATE_KEY),
+      };
     });
-    assert.equal(state.planOrder, state.salesOrder);
-    assert.equal(state.shift, "NIGHT");
-    assert.equal(state.bundle, "STOCK_OUT");
-    assert.equal(state.cancelled, "INVALID");
-    assert.equal(state.printed, 0);
-    assert.equal(state.printOpened, null);
-    assert.equal(state.cutProducts, 5);
-    assert.equal(state.cutLanes, 7);
-    assert.equal(state.cutRows, 11);
-    assert.equal(state.planLanes, 1);
-    assert.equal(state.laneCode, "YRD-J-L02");
-    assert.equal(state.laneProducts, 1);
-    assert.deepEqual(state.laneCutting, [[550, 12], [500, 12]]);
-    assert.deepEqual(state.lanePacking, [[550, 1, 12], [500, 1, 12]]);
-    assert.deepEqual(state.laneInstructions, ["", ""]);
-    assert.deepEqual(state.mixedPacking.sizes, [{ count: 2, pieces: 12 }, { count: 1, pieces: 4 }]);
-    assert.deepEqual(state.mixedPacking.pieces, [12, 12, 4]);
-    assert.deepEqual(state.replacementStock, { instruction: "Set aside for replacement of broken panels.", sizes: [{ count: 1, pieces: 4 }], ready: 1 });
-    assert.deepEqual(state.cuttingTotals, [96, 13]);
-    assert.deepEqual(state.packingTotals, state.cuttingTotals);
-    assert.equal(state.packingInstruction, "Standard: 12 pcs / bundle");
-    assert.equal(state.returned, state.pieces);
+    assert.notEqual(state.order.code, stagingOrder.orderCode);
+    assert.equal(state.order.project, stagingOrder.Project.code);
+    assert.equal(state.order.postalCode, stagingOrder.postalCode);
+    assert.equal(state.order.address, stagingOrder.shippingAddress);
+    assert.ok(stagingOrder.shippingName);
+    assert.doesNotMatch(stagingOrder.shippingName, /\d{8}|@/);
+    assert.equal(state.order.contact, stagingOrder.shippingName);
+    assert.equal(state.order.po, deliveryExample.po);
+    assert.equal(state.order.status, "order_confirmed");
+    assert.ok(state.order.bcNumber);
+    assert.deepEqual(state.order.items, [
+      ...deliveryPanelLines.map(row => [row.ProductMasterId, row.lengthMm, row.quantity]),
+      [deliveryExample.accessory.id, null, 1],
+    ]);
+    assert.equal(state.slot.shift, deliveryExample.shift);
+    assert.equal(state.slot.yardId, deliveryExample.yardId);
+    assert.equal(state.lane, deliveryExample.laneCode);
+    assert.ok(state.sourceIds.every(id => id === state.orderId));
+    assert.deepEqual(state.lengths, deliveryPanelLines.map(row => row.lengthMm).reverse());
+    assert.equal(state.pieces, deliveryPanelLines.reduce((sum, row) => sum + row.quantity, 0));
+    assert.equal(state.pieces, state.packingPieces);
+    assert.equal(new Set(state.bundleCodes).size, 2);
+    assert.equal(state.scanned, "STOCK_OUT");
+    assert.equal(state.unused, "INVALID");
+    assert.equal(state.returned, deliveryPanelLines[0].quantity);
     assert.equal(state.remaining, state.returned);
-    assert.deepEqual(state.movements.map(([direction, qty]) => [direction, qty]), [["OUT", state.pieces], ["IN", state.pieces]]);
-    assert.ok(state.movements.every(([, , name]) => name));
+    assert.deepEqual(state.movements, [["OUT", deliveryPanelLines[1].quantity], ["IN", deliveryPanelLines[1].quantity]]);
     assert.equal(state.freeUseState, null);
-    console.log("PASS same approved SO, plan and QR across Web and Mobile, with one stock-in, one stock-out and the gap returned");
+    console.log("PASS one new order, released plan, both lists, shared QR, stock movements and returned SO quantity across Web and Mobile");
     if (auto) {
       await page.goto(new URL("#/journeys", base).href);
       const probe = await page.evaluate(async () => {
@@ -215,7 +210,7 @@ if (args.includes("--chain")) {
   process.exit(0);
 }
 
-for (const c of journeys.flatMap((j) => j.chapters).filter((c) => c.steps?.length && (!only.length || only.includes(c.id)))) {
+for (const c of journeys.flatMap((j) => j.chapters).filter((c) => c.steps?.length && (!only.length || only.includes(c.id) || only.includes(c.no)))) {
   const mobile = c.app === "Mobile" ? ["--mobile", "--width=440"] : [];
   const out = execFileSync("node", ["scripts/smoke.mjs", c.steps[0].route ?? "/", "--login=none", ...mobile, `--query=scenario=${c.id}`, `--eval=${auto ? autoWalk : walk(stepsFor(c), useNext)}`], { cwd: new URL("..", import.meta.url), encoding: "utf8", timeout: 180000 });
   const result = JSON.parse(out.slice(out.indexOf("{"))).custom;

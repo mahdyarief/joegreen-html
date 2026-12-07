@@ -1,6 +1,6 @@
 // Search and filters of the guided-journey list (js/pages/journeys.js). Pure: tested in scripts/journeys-check.mjs.
 // Every search word must occur in the chapter: number, titles, persona, role, app, goal or any step text
-// (so "QX" or "C-00015" finds the chapter that uses it). status: READY = has guided steps, PLANNED = not built yet.
+// READY has guided steps. PLANNED includes chapters with no staging example.
 export function filterChapters(list, { search = "", journey = "", app = "", status = "" } = {}) {
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   return list

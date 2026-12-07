@@ -1,31 +1,35 @@
+import { bundleRange } from "../lib/bundle-rules.js";
 import { products as rows } from "../mock/products.js";
 import { concreteDensity } from "../mock/concrete-density.js";
 import { bcItems } from "../mock/bc-items.js";
 import { delay, fail, paginate } from "./_util.js";
-import { checkBcItem } from "./bc-mapping.js";
-import { DEFAULT_PANEL_LENGTH_STEP_MM, generatePanelCode, panelSpecification, mapBcItemToProduct } from "../pages/master-data/product-logic.js";
+import { checkBcItem, evaluateBcMapping } from "./bc-mapping.js";
+import { DEFAULT_PANEL_LENGTH_STEP_MM, generatePanelCode, isPatternWireType, panelSpecification, mapBcItemToProduct } from "../pages/master-data/product-logic.js";
+import { bcMapping } from "../mock/bc-mapping.js";
 import { emit } from "../tour/events.js";
 import { bcPull } from "./bc-pull.js";
-import { generateItemCode } from "../pages/inventories/item-code-logic.js";
 import { canSelectPanelType } from "../lib/panel-types.js";
+import { findPanelWeight } from "./panel-weights.js";
 const identities = ["panelType", "thicknessMm", "diameterMm", "hollowCount", "widthMm", "wireType", "wiredCode"];
 const panelDimensions = ["thicknessMm", "diameterMm", "widthMm", "minLengthMm", "maxLengthMm", "lengthStepMm"];
 const jobs = new Map();
 const linked = no => rows.find(row => row.source === "BC" && row.externalKey === no);
+const stagedMaster = item => item.localStatus.status === "IMPORTED"
+  ? rows.find(row => row.id === item.localStatus.productMasterId)
+  : null;
 function withRules(r) {
-  const product = linked(r.no);
-  if (product?.deletedAt) r = { ...r, localStatus: { ...r.localStatus, deletedAt: product.deletedAt } };
+  const product = linked(r.no) ?? stagedMaster(r);
+  if (product?.deletedAt) r = { ...r, localStatus: { ...r.localStatus, status: "NEW", deletedAt: product.deletedAt } };
   else if (product) return { ...r, localStatus: { ...r.localStatus, status: "IMPORTED", productMasterId: product.id } };
-  if (["IMPORTED", "CONFLICT"].includes(r.localStatus.status)) return r;
-  const c = checkBcItem(r);
-  const preview = { ...r, ...c, localStatus: { ...r.localStatus, status: c.status, skipRule: c.rule ?? null,
-    skipReason: c.reason ?? null, skipFix: c.fix ?? null } };
-  if (c.status === "NEW" && c.category === "PANEL") {
-    const { code } = mapBcItemToProduct(preview);
-    preview.normalizedProductCode = code;
-    preview.normalizedItemCode = generateItemCode(code, r.length);
+  else if (r.localStatus.status === "IMPORTED") {
+    const existing = rows.find(row => row.code === r.normalizedProductCode);
+    if (existing) return { ...r, localStatus: { status: "CONFLICT", productMasterId: existing.id,
+      skipReason: "The local Product Master has the same code but a different BC identity." } };
+    r = { ...r, localStatus: { status: "NEW", productMasterId: null, itemId: null } };
   }
-  return preview;
+  const c = evaluateBcMapping(r);
+  return { ...r, ...c, localStatus: { ...r.localStatus, status: c.status, skipRule: c.rule ?? null,
+    skipReason: c.reason ?? null, skipFix: c.fix ?? null } };
 }
 
 function importItem(item) {
@@ -35,14 +39,23 @@ function importItem(item) {
   return row;
 }
 
-function pullItems({ omitItemNo, incomplete } = {}) {
-  // Mock only: scenarios can omit a seed item or simulate an interrupted BC response.
+function pullItems({ incomplete, itemNos } = {}) {
+  // The staging extract is partial. Products absent from the sample keep their lifecycle status.
   if (incomplete) throw new Error("Business Central item pull did not complete. Product statuses were preserved.");
-  const items = bcItems.filter(item => item.no !== omitItemNo);
+  const items = itemNos ? bcItems.filter(item => itemNos.includes(item.no)) : bcItems;
   const details = items.map(item => {
     const existing = linked(item.no), preview = withRules(item);
     if (preview.localStatus.status === "SKIPPED" || preview.localStatus.status === "CONFLICT") {
       return { externalNo: item.no, status: preview.localStatus.status, skipFix: preview.localStatus.skipFix, message: preview.localStatus.skipReason ?? "Product identity conflict" };
+    }
+    const staged = stagedMaster(item);
+    if (staged) {
+      // A single length variant does not define the staged Product Master's length range.
+      const restored = staged.statusBeforeBcMissing;
+      if (restored) { staged.status = restored; delete staged.statusBeforeBcMissing; }
+      const message = restored ? `INACTIVE → ${restored}` : item.hasDimensionMismatch
+        ? `Already linked using BC dimensions (${item.normalizedItemCode})` : "Already linked";
+      return { externalNo: item.no, localEntityId: staged.id, status: "MERGED", message };
     }
     if (existing) {
       const mapped = checkBcItem(item, undefined, existing.panelType);
@@ -55,19 +68,9 @@ function pullItems({ omitItemNo, incomplete } = {}) {
       if (restored) { existing.status = restored; delete existing.statusBeforeBcMissing; }
       return { externalNo: item.no, localEntityId: existing.id, status: "MERGED", message: restored ? `INACTIVE → ${restored}` : "BC product refreshed" };
     }
-    const imported = preview.localStatus.status === "NEW" ? importItem(preview) : null;
-    return { externalNo: item.no, localEntityId: imported?.id ?? preview.localStatus.productMasterId, status: "SYNCED",
-      message: imported ? "Product imported as Draft" : "Already linked" };
+    const imported = importItem(preview);
+    return { externalNo: item.no, localEntityId: imported.id, status: "SYNCED", message: "Product imported as Draft" };
   });
-  const present = new Set(items.map(item => item.no));
-  for (const product of rows) {
-    if (product.source !== "BC" || !product.externalKey || product.deletedAt || product.status === "INACTIVE" || present.has(product.externalKey)) continue;
-    product.statusBeforeBcMissing = product.status;
-    product.status = "INACTIVE";
-    product.updatedAt = new Date().toISOString();
-    details.push({ externalNo: product.externalKey, localEntityId: product.id, status: "SYNCED",
-      message: `${product.code}: ${product.statusBeforeBcMissing} → INACTIVE (missing from BC)` });
-  }
   return details;
 }
 const pull = bcPull("ITEM", "BC_ITEM_PULL_SYNC", pullItems);
@@ -85,7 +88,16 @@ function save(id, body) {
   }
   if (target.category === "PANEL" && (!row || identities.some(k => k in body))) {
     if (!canSelectPanelType(target.panelType, row?.panelType)) return fail("Select an active panel type.");
+    const wireChanged = target.wireType !== row?.wireType || target.wiredCode !== row?.wiredCode;
+    if (wireChanged && isPatternWireType(target.wireType) && !bcMapping.thicknessCodes.includes(target.wiredCode)) {
+      return fail("Select a wire thickness code configured in Product Settings → BC Mapping.");
+    }
     Object.assign(target, { code: generatePanelCode(target), displaySpecification: panelSpecification(target) });
+  }
+  if (target.category === "PANEL" && target.panelWeightProfileId) {
+    const profile = findPanelWeight(target);
+    if (profile?.id !== target.panelWeightProfileId) return fail("Select a panel weight profile that matches the product.");
+    target.dryWeightPerM2 = profile.dryWeightPerM2;
   }
   if (target.category === "ACCESSORY" && !target.code) target.code = `2${String(rows.length+1).padStart(7,"0")}`;
   if (target.status === "PUBLISHED") target.everPublished = true;
@@ -98,9 +110,15 @@ function save(id, body) {
   return delay(row ?? target);
 }
 export const products = {
-  list(f = {}) { return delay(paginate(rows.filter(r => (!f.status || f.status === "ALL" || r.status === f.status) && (!f.category || r.category === f.category) && (!f.search || `${r.code} ${r.name} ${r.displaySpecification}`.toLowerCase().includes(f.search.toLowerCase()))), f)); },
-  get(id) { const r = rows.find(r => r.id === id); return r ? delay({ ...r, concreteDensityKgPerM3: r.panelType ? concreteDensity.byPanelType[r.panelType] ?? null : null }) : fail("Product not found"); },
+  list(f = {}) {
+    const matches = rows.filter(r => (!f.status || f.status === "ALL" || r.status === f.status)
+      && (!f.category || r.category === f.category)
+      && (!f.search || `${r.code} ${r.name} ${r.displaySpecification}`.toLowerCase().includes(f.search.toLowerCase())));
+    return delay(paginate(matches, f));
+  },
+  get(id) { const r = rows.find(r => r.id === id); return r ? delay({ ...r, ...bundleRange(r.thicknessMm), concreteDensityKgPerM3: r.panelType ? concreteDensity.byPanelType[r.panelType] ?? null : null }) : fail("Product not found"); },
   create: body => save(null, body), update: (id, body) => rows.some(r => r.id === id) ? save(id, body) : fail("Product not found"),
+  panelWeight: profile => delay(findPanelWeight(profile)),
   dropdown: async (f = {}) => (await products.list({ ...f, page: 1, pageSize: f.pageSize ?? 100 })).data,
   bcSyncStatus: pull.status,
   bcSync: pull.enqueue,

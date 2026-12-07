@@ -76,6 +76,9 @@ Reuse before writing. Shared pieces:
 - `components/page-title.js` `pageTitle({ title, backUrl, action })`: title row; filters go in `action`.
 - `components/data-table.js` / `pages/inventories/inventory-ui.js` `table()`: every list. `controls()`, `input()`,
   `select()` for URL-synced filters; `loading()`, `errorBlock()` for states.
+- Dropdowns use Basecoat `select`. Use a native `select.select` for fixed choices. For searchable choices
+  use `components/search-select.js` for native options, including multiple selections, or
+  `components/async-search-select.js` for fetched options. Both use the shared Basecoat select trigger.
 - **Summary line**: `flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm` with `label <strong>value</strong>` pairs
   (see plan detail overview, Plan Report, Cutting List). Use it instead of a `dl` grid of 10+ fields.
 - **Inline usage bar** in a table cell: `h-2.5 w-32 rounded bg-muted` with segments, then `NN%`, then a destructive

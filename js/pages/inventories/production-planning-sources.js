@@ -2,6 +2,7 @@ import { html } from "../../lib/dom.js";
 import { table } from "./inventory-ui.js";
 import { planningBadge, formatPlanningVolume, headerHint } from "./planning-shared.js";
 import { concreteVolumeCell } from "./production-planning-summary.js";
+import { estimatedDensityMessage } from "./production-planning-volume.js";
 
 // Preserve SO identity while grouping the two non-SO source categories together.
 export function groupPlanningSources(detail) {
@@ -12,7 +13,8 @@ export function groupPlanningSources(detail) {
       laneCodes: [...new Set(links.map(l => laneNames.get(l.ProductionPlanningLaneId)).filter(Boolean))].sort(),
       volumeM3: source.concreteVolumeM3 == null ? null : Number(source.concreteVolumeM3),
       isDensityEstimated: source.isDensityEstimated,
-      error: source.concreteVolumeM3 == null ? "Volume cannot be calculated. Check the panel width and dry weight." : source.isDensityEstimated ? "Volume estimated using a density of 1,000 kg/m³ because the product density is not confirmed. Confirm the product density before processing this plan." : null };
+      error: source.concreteVolumeM3 == null ? "Volume cannot be calculated. Check the panel width and dry weight."
+        : source.isDensityEstimated ? estimatedDensityMessage(Number(source.densityUsedKgPerM3)) : null };
     const id = source.sourceType === "SO" ? `SO:${source.OrderId ?? source.id}` : source.sourceType;
     if (!groups.has(id)) groups.set(id, { id, type: source.sourceType, label: source.sourceType === "SO" ? source.orderCode ?? "Order ID unavailable" : source.sourceType === "WITHOUT_SO" ? "Without Sales Order" : "Extra", project: source.sourceType === "SO" ? source.Project?.name : null, customer: source.sourceType === "SO" ? source.Customer?.company : null, customerPoNumber: source.customerPoNumber, lines: [], pcs: 0, bundles: 0, availableVolumeM3: null, volumeState: "AVAILABLE" });
     const group = groups.get(id); group.lines.push(line); group.pcs += source.plannedQty; group.bundles += line.bundleCount;

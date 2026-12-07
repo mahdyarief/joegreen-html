@@ -82,12 +82,22 @@ Check: `scripts/inventory-check.mjs`, `scripts/inventory-render-check.mjs`.
 - [x] **PRD-08.18** (2026-12-07, mock) Show the number of bundles at each planned size in Packing Plan, with total
   pieces and the Standard or Special instruction. Different item codes or lengths stay on separate rows.
   View bundles shows each QR and its planned pieces. The printed list includes the grouped packing plan.
-- [x] **PRD-08.19** (2026-12-07) In Journey 1.4, show both XS Panel 2 lengths under the same Product ID and lane, with the 550 mm row before the 500 mm row. The Packing List shows a separate bundle and item code for each length.
-- [x] **PRD-08.20** (2026-12-07) Journey 1.4 shows 13 bundles across seven lanes. The 500 mm X3 Panel 6 row shows two 12-piece bundles and one 4-piece bundle with individual QR codes.
+- [x] **PRD-08.19** (2026-12-07) In Journey 1.4, show both lengths of `PX1006407600XXXXV30` under the same Product ID and lane, with the 550 mm row before the 500 mm row. The Packing List shows a separate bundle and item code for each length.
+- [x] **PRD-08.20** (2026-12-07) Journey 1.4 shows 13 bundles across seven lanes. The 500 mm `ZX1006407600XXXXN00` row shows two 12-piece bundles and one 4-piece bundle with individual QR codes.
 - [x] **PRD-08.21** (2026-12-07) Cutting List reads the saved concrete volume limit from Concrete Density and flags overtime when the yard's planned volume for that shift exceeds it. Default 80 m³.
-- [x] **PRD-08.22** (2026-12-07) The XS Panel 2 rows in Journey 1.4 use Standard, with one bundle of 12 pieces and one QR per length. The plan note field is available for actual special instructions.
+- [x] **PRD-08.22** (2026-12-07) The `PX1006407600XXXXV30` rows in Journey 1.4 use Standard, with one bundle of 12 pieces and one QR per length. The plan note field is available for actual special instructions.
 - [x] **PRD-08.23** (2026-12-07) Journey 1.4 shows a Special instruction to set aside a four-piece stock bundle for replacement of broken panels. The example follows the spare stock case in §4 of the requirements and uses one QR.
 - [x] **PRD-08.24** (2026-12-07) View bundles expands a table directly below the packing row. It shows the QR code,
   customer and Sales Order when assigned, planned pieces, and QR status for each bundle. Hide bundles collapses
   the table. The parent row gives the lane, product, length, item code, and packing instruction. Source: [transcript at 1:20:11](../../../workflow/transcript.md#L62)
   and [client feedback at 11:54](../../../workflow/feedback/client%231.md#L6).
+
+### Requirement changes — 2026-12-07 WhatsApp PDF review
+
+- [x] **PRD-08.25** (2026-12-07) Add a blank Machine No. column to the PDF. Label the item code below the product
+  name. Show the plan's special notes or Standard in Packing. For a grouped row, show the pieces each note applies
+  to alongside any Standard pieces.
+- [x] **PRD-08.26** (2026-12-07) Show concrete m³ by recorded panel type in the Cutting List summary. Totals use the
+  processed plan's volume inputs and saved density.
+- [ ] **PRD-08.27** Confirm which concrete mix each product uses and any extra floor fields with Farzana. Use the
+  agreed data to label the actual mix subtotals. Source: [WhatsApp feedback](../../../workflow/feedback/wa-feedback.md).

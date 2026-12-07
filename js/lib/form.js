@@ -6,15 +6,16 @@ export function validate(form) {
     const field = el.closest(".field");
     if (!field) continue;
     const v = el.validity;
-    const msg = v.valid ? "" : v.valueMissing ? el.dataset.required : el.dataset.invalid || el.validationMessage;
-    field.toggleAttribute("data-invalid", !v.valid);
-    el.setAttribute("aria-invalid", String(!v.valid));
+    const valid = el.willValidate === false || v.valid;
+    const msg = valid ? "" : v.valueMissing ? el.dataset.required : el.dataset.invalid || el.validationMessage;
+    field.toggleAttribute("data-invalid", !valid);
+    el.setAttribute("aria-invalid", String(!valid));
     let alert = field.querySelector("[role=alert]");
     if (!alert) field.append((alert = document.createElement("p")));
     alert.setAttribute("role", "alert");
     alert.textContent = msg ?? "";
-    alert.hidden = v.valid;
-    ok &&= v.valid;
+    alert.hidden = valid;
+    ok &&= valid;
   }
   return ok;
 }

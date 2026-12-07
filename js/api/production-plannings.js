@@ -1,4 +1,4 @@
-import { plannings, products as legacyProducts, salesOrders, planningToday } from "../mock/production-plannings.js";
+import { plannings, salesOrders, planningToday } from "../mock/production-plannings.js";
 import { products } from "../mock/products.js";
 import { concreteDensity } from "../mock/concrete-density.js";
 import { items, bundles as stockBundles } from "../mock/stock.js";
@@ -6,11 +6,12 @@ import { auth } from "../auth.js";
 import { delay, fail, paginate } from "./_util.js";
 import { html } from "../lib/dom.js";
 import { bundleQrImageUrl } from "../lib/bundle-qr-sheet.js";
+import { findPanelType, findPanelTypeByPrefix } from "../lib/panel-types.js";
 import { calculateLineVolume, planningVolumeLine, summarizeConcreteVolume } from "../pages/inventories/production-planning-volume.js";
 import { currentPlanDensity, inactiveProduct, planningProducts, planningYards } from "./planning-master-data.js";
 import { isOpenSalesOrder } from "./released-sales-orders.js";
 import { plannedBundlePieces } from "./stock-bundle-quantity.js";
-const stockProduct = id => products.find(p => p.id === id) ?? legacyProducts.find(p => p.id === id);
+const stockProduct = id => products.find(p => p.id === id);
 const productCodeOf = source => source.productCodeSnapshot ?? stockProduct(source.ProductMasterId)?.code;
 const activeOrderLines = order => order.lines.filter(line => !inactiveProduct(line.ProductMasterId));
 const contains = (v, s) => String(v ?? "").toLowerCase().includes((s ?? "").toLowerCase());
@@ -197,21 +198,50 @@ export function buildCuttingList(plans, yardId, dueDate, shift) {
     for (const line of plan.poLines) {
       const lane = lanes.get(line.ProductionPlanningLaneId), source = sources.get(line.ProductionPlanningSourceId);
       if (!lane || !source) continue;
-      const key = JSON.stringify([lane.laneCode, source.ProductMasterId, source.itemCodeSnapshot, source.lengthMm]);
-      const row = rows.get(key) ?? { laneCode: lane.laneCode, ProductMasterId: source.ProductMasterId, productCode: productCodeOf(source), itemCode: source.itemCodeSnapshot, productName: source.productNameSnapshot, lengthMm: source.lengthMm, pcs: 0, bundles: 0, volumeM3: 0, volumeMissing: false, customers: new Set(), plans: new Set() };
+      const panelType = source.panelType ?? findPanelTypeByPrefix(source.itemCodeSnapshot?.slice(0, 2))?.code ?? null;
+      const key = JSON.stringify([lane.laneCode, source.ProductMasterId, source.itemCodeSnapshot, source.lengthMm, panelType]);
+      const row = rows.get(key) ?? {
+        laneCode: lane.laneCode, ProductMasterId: source.ProductMasterId, productCode: productCodeOf(source),
+        itemCode: source.itemCodeSnapshot, productName: source.productNameSnapshot, lengthMm: source.lengthMm, panelType,
+        pcs: 0, bundles: 0, volumeM3: 0, volumeMissing: false, customers: new Set(), plans: new Set(),
+        packingNotes: new Map(), standardPackingPcs: 0,
+      };
       const volume = calculateLineVolume(planningVolumeLine({ ...source, quantity: line.allocatedQty })).volumeM3;
-    row.pcs += line.allocatedQty;
+      row.pcs += line.allocatedQty;
       row.bundles += line.bundleCount;
       if (volume == null) row.volumeMissing = true; else row.volumeM3 += volume;
       if (source.Customer?.company) row.customers.add(source.Customer.company);
       row.plans.add(plan.code);
+      const instruction = source.packingInstruction?.trim();
+      if (instruction) {
+        const customer = source.sourceType === "SO" ? source.Customer?.company : "Stock";
+        const noteKey = JSON.stringify([customer, instruction]);
+        const note = row.packingNotes.get(noteKey) ?? { customer, instruction, pcs: 0 };
+        note.pcs += line.allocatedQty;
+        row.packingNotes.set(noteKey, note);
+      } else {
+        row.standardPackingPcs += line.allocatedQty;
+      }
       rows.set(key, row);
     }
   }
-  const list = [...rows.values()].map(row => ({ ...row, customers: [...row.customers], plans: [...row.plans] }))
+  const list = [...rows.values()].map(row => ({
+    ...row, customers: [...row.customers], plans: [...row.plans], packingNotes: [...row.packingNotes.values()],
+  }))
     .sort((a, b) => a.laneCode.localeCompare(b.laneCode) || b.lengthMm - a.lengthMm);
+  const volumes = new Map();
+  for (const row of list) {
+    const total = volumes.get(row.panelType) ?? { label: findPanelType(row.panelType)?.label ?? row.panelType, volumeM3: 0, volumeMissing: false };
+    total.volumeM3 += row.volumeM3;
+    total.volumeMissing ||= row.volumeMissing;
+    volumes.set(row.panelType, total);
+  }
+  const volumeByPanelType = [...volumes.values()].sort((a, b) => (a.label ?? "").localeCompare(b.label ?? ""));
   const totalM3 = list.some(row => row.volumeMissing) ? null : list.reduce((sum, row) => sum + row.volumeM3, 0);
-  return { rows: list, totalPcs: list.reduce((sum, row) => sum + row.pcs, 0), totalBundles: list.reduce((sum, row) => sum + row.bundles, 0), totalM3 };
+  return {
+    rows: list, totalM3, volumeByPanelType,
+    totalPcs: list.reduce((sum, row) => sum + row.pcs, 0), totalBundles: list.reduce((sum, row) => sum + row.bundles, 0),
+  };
 }
 
 // Packing List (PRD-08, notes "Cutting List → Packing List"): per lane x customer x product, the bundles / QR issued
@@ -259,6 +289,11 @@ export function buildPackingList(plans, yardId, dueDate, shift) {
 }
 
 export const productionPlannings = {
+  latestProcessedSlot() {
+    const latest = [...plannings].filter(plan => plan.status === "PROCESSED")
+      .sort((a, b) => b.productionDueDate.localeCompare(a.productionDueDate))[0];
+    return latest && { date: latest.productionDueDate, yardId: latest.YardConfigurationId, shift: latest.shift };
+  },
   cuttingList({ date, yardId, shift }) {
     const yard = planningYards({ historical: true }).find(yard => yard.id === yardId);
     if (!yard) return fail("Select a valid yard.");
@@ -309,7 +344,7 @@ export const productionPlannings = {
   editData(id) { const p = plannings.find(p => p.id === id); if (!p) return fail("Production planning not found."); if (p.status !== "DRAFT") return fail("Production planning is already processed."); return delay({ draft: p, current: { salesOrders, products: planningProducts(), yards: planningYards() }, validation: { requiresReset: p.requiresReset, issues: p.requiresReset ? [{ message: "Saved lane availability has changed." }, { message: "Recalculate bundles before processing." }] : [] } }); },
   salesOrderCandidates({ productionDueDate, selectionMode, search, ...paging } = {}) { const rows = salesOrders.filter(isOpenSalesOrder).map(order => ({ ...order, lines: activeOrderLines(order) })).filter(o => o.lines.some(l => l.qtyRemainingToPlan > 0) && (selectionMode === "URGENT" ? o.deliveryStartDate > productionDueDate : o.deliveryStartDate <= productionDueDate) && (!search || contains(o.orderCode, search) || contains(o.customerPoNumber, search))); return delay(paginate(rows, paging)); },
   salesOrderLines: id => { const o = salesOrders.find(o => String(o.id) === String(id)); return isOpenSalesOrder(o) ? delay(activeOrderLines(o).map(currentPlanDensity)) : fail("Unable to load open order lines"); },
-  products: ({ search, thicknessMm, diameterMm, availableLengthMm, pageSize = 100 } = {}) => delay(planningProducts().filter(p => contains(`${p.code} ${p.name}`, search) && (!thicknessMm || p.thicknessMm === thicknessMm) && (!diameterMm || p.diameterMm === diameterMm) && (!availableLengthMm || p.minLengthMm <= availableLengthMm)).slice(0, pageSize)),
+  products: ({ search, thicknessMm, diameterMm, availableLengthMm, pageSize } = {}) => delay(planningProducts().filter(p => contains(`${p.code} ${p.name}`, search) && (!thicknessMm || p.thicknessMm === thicknessMm) && (!diameterMm || p.diameterMm === diameterMm) && (!availableLengthMm || p.minLengthMm <= availableLengthMm)).slice(0, pageSize)),
   yards: ({ search } = {}) => delay(planningYards().filter(y => contains(`${y.code} ${y.name}`, search))),
   historicalYards: ({ search } = {}) => delay(planningYards({ historical: true }).filter(y => contains(y.code, search))),
   yardLanes: (id, { productionDueDate = planningToday(), shift = "DAY" } = {}) => { const y = planningYards().find(y => y.id === id); return y ? delay({ YardConfigurationId: y.id, code: y.code, name: y.name, lanes: lanesForSlot(y, productionDueDate, shift) }) : fail("Unable to load Yard or lane options."); },

@@ -7,7 +7,8 @@ import { syncClosedSalesOrders } from "../js/api/released-sales-orders.js";
 import { stagedProductionOutputFailures } from "../js/mock/bc-production-output.js";
 import { addDays, buildCreateOrderPayload } from "../js/pages/projects/order-logic.js";
 import { allocateLanes, processAutoBundles } from "../js/pages/inventories/production-planning-logic.js";
-import { delivery, deliveryExample, setupDelivery, startDelivery } from "../js/tour/order-to-delivery-setup.js";
+import { master, orderData } from "../js/mock/staging-data.js";
+import { delivery, deliveryExample, startDelivery } from "../js/tour/order-to-delivery-setup.js";
 
 const storage = new Map();
 globalThis.localStorage = {
@@ -17,7 +18,7 @@ globalThis.localStorage = {
 };
 const roles = await api.auth.roles();
 const demo = name => api.auth.demoUser(roles.find(role => role.name === name).id);
-const [admin, creator, warehouse] = await Promise.all(["Admin", "Customer Creator", "Warehouse"].map(demo));
+const [admin, creator, warehouse] = await Promise.all(["Admin", "Customer Creator", "Loading Team"].map(demo));
 
 await startDelivery({ api, user: creator });
 const orderPayload = (orderCreationMode, numberOfTrucks) => buildCreateOrderPayload({
@@ -52,17 +53,45 @@ if (blackout) {
 }
 console.log("PASS Journey 1 order modes, 1/2/cap/cap+1, weekly dates, lead time and blackout overlap");
 
-async function preparePlan() {
-  for (const key of Object.keys(delivery)) delete delivery[key];
+const candidate = master.projects.flatMap(project => project.allowedProducts.map(entry => ({
+  project, product: master.products.find(row => row.id === entry.ProductMasterId), entry,
+}))).find(({ product, project, entry }) => product?.maxPcsPerBundle === 8 && project.bsoStatus === "IN_PROGRESS"
+  && entry.bsoLineSummary.some(line => line.status === "ACTIVE"));
+async function releaseOrder(project, product, date, quantity, lengthMm = product.maxLengthMm) {
+  auth.save({ ...creator, projectIds: [project.id] }, project.id);
+  const { orders: [row] } = await api.orders.create({
+    ProjectId: project.id, TruckId: deliveryExample.truckId, truckCount: 1, fulfillmentMethod: "DELIVERY",
+    deliveryPeriod: "DAY", deliveryStartDate: date, deliveryEndDate: date, orderCreationMode: "COMBINE",
+    customerPoBase: project.code, items: [{ ProductMasterId: product.id, quantity, lengthMm }],
+  });
+  const approver = await demo("Customer Approver");
+  auth.save({ ...approver, projectIds: [project.id] }, project.id);
+  await api.orders.approval(row.id, { action: "approve" });
   auth.save(admin);
-  await setupDelivery("plan", { quantity: 18, bundlePieces: 6 })({ api, user: admin });
-  const plan = await api.productionPlannings.get(delivery.planId);
-  const bundle = await api.stock.lookupBundle(delivery.adjustableCode);
-  const item = await api.stock.item(bundle.Item.id);
-  const orders = await api.productionPlannings.salesOrderCandidates({ productionDueDate: delivery.date, search: delivery.so,
-    pageSize: 100 });
+  await api.orders.approval(row.id, { action: "approve" });
+  for (let attempt = 0; attempt < 3; attempt++) await api.orders.bcSoStagingStatus(row.id);
+  return api.orders.get(row.id);
+}
+let planCount = 0;
+async function preparePlan() {
+  const date = addDays(delivery.date, planCount++ * 2), { project, product } = candidate;
+  const order = await releaseOrder(project, product, date, 14);
+  const [item] = await api.productionPlannings.salesOrderLines(order.id);
+  const source = { ...item, id: crypto.randomUUID(), sourceType: "SO", OrderId: order.id, OrderItemId: item.id,
+    itemCodeSnapshot: item.itemCode, productNameSnapshot: item.snapProductName, widthMm: item.snapWidthMm, dryWeightPerM2: item.snapDryWeightPerM2,
+    orderCode: order.bcSalesOrderNo, Project: order.Project, Customer: order.Project.Customer, plannedQty: item.qtyRemainingToPlan };
+  const yardId = deliveryExample.yardId;
+  const yard = await api.productionPlannings.yardLanes(yardId, { productionDueDate: date, shift: "DAY" });
+  const allocation = allocateLanes(processAutoBundles([{ ...source, quantity: source.plannedQty }]), yard.lanes);
+  assert.equal(allocation.unallocated.length, 0);
+  const created = await api.productionPlannings.create({ status: "PROCESSED", YardConfigurationId: yardId,
+    productionDueDate: date, shift: "DAY", sources: [source], lanes: allocation.lanes });
+  const plan = await api.productionPlannings.get(created.id);
+  const bundle = await api.stock.lookupBundle(plan.bundles.find(row => row.piecesCount === 6).bundleCode);
+  const stock = await api.stock.item(bundle.Item.id);
+  const orders = await api.productionPlannings.salesOrderCandidates({ productionDueDate: date, search: order.bcSalesOrderNo, pageSize: 100 });
   assert.equal(orders.meta.total, 0, "fully planned SO is no longer an eligible source");
-  return { plan, bundle, item, date: delivery.date, so: delivery.so, orderId: delivery.orderId };
+  return { plan, bundle, item: stock, date, so: order.bcSalesOrderNo, orderId: order.id };
 }
 
 const short = await preparePlan();
@@ -93,7 +122,7 @@ assert.equal((await api.stock.item(item.id)).stockPcs, item.stockPcs + 5);
 assert.equal(await remaining(short.orderId), 1);
 const [allocated] = (await api.salesOrderPlanningMonitors.lines(short.orderId)).data;
 assert.deepEqual([allocated.planningStatus, allocated.allocations[0].allocatedQty, allocated.allocations[0].returnedPcs,
-  allocated.allocations[0].currentPlannedPcs], ["PARTIAL", 18, 1, 17]);
+  allocated.allocations[0].currentPlannedPcs], ["PARTIAL", 14, 1, 13]);
 await wait(650);
 const [intake] = (await scanMoves(short)).records;
 assert.equal(intake.bcProductionEntryOutbox.status, "FAILED");
@@ -112,16 +141,16 @@ const beforeValidation = await api.productionPlanReports.get(plan.id);
 await api.productionPlanReports.validateLane(plan.id, beforeValidation.lanes[0].id, {
   note: deliveryExample.laneNote, expectedStockInBundles: 1,
 });
-assert.equal(await remaining(short.orderId), 13);
+assert.equal(await remaining(short.orderId), plan.totalPcs - 5);
 const [after] = (await api.salesOrderPlanningMonitors.lines(short.orderId)).data;
-assert.equal(after.allocations[0].returnedPcs, 13, "partial bundle and unscanned bundle are returned once each");
+assert.equal(after.allocations[0].returnedPcs, plan.totalPcs - 5, "partial bundle and unscanned bundle are returned once each");
 assert.equal((await api.stock.submitMovement("IN", [unused.id], warehouse)).failedCount, 1);
 assert.equal((await api.stock.undoPreview(intake.id)).eligibility.canUndo, false);
 assert.equal((await api.stock.submitMovement("OUT", [bundle.id], warehouse)).successCount, 1);
 assert.equal((await api.stock.submitMovement("OUT", [bundle.id], warehouse)).failedCount, 1);
 const report = await api.productionPlanReports.get(plan.id);
 assert.deepEqual([report.plannedBundles, report.stockInBundles, report.stockOutBundles, report.invalidBundles], [2, 1, 1, 1]);
-assert.equal(report.lanes[0].returnedPcs, 12);
+assert.equal(report.lanes[0].returnedPcs, unused.piecesCount);
 assert.equal((await api.stock.item(item.id)).stockPcs, item.stockPcs);
 console.log("PASS Journey 1 short count, permission, reason, max, retry idempotency, cancellation and shared stock");
 
@@ -161,14 +190,17 @@ assert.equal(sameSlotLane.occupied, true);
 assert.equal(reusableLane.ready, true);
 assert.equal(reusableLane.thicknessMm, undefined);
 const previousProduct = plan.sources[0];
-const { data: [legacyOrder] } = await api.productionPlannings.salesOrderCandidates({ productionDueDate: short.date, search: "SO-2026-0002" });
+const stagedOrder = orderData.orders[0];
+const otherProject = master.projects.find(row => row.id === stagedOrder.ProjectId);
+const otherProduct = master.products.find(row => row.id === stagedOrder.Items[0].ProductMasterId);
+const legacyOrder = await releaseOrder(otherProject, otherProduct, short.date, 2, stagedOrder.Items[0].lengthMm);
 const newProduct = (await api.productionPlannings.salesOrderLines(legacyOrder.id)).find(line => line.ProductMasterId !== previousProduct.ProductMasterId
   && line.qtyRemainingToPlan >= 2);
 assert.ok(newProduct, "released SO contains a different Product ID available to plan");
 const { lengthMm, thicknessMm, diameterMm, snapWidthMm, snapDryWeightPerM2, minPcsPerBundle, maxPcsPerBundle } = newProduct;
 const newSource = {
   id: crypto.randomUUID(), sourceType: "SO", ProductMasterId: newProduct.ProductMasterId,
-  OrderId: legacyOrder.id, OrderItemId: newProduct.id, orderCode: legacyOrder.orderCode,
+  OrderId: legacyOrder.id, OrderItemId: newProduct.id, orderCode: legacyOrder.bcSalesOrderNo,
   productNameSnapshot: newProduct.snapProductName, itemCodeSnapshot: newProduct.itemCode,
   lengthMm, thicknessMm, diameterMm, widthMm: snapWidthMm, dryWeightPerM2: snapDryWeightPerM2,
   minPcsPerBundle, maxPcsPerBundle, plannedQty: 1,

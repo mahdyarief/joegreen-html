@@ -31,6 +31,11 @@ export default async function ConcreteDensity(el) {
     <td><input class="input h-9 w-32" aria-label="Density in kilograms per cubic metre" data-density data-tour="density-value-${type || "new"}" type="number" step="any" value="${value}" required ${manage ? "" : "disabled"}></td>
     ${manage ? html`<td><button class="btn" data-variant="outline" type="button" data-remove-density>Remove</button></td>` : ""}</tr>`;
   target.innerHTML = html`<form class="flex flex-col gap-4">
+    <div class="max-w-3xl space-y-1 text-sm text-muted-foreground">
+      ${manage ? html`<p>Choose <strong>Add density</strong>, select a panel type and enter its density in kg/m³. Register new types in <strong>Panel Types</strong> first. Edit the fallback or shift limit above the table, then choose <strong>Save settings</strong>.</p>` : ""}
+      <p>New and edited plans use the configured density. A type without a row uses the fallback for estimates and needs a confirmed density before processing. Processed plans keep their saved density.</p>
+      <p>Cutting List flags overtime when the concrete volume for the selected yard and shift exceeds the shift limit.</p>
+    </div>
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div class="flex flex-wrap gap-3">
         <label class="flex items-center gap-3">Fallback density (kg/m³)

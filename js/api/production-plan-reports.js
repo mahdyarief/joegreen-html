@@ -130,7 +130,7 @@ export const productionPlanReports = {
       returnedBySource[source.id] = returned;
       if (line) { line.qtyRemainingToPlan += returned; line.qtyProductionPlanned -= returned; }
     }
-    validations.set(`${id}:${laneId}`, { note: note.trim(), returnedBySource, validatedAt: new Date().toISOString(), validatedBy: { id: auth.user?.id ?? 1, fullName: auth.user?.fullName ?? "Admin Joe Green" } });
+    validations.set(`${id}:${laneId}`, { note: note.trim(), returnedBySource, validatedAt: new Date().toISOString(), validatedBy: { id: auth.user?.id, fullName: auth.user?.fullName } });
     p.bundles.filter(b => p.poLines.find(l => l.id === b.ProductionPlanningPoLineId)?.ProductionPlanningLaneId === laneId).forEach(b => { b.validationLocked = true; if (!["IN_STOCK", "STOCK_OUT"].includes(b.status)) b.status = "INVALID"; });
     return delay({ message: "Lane validated successfully." });
   },

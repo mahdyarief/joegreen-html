@@ -10,7 +10,7 @@ import { mockSnapshot, restoreMockSnapshot } from "../mock/persist.js";
 import { createPlayback, playbackDelays, stepAction } from "./playback.js";
 
 const MODE_KEY = "jg-mode";
-const HANDOFF_KEY = "jg-journey-handoff";
+const HANDOFF_KEY = "jg-journey-handoff-staging";
 const allChapters = () => journeys.flatMap(journey => journey.chapters.map(chapter => ({ ...chapter, journey: journey.no })));
 const isMobileShell = () => Boolean(typeof document !== "undefined" && document.getElementById("frame"));
 const webBaseUrl = () => new URL(isMobileShell() ? "../" : ".", location.href);
@@ -37,11 +37,12 @@ export async function bootScenario(id, { signIn, clear } = {}) {
   sessionStorage.setItem(MODE_KEY, "journey");
   clear?.();
   const roles = await api.auth.roles();
-  const role = roles.find(r => r.name.toLowerCase() === String(chapter.role).toLowerCase()) ?? roles[0];
+  const role = roles.find(r => r.name.toLowerCase() === String(chapter.role).toLowerCase());
+  if (!role) return null;
   const user = await api.auth.demoUser(role.id);
   if (signIn) signIn(user, chapter);
   else {
-    auth.save(user);
+    auth.save(user, user.projectIds?.[0] ?? null);
     resetLayout();
   }
   const saved = sessionStorage.getItem(HANDOFF_KEY);
@@ -313,7 +314,7 @@ export function startChapter(chapter) {
     sessionStorage.removeItem(MODE_KEY);
     const url = new URL(location.href);
     url.searchParams.delete("scenario");
-    history.replaceState(history.state, "", url);
+    location.replace(url.href);
   }
   // The end card's Back to journeys action opens the list with a fresh mock.
   function backToJourneys() {

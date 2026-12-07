@@ -11,6 +11,8 @@ const get = (rows, id) => rows.find(r => String(r.id) === String(id));
 const patch = (rows, id, body) => { const row = get(rows, id); if (!row) return fail("Record not found"); Object.assign(row, body, { updatedAt: now() }); return delay(row); };
 const remove = (rows, id) => { const i = rows.findIndex(r => String(r.id) === String(id)); if (i < 0) return fail("Record not found"); rows.splice(i, 1); return delay({ ok: true }); };
 const uploads = new Map();
+// MD-05 default applies until the local admin saves a setting.
+const autoSaveDefault = { id: null, key: "planning.autoSaveMinutes", value: "1", valueType: "INT", status: "ACTIVE" };
 const displayStatus = r => r.lastErrorCode === "RESOURCE_SYNC_SUPERSEDED" ? "SKIPPED" : r.displayStatus ?? r.status;
 function filteredLogs(f = {}) {
   const search = (f.search ?? "").trim().toLowerCase();
@@ -51,8 +53,18 @@ export const settings = {
     Object.assign(concreteDensity, { fallback, shiftVolumeLimitM3, byPanelType: Object.fromEntries(rows.map(row => [row.panelType, row.density])) });
     return delay(concreteDensity);
   },
-  leadTimes: () => delay(systemSettings),
-  updateSystemSetting: (id, body) => patch(systemSettings, id, body),
+  leadTimes() {
+    return delay(systemSettings.some(row => row.key === autoSaveDefault.key) ? systemSettings : [...systemSettings, autoSaveDefault]);
+  },
+  updateSystemSetting(id, body) {
+    if (id != null) return patch(systemSettings, id, body);
+    if (body.key !== autoSaveDefault.key) return fail("Record not found");
+    const existing = systemSettings.find(row => row.key === autoSaveDefault.key);
+    if (existing) return patch(systemSettings, existing.id, body);
+    const row = { ...autoSaveDefault, ...body, id: nextId(systemSettings), createdAt: now() };
+    systemSettings.push(row);
+    return delay(row);
+  },
   blackouts: (params = {}) => delay(paginate(deliveryBlackouts, params)),
   createBlackout(body) { const row = { ...body, id: nextId(deliveryBlackouts), createdAt: now(), updatedAt: null }; deliveryBlackouts.push(row); return delay(row); },
   updateBlackout: (id, body) => patch(deliveryBlackouts, id, body),

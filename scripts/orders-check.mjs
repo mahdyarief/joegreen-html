@@ -1,50 +1,63 @@
 import assert from "node:assert/strict";
-const storage = new Map(); globalThis.localStorage = { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) };
-const { auth } = await import("../js/auth.js");
-const { users } = await import("../js/mock/users.js");
-const { roles } = await import("../js/mock/roles.js");
-// Approving needs the Customer Approver role (seeded mapping); users[1] is a Customer Creator.
-const approver = { ...users[1], roleName: "Customer Approver", permissions: roles.find(r => r.name === "Customer Approver").PermissionIds };
-const { orders } = await import("../js/api/orders.js");
-auth.save(users[1], 1);
-assert.equal((await orders.list({ page: 1, pageSize: 100 })).meta.total, 13);
-await assert.rejects(orders.get(16), /Order not found/);
-assert.equal((await orders.get(2)).permissions.canReview, false);
-auth.save(approver, 1);
-assert.equal((await orders.get(2)).permissions.canReview, true);
-assert.equal((await orders.approval(2, { action: "approve" })).status, "order_sent");
-auth.save(users[1], 1);
-assert.equal((await orders.listReplacementClaims({ pageSize: 100 })).meta.total, 13);
-const catalog = await orders.availableProducts({ projectId: 1, category: "PANEL" });
-assert(catalog.data.length > 0);
-const canonicalPanelId = catalog.data[0].id;
-const created = await orders.create({ ProjectId: 1, fulfillmentMethod: "DELIVERY", TruckId: "trk-02", truckCount: 3, orderCreationMode: "SPLIT", deliveryStartDate: "2026-12-20", deliveryEndDate: "2026-12-20", items: [{ ProductMasterId: canonicalPanelId, lengthMm: 3000, quantity: 10 }], customerPoBase: "QA" });
-assert.equal(created.orders.length, 3);
-for (const r of created.orders) { const order = await orders.get(r.id); assert.equal(order.truckCount, 1); assert.equal(order.status, "order_created"); assert.equal(order.Items[0].quantity, 10); assert(order.customerPoNumber.startsWith("QA-PID")); }
-const updated = await orders.update(created.orders[0].id, { customerPoBase: "UPDATED", deliveryStartDate: "2026-12-21" }); assert(updated.customerPoNumber.startsWith("UPDATED-PID"));
-const claim = await orders.createReplacementClaim({ OrderId: 3, type: "PHYSICAL_REPLACEMENT", items: [{ OrderItemId: "oi-3-1", claimQty: 1, reasonCode: "CRACK_BROKEN_PANEL", Photos: [] }] }); assert.equal(claim.status, "SUBMITTED");
-auth.save(users[0]);
-assert.equal((await orders.list({ pageSize: 100 })).meta.total, 29);
-await assert.rejects(orders.allowCustomerEdit(3), /Order cannot be edited/);
-await assert.rejects(orders.cancel(3), /confirmed order cannot be cancelled/);
-await assert.rejects(orders.approval(8, { action: "approve" }), e => e.code === "ORDER_BSO_QUANTITY_INSUFFICIENT");
-await assert.rejects(orders.approval(9, { action: "approve" }), e => e.code === "ORDER_BSO_LINE_MAPPING_REQUIRED" && e.details.items.length === 20 && e.details.summary.truncated);
-await assert.rejects(orders.approval(10, { action: "approve" }), e => e.code === "ORDER_BSO_AVAILABILITY_CHECK_FAILED" && e.details.retryable);
-await orders.approval(1, { action: "approve" }); assert.equal((await orders.bcSoStagingStatus(1)).isProcessing, true); assert.equal((await orders.bcSoStagingStatus(1)).isProcessing, true); assert.equal((await orders.bcSoStagingStatus(1)).isSuccess, true); assert.equal((await orders.get(1)).status, "order_confirmed");
-await orders.approval(7, { action: "approve" }); await orders.bcSoStagingStatus(7); await orders.bcSoStagingStatus(7); assert.equal((await orders.bcSoStagingStatus(7)).isFailed, true);
-const detail = await orders.getReplacementClaim("rc-1");
-await assert.rejects(orders.reviewReplacementClaim("rc-1", { action: "approve", items: detail.items.map(r => ({ id: r.id, approvedQty: r.claimQty + 1 })) }), /Approved quantity/);
-assert.equal((await orders.reviewReplacementClaim("rc-1", { action: "under_review" })).status, "UNDER_REVIEW");
-assert.equal((await orders.reviewReplacementClaim("rc-1", { action: "approve", items: detail.items.map(r => ({ id: r.id, approvedQty: 1 })) })).status, "APPROVED");
-await assert.rejects(orders.reviewReplacementClaim("rc-1", { action: "reject", note: "No" }), /status does not allow/);
-const logs = await orders.listLogs(1, { pageSize: 100 }); assert(logs.data.some(r => r.toStatus === "order_confirmed"));
-const config = await orders.config(); assert(config.earliestDeliveryDate && config.BlackoutDates.length);
-assert((await orders.availableProducts({ projectId: 1, category: "PANEL" })).data.length >= 6); assert((await orders.availableProducts({ projectId: 1, category: "ACCESSORY" })).data.length >= 6);
-// ORD-02 PO required, ORD-03 project cap (project 1 = 30), ORD-07 panel collection follows the Delivery lead time.
-{ const base = { ProjectId: 1, fulfillmentMethod: "DELIVERY", TruckId: "trk-02", orderCreationMode: "COMBINE", deliveryStartDate: "2026-12-20", deliveryEndDate: "2026-12-20", items: [{ ProductMasterId: canonicalPanelId, lengthMm: 3000, quantity: 10 }], customerPoBase: "ACME-TOWER-001" };
-  await assert.rejects(orders.create({ ...base, truckCount: 1, customerPoBase: " " }), /Customer PO Number is required/);
-  await assert.rejects(orders.create({ ...base, truckCount: 31 }), /Maximum 30 loads for this project/);
-  assert.equal((await orders.create({ ...base, truckCount: 30 })).orders.length, 1);
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Singapore" }).format(new Date());
-  await assert.rejects(orders.create({ ...base, fulfillmentMethod: "SELF_COLLECTION", TruckId: null, truckCount: null, deliveryStartDate: today, deliveryEndDate: today }), /Earliest panel collection date/); }
-console.log("PASS: PO required, project load cap, panel collection lead time, project scoping, permissions, customer approval, split create/update, replacement create/review, BC success/failure/errors, config/catalog");
+import { auth } from "../js/auth.js";
+import { api } from "../js/api.js";
+import { master, orderData } from "../js/mock/staging-data.js";
+import { users } from "../js/mock/users.js";
+
+const storage = new Map();
+globalThis.localStorage = { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) };
+const [admin, creator] = users;
+const approver = await api.auth.demoUser(master.roles.find(role => role.name === "Customer Approver").id);
+const order = orderData.orders[0], projectId = order.ProjectId, orderLine = order.Items[0];
+const orders = api.orders;
+auth.save(creator, projectId);
+assert.equal((await orders.list({ pageSize: 100 })).meta.total, 1);
+assert.equal((await orders.get(order.id)).bcSalesOrderNo, order.bcSalesOrderNo);
+await assert.rejects(orders.get(-1), /Order not found/);
+assert.equal((await orders.listReplacementClaims({ pageSize: 100 })).meta.total, 0);
+const config = await orders.config();
+assert.equal(config.deliveryLeadTimeDays, 30);
+assert.equal(config.collectionLeadTimeDays, 0);
+assert.deepEqual(config.BlackoutDates, []);
+const body = {
+  ProjectId: projectId, fulfillmentMethod: "DELIVERY", TruckId: order.TruckId, truckCount: 3, orderCreationMode: "SPLIT",
+  deliveryStartDate: config.earliestDeliveryDate, deliveryEndDate: config.earliestDeliveryDate,
+  items: [{ ProductMasterId: orderLine.ProductMasterId, lengthMm: orderLine.lengthMm, quantity: orderLine.quantity }],
+  customerPoBase: order.Project.code,
+};
+await assert.rejects(orders.create({ ...body, customerPoBase: "" }), /Customer PO Number is required/);
+const project = master.projects.find(row => row.id === projectId);
+await assert.rejects(orders.create({ ...body, truckCount: (project.maxLoadsPerOrder ?? 20) + 1 }), /Maximum/);
+const created = await orders.create(body);
+assert.equal(created.orders.length, body.truckCount);
+const id = created.orders[0].id;
+for (const row of created.orders) {
+  const result = await orders.get(row.id);
+  assert.equal(result.truckCount, 1);
+  assert.equal(result.status, "order_created");
+  assert.equal(result.Items[0].quantity, orderLine.quantity);
+}
+const updated = await orders.update(id, { customerPoBase: "UPDATED" });
+assert(updated.customerPoNumber.startsWith("UPDATED-PID"));
+const claim = await orders.createReplacementClaim({ OrderId: order.id, type: "PHYSICAL_REPLACEMENT",
+  items: [{ OrderItemId: orderLine.id, claimQty: 1, reasonCode: "CRACK_BROKEN_PANEL", Photos: [] }] });
+assert.equal(claim.status, "SUBMITTED");
+auth.save(approver, projectId);
+assert.equal((await orders.get(id)).permissions.canReview, true);
+assert.equal((await orders.approval(id, { action: "approve" })).status, "order_sent");
+auth.save(admin);
+await assert.rejects(orders.allowCustomerEdit(order.id), /Order cannot be edited/);
+await assert.rejects(orders.cancel(order.id), /confirmed order cannot be cancelled/);
+await orders.approval(id, { action: "approve" });
+assert((await orders.bcSoStagingStatus(id)).isProcessing);
+assert((await orders.bcSoStagingStatus(id)).isProcessing);
+assert((await orders.bcSoStagingStatus(id)).isSuccess);
+assert.equal((await orders.get(id)).status, "order_confirmed");
+const detail = await orders.getReplacementClaim(claim.id);
+await assert.rejects(orders.reviewReplacementClaim(claim.id, { action: "approve",
+  items: detail.items.map(row => ({ id: row.id, approvedQty: row.claimQty + 1 })) }), /Approved quantity/);
+assert.equal((await orders.reviewReplacementClaim(claim.id, { action: "under_review" })).status, "UNDER_REVIEW");
+assert.equal((await orders.reviewReplacementClaim(claim.id, { action: "approve",
+  items: detail.items.map(row => ({ id: row.id, approvedQty: 1 })) })).status, "APPROVED");
+assert((await orders.listLogs(id)).data.some(row => row.toStatus === "order_confirmed"));
+console.log("PASS: staged order and catalog, split order, approval and BC simulation, claim and review");

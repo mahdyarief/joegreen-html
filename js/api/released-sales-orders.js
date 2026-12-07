@@ -1,4 +1,5 @@
 import { orders, orderLogs } from "../mock/orders.js";
+import { bundleRange } from "../lib/bundle-rules.js";
 import { salesOrders } from "../mock/production-plannings.js";
 
 export const isOpenSalesOrder = order => order?.status === "order_confirmed";
@@ -13,7 +14,7 @@ export function registerReleasedSalesOrder(order) {
     lines: order.Items.filter(row => row.category === "PANEL").map((row, index) => ({
       ...row, orderId: order.id, displayOrder: index + 1, qtyProductionPlanned: 0, qtyRemainingToPlan: row.quantity,
       thicknessMm: row.ProductMaster.thicknessMm, diameterMm: row.ProductMaster.diameterMm,
-      minPcsPerBundle: row.ProductMaster.minPcsPerBundle, maxPcsPerBundle: row.ProductMaster.maxPcsPerBundle,
+      ...bundleRange(row.ProductMaster.thicknessMm),
     })),
   });
 }

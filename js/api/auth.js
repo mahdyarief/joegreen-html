@@ -1,6 +1,6 @@
 import { accounts } from "../mock/accounts.js";
 import { customers } from "../mock/customers.js";
-import { users } from "../mock/users.js";
+import { profileFor, users } from "../mock/users.js";
 import { roles } from "../mock/roles.js";
 import { permissions } from "../mock/permissions.js";
 import { delay, fail } from "./_util.js";
@@ -16,15 +16,14 @@ export const auth = {
   },
   // Mock only: roles in Role Management (mock/roles.js, live edits included), for the login role switcher.
   roles() { return delay(roles.filter((r) => !r.deletedAt).map(({ id, name, roleType }) => ({ id, name, roleType }))); },
-  // Mock only: a demo user for a role. Internal roles reuse the admin profile, external ones the customer profile
-  // (its projects). Permissions = the role's codes plus what they imply, as the backend grants them.
+  // Mock only: choose a staging account or open the customer preview for the staged order's project.
   async demoUser(roleId) {
     const role = roles.find((r) => r.id === roleId && !r.deletedAt);
-    if (!role) return fail("Role not found");
-    const base = users.find((u) => u.permissionType === role.roleType) ?? users[0];
+    const profile = profileFor(role);
+    if (!profile) return fail("Role not found");
     const implied = (id) => [id, ...(permissions.find((p) => p.id === id)?.implies ?? [])];
-    const { password: _, ...user } = base;
-    return delay({ ...user, roleName: role.name, RoleId: role.id, permissionType: role.roleType, permissions: [...new Set(role.PermissionIds.flatMap(implied))] });
+    return delay({ ...profile, email: users.find(user => user.RoleId === roleId)?.email,
+      permissions: [...new Set(profile.permissions.flatMap(implied))] });
   },
   // Mock only: preview an assigned customer's ordering session.
   async demoAccount(id) {

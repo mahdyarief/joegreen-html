@@ -1,7 +1,7 @@
 import { html } from "../../lib/dom.js";
 import { validate } from "../../lib/form.js";
 import { api } from "../../api.js";
-import { mountSearchSelect } from "./search-select.js";
+import { mountSearchSelect } from "../../components/async-search-select.js";
 export const formatCodeName = ({ code, name }) => [code, name].filter(Boolean).join(" - ");
 export const ensureSelectedOption = (rows, selected) => !selected || rows.some(r => String(r.id) === String(selected.id)) ? rows : [selected, ...rows];
 export async function mountCustomerProjectSection(el, onChanged) {

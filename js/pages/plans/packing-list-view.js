@@ -1,3 +1,4 @@
+import { emit } from "../../tour/events.js";
 import { html } from "../../lib/dom.js";
 import { icon } from "../../lib/icons.js";
 import { formatLaneLabel } from "../../lib/lane-label.js";
@@ -43,6 +44,7 @@ export function bindPackingBundlePreview(target, rows) {
       preview.hidden = !expanded;
       button.setAttribute("aria-expanded", String(expanded));
       label.textContent = expanded ? "Hide bundles" : "View bundles";
+      if (expanded) emit("packing:bundles-expanded", { index: Number(button.dataset.viewBundles) });
     };
   });
 }
@@ -57,7 +59,7 @@ export function renderPackingRows(rows, yardCode, packed) {
       <p class="text-xs text-muted-foreground">${row.orderCodes.join(", ")}</p>` : ""}` },
     { title: "PACKING PLAN", render: packingPlan },
     { title: "QR READY", render: row => html`<p class="font-medium tabular-nums">${count(row.qrReady)} / ${count(row.bundles)}</p>
-      <button type="button" class="btn group print:hidden" data-variant="ghost" data-size="sm" data-view-bundles="${row._index}"
+      <button type="button" class="btn group print:hidden" data-variant="ghost" data-size="sm" data-view-bundles="${row._index}" data-tour="packing-view-bundles-${row._index}"
         aria-expanded="false" aria-controls="packing-bundles-${row._index}">
         ${icon("chevronDown", 'class="size-4 group-aria-expanded:rotate-180"')}<span>View bundles</span>
       </button>` },

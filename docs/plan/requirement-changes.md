@@ -13,6 +13,35 @@ How to record a change:
 
 ## Log
 
+### 2026-12-07 — Master Data customers with projects
+
+- Use staging project ownership to scope the customer seed for MD-03. Project Management loads all 353 staged
+  projects and Customer Management loads their 188 distinct customers. The customer-scoped project list and BC
+  customer fixtures use the same owners. See [Customer Management](master-data/customer-management.md) and
+  [Project Management](master-data/project-management.md).
+
+### 2026-12-07 — Run Journey 1 from staging references
+
+- Complete the customer order in 1.1 using the actual staging project, ship-to information, truck and allowed
+  products. Next Chapter carries the order, plan and bundle records through 1.7. Alternatives run against the
+  same staging references in local simulations. See [Journey 1 tasks 1-8 to 1-10](guided-journey/journey-1-order-to-delivery.md#tasks).
+
+### 2026-12-07 — Staging identities for demo products
+
+- Replaced 28 synthetic catalog entries with published staging products and kept their local IDs for the demo
+  projects. Journey 1 now uses **Joe Green Wall Panel - Custom Hollow (V)** and its two staging item codes.
+  See [MD-01 demo product identities](master-data/product.md#requirement-changes--2026-12-06-md-01-widened-md-08-new).
+
+### 2026-12-07 — Product catalog samples from BC staging
+
+- Connected 9 Product Masters and 18 BC item examples to Product and Import From BC. The sample uses `tb_product_master`, `tb_item`, `tb_bc_items` and `tb_bc_item_uoms` from the dump in `app-source/data/`. Used `tb_bc_sync_logs` to select the real prefix, wire tail and dimension cases. See [Product](master-data/product.md#md-01-product-code-mapping-for-new-bc-products--gap).
+
+### 2026-12-07 — Cutting List PDF feedback
+
+- The WhatsApp PDF review asks for packing instructions, a blank Machine No. field, and concrete volume by mix.
+  The Cutting List labels the item code and shows volume by recorded panel type pending the mix mapping.
+  See [PRD-08.25–27](inventory-planning/cutting-list.md#requirement-changes--2026-12-07-whatsapp-pdf-review).
+
 ### 2026-12-07 — Self Collection dates control item selection
 
 - The user requested that Panel and Accessories each require their own collection dates before selection.
@@ -58,6 +87,28 @@ How to record a change:
 
 - The user selected Concrete Density as the location for the Cutting List's overtime reference. Seed 80 m³ and use the saved value for the display and overtime flag. See [PRD-08.21](inventory-planning/cutting-list.md#client-feedback-2026-12-06-packing-instruction) and [MD-06.6](master-data/product.md#md-06-concrete-density).
 - A Cutting List row for multiple customers shows a bulleted list in the Customer column. See [PRD-08.3](inventory-planning/cutting-list.md#prd-08-cutting-list-new--gap).
+
+### 2026-12-07 — Configuration review and setup guidance
+
+- Product Master reads the same wire thickness codes as BC Mapping R3. Planning summaries point to the fallback
+  setting and saved source details show the density used at save time. Added on-screen setup instructions for
+  Product Settings, yard capacity, project load caps, lead times and planning auto-save. See
+  [configuration review](master-data/product.md#configuration-review-2026-12-07).
+
+### 2026-12-07 — Panel Weight configuration
+
+- The workbook seeds initial dry weights. Administrators maintain profiles in the app. Local products can
+  link a matching profile and BC-linked products keep their BC weight. See
+  [MD-10](master-data/product.md#panel-weight-configuration-workbook-review) and
+  [Journey 0.9](guided-journey/journey-0-master-data-setup.md).
+
+### 2026-12-07 — BC Mapping staging verification
+
+- Add an item check to the existing BC Mapping editor using the same rules as import. Preserve confirmed
+  defaults and expose staging item evidence in the mapping link. Journey 0.1 restores the confirmed Rear
+  mapping in its own session, and 0.3 traces a real unresolved PG item. Journey 0.10 follows a confirmed
+  mapping from import preview through sync and Integration Logs. See
+  [Product Settings](master-data/product.md#configuration-review-2026-12-07).
 
 ### 2026-12-07 — Panel dimensions in millimetres
 
@@ -454,3 +505,11 @@ Journey 0 and Free use share the implementation screens. The guide uses the norm
 ## Concrete Density placement (2026-12-06)
 
 The user moved the density editor beside BC Mapping on Master Data → Product. The Delivery Calendar continues to hold lead times, blackout dates, and planning auto-save. Chapter 0.7 now opens the same Product subpage. The density setting, seed values, and access codes are unchanged.
+
+### 2026-12-07 — Staging as the prototype data reference
+
+- Replace business fixtures across web and scanner with the 7 December staging snapshot. Keep the catalog
+  and customer lists, sample the larger tables, and preserve the actual order, production, bundle, and
+  stock references. Record the shared-source and simulation rules in [the requirement baseline](../../workflow/requirement.md).
+- Guided previews can exercise a local workflow against a staged product, project, yard or bundle. A workflow
+  without a supportable example appears as unavailable. See [Guided Journey 1](guided-journey/journey-1-order-to-delivery.md).

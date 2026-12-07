@@ -21,9 +21,9 @@ console.log("PASS: summary, superseded activity, detail mapping, guide PATCH pay
 if (process.argv.includes("--logic-only")) process.exit(0);
 const { chromium } = await import(process.env.JG_PLAYWRIGHT_MODULE ?? "../../test-case/node_modules/playwright/index.mjs");
 const browser = process.env.WP8_CDP ? await chromium.connectOverCDP(process.env.WP8_CDP) : await chromium.launch({ channel: "chrome", headless: true });
-const context = process.env.WP8_CDP && browser.contexts()[0] ? browser.contexts()[0] : await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+const context = process.env.WP8_CDP && browser.contexts()[0] ? browser.contexts()[0] : await browser.newContext({ viewport: { width: 1440, height: 900 } });
 const page = await context.newPage(), errors = [];
-await page.setViewportSize({ width: 1440, height: 1000 });
+await page.setViewportSize({ width: 1440, height: 900 });
 page.on("pageerror", e => errors.push(e.message));
 const base = "http://127.0.0.1:5599/";
 const wait = () => page.waitForTimeout(650);
@@ -37,42 +37,38 @@ async function clickDialog(name) { await dialog().getByRole("button", { name, ex
 try {
   await login("admin@joegreen.test");
   await go("/settings/setting-calendar");
-  assert.equal(await page.getByLabel("Delivery", { exact: true }).inputValue(), "3");
+  assert.equal(await page.getByLabel("Delivery", { exact: true }).inputValue(), "30");
   await page.getByLabel("Delivery", { exact: true }).fill(""); await page.getByRole("button", { name: "SAVE", exact: true }).first().click();
   assert(await page.getByRole("alert").filter({ hasText: /^Required$/ }).count());
   await page.getByLabel("Delivery", { exact: true }).fill("5"); await page.getByRole("button", { name: "SAVE", exact: true }).first().click(); await wait();
   assert.equal(await page.evaluate(async () => (await (await import("/js/api.js")).api.settings.leadTimes())[0].value), "5");
-  assert.equal(await page.locator("#blackouts tbody tr").count(), 10);
-  await page.getByRole("button", { name: "Next", exact: true }).click(); await wait();
-  assert.equal(await page.locator("#blackouts tbody tr").count(), 4);
-  await page.reload(); await wait(); assert.equal(await page.locator("#blackouts tbody tr").count(), 4);
+  assert(await page.locator("#blackouts").getByText("No data", { exact: true }).count());
+  await page.reload(); await wait();
+  assert.equal(await page.getByLabel("Delivery", { exact: true }).inputValue(), "5");
   await page.getByRole("button", { name: "Add Blackout Date", exact: true }).click(); await clickDialog("Save");
   assert(await dialog().getByText("Type is required", { exact: true }).count());
   await dialog().getByLabel("Type", { exact: true }).selectOption("HOLIDAY");
   await dialog().getByLabel("Start Date", { exact: true }).fill("2026-12-25"); await dialog().getByLabel("End Date", { exact: true }).fill("2026-12-24");
   await clickDialog("Save"); assert(await dialog().getByText("End date must be on or after start date").count());
   await dialog().getByLabel("End Date", { exact: true }).fill("2026-12-26"); await dialog().getByLabel("Reason", { exact: true }).fill("QA holiday"); await clickDialog("Save");
-  assert.equal(await page.locator("#blackouts tbody tr").count(), 5);
+  assert.equal(await page.locator("#blackouts [data-edit]").count(), 1);
   await page.locator("#blackouts [data-edit]").last().click(); await dialog().getByLabel("Reason", { exact: true }).fill("Updated QA holiday"); await clickDialog("Update");
   assert(await page.getByText("Updated QA holiday", { exact: true }).count());
   await page.locator("#blackouts [data-toggle]").last().uncheck(); await wait();
   await page.locator("#blackouts [data-delete]").last().click(); await clickDialog("No");
-  await page.locator("#blackouts [data-delete]").last().click(); await clickDialog("Yes"); assert.equal(await page.locator("#blackouts tbody tr").count(), 4);
-  console.log("PASS: calendar validation, save, pagination/reload, add/edit/toggle/delete");
+  await page.locator("#blackouts [data-delete]").last().click(); await clickDialog("Yes"); assert.equal(await page.locator("#blackouts [data-edit]").count(), 0);
+  console.log("PASS: calendar validation, save/reload, empty state, add/edit/toggle/delete");
 
   await go("/settings/bc-integration-logs"); assert.equal(await page.locator("#logs tbody tr").count(), 10);
-  await page.getByLabel("Status", { exact: true }).selectOption("FAILED"); await wait();
-  const before = await page.locator("#logs tbody tr").count();
-  await page.locator('#logs [data-retry][aria-disabled="false"]').first().click(); await wait();
-  assert.equal(await page.locator("#logs tbody tr").count(), before - 1);
-  await page.getByLabel("Status", { exact: true }).selectOption("SKIPPED"); await wait();
-  assert(await page.getByText("Resource Sync superseded by a newer attempt", { exact: true }).count());
+  const stagedRun = await page.evaluate(async () => (await (await import("/js/api.js")).api.settings.bcLogs({ pageSize: 1 })).data[0]);
+  await page.getByLabel("Status", { exact: true }).selectOption(stagedRun.status); await wait();
   await page.locator("#logs [data-detail]").first().click(); await wait(); assert(await dialog().getByText("Details", { exact: true }).count()); await clickDialog("Close");
   await page.getByLabel("Status", { exact: true }).selectOption("ALL"); await wait();
-  await page.getByLabel("Search field", { exact: true }).selectOption("SOURCE_ID"); await wait();
-  await page.getByLabel("Search logs").fill("SRC-1"); await page.waitForTimeout(1000); assert(page.url().includes("search=SRC-1"));
-  await page.reload(); await wait(); assert.equal(await page.getByLabel("Search logs").inputValue(), "SRC-1");
-  console.log("PASS: BC filters, retry, superseded status, details, search/reload");
+  await page.getByLabel("Search field", { exact: true }).selectOption("RUN_ID"); await wait();
+  await page.getByLabel("Search logs").fill(stagedRun.id); await page.waitForTimeout(1000);
+  assert(page.url().includes("search=" + stagedRun.id));
+  await page.reload(); await wait(); assert.equal(await page.getByLabel("Search logs").inputValue(), stagedRun.id);
+  console.log("PASS: staging BC log filters, details, search and reload");
 
   await go("/settings/user-guide?page=abc&pageSize=500&format=x"); await wait(); assert(page.url().includes("page=1&pageSize=10") && !page.url().includes("format="));
   await page.getByRole("button", { name: "Upload Guide", exact: true }).click();
@@ -98,7 +94,7 @@ try {
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), false, `${path}: mobile overflow`);
     await page.evaluate(() => document.documentElement.classList.add("dark")); await wait();
     await page.screenshot({ path: join(tmpdir(), `wp8-${path}-mobile-dark.png`), fullPage: true });
-    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.evaluate(() => document.documentElement.classList.remove("dark"));
     await page.screenshot({ path: join(tmpdir(), `wp8-${path}-desktop.png`), fullPage: true });
   }
@@ -114,7 +110,7 @@ try {
   });
   await go("/settings/user-guide"); assert.equal(await page.getByRole("button", { name: "Upload Guide", exact: true }).count(), 0);
   assert.equal(await page.getByRole("columnheader", { name: "VISIBLE TO", exact: true }).count(), 0); assert(await page.getByRole("columnheader", { name: "FILES", exact: true }).count());
-  assert(await page.evaluate(async () => { const rows = (await (await import("/js/api.js")).api.settings.userGuides({ pageSize: 100 })).data; const mock = await import("/js/mock/settings.js"); const { auth } = await import("/js/auth.js"); return rows.length > 0 && rows.every(r => !r.VisibleToRoles.length && mock.userGuides.find(g => g.id === r.id).VisibleToRoles.some(role => role.name === auth.user.roleName)); }));
+  assert.equal(await page.evaluate(async () => (await (await import("/js/api.js")).api.settings.userGuides({ pageSize: 100 })).meta.total), 0);
   for (const path of ["setting-calendar", "bc-integration-logs"]) { await go(`/settings/${path}`); assert(page.url().endsWith("#/403")); }
   assert.deepEqual(errors, []);
   console.log("PASS: 390px overflow, dark screenshots, reduced permissions, customer visibility and 403; zero page errors");

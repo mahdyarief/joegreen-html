@@ -77,11 +77,11 @@ export default async function Calendar(el, ctx) {
   // One form per system setting; the lead times and the planning auto-save interval (MD-05) share this renderer.
   const SETTING_FIELDS = {
     "#lead-times": [
-      { key: "delivery.leadTimeDays", label: "Delivery", min: 0, hint: "Minimum number of days required between order date and delivery date", ok: "Leadtime updated successfully", fail: "Failed to update leadtime", missing: "Leadtime not found" },
-      { key: "collection.leadTimeDays", label: "Self Collection", min: 0, hint: "Minimum number of days required between order date and collection date", ok: "Leadtime updated successfully", fail: "Failed to update leadtime", missing: "Collection leadtime not found" },
+      { key: "delivery.leadTimeDays", label: "Delivery", min: 0, hint: "Enter the minimum lead time in whole days and save. Order entry uses it to calculate the earliest delivery date.", ok: "Leadtime updated successfully", fail: "Failed to update leadtime", missing: "Leadtime not found" },
+      { key: "collection.leadTimeDays", label: "Self Collection", min: 0, hint: "Enter the minimum lead time in whole days and save. Order entry uses it to calculate the earliest collection date.", ok: "Leadtime updated successfully", fail: "Failed to update leadtime", missing: "Collection leadtime not found" },
     ],
     "#planning-settings": [
-      { key: "planning.autoSaveMinutes", label: "Draft auto-save (minutes)", min: 1, hint: "How often an open production planning is saved as a draft", ok: "Auto-save interval updated successfully", fail: "Failed to update auto-save interval", missing: "Auto-save setting not found" },
+      { key: "planning.autoSaveMinutes", label: "Draft auto-save (minutes)", min: 1, hint: "Enter a whole number of minutes, then save. Create or reopen a planning draft to use the new interval.", ok: "Auto-save interval updated successfully", fail: "Failed to update auto-save interval", missing: "Auto-save setting not found" },
     ],
   };
   async function loadLeadTimes() {
@@ -96,7 +96,7 @@ export default async function Calendar(el, ctx) {
           const f = fields[form.dataset.field], setting = settings.find(r => r.key === f.key);
           if (!setting) return toast("error", f.missing);
           const body = { key: setting.key, value: String(values(form).value), valueType: setting.valueType ?? "STRING", status: setting.status ?? "ACTIVE" };
-          await busy(form, async () => { try { await api.settings.updateSystemSetting(setting.id, body); setting.value = body.value; toast("success", f.ok); } catch (err) { toast("error", f.fail, err.message); } });
+          await busy(form, async () => { try { Object.assign(setting, await api.settings.updateSystemSetting(setting.id, body)); toast("success", f.ok); } catch (err) { toast("error", f.fail, err.message); } });
         }));
       }
     } catch (err) {

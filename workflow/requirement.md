@@ -802,6 +802,13 @@ Problems in the Excel that the web version removes:
   When a row serves multiple customers, show each customer on its own bullet in the Customer column.
 - Blank columns for the cutter to write actual pieces cut / shortfall (paper feedback to the planner).
 - The Cutting List shows quantities in pieces. Bundle and QR counts are shown on the Packing List.
+- **WhatsApp feedback on the Cutting List PDF (2026-12-07).** In the Product column, show the product name and label
+  the item code. Add a blank **Machine No.** column to the PDF so the yard supervisor can write the machine used.
+  Show **Packing** on each cutting row with the planner's special instruction or Standard. When the row combines
+  allocations, show how many pieces each special instruction covers and the remaining Standard pieces.
+- Show the concrete volume breakdown using the recorded panel types and the plan's density snapshots. The client
+  asked for concrete volume per mix. Confirm the panel-to-mix mapping with Farzana before labelling any subtotal as
+  a concrete mix. Source: [WhatsApp feedback](feedback/wa-feedback.md).
 - Who uses it: supervisor (m³, which product on which lane → deploys machines, decides overtime; ~80 m³/shift is the
   normal limit) and cutting operator (lane, length, pieces).
 - **Decided 2026-12-07 (user):** Master Data → Product Settings → Concrete Density holds the editable concrete
@@ -1165,6 +1172,17 @@ Source: notes, `[3:53]`; code check 2026-12-06 (user: "make it configurable, jad
 products whose item code the system cannot read are **skipped** at sync, so they never become orderable (e.g. the
 "200 solid T45" product).
 
+- **Prototype business data (2026-12-07).** Use the staging dump in `app-source/data/` as the source for
+  initial business records across web, scanner, and guided previews. Keep the relationships between imported
+  items, customers, projects, orders, production plans, and stock. Use real subsets for large datasets and
+  empty lists where staging has no records. Guided actions can simulate changes to staged references within
+  that walkthrough. Application defaults and client-provided references such as the panel-weight workbook
+  keep their own sources. Source: [staging dump notes](../app-source/data/brief.md).
+- **Journey 1 staging walkthrough (2026-12-07).** Use a staging project, its BSO items, shipping details, truck,
+  and configured yard to create a local sample order in 1.1. Carry that order through approval, planning,
+  Cutting List, Packing List, Stock In, lane validation, and Stock Out. Standalone chapters prepare the same
+  prerequisites through the mock APIs. Simulated records stay within the walkthrough.
+
 **Why sync is partial today: every rule is hard-coded** (`backend-feat-166`, read 2026-12-06). A BC item is
 `SKIPPED` when any rule below fails (`resolveLocalStatus`, `buildPanelPreviewIdentity` in
 `src/usecases/bcIntegration/item/SearchBcItemsUseCase.ts`):
@@ -1225,6 +1243,8 @@ Source: `[20:07]`, `[1:42:42]`.
 
 - Projects are available from **Master Data → Project Management** and **Customer Management → customer → Projects**. The customer path opens that customer’s projects. **Clarified 2026-12-06 (user).**
 - Each project has **Max number of loads per order** (ORD-03), editable by admin/sales only.
+- **Prototype staging data (2026-12-07).** Load every staged project with an existing customer. Customer Management
+  uses only customers that own at least one of those projects, matched by `tb_project.CustomerId`.
 
 Acceptance: both paths open the same project details and editor. Customer-scoped import and sync are available from Customer → Projects. The cap field is visible and editable to admin/sales.
 
@@ -1330,6 +1350,23 @@ Acceptance starts by registering a type using available prefixes. The new type a
 Mapping and Concrete Density. A new panel uses those prefixes for the Product Master and item codes, and its
 density is available to planning. Deactivate it and verify that new selections exclude it while existing
 records and codes remain valid, then reactivate it. Journey 0 uses the same editor.
+
+### MD-10 Configure dry panel weight by profile — Change
+
+Source: user decision 2026-12-07 and `Panel weight for E Order System.xlsx`, Sheet1.
+The workbook supplies the initial profile weights. Administrators manage subsequent values in
+**Master Data → Product Settings → Panel Weight**. The application has no workbook upload or update workflow.
+
+- A profile identifies panel type (including shape), thickness, hollow diameter, hollow count, width and
+  NW/Wired category. Store dry weight in kg/m². A blank workbook value does not create a profile.
+- Local Product Masters can use a configured weight for an exact match or enter their own weight. Changes
+  to a profile apply to the local products that use it. BC-linked products still use BC's `kgPerM2`.
+- New orders and planning without an SO use the applied Product Master weight. Planning from an SO uses
+  the saved order item weight. Processed plans retain the recorded inputs for reports and Cutting List.
+
+Acceptance: edit a profile in Product Settings, check the next order and non-SO plan for a local product
+linked to that profile, and confirm previously saved order and processed plan values. Journey 0 uses the
+same settings screen.
 
 ---
 

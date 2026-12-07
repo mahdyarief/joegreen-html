@@ -2,7 +2,7 @@
 // HTML/EventTarget adapter. Browser rendering/layout remains a separate check.
 import assert from "node:assert/strict";
 import { html } from "../js/lib/dom.js";
-import { mountSearchSelect, searchSelectMarkup } from "../js/pages/orders/search-select.js";
+import { mountSearchSelect, searchSelectMarkup } from "../js/components/async-search-select.js";
 const decode = value => value.replaceAll("&quot;", '"').replaceAll("&#39;", "'").replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&amp;", "&");
 class Element extends EventTarget {
   constructor(tag = "div", document) { super(); this.tagName = tag.toUpperCase(); this.ownerDocument = document; this.children = []; this.attributes = new Map(); this.parentElement = null; this._value = ""; this._text = ""; this.listeners = new Map(); }

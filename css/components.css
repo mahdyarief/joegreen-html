@@ -3,6 +3,16 @@
   background: color-mix(in oklab, var(--tone) 13%, transparent); color: color-mix(in oklab, var(--tone) 62%, var(--foreground)); }
 .badge.status-badge::before { content: ""; width: 0.375rem; height: 0.375rem; flex: none; border-radius: 9999px; background: var(--tone); }
 
+/* Searchable selects supply their own prompt, loading and empty states. The control and options use Basecoat. */
+.select[data-app-select] [role="listbox"]::before { content: none; }
+.select[data-app-select] > [data-clear] {
+  width: 1.5rem; height: 1.5rem; padding: 0; border: 0; box-shadow: none; justify-content: center;
+}
+.select[data-app-select] > [data-clear][hidden] { display: none; }
+.select[data-app-select]:has(> [data-clear]:not([hidden])) > [role="combobox"] > [data-selection] {
+  padding-inline-end: 1.5rem;
+}
+
 /* Page loading: app boot (static in index.html) and route changes (js/components/page-loading.js). Plain CSS, so it
    shows before the Tailwind runtime has run. */
 .page-loading { display: flex; min-height: 50vh; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem; color: var(--muted-foreground); font-size: 0.875rem; }

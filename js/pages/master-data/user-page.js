@@ -1,3 +1,4 @@
+import { searchSelect } from "../../components/search-select.js";
 import { html, toast } from "../../lib/dom.js";
 import { icon } from "../../lib/icons.js";
 import { validate, values } from "../../lib/form.js";
@@ -9,7 +10,7 @@ import { filterBar, mountFilterBar } from "../../components/filter-bar.js";
 import { dataTable } from "../../components/data-table.js";
 import { statusBadge } from "../../components/status-badge.js";
 import { confirm } from "../../components/confirm.js";
-import { searchableSelect, lockedBusy, field, statusOptions, linkButton, skeleton, queryTools } from "./md-ui.js";
+import { sourceControlClass, lockedBusy, field, statusOptions, linkButton, skeleton, queryTools } from "./md-ui.js";
 const BASE = "/master-data/user-management";
 export default async function Users(el, ctx) {
   if (ctx.path === BASE) return list(el, ctx);
@@ -51,7 +52,7 @@ export async function userForm(el, ctx, { customerId } = {}) {
     ];
     el.innerHTML = html`${pageTitle({ title, backUrl: back })}<div class="p-4 lg:px-6 flex flex-col gap-4">${breadcrumb([{ label: "Master Data" }, { label: isCustomer ? "Customer Management" : "User Management", href: back }, { label: title }])}<form class="flex flex-col gap-9" novalidate autocomplete="off"><div class="grid md:grid-cols-2 gap-x-9 gap-y-9">${fields.map(f => field({ ...f, value: user?.[f.name] ?? "", disabled: readonly }))}</div><div class="flex justify-end"><button type="submit" class="btn" ${readonly ? "disabled" : ""}>Save</button></div></form></div>`;
     const form = el.querySelector("form");
-    const cleanupProjectPicker = isCustomer ? searchableSelect(form.elements.ProjectIds, { placeholder: "Select Project(s)", searchLabel: "Search Projects" }) : null;
+    const cleanupProjectPicker = isCustomer ? searchSelect(form.elements.ProjectIds, { placeholder: "Select Project(s)", searchLabel: "Search Projects", triggerClass: sourceControlClass() }) : null;
     function checkPasswords() {
       const p = form.elements.password, c = form.elements.confirmPassword;
       p.setCustomValidity(p.value && p.value.length < 8 ? "Password must be at least 8 characters" : p.value && !/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^\w\s]).{8,}$/.test(p.value) ? "Password must include uppercase, lowercase, number, and special character" : "");
