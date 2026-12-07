@@ -9,6 +9,7 @@ import { pageTitle } from "../../components/page-title.js";
 import { statusBadge } from "../../components/status-badge.js";
 import { html, toast } from "../../lib/dom.js";
 import { PRODUCT_SETTINGS_PATH } from "../../menu.js";
+import { emit } from "../../tour/events.js";
 import { lockedBusy, skeleton } from "./md-ui.js";
 import { wireTypesGuide } from "./wire-types-guide.js";
 
@@ -37,7 +38,7 @@ export default async function WireTypes(el) {
     { title: "PRODUCT TAIL", render: row => html`<span class="font-mono">${row.usesWireCode ? `${row.tail} + wire code (${row.tail}30)` : row.tail}</span>` },
     { title: "STATUS", render: row => statusBadge(row.active ? "ACTIVE" : "INACTIVE") },
     ...(manage ? [{ title: "ACTIONS", render: row => html`<button class="btn h-6" data-variant="outline" data-size="sm"
-      type="button" data-edit-wire-type="${row.code}" aria-label="Edit ${row.label}">Edit</button>` }] : []),
+      type="button" data-edit-wire-type="${row.code}" data-tour="wire-type-edit-${row.code}" aria-label="Edit ${row.label}">Edit</button>` }] : []),
   ];
   const render = () => { target.innerHTML = dataTable({ rows, columns, empty: "No wire types configured." }); };
   render();
@@ -49,6 +50,7 @@ export default async function WireTypes(el) {
       else rows[index] = saved;
       render();
       target.querySelector(`[data-edit-wire-type="${CSS.escape(saved.code)}"]`)?.focus({ preventScroll: true });
+      emit("wire-type:saved", { code: saved.code, active: saved.active });
     });
   };
   el.querySelector('[data-tour="wire-type-add"]')?.addEventListener("click", () => edit());
@@ -88,7 +90,7 @@ function openWireTypeEditor(row, onSave) {
       </label>
       ${row ? html`<p class="text-xs text-muted-foreground">The type code and tail are fixed after creation.</p>
         <label class="field"><span class="label">Status</span>
-          <select class="select h-9" name="status">
+          <select class="select h-9" name="status" data-tour="wire-type-status">
             <option value="ACTIVE" ${row.active ? "selected" : ""}>Active</option>
             <option value="INACTIVE" ${row.active ? "" : "selected"}>Inactive</option>
           </select>
@@ -96,14 +98,17 @@ function openWireTypeEditor(row, onSave) {
         </label>` : ""}
       <p class="text-sm text-destructive" role="alert" data-error hidden></p>
       <div class="flex justify-end gap-2">
-        <button class="btn" data-variant="outline" type="button" data-cancel>Cancel</button>
-        <button class="btn" type="submit">Save wire type</button>
+        <button class="btn" data-variant="outline" type="button" data-cancel data-tour="wire-type-cancel">Cancel</button>
+        <button class="btn" type="submit" data-tour="wire-type-save">Save wire type</button>
       </div>
     </form>`,
   });
   dialog.el.firstElementChild.style.setProperty("width", "inherit", "important");
   const form = dialog.body.querySelector("form");
-  form.querySelector("[data-cancel]").onclick = () => dialog.close();
+  form.querySelector("[data-cancel]").onclick = () => {
+    dialog.close();
+    emit("wire-type:closed");
+  };
   form.onsubmit = async event => {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(form));
@@ -123,5 +128,6 @@ function openWireTypeEditor(row, onSave) {
       }
     });
   };
+  emit("wire-type:opened", { code: row?.code });
   return dialog;
 }

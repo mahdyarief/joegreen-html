@@ -179,7 +179,25 @@ assert.equal((await api.settings.concreteDensity()).byPanelType[type.code], 2370
 await api.panelTypes.update(type.code, { label: type.label, active: true });
 assert.ok((await api.panelTypes.options()).some(option => option.value === type.code));
 
+// Wire Types catalog (MD-11) and staged product catalog invariants.
+assert.equal(api.products.create, undefined);
+const wireDraft = { code: "qa_wire", label: "QA Wire", usesWireCode: true, tail: "k" };
+await assert.rejects(api.wireTypes.create({ ...wireDraft, tail: "F" }), /already belongs to REAR/);
+const wireType = await api.wireTypes.create(wireDraft);
+assert.equal(wireType.code, "QA_WIRE");
+assert.equal(wireType.tail, "K");
+await api.wireTypes.update(wireType.code, { label: "QA Wire renamed", active: false });
+assert.ok(!(await api.wireTypes.options()).some(option => option.value === wireType.code));
+assert.deepEqual((await api.wireTypes.options({ include: [wireType.code] })).find(option => option.value === wireType.code),
+  { value: wireType.code, label: "QA Wire renamed (Inactive)", active: false });
+await api.wireTypes.update(wireType.code, { label: wireType.label, active: true });
+assert.ok((await api.wireTypes.options()).some(option => option.value === wireType.code));
+const literalTail = await api.bcMapping.preview("PC10040046000100N0B");
+assert.deepEqual([literalTail.panelType, literalTail.wireType, literalTail.wiredCode, literalTail.grooveCount, literalTail.wireTail],
+  ["XS", "NON_WIRE", "00", 4, "N0B"]);
+
 assert.equal(saveNow(), true);
 assert.equal(JSON.parse(storage.get(STATE_KEY)).data.objects.concreteDensity.shiftVolumeLimitM3, shiftVolumeLimitM3);
 assert.ok(JSON.parse(storage.get(STATE_KEY)).data.arrays.panelTypes.some(row => row.code === type.code && row.active));
-console.log("PASS Journey 0: pull audit, mappings, BSO onboarding, staged catalog, planning, density snapshots, the Panel Types catalog");
+assert.ok(JSON.parse(storage.get(STATE_KEY)).data.arrays.wireTypes.some(row => row.code === wireType.code && row.active));
+console.log("PASS Journey 0: pull audit, mappings, BSO onboarding, staged catalog, planning, density snapshots, Panel Types and Wire Types catalogs");

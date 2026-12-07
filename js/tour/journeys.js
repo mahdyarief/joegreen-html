@@ -1,5 +1,5 @@
 import { master, orderData, production } from "../mock/staging-data.js";
-import { settingsChapters } from "./staging-settings-chapters.js";
+import { settingsChapters, wireTypesChapter } from "./staging-settings-chapters.js";
 import { orderToDelivery } from "./order-to-delivery.js";
 import { orderToDeliveryScenarios } from "./order-to-delivery-scenarios.js";
 import { bcMappingChapter, bcMappingRecoveryChapter, bcMappingSkipChapter } from "./bc-mapping-chapters.js";
@@ -35,6 +35,7 @@ export const journeys = [
       unavailable("product-lifecycle", "0.6", "Check product removal, failed pulls, and return"),
       ...settingsChapters,
       bcMappingRecoveryChapter,
+      wireTypesChapter,
     ],
   },
   {

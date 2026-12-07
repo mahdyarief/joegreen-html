@@ -58,7 +58,7 @@ export const bcMappingSkipChapter = {
       act: ["type", lintelItem], done: { input: lintelItem } },
     { target: "bc-import-search", text: "Search. The item is skipped because R1 has no mapping for its G2R1 panel code or PG prefix.",
       act: ["click"], done: { appear: "bc-import-add-mapping" } },
-    { target: "bc-import-add-mapping", text: "Open Add mapping to review PG and the BC item reference.",
+    { target: "bc-import-add-mapping", text: "Open Add mapping to review G2R1 and the BC item reference.",
       act: ["click"], done: { route: mappingPath } },
     { target: "bc-mapping-evidence", text: "BC calls this panel G2R1. Confirm which catalog panel type it belongs to before saving a G2R1 mapping." },
     { target: "bc-mapping-cancel", text: "Click Cancel while the panel type needs confirmation.",
