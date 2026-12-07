@@ -229,12 +229,12 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 
 ### INV-03 Unused QR returned to the planner — Gap
 
-- [ ] **INV-03.1** Plan shows planned vs scanned QR counts and lists unscanned QR.
+- [x] **INV-03.1** (2026-12-06, mock) Plan shows planned vs scanned QR counts and lists unscanned QR.
   Where: `production-plan-report-detail.js`, `js/api/production-plan-reports.js`. Done when: 10 planned / 9 scanned
   shows 1 unscanned QR.
-- [ ] **INV-03.2** Cancel an unscanned QR with a reason (broken / not produced); its quantity returns to the SO line.
+- [x] **INV-03.2** (2026-12-06, mock) Cancel an unscanned QR with a reason (broken / not produced); its quantity returns to the SO line.
   Done when: the SO line shows the quantity open again.
-- [ ] **INV-03.3** A cancelled QR cannot be scanned in (links to INV-01.2).
+- [x] **INV-03.3** (2026-12-06, mock) A cancelled QR cannot be scanned in (links to INV-01.2).
 - [ ] **INV-03.4** ~~Blocked (Q2)~~ **Decided 2026-12-05:** cancel via Validate lane (built) + quantity change at scan.
 
 ## Requirement changes — 2026-12-05 (SYNC: web ↔ mobile)
@@ -268,9 +268,9 @@ never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
 
 ### SYNC-06 Unused QR handled once, seen on both — Verify / Change
 
-- [ ] **SYNC-06.1** After **Validate lane** on the web, the lane's unscanned bundles are `INVALID` in the app too
+- [x] **SYNC-06.1** (2026-12-06, mock) After **Validate lane** on the web, the lane's unscanned bundles are `INVALID` in the app too
   (needs SYNC-08.1). Where: `js/api/production-plan-reports.js` (`validateLane`, sets `INVALID`), `mobile/data.js`.
-- [ ] **SYNC-06.2** The app rejects an `INVALID` bundle at scan with a clear message and shows it under Invalid in the
+- [x] **SYNC-06.2** (2026-12-06, mock) The app rejects an `INVALID` bundle at scan with a clear message and shows it under Invalid in the
   plan detail. Where: `mobile/screens/scanner.js`, `mobile/screens/batch.js`. Done when: plan 10, scan 9, validate →
   scanning the 10th fails.
 - [ ] **SYNC-06.3** ~~Blocked (Q2)~~ **Decided 2026-12-05:** no "keep"; cancel only (existing validate).
@@ -279,7 +279,7 @@ never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
 
 - [ ] **SYNC-10.1** Stock in of a plan bundle shows the lane's BC Production Order and a BC output status (posted /
   failed + retry), same as the QR-batch path. Where: `mobile/data.js` (`submitStock` uses `bcPo`), web Stock
-  Management detail. Backend B14. Done when: a failed post can be retried from the web.
+  Management detail. Backend B14. Done when: a failed post can be retried from the web. The mock covers this in 1.21 and checks that retry leaves stock unchanged (2026-12-06).
 
 ### Decisions 2026-12-05 (open questions 16, 24, 28)
 

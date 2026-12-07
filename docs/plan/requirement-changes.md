@@ -13,6 +13,93 @@ How to record a change:
 
 ## Log
 
+### 2026-12-07 — Lane-first Production Planning Detail
+
+- The user requested a lane-first detail table with products and quantities visible on each row, plus generated QR previews in Bundles. See [Production Planning](inventory-planning/production-planning.md#requirement-changes--2026-12-07).
+
+### 2026-12-07 — Standard packing for the Journey 1 example
+
+- Removed the unsupported packing note from the XS Panel 2 demo. The 12-piece allocation uses Standard with one QR per bundle. See [PRD-08.22](inventory-planning/cutting-list.md#client-feedback-2026-12-06-packing-instruction).
+- Added a Special packing note to the four-piece spare stock example for replacement of broken panels, based on the meeting discussion at 1:20:11. See [PRD-08.23](inventory-planning/cutting-list.md#client-feedback-2026-12-06-packing-instruction).
+
+### 2026-12-07 — Editable concrete volume limit per shift
+
+- The user selected Concrete Density as the location for the Cutting List's overtime reference. Seed 80 m³ and use the saved value for the display and overtime flag. See [PRD-08.21](inventory-planning/cutting-list.md#client-feedback-2026-12-06-packing-instruction) and [MD-06.6](master-data/product.md#md-06-concrete-density).
+- A Cutting List row for multiple customers shows a bulleted list in the Customer column. See [PRD-08.3](inventory-planning/cutting-list.md#prd-08-cutting-list-new--gap).
+
+### 2026-12-07 — Panel dimensions in millimetres
+
+- Clarified the units in ORD-06. Product Master uses whole mm and a 50 mm default length step. Order Review and Order Detail display the ordered length in mm. See [Create Order](projects/create-order.md) and [Product](master-data/product.md).
+
+### 2026-12-07 — Close the completed guide
+
+- Every chapter's completion card offers a close button that keeps the current Web or Mobile screen open. See [tour engine task E-7](guided-journey/engine.md#tasks).
+
+### 2026-12-07 — More bundle and length examples in Journey 1.4
+
+- Expanded the PRD-08 example with another released Sales Order and stock lines so the walkthrough includes several bundle sizes on one packing row. See [Journey 1](guided-journey/journey-1-order-to-delivery.md#acceptance-coverage).
+
+### 2026-12-07 — Journey 1 example with two panel lengths
+
+- The walkthrough demonstrates the existing PRD-03 and PRD-08 rules with two lengths of XS Panel 2 allocated to the same lane. See [Journey 1](guided-journey/journey-1-order-to-delivery.md#acceptance-coverage).
+
+### 2026-12-07 — Lane assignment by Product ID and production slot
+
+- The user clarified PRD-03 and PRD-05 using the lane discussion at 48:20–54:44. Assign each lane to one Product ID in its production date and shift. An available lane can take a different product in another slot. See [Production Planning](inventory-planning/production-planning.md#requirement-changes--2026-12-07).
+
+### 2026-12-07 — Production Planning yard and lane choices
+
+- The user requested that inactive choices be hidden. PRD-05 limits planning choices to active yards and excludes lanes missing from BC. See [Production Planning](inventory-planning/production-planning.md#requirement-changes--2026-12-07).
+
+### 2026-12-07 — Packing List bundle quantities
+
+- The user's packing-floor example clarified how PRD-08 should display bundle counts and size. The row shows how many bundles to make at each size. View bundles shows the planned pieces for each QR, and different items keep separate rows. See [PRD-08.18](inventory-planning/cutting-list.md#client-feedback-2026-12-06-packing-instruction).
+
+### 2026-12-07 — Cutting List quantities
+
+- The Cutting List shows pieces to cut in its rows and summary. Bundle and QR quantities belong on the Packing List. Source is the production-floor discussion in [the transcript](../../workflow/transcript.md#L61) and [PRD-08](inventory-planning/cutting-list.md#prd-08-cutting-list-new--gap).
+
+### 2026-12-06 — Mobile Journey Exit
+
+- Exit on Mobile keeps the current screen and closes the guide, matching Web. See [tour engine task E-6](guided-journey/engine.md#tasks).
+
+### 2026-12-06 — Cutting List walkthrough
+
+- Journey 1.4 reviews the Cutting List and Packing List on screen. The fixture combines the Sales Order plan with a stock plan in the same slot, showing five Product IDs. See [Journey 1 task 1-7](guided-journey/journey-1-order-to-delivery.md#tasks).
+- Single-yard planning and list views display short lane labels, such as `L03`. The Cutting List explains SHORT with a 24-planned and 22-cut example. See [PRD-08.3](inventory-planning/cutting-list.md#prd-08-cutting-list-new--gap).
+
+### 2026-12-06 — Guided Journey playback
+
+- The journey popup now offers Next and Auto with a configurable delay. This affects the prototype walkthrough controls. See [tour engine task E-5](guided-journey/engine.md#tasks).
+
+### 2026-12-06 — Journey 1 scenario and acceptance coverage
+
+- Applied the existing order, production and inventory decisions to 1.8–1.26 in [Journey 1](guided-journey/journey-1-order-to-delivery.md). The browser scenarios use the same routes and actions as Free Use. The API check verifies resulting order, stock, planning and audit records.
+- Updated the mock status and aligned the S4 summary with the existing cancellation-only decision under INV-03. No new business rule was added to the baseline.
+- Verified mock ORD-01, PRD-02, PRD-05, INV-01–03, SYNC-05, SYNC-06, SYNC-08 and SYNC-10 behaviors. Live endpoint and integration tasks B13, B14 and B17 remain tracked below.
+
+### 2026-12-06 — Journey 1 order to delivery
+
+- Wired the order, approvals, released Sales Order, plan QR, packing, stock-in, lane validation and stock-out across
+  Web and Mobile. The walkthrough uses one set of records through Next chapter, independent of Free Use.
+- Applied ORD-04, ORD-05, ORD-07 and ORD-08 to the shared order form and PRD-08.17 to plan and packing instructions.
+  SYNC-01, SYNC-02, SYNC-03, SYNC-06, SYNC-07 and SYNC-08 are demonstrated in the mock. See
+  [Journey 1](guided-journey/journey-1-order-to-delivery.md).
+
+### 2026-12-06 — Product Settings sidebar navigation
+
+- Source is the user's request to reduce the Product header buttons. MD-04 now places Product Settings beside
+  Product in Master Data. MD-01, MD-06 and MD-09 use the new entry point.
+- Added MD-04.1–04.2 in [Product](master-data/product.md#md-04-product-settings-navigation) and 0-13 in
+  [Journey 0](guided-journey/journey-0-master-data-setup.md).
+
+### 2026-12-06 — Manage Panel Types
+
+- Source is the user's request to manage the list under Product. MD-09 defines the shared catalog and MD-06
+  refers to it for density rows.
+- Added MD-09.1–09.4 in [Product](master-data/product.md) and 0-12 in [Journey 0](guided-journey/journey-0-master-data-setup.md).
+  Production catalog and migration are tracked as B21.
+
 ### 2026-12-06 — BC product sync: why it skips, configurable rules, inactive when gone from BC
 
 - Source: user request + code check of `backend-feat-166` and `fe-feat-166`.
@@ -174,7 +261,7 @@ How to record a change:
 
 ## Status by requirement
 
-| Req | Status (2026-12-05) | Tasks in |
+| Req | Status | Tasks in |
 |---|---|---|
 | §0 / MD-04 Menu groups | Done, including both Project Management paths (MENU.10) | [Menu](#menu--0-md-04) below |
 | ORD-01 Day / Week, lead time, blackout | Done (verify) | [projects/create-order.md](projects/create-order.md#requirement-changes--2026-12-05) |
@@ -184,42 +271,43 @@ How to record a change:
 | ORD-05 Order types | Done (verify) | same |
 | ORD-06 Length from master data | Done (verify) | same |
 | ORD-09 Order Replacement (customer claim) | Done (verify) | [orders/order-replacement.md](orders/order-replacement.md) |
-| ORD-08 Create Order section titles | Missing | [projects/create-order.md](projects/create-order.md#client-feedback-2026-12-06-workflowfeedbackclient1md) |
+| ORD-08 Create Order section titles | Verified in the mock 2026-12-06 | [projects/create-order.md](projects/create-order.md#client-feedback-2026-12-06-workflowfeedbackclient1md) |
 | ORD-07 Self-collection dates | Done 2026-12-05 (Self Collection lead-time setting now unused; Q14 default: one order, two dates) | same + [orders/order-list-and-tracking.md](orders/order-list-and-tracking.md#requirement-changes--2026-12-05) |
 | PRD-01 "Order Line" | Done (verified 2026-12-05) | [inventory-planning/sales-order-planning-monitor.md](inventory-planning/sales-order-planning-monitor.md#requirement-changes--2026-12-05) |
-| PRD-02 Monitor follows BC | Done (verify) | same |
-| PRD-03 One Product ID per lane | Done (2026-12-05; lanes used by other plans not checked) | [inventory-planning/production-planning.md](inventory-planning/production-planning.md#requirement-changes--2026-12-05) |
+| PRD-02 Monitor follows BC | Mock close reconciliation and read-only audit verified 2026-12-06 (live sync B17) | same |
+| PRD-03 One Product ID per lane | Verified in the mock 2026-12-06 | [inventory-planning/production-planning.md](inventory-planning/production-planning.md#requirement-changes--2026-12-05) |
 | PRD-04 Lanes in selected order | Done (2026-12-05) | same |
-| PRD-05 One yard per plan | Done (verify) | same |
+| PRD-05 One yard per plan | Same-date/shift lane exclusivity verified in the mock 2026-12-06 | same |
 | PRD-06 Save draft + auto-save | Done 2026-12-05 (no warning on in-app navigation) | same |
 | PRD-07 QR from plan | Done (verify) | [inventory-planning/production-plan-report.md](inventory-planning/production-plan-report.md#requirement-changes--2026-12-05) |
 | PRD-08 Cutting / packing list | Done for the meeting scope (2026-12-05); Excel ideas PRD-08.10–15 and re-cut / re-pack lists still proposed | [inventory-planning/cutting-list.md](inventory-planning/cutting-list.md) (new) |
 | PRD-09 Plan report summary + m³ | Done (verified 2026-12-05; was already built) | [inventory-planning/production-plan-report.md](inventory-planning/production-plan-report.md#requirement-changes--2026-12-05) |
 | PRD-10 Debug hidden | Done (verified 2026-12-05) | [inventory-planning/production-planning.md](inventory-planning/production-planning.md#requirement-changes--2026-12-05) |
 | PRD-11 Lane utilization | Partial (later) | same |
-| INV-01 Scan in | Partial | [inventory-stock/inventory-management.md](inventory-stock/inventory-management.md#requirement-changes--2026-12-05) |
-| INV-02 Adjust QR quantity | Missing | same |
-| INV-03 Unused QR | Missing | [inventory-planning/production-plan-report.md](inventory-planning/production-plan-report.md#requirement-changes--2026-12-05) |
+| INV-01 Scan in | Mock scan, packing instruction, audit, Undo and retry verified 2026-12-06 | [inventory-stock/inventory-management.md](inventory-stock/inventory-management.md#requirement-changes--2026-12-05) |
+| INV-02 Adjust QR quantity | Verified on Web and Mobile mock 2026-12-06 (live endpoint B13) | same |
+| INV-03 Unused QR | Mock listing, Validate Lane and scan rejection verified 2026-12-06 | [inventory-planning/production-plan-report.md](inventory-planning/production-plan-report.md#requirement-changes--2026-12-05) |
 | INV-04 Repack / recut / broken | Done (verify) | [inventory-stock/adjustment.md](inventory-stock/adjustment.md#requirement-changes--2026-12-05), [inventory-stock/broken-product.md](inventory-stock/broken-product.md#requirement-changes--2026-12-05) |
 | INV-05 Scan out | Partial | [inventory-stock/inventory-management.md](inventory-stock/inventory-management.md#requirement-changes--2026-12-05) |
 | INV-06 QR access via Role Management + Warehouse role | Partial (Warehouse role in mock; backend seed B16) | [inventory-stock/qr-authorization.md](inventory-stock/qr-authorization.md) (new) |
 | INV-07 Production report | Later | — |
-| SYNC-01 Web plan is the only QR source (app lists plans) | Missing | [inventory-planning/production-plan-report.md](inventory-planning/production-plan-report.md#requirement-changes--2026-12-05-sync-web--mobile) |
-| SYNC-02 App scans plan QR | Missing | [inventory-stock/inventory-management.md](inventory-stock/inventory-management.md#requirement-changes--2026-12-05-sync-web--mobile) |
+| SYNC-01 Web plan is the only QR source (app lists plans) | Web plans appear in the mobile mock 2026-12-06 (production app B11) | [inventory-planning/production-plan-report.md](inventory-planning/production-plan-report.md#requirement-changes--2026-12-05-sync-web--mobile) |
+| SYNC-02 App scans plan QR | Verified in the mock 2026-12-06 (production app B11) | [inventory-stock/inventory-management.md](inventory-stock/inventory-management.md#requirement-changes--2026-12-05-sync-web--mobile) |
 | SYNC-03 Same label web / app | Verify | production-plan-report.md (SYNC) |
 | SYNC-04 Adjustment on plan bundles | Missing | [inventory-stock/adjustment.md](inventory-stock/adjustment.md#requirement-changes--2026-12-05-sync-web--mobile) |
-| SYNC-05 Quantity change at scan (app) | Missing | inventory-management.md (SYNC) |
-| SYNC-06 Unused QR seen on both | Partial (web validate exists) | production-plan-report.md (SYNC) |
+| SYNC-05 Quantity change at scan (app) | Verified in the mock 2026-12-06 (live endpoint B13) | inventory-management.md (SYNC) |
+| SYNC-06 Unused QR seen on both | Mock validation and mobile rejection verified 2026-12-06 | production-plan-report.md (SYNC) |
 | SYNC-07 Stock out (DO open) | Partial | inventory-management.md (SYNC) |
-| SYNC-08 One stock and history | SYNC-08.1 Done 2026-12-05; browser acceptance NOT RUN | inventory-management.md (SYNC) |
+| SYNC-08 One stock and history | Main Web/Mobile chain verified 2026-12-06 | inventory-management.md (SYNC) |
 | SYNC-09 Same users / permissions | Done (verify) | [inventory-stock/qr-authorization.md](inventory-stock/qr-authorization.md#requirement-changes--2026-12-05-sync-web--mobile) |
-| SYNC-10 BC from one path | Verify | production-plan-report.md (SYNC) |
+| SYNC-10 BC from one path | Mock posting and retry verified 2026-12-06 (live posting B14) | production-plan-report.md (SYNC) |
 | MD-01 BC mapping rules configurable | Mock complete 2026-12-06, including per-row skip logs and re-pull | [master-data/product.md](master-data/product.md#requirement-changes--2026-12-05) |
 | MD-02 BC clean-up | Data | same |
 | MD-03 Project under Customer + cap | Mock complete 2026-12-06, including customer-scoped import and both navigation paths | [master-data/project-management.md](master-data/project-management.md#requirement-changes--2026-12-05), [master-data/customer-management.md](master-data/customer-management.md#requirement-changes--2026-12-05) |
 | MD-08 Product gone from BC → INACTIVE | Mock complete 2026-12-06 | [master-data/product.md](master-data/product.md) |
+| MD-09 Panel Types catalog | Mock complete 2026-12-06, production implementation tracked as B21 | [master-data/product.md](master-data/product.md#md-09-panel-types) |
 | MD-07 User Guide for customers | Missing (menu exists, customer roles lack the permission) | [settings/user-guide.md](settings/user-guide.md) |
-| MD-06 Concrete density setting | Mock complete 2026-12-06, under Product | [master-data/product.md](master-data/product.md#md-06-concrete-density) |
+| MD-06 Concrete density setting | Mock complete 2026-12-06, under Product Settings | [master-data/product.md](master-data/product.md#md-06-concrete-density) |
 | MD-05 Auto-save interval | Done 2026-12-05 (on the Delivery Calendar settings page) | [settings/setting-calendar.md](settings/setting-calendar.md#requirement-changes--2026-12-05) |
 
 Suggested order: Menu → Production Planning → Cutting List → Create Order → Stock / Plan Report → Master data.
@@ -307,12 +395,12 @@ live. One line per item; the task that depends on it is in brackets.
 | B5 | Lane allocation by Product ID, in selection order (if done server side) | PRD-03, PRD-04 | PRD-03.1, PRD-04.2 |
 | B6 | Planning drafts store full wizard state; auto-save interval setting | PRD-06, MD-05 | PRD-06.2, MD-05.1 |
 | B7 | Cutting list / packing list per date, yard, shift | PRD-08 | PRD-08.2 |
-| B8 | QR quantity adjust (down only, reason) with shortfall back to the SO | INV-02 | INV-02.3 |
+| B8 | QR quantity adjust (down or up with reason, capped by Product Master) with shortfall back to the SO | INV-02 | INV-02.3 |
 | B9 | Cancel unused QR with reason, quantity back to the SO; cancelled QR rejected on scan | INV-03 | INV-03.2 |
 | B10 | BC product code mapping and re-sync of skipped items | MD-01 | MD-01.4 |
 | B11 | Mobile app: Stock In / Out look up and submit plan bundles (`/inventory-bundles/lookup`, `/inventory-movements/*`); keep QR-batch bundles scannable; Planning tab lists production plans (app change in `inventory-scanner`) | SYNC-01, 02 | SYNC-01.1, SYNC-02.1 |
 | B12 | `/adjustments` accepts plan bundles as sources; results are plan-path bundles | SYNC-04 | SYNC-04.2 |
-| B13 | Bundle quantity change (down, reason) callable from the app; shortfall back to the SO | SYNC-05, INV-02 | SYNC-05.1 |
+| B13 | One bundle quantity change action for app and web (down or up with reason, capped by Product Master) with shortfall back to the SO | SYNC-05, INV-02 | SYNC-05.1 |
 | B19 | Seed `settings.user_guide.read` for Customer Creator and Customer Approver | MD-07 | MD-07.1 |
 | B20 | Seeder fills the BC item mapping setting with today's hard-coded values (insert missing rows only), constants removed; preview and worker read the setting; each skip logged with its rule; product gone from BC after a full successful pull → INACTIVE, previous status kept and restored when back (hand-set INACTIVE untouched) | MD-01, MD-08 | MD-01.6–01.8, MD-08.5 |
 | B15 | Concrete density per panel type stored as a setting; seeder inserts today's `CONCRETE_DENSITY_KG_PER_M3_BY_PANEL_TYPE` values + default 1000 (`ESTIMATED_DENSITY_KG_PER_M3`) as initial data, missing rows only; constants removed; read by planning volume | MD-06, PRD-08 | MD-06.1 |
@@ -321,6 +409,7 @@ live. One line per item; the task that depends on it is in brackets.
 | B18 | ~~NIIMBOT label print from the web (Web Bluetooth, port of the app's protocol)~~ dropped 2026-12-06: NIIMBOT app only | PRD-07, SYNC-03 | ~~SYNC-03.3~~ |
 | B20 | BC item mapping rules from a setting (prefix, wire tail, thickness codes, accessory pattern, standard lengths) in preview and worker; each skip logged with its rule; product gone from BC after a full successful pull → INACTIVE, restored when back | MD-01, MD-08 | MD-01.6–01.8, MD-08.5 |
 | B14 | Stock in of a plan bundle posts BC production output against the lane's Production Order, with retry | SYNC-10 | SYNC-10.1 |
+| B21 | Seed the Panel Types catalog, migrate existing references and use its codes and prefixes in Product Master, BC item preview and worker, item generation and density settings | MD-09 | MD-09.4 |
 
 Already in the backend (verify only): stock movement undo (`/stock-movements/:id/undo`), BC production entry retry
 (`/stock-movements/:id/bc-production-entry/retry`), adjustments repack / recut (`/adjustments`), mobile login limited

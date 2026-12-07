@@ -103,14 +103,14 @@ the AntD default text `Please enter <Label>` (e.g. `Please enter Product Name`, 
 | | Width (mm) | `widthMm` | number 0–999 `e.g. 600` | PANEL | req | identity lock |
 | | Wired/Non Wire | `wireType` | select `Select`: Wired, V Shape, Twelve, Rear, Non Wire, Non Wire - V Edge, Non Wire - V Groove (`WIRE_TYPE_OPTIONS :80-109`) | PANEL | req | identity lock |
 | | Wired Thickness (mm) | `wiredCode` | select `Select Wired Thickness`: `3 mm (30)`, `4.5 mm (45)`, `5.4 mm (54)`, `6 mm (60)` | wireType ∈ WIRED, V_SHAPE, TWELVE, REAR | req | identity lock |
-| Panel Configuration `(Weight & Length)` in add; `(Weight, Length & Production)` when production params are passed (detail/edit) | warning alert: `Panel weight is calculated using dry weight per square meter.` / `Formula: ` *`item_weight = dry_weight/m² x width x length x quantity`* | | | PANEL | | |
-| | Dry Weight/m² (kg/m²) | `dryWeightPerM2` | number ≥0 `e.g. 12.5` | PANEL | req | BC or form disabled |
+| Panel Configuration `(Weight & Length)` in add; `(Weight, Length & Production)` when production params are passed (detail/edit) | Enter dimensions in whole mm. Panel weight in kg uses dry weight in kg/m² × width (mm) × length (mm) × pieces ÷ 1,000,000. | | | PANEL | | |
+| | Dry Weight (kg/m²) | `dryWeightPerM2` | number ≥0 `e.g. 12.5` | PANEL | req | BC or form disabled |
 | | Concrete Density (kg/m³) | — | read-only text: `Not configured` or `formatNumber(v)`; help `Used to calculate concrete volume.` / amber `Concrete volume cannot be calculated until density is configured.` | PANEL + detail/edit | — | always |
 | | Minimum PCS per Bundle | — | read-only, `Not configured` or integer; help `Target minimum; a smaller remainder is allowed.` | same | — | always |
 | | Maximum PCS per Bundle | — | read-only; help `Thickness-based maximum reference for production planning.` | same | — | always |
-| | Length Step (mm) | — | read-only `50`; help `Fixed at 50mm increments` | PANEL | — | always |
-| | Minimum Length (mm) | `minLengthMm` | number step 50 `e.g. 500`; help `Minimum length customer can order` | PANEL | `Please enter minimum length`; `%50` → `Value must be in increments of 50` | BC or form disabled |
-| | Maximum Length (mm) | `maxLengthMm` | number step 50 `e.g. 3300`; help `Maximum length customer can order` | PANEL | `Please enter maximum length`; `Value must be in increments of 50` | BC or form disabled |
+| | Length Step (mm) | `lengthStepMm` | read-only, defaults to `50` for a new panel | PANEL | — | always |
+| | Minimum Length (mm) | `minLengthMm` | whole number with the product's length step, e.g. `500` | PANEL | `Please enter minimum length`; enforce the configured step | BC or form disabled |
+| | Maximum Length (mm) | `maxLengthMm` | whole number with the product's length step, e.g. `3300` | PANEL | `Please enter maximum length`; enforce the configured step | BC or form disabled |
 | Logistics | Unit of Measure | `unitOfMeasure` | text `e.g. PC, ROLL, BOX` | always | req | (BC **and** PANEL) or form disabled |
 | | Unit Weight (KG) | `unitWeightKg` | number ≥0 `Enter Unit Weight` | not PANEL | req; `<=0` → `Unit Weight must be greater than 0` | form disabled |
 | Optional | Notes | `notes` | textarea `Enter Notes` | always | — | form disabled |
@@ -119,7 +119,7 @@ Flags (`product-form.tsx:161-176`): `formDisabled = !onSubmit || initial.status 
 identity lock = `everPublished || BC-linked` (or formDisabled). In edit of an INACTIVE product only **Status + Save** stay enabled.
 Changing wireType sets `wiredCode` to `"00"` for the fixed types (NON_WIRE, NON_WIRE_V, NON_WIRE_V_GROOVE) and to empty otherwise.
 When initial wireType is fixed and wiredCode is empty → `"00"`. Changing Category re-renders the conditional cards (keep
-already-typed values in the DOM, hidden is fine). `min/max` length are native `step=50` + `min=0`, with `data-invalid` = the increments message.
+already-typed values in the DOM, hidden is fine). Both length limits use the panel's length step in mm and a minimum input value of zero.
 
 Image submit semantics (`:205-243`): unchanged → omit `ImageUploadId`; removed → `null`; new file → upload → new id.
 Upload error toast `Upload Failed` / `Something went wrong, please try again.`.
@@ -275,10 +275,31 @@ above still hold, read "mapping table" as the full table below.
 ### MD-06 Concrete Density
 
 - [x] **MD-06.5** (2026-12-06) Put **Concrete Density** beside **BC Mapping** on Product and give it a dedicated
-  Product subpage. The existing settings read and manage permissions apply. Chapter 0.7 starts from the same button.
-- Product Master, BC Mapping and Concrete Density share the supported Panel Type list in
-  `js/pages/master-data/product-logic.js`. The [original MD-06 tasks](../settings/setting-calendar.md#md-06-concrete-density-per-panel-type-decided-2026-12-05-open-question-7)
+  Product subpage. The existing settings read and manage permissions apply. The entry point later moved to Product Settings (MD-04).
+- [x] **MD-06.6** (2026-12-07) Add **Concrete volume limit per shift (m³)** beside **Fallback density**. Save a positive value with the density form. Existing mock snapshots without the limit get the initial 80 m³. Cutting List uses the saved limit (PRD-08.21).
+- Product Master, BC Mapping and Concrete Density share the catalog in MD-09. The
+  [original MD-06 tasks](../settings/setting-calendar.md#md-06-concrete-density-per-panel-type-decided-2026-12-05-open-question-7)
   cover seeding, validation and processed-plan snapshots.
+
+### MD-09 Panel Types
+
+- [x] **MD-09.1** (2026-12-06, mock) Add the Panel Types page under Product. Seed the documented type and prefix
+  mappings. Use the existing settings permissions for the list and editor. Persist add, rename, deactivate and
+  reactivate in Free use.
+- [x] **MD-09.2** (2026-12-06, mock) Read the catalog for Product Master, BC Mapping, Concrete Density and code
+  generation. Reject duplicate prefixes and new selections of inactive types. Keep each saved type code and its
+  prefixes stable for existing records.
+- [x] **MD-09.3** (2026-12-06, mock) Add a Journey 0 chapter that opens the standard editor and walks status changes.
+- [ ] **MD-09.4** Implement the catalog in the production API and client (B21), including migration of existing
+  references and compatibility between Product Master, Business Central and item code generation.
+
+### MD-04 Product Settings navigation
+
+- [x] **MD-04.1** (2026-12-06, mock) Add a **Product Settings** entry beside Product in Master Data. Its index lists
+  Panel Types, Concrete Density and BC Mapping. Show the relevant sidebar selection and breadcrumbs on each page.
+  Keep the three settings URLs and their existing permission guards.
+- [x] **MD-04.2** (2026-12-06, mock) Keep Import From BC, Sync From BC and integration logs in the Product header.
+  Start chapters 0.1, 0.7 and 0.8 through Product Settings. Chapter 0.3 still opens BC Mapping from the failed import row.
 
 ### MD-02 BC master data clean-up — Data
 

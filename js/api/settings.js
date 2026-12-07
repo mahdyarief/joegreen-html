@@ -4,7 +4,7 @@ import { roles } from "./roles.js";
 import { roles as roleRegistry } from "../mock/roles.js";
 import { delay, fail, paginate, nextId } from "./_util.js";
 import { concreteDensity } from "../mock/concrete-density.js";
-import { PANEL_PREFIX } from "../pages/master-data/product-logic.js";
+import { canSelectPanelType } from "../lib/panel-types.js";
 
 const now = () => new Date().toISOString();
 const get = (rows, id) => rows.find(r => String(r.id) === String(id));
@@ -37,14 +37,18 @@ function guideBody(body, current = {}) {
 }
 export const settings = {
   concreteDensity: () => delay(concreteDensity),
-  updateConcreteDensity({ fallback, rows }) {
-    if (!auth.has("settings.system_setting.manage")) return fail("You do not have permission to change concrete density.");
+  updateConcreteDensity({ fallback, rows, shiftVolumeLimitM3 = concreteDensity.shiftVolumeLimitM3 }) {
+    if (!auth.has("settings.system_setting.manage")) return fail("You do not have permission to change concrete settings.");
     const positive = value => Number.isFinite(value) && value > 0;
-    if (!positive(fallback) || rows.some(row => !Object.hasOwn(PANEL_PREFIX, row.panelType) || !positive(row.density))) {
-      return fail("Choose a panel type and enter a positive density for every row and the fallback.");
+    if (!positive(shiftVolumeLimitM3)) return fail("Enter a concrete volume limit greater than 0 m³.");
+    if (!positive(fallback) || rows.some(({ panelType, density }) => {
+      const current = Object.hasOwn(concreteDensity.byPanelType, panelType) ? panelType : undefined;
+      return !canSelectPanelType(panelType, current) || !positive(density);
+    })) {
+      return fail("Choose an active panel type or keep an existing type, and enter a positive density for each row and the fallback.");
     }
     if (new Set(rows.map(row => row.panelType)).size !== rows.length) return fail("Each panel type can appear once.");
-    Object.assign(concreteDensity, { fallback, byPanelType: Object.fromEntries(rows.map(row => [row.panelType, row.density])) });
+    Object.assign(concreteDensity, { fallback, shiftVolumeLimitM3, byPanelType: Object.fromEntries(rows.map(row => [row.panelType, row.density])) });
     return delay(concreteDensity);
   },
   leadTimes: () => delay(systemSettings),

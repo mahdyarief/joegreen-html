@@ -1,13 +1,14 @@
 import { emit } from "../../tour/events.js";
 import { statusBadge } from "../../components/status-badge.js";
 import { html } from "../../lib/dom.js";
+import { formatLaneLabel } from "../../lib/lane-label.js";
 import { api } from "../../api.js";
 import { planningToday } from "../../api/production-plannings.js";
 import { auth } from "../../auth.js";
 import { pageTitle } from "../../components/page-title.js";
 import { openModal } from "../../components/modal.js";
 import { controls, input, select, table, loading, errorBlock, saveSearch } from "./inventory-ui.js";
-import { formatPlanningMeters, sourceColorIndex } from "./planning-shared.js";
+import { formatPlanningCount, formatPlanningMeters, sourceColorIndex } from "./planning-shared.js";
 import { getStockReportPeriodError } from "./stock-logic.js";
 
 const meter = value => value == null ? "N/A" : formatPlanningMeters(value);
@@ -28,15 +29,21 @@ function usageCell(lane) {
   </div>`;
 }
 
-const laneButton = lane => html`<button type="button" class="cursor-pointer text-primary underline underline-offset-4" data-lane-detail="${lane.BcResourceId}" data-tour="plan-report-lane-${lane.laneCode}" aria-haspopup="dialog" aria-label="View ${lane.laneCode} details">${lane.laneCode}</button>`;
+const laneButton = (lane, yardCode) => {
+  const label = formatLaneLabel(lane.laneCode, yardCode);
+  return html`<button type="button" class="cursor-pointer text-primary underline underline-offset-4" data-lane-detail="${lane.BcResourceId}" data-tour="plan-report-lane-${lane.laneCode}" aria-haspopup="dialog" aria-label="View ${label} details">${label}</button>`;
+};
 
-const laneAvailability = lane => statusBadge(lane.ready ? "ACTIVE" : "INACTIVE", {
-  label: lane.ready ? "Available" : lane.status === "MISSING_FROM_BC" ? "Missing from BC" : "Unavailable",
-});
+const laneAvailability = lane => {
+  if (lane.ready && lane.plans.length) return statusBadge("INACTIVE", { label: "Used this shift" });
+  return statusBadge(lane.ready ? "ACTIVE" : "INACTIVE", {
+    label: lane.ready ? "Available" : lane.status === "MISSING_FROM_BC" ? "Missing from BC" : "Unavailable",
+  });
+};
 
 function showLaneDetail(lane, { path, productionDueDate, shift, yard }) {
   return openModal({
-    title: `${yard.code} / ${lane.laneCode}`,
+    title: `${yard.code} / ${formatLaneLabel(lane.laneCode, yard.code)}`,
     description: `${productionDueDate} · ${shift === "NIGHT" ? "Night" : "Day"} shift`,
     size: "lg",
     onClose: () => emit("plan-report:lane-closed"),
@@ -122,10 +129,15 @@ export default async function PlanReports(el, ctx) {
       rows,
       empty: "No lanes configured for this yard.",
       columns: [
-        { title: "LANE", className: "whitespace-nowrap", render: laneButton },
+        { title: "LANE", className: "whitespace-nowrap", render: lane => laneButton(lane, yard.code) },
         { title: "AVAILABILITY", render: laneAvailability },
-        { title: "SIZE (mm)", className: "whitespace-nowrap tabular-nums", render: lane => `${lane.thicknessMm} × ${lane.diameterMm}` },
-        { title: "PRODUCT · LENGTH", render: lane => { const items = byLane.get(lane.laneCode) ?? []; return items.length ? html`<span class="text-xs">${items.map(row => `${row.itemCode} · ${row.lengthMm} mm × ${row.pcs}`).join(", ")}</span>` : "—"; } },
+        { title: "SIZE (mm)", className: "whitespace-nowrap tabular-nums", render: lane => lane.thicknessMm != null && lane.diameterMm != null ? `${lane.thicknessMm} × ${lane.diameterMm}` : "—" },
+        { title: "PRODUCT · LENGTH · PCS", render: lane => {
+          const items = byLane.get(lane.laneCode);
+          return items?.length ? html`<ul class="list-disc space-y-0.5 pl-4 text-xs tabular-nums">
+            ${items.map(row => html`<li>${row.itemCode} · <span class="whitespace-nowrap">(${formatPlanningCount(row.lengthMm)} mm × ${formatPlanningCount(row.pcs)} pcs)</span></li>`)}
+          </ul>` : "—";
+        } },
         { title: "USED / CAP (m)", className: "whitespace-nowrap text-right tabular-nums", render: lane => `${meter(lane.plannedMm)} / ${meter(lane.capacityMm > 0 ? lane.capacityMm : null)}` },
         { title: "USAGE", render: usageCell },
         { title: "m³", className: "text-right tabular-nums", render: laneM3 },

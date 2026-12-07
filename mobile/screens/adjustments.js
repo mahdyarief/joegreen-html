@@ -1,5 +1,5 @@
 // app/(tabs)/adjustment.tsx: Adjustment list (two searches + AdjustmentCard).
-import { html, icon, button, bottomBar, searchBar, loadingScreen, emptyState, label, dateDmy } from "../ui.js";
+import { html, icon, button, bottomBar, sectionHeader, searchBar, loadingScreen, emptyState, label, dateDmy } from "../ui.js";
 import { listAdjustments } from "../data.js";
 
 const card = a => html`<a href="#/adjustment/${a.id}" class="block space-y-2 rounded-xl border border-neutral-20 bg-white p-4 active:bg-neutral-10">
@@ -12,7 +12,8 @@ export default function Adjustments(ctx) {
   const newItem = ctx.query.get("newItem") ?? "", sourceItem = ctx.query.get("sourceItem") ?? "";
   return {
     tab: true,
-    body: html`<div class="space-y-4 px-6 pb-6 pt-8"><div><h1 class="text-3xl font-bold">Adjustment</h1><p class="text-neutral-50">Set recutting and crushing items</p></div>
+    sectionHeader: sectionHeader("Adjustment", "Set recutting and crushing items"),
+    body: html`<div class="space-y-4 px-6 pb-6 pt-4">
       <div class="space-y-2">${searchBar("Search by new item code", newItem, "newItem")}${searchBar("Search by source item code", sourceItem, "sourceItem")}</div>
       <div class="space-y-3" data-list>${loadingScreen()}</div></div>`,
     bottom: ctx.can("inventory.repacking.create") ? bottomBar(html`<a href="#/adjustment/scan" class="block">${button("+ Add Adjustment", { attrs: 'tabindex="-1"' })}</a>`) : "",

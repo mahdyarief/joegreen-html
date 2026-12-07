@@ -8,6 +8,7 @@ Part of [Guided journeys](README.md). Used by web and mobile.
 |---|---|
 | `js/tour/journeys.js` | Data only: journeys → chapters → steps |
 | `js/tour/tour.js` | Engine: start a chapter, watch steps, draw the overlay, end card. Used by web and mobile |
+| `js/tour/playback.js` | Resolves the real step controls and schedules Next and Auto |
 | `js/tour/events.js` | `emit(name)` / `on(name)`: app events steps can wait for |
 | `js/pages/journeys.js` | The entry page ([README](README.md#entry-page)) |
 
@@ -16,7 +17,7 @@ Part of [Guided journeys](README.md). Used by web and mobile.
 ```js
 { id: "stock-in", journey: 1, no: "1.5", title: "Scan bundles into stock", goal: "…",
   persona: "Packer", role: "Admin", app: "mobile",
-  setup: async (api) => { … },          // optional: put the seed in the state the chapter needs
+  setup: async ({ api, user, handoff }) => { … },
   steps: [
     { route: "/home", target: "stock-in-card", text: "Tap Stock In to receive bundles.",
       done: { route: "/stock-in" } },
@@ -26,14 +27,16 @@ Part of [Guided journeys](README.md). Used by web and mobile.
   next: "stock-out-validate" }
 ```
 
-- `target` = value of a `data-tour="…"` attribute on the element (never a CSS class).
+- `target` is a `data-tour` value or a function that returns one for a record created during the walkthrough.
 - `done.route` = hash path (string or RegExp); `done.event` = an `emit()` name; `done.match` (optional) = fields the
   event detail must equal, e.g. `{ group: "prefixes", key: "QX" }`, so a step waits for the right input, not any; `done.input` = a field inside the target was filled: a string waits
   for exactly that value (typed or picked), `true` for any committed value, a checkbox advances on any toggle.
-- `act` = the step's action on the target: `["click", child?]`, `["type", value?]` (no value: commit what the field
-  holds, so no value is invented, or read an attribute on the actual control via `["type", { from: "min" }]`), `["check", child?]`. **Skip step** runs it for the user, so the page moves with
-  the card and the step ends through its own `done` (2026-12-06, user: Skip moved the card but not the page); no act
-  or no progress in 4 s → the card moves on only. `scripts/journeys-check.mjs` runs the same `act` (and `--skip`).
+- `done.appear` waits for a newly rendered control, such as the confirmation button in a dialog.
+- `value()` supplies a runtime value for a type step. The overlay inserts it at `{value}` in the step text.
+- `act` specifies the real action on the target. Use `["click", child?]`, `["type", value?]`, or `["check", child?]`.
+  A type step without a value commits the field's current value. `{ from: "min" }` reads an attribute from the control.
+  **Next** and **Auto** perform the action and wait for `done`. If it exceeds `waitMs` (10 seconds by default), the
+  card stays on that step and Auto pauses. `scripts/journeys-check.mjs` exercises the popup via `--next` and `--auto`.
 - A step with no target shows a centred card (intro / explanation).
 - A step may provide `prepare()` to stage mock data for its real action. The optional cleanup it returns runs
   when the step ends or the guide exits. App pages render their usual controls and remain unaware of the active chapter.
@@ -46,19 +49,22 @@ sent to the client.
 1. Set mode `journey` (sessionStorage `jg-mode`); persistence is off, the seed is not overwritten.
 2. Clear the session and drafts, sign in as `role` (`api.auth.demoUser`, as the role switcher does; mobile:
    `session.loginAs`).
-3. Run `setup` if any, go to the first step's route, start the overlay.
-4. Last step done → end card: **Next chapter** (opens the other app when `next` is on it) or **Back to journeys**.
-   **Exit** at any time → the overlay closes and the user stays on the screen as it is (free use from there);
-   `?scenario` is dropped from the URL so a reload does not restart the chapter (2026-12-06, user: "jangan keluar dari
-   pagenya"). The end card's **Back to journeys** reloads `#/journeys` without `?scenario` (mock back to seed).
+3. Read a pending snapshot for this chapter if one was passed by Next chapter, run `setup`, then use `start()`
+   or the first step's route and start the overlay.
+4. The last step opens the end card with **Next chapter** (opens the other app when `next` is on it) or **Back to journeys**.
+   With Auto running, the next linked chapter starts after the configured delay, with Auto still running. A chapter with
+   `handoff()` passes its context and a one-time snapshot in session storage. Auto ends at the last linked chapter.
+   **Exit** during a chapter and **Close guide** (×) on the end card close the overlay and leave the current Web or Mobile screen available for Free Use. The `scenario`
+   parameter is removed from the URL so reloading the current screen does not restart the chapter. The end card's
+   **Back to journeys** opens `#/journeys` without `scenario` and loads the seed data.
 
 ## Overlay
 
-- Dim layer with a cut-out around the target (box-shadow spotlight), plus a card: chapter title, step text,
-  "Step n of m" (position only, not saved), **Skip step**, **Exit**, the chapter that follows ("next: chapter 0.2"),
-  and one line saying the step completes by itself when the user does it (2026-12-06: the card read as a dead end).
-- Waits for the target with a MutationObserver (screens render async); repositions on scroll / resize; scrolls the
-  target into view. Target missing after 3 s → centred card, the step can still be skipped.
+- The card shows the chapter, step number, instructions, **Next**, **Exit**, **Auto** or **Pause**, and **Delay (s)**.
+  The delay defaults to 2 seconds, accepts 0.5–30 seconds in half-second increments and is shared across Web and Mobile
+  in the current tab. A new scenario starts manually unless it was reached through an active Auto handoff.
+- The card waits for the target, scrolls it into view and follows layout changes. Auto starts its delay when the control
+  is available. Users can still complete the step through the highlighted control while the timer is running.
 - The dim layer does not block clicks on the target; other clicks are allowed too (the user is never trapped).
 - Overlay element `<jg-tour>` with `all:unset`: inside an open dialog Basecoat styles the dialog's children as its
   panel (white 28rem box with a transform), which showed as a white box and shifted the spotlight (2026-12-06).
@@ -67,22 +73,25 @@ sent to the client.
 
 ## App events
 
-Emitted once, in the API layer (not in pages), after the call succeeds:
+App events fire at the point that owns the action. UI events can track dialogs and wizard steps directly.
 
 | Event | Where |
 |---|---|
-| `order:created`, `order:reviewed` | `js/api/orders.js` |
-| `plan:processed` | `js/api/production-plannings.js` |
-| `lane:validated` | `js/api/production-plan-reports.js` |
+| `order:created` | Customer Create Order page |
+| `order:approved`, `order:confirmed` | Shared order approval controls |
+| `planning:processed`, `planning:lane-validated` | Planning and plan report pages |
 | `broken:created` | `js/api/broken-product.js` |
 | `role:saved` | `js/api/roles.js` |
-| `scan:ok`, `stock:submitted`, `adjustment:created` | `mobile/data.js` |
-| `print:opened` | `js/lib/bundle-qr-sheet.js`, cutting list print |
+| `scan:ok`, `stock:receipt-closed` | Mobile scanner and receipt |
+| `stock:submitted`, `adjustment:created` | `mobile/data.js` |
 
 ## Tasks
 
 - [ ] E-1 `js/tour/events.js` + the emits above.
-- [x] E-2 (2026-12-06) `js/tour/tour.js`: start, step watcher, overlay, end card, Exit / Skip. The overlay moves into
+- [x] E-2 (2026-12-06) `js/tour/tour.js`: start, step watcher, overlay, end card and Exit. The overlay moves into
   an open `<dialog>` (top layer) so import steps stay visible.
 - [x] E-3 (2026-12-06) `js/tour/journeys.js` data shape + Journey 0 steps; the other journey docs still fill theirs.
-- [x] E-4 (2026-12-06) Mobile: `mobile/app.js` loads `tour.js`, reads `?scenario=`, keeps `<jg-tour>` inside `#frame` across route renders, Exit and Back to journeys return to web `#/journeys`; `mobile/data.js` and `mobile/screens/scanner.js` emit `scan:ok`, `stock:submitted`, `adjustment:created`.
+- [x] E-4 (2026-12-06) Mobile: `mobile/app.js` loads `tour.js`, reads `?scenario=`, and keeps `<jg-tour>` inside `#frame` across route renders. Mobile emits `scan:ok`, `stock:submitted` and `adjustment:created`.
+- [x] E-5 (2026-12-06) Rename Skip step to Next and add Auto, Pause and a configurable delay across linked chapters on Web and Mobile.
+- [x] E-6 (2026-12-06) Mobile Exit keeps the current screen open, matching Web. The end card's Back to journeys action opens the list.
+- [x] E-7 (2026-12-07) Every chapter's end card has a Close guide button on Web and Mobile. It keeps the current screen open.

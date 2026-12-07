@@ -91,11 +91,11 @@ async function render() {
   frame().prepend(shell);
   shell.innerHTML = html`
     ${view.title ? html`<header class="flex h-14 shrink-0 items-center gap-1 border-b border-neutral-20 bg-neutral-10 px-2">
-      <button type="button" class="flex size-10 items-center justify-center rounded-full text-green-600" aria-label="Back" data-back>${icon("arrow-back", "text-2xl")}</button>
-      <h1 class="min-w-0 truncate text-lg font-bold text-green-600">${view.title}</h1></header>` : ""}
+      <button type="button" class="flex size-10 items-center justify-center rounded-full text-green-600" aria-label="Back" data-back data-tour="mobile-back">${icon("arrow-back", "text-2xl")}</button>
+      <h1 class="min-w-0 truncate text-lg font-bold text-green-600">${view.title}</h1></header>` : view.sectionHeader ?? ""}
     <main id="screen" class="min-h-0 flex-1 overflow-y-auto ${view.tab ? "bg-white" : "bg-white"}">${view.body}</main>
     ${view.bottom ? html`<div id="bottom">${view.bottom}</div>` : ""}
-    ${view.tab ? html`<nav class="grid shrink-0 border-t border-neutral-20 bg-white pb-1" style="grid-template-columns:repeat(${tabs.length},1fr)" aria-label="Tabs">${tabs.map(t => html`<a href="#${t.path}" class="flex flex-col items-center gap-0.5 pt-2 text-[11px] font-medium ${tabPath === t.path ? "text-green-600" : "text-neutral-50"}" ${tabPath === t.path ? html`aria-current="page"` : ""}>${icon(tabPath === t.path ? t.icon : t.iconOff, "text-[26px]")}${t.label}</a>`)}</nav>` : ""}`;
+    ${view.tab ? html`<nav class="grid shrink-0 border-t border-neutral-20 bg-white pb-1" style="grid-template-columns:repeat(${tabs.length},1fr)" aria-label="Tabs">${tabs.map(t => html`<a href="#${t.path}" data-tour="mobile-tab-${t.path.slice(1)}" class="flex flex-col items-center gap-0.5 pt-2 text-[11px] font-medium ${tabPath === t.path ? "text-green-600" : "text-neutral-50"}" ${tabPath === t.path ? html`aria-current="page"` : ""}>${icon(tabPath === t.path ? t.icon : t.iconOff, "text-[26px]")}${t.label}</a>`)}</nav>` : ""}`;
   shell.querySelector("[data-back]")?.addEventListener("click", async () => {
     if (view.guard && !(await view.guard())) return;
     skipGuard = true; ctx.back(view.back ?? "/home");
@@ -113,15 +113,7 @@ window.addEventListener("hashchange", async () => {
     if (!(await current.guard())) return;
     skipGuard = true; location.hash = target; return;
   }
-  skipGuard = false; lastHash = location.hash; const scenario = new URLSearchParams(location.search).get("scenario");
-const chapter = scenario
-  ? await bootScenario(scenario, {
-      clear: () => ["stock-in", "stock-out", "adjustment"].forEach((f) => drafts.clear(f)),
-      signIn: (user) => { session.logout(); session.loginAs(user); },
-    })
-  : null;
-await render();
-if (chapter) startChapter(chapter);
+  skipGuard = false; lastHash = location.hash; await render();
 });
 const scenario = new URLSearchParams(location.search).get("scenario");
 const chapter = scenario
@@ -130,5 +122,6 @@ const chapter = scenario
       signIn: (user) => { session.logout(); session.loginAs(user); },
     })
   : null;
+if (chapter) rebuildMobileData();
 await render();
 if (chapter) startChapter(chapter);

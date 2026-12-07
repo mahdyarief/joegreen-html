@@ -3,11 +3,13 @@ import { concreteDensity } from "../mock/concrete-density.js";
 import { bcItems } from "../mock/bc-items.js";
 import { delay, fail, paginate } from "./_util.js";
 import { checkBcItem } from "./bc-mapping.js";
-import { generatePanelCode, panelSpecification, mapBcItemToProduct } from "../pages/master-data/product-logic.js";
+import { DEFAULT_PANEL_LENGTH_STEP_MM, generatePanelCode, panelSpecification, mapBcItemToProduct } from "../pages/master-data/product-logic.js";
 import { emit } from "../tour/events.js";
 import { bcPull } from "./bc-pull.js";
 import { generateItemCode } from "../pages/inventories/item-code-logic.js";
+import { canSelectPanelType } from "../lib/panel-types.js";
 const identities = ["panelType", "thicknessMm", "diameterMm", "hollowCount", "widthMm", "wireType", "wiredCode"];
+const panelDimensions = ["thicknessMm", "diameterMm", "widthMm", "minLengthMm", "maxLengthMm", "lengthStepMm"];
 const jobs = new Map();
 const linked = no => rows.find(row => row.source === "BC" && row.externalKey === no);
 function withRules(r) {
@@ -43,7 +45,7 @@ function pullItems({ omitItemNo, incomplete } = {}) {
       return { externalNo: item.no, status: preview.localStatus.status, skipFix: preview.localStatus.skipFix, message: preview.localStatus.skipReason ?? "Product identity conflict" };
     }
     if (existing) {
-      const mapped = checkBcItem(item);
+      const mapped = checkBcItem(item, undefined, existing.panelType);
       if (mapped.status === "SKIPPED") return { externalNo: item.no, status: "SKIPPED", skipFix: mapped.fix, message: mapped.reason };
       const { code, name, displaySpecification, minLengthMm, maxLengthMm, category, dryWeightPerM2, unitOfMeasure,
         unitWeightKg, ...dimensions } = mapBcItemToProduct({ ...item, ...mapped });
@@ -74,16 +76,26 @@ function save(id, body) {
   if (row?.status === "INACTIVE" && Object.keys(body).some(k => k !== "status")) return fail("Inactive product can only have status updated");
   if (row?.everPublished && identities.some(k => k in body)) return fail("Dimension fields are locked after publish");
   if (row?.source === "BC" && Object.keys(body).some(key => key !== "status")) return fail("This product master is linked to Business Central. Only status can be updated.");
-  const target = row ?? { id: crypto.randomUUID(), source: "E_ORDERING", isImported: false, everPublished: false, createdAt: new Date().toISOString(), ImageUpload: null, deletedAt: null };
+  const target = row ? { ...row } : { id: crypto.randomUUID(), source: "E_ORDERING", isImported: false, everPublished: false, createdAt: new Date().toISOString(), ImageUpload: null, deletedAt: null };
   Object.assign(target, body, { updatedAt: new Date().toISOString() });
-  if (row && "status" in body) delete row.statusBeforeBcMissing;
-  if (target.category === "PANEL" && (!row || identities.some(k => k in body))) Object.assign(target, { code: generatePanelCode(target), displaySpecification: panelSpecification(target) });
+  if (target.category === "PANEL") {
+    const invalidDimension = panelDimensions.find(key => key in body && !Number.isSafeInteger(body[key]));
+    if (invalidDimension) return fail("Enter panel dimensions in whole millimetres (mm).");
+    if (!row) target.lengthStepMm ??= DEFAULT_PANEL_LENGTH_STEP_MM;
+  }
+  if (target.category === "PANEL" && (!row || identities.some(k => k in body))) {
+    if (!canSelectPanelType(target.panelType, row?.panelType)) return fail("Select an active panel type.");
+    Object.assign(target, { code: generatePanelCode(target), displaySpecification: panelSpecification(target) });
+  }
   if (target.category === "ACCESSORY" && !target.code) target.code = `2${String(rows.length+1).padStart(7,"0")}`;
   if (target.status === "PUBLISHED") target.everPublished = true;
   if (body.ImageUploadId === null) target.ImageUpload = null;
-  if (!row) rows.push(target);
+  if (row) {
+    Object.assign(row, target);
+    if ("status" in body) delete row.statusBeforeBcMissing;
+  } else rows.push(target);
   if (target.status === "PUBLISHED") emit("product:published", { itemNo: target.externalKey });
-  return delay(target);
+  return delay(row ?? target);
 }
 export const products = {
   list(f = {}) { return delay(paginate(rows.filter(r => (!f.status || f.status === "ALL" || r.status === f.status) && (!f.category || r.category === f.category) && (!f.search || `${r.code} ${r.name} ${r.displaySpecification}`.toLowerCase().includes(f.search.toLowerCase()))), f)); },

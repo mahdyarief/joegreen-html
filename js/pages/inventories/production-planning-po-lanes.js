@@ -1,46 +1,74 @@
 import { html } from "../../lib/dom.js";
+import { formatLaneLabel } from "../../lib/lane-label.js";
 import { table } from "./inventory-ui.js";
-import { headerHint, planningBadge, formatPlanningMeters } from "./planning-shared.js";
-export function planningPoRows(detail) {
-  const sources = new Map(detail.sources.map(s => [s.id, s])), lanes = new Map(detail.lanes.map(l => [l.id, l]));
-  return detail.pos.map(po => {
-    const items = new Map(), usedLanes = new Set(), groups = new Set(); let usage = 0;
-    for (const line of detail.poLines.filter(l => l.ProductionPlanningPoId === po.id)) {
-      const source = sources.get(line.ProductionPlanningSourceId); if (!source) continue;
-      usedLanes.add(line.ProductionPlanningLaneId); groups.add(`${source.thicknessMm} x ${source.diameterMm} mm`);
-      usage += source.lengthMm * line.allocatedQty;
-      const key = JSON.stringify([source.itemCodeSnapshot, source.lengthMm]);
-      if (!items.has(key)) items.set(key, { id: key, code: source.itemCodeSnapshot, length: source.lengthMm, pcs: 0, bundles: 0 });
-      const item = items.get(key); item.pcs += line.allocatedQty; item.bundles += line.bundleCount;
+import { planningBadge, formatPlanningCount, formatPlanningMeters } from "./planning-shared.js";
+
+export function planningLaneRows(detail) {
+  const sources = new Map(detail.sources.map(source => [source.id, source]));
+  const orders = new Map(detail.pos.map(order => [order.id, order]));
+  const lanes = new Map(detail.lanes.map(lane => [lane.id, {
+    ...lane, orders: new Map(), products: new Map(), usedMm: 0, pcs: 0, bundles: 0,
+  }]));
+  for (const line of detail.poLines) {
+    const order = orders.get(line.ProductionPlanningPoId);
+    const lane = lanes.get(line.ProductionPlanningLaneId ?? order?.ProductionPlanningLaneId);
+    const source = sources.get(line.ProductionPlanningSourceId);
+    if (!lane || !source) continue;
+
+    if (order && !lane.orders.has(order.id)) lane.orders.set(order.id, order);
+    const productId = source.ProductMasterId ?? source.productCodeSnapshot ?? source.itemCodeSnapshot;
+    if (!lane.products.has(productId)) {
+      lane.products.set(productId, { code: source.productCodeSnapshot ?? source.ProductMasterId, name: source.productNameSnapshot, items: new Map() });
     }
-    const refs = [...usedLanes].map(id => lanes.get(id)).filter(Boolean);
-    return { ...po, items: [...items.values()], codes: refs.map(l => l.laneCode).sort(), group: [...groups].join(", "), usage, capacity: refs.reduce((n, l) => n + l.capacityMm, 0) };
-  });
+    const product = lane.products.get(productId);
+    const itemKey = JSON.stringify([source.itemCodeSnapshot, source.lengthMm]);
+    if (!product.items.has(itemKey)) {
+      product.items.set(itemKey, { code: source.itemCodeSnapshot, lengthMm: source.lengthMm, pcs: 0, bundles: 0 });
+    }
+    const item = product.items.get(itemKey);
+    item.pcs += line.allocatedQty;
+    item.bundles += line.bundleCount;
+    lane.pcs += line.allocatedQty;
+    lane.bundles += line.bundleCount;
+    lane.usedMm += source.lengthMm * line.allocatedQty;
+  }
+
+  return [...lanes.values()].sort((a, b) => a.laneCode.localeCompare(b.laneCode, "en", { numeric: true }));
 }
-export function renderPlanningPoItems(row) {
-  return table({ rows: row.items, columns: [
-    { title: "ITEM CODE", render: i => i.code }, { title: "LENGTH (mm)", className: "text-right", render: i => i.length },
-    { title: "PCS", className: "text-right", render: i => i.pcs }, { title: "BUNDLES", className: "text-right", render: i => i.bundles },
-  ] });
+
+function renderOrders(orders) {
+  const status = { 1: "PENDING", 2: "PROCESSING", 3: "SUCCESS", 4: "FAILED" };
+  if (!orders.size) return "—";
+  return html`<ul class="space-y-2">${[...orders.values()].map(order => html`<li>
+    <strong class="break-words">${order.bcProdOrderNo ?? "—"}</strong>
+    <div class="mt-1 flex flex-wrap gap-1">${planningBadge(order.poType === "EXTRA" ? "EXTRA" : "REGULAR")}${status[order.bcProductionOrderCreateStatus] ? planningBadge(status[order.bcProductionOrderCreateStatus]) : ""}</div>
+  </li>`)}</ul>`;
 }
+
+function renderProducts(products) {
+  if (!products.size) return "—";
+  return html`<ul class="space-y-3">${[...products.values()].map(product => html`<li>
+    <strong>${product.name ?? product.code}</strong>
+    ${product.code ? html`<p class="text-xs text-muted-foreground">Product ID ${product.code}</p>` : ""}
+    <ul class="mt-1 space-y-1">${[...product.items.values()].sort((a, b) => b.lengthMm - a.lengthMm).map(item => html`<li class="flex flex-wrap items-baseline gap-x-3 text-xs">
+      <span class="font-medium">${item.code}</span>
+      <span class="text-muted-foreground">${formatPlanningCount(item.lengthMm)} mm · ${formatPlanningCount(item.pcs)} pcs · ${formatPlanningCount(item.bundles)} ${item.bundles === 1 ? "bundle" : "bundles"}</span>
+    </li>`)}</ul>
+  </li>`)}</ul>`;
+}
+
 export function renderPlanningPoLanes(detail) {
-  const rows = planningPoRows(detail);
-  return html`<div class="flex justify-end mb-3"><button class="btn" id="expand" data-variant="outline" ${rows.some(r => r.items.length) ? "" : "disabled"}>Expand All</button></div>${table({ rows, empty: "No Production Orders.", columns: [
-    { title: html`<span class="sr-only">Expand PO items</span>`, render: row => row.items.length ? html`<button class="btn" data-variant="outline" data-expand="${row.id}" aria-expanded="false" aria-label="Expand ${row.bcProdOrderNo ?? "Production Order"}">⌄</button>` : "" },
-    { title: headerHint("PO NUMBER (BC)", "Production Order number assigned by Business Central. It is shown when available."), render: r => r.bcProdOrderNo ?? "-" },
-    { title: "LANE", render: r => r.poType === "EXTRA" ? planningBadge("EXTRA") : html`<div class="flex flex-wrap gap-1">${r.codes.map(code => html`<span class="badge" data-variant="secondary">${code}</span>`)}</div>` },
-    { title: headerHint("PO TYPE", "Regular: One PO per lane for panels from Sales Orders or Without Sales Order. Extra: One PO for all extra panels in the plan, displayed as lane Extra. Panels use remaining capacity in their original lanes."), render: r => html`${planningBadge(r.poType === "EXTRA" ? "EXTRA" : "REGULAR")}<p class="text-xs text-muted-foreground">${r.group}</p>` },
-    { title: headerHint("USED / CAPACITY (m)", "Length used by this PO / total capacity of its distinct lanes. Regular and Extra can share the same lane capacity."), className: "text-right", render: r => `${formatPlanningMeters(r.usage)} / ${formatPlanningMeters(r.capacity)}` },
-    { title: "PCS / BUNDLES", className: "text-right", render: r => `${r.items.reduce((n, i) => n + i.pcs, 0)} / ${r.items.reduce((n, i) => n + i.bundles, 0)}` },
-    { title: headerHint("BC STATUS", "Shows the progress of creating this Production Order in Business Central. A dash means no status is available."), render: r => ({ 1: planningBadge("PENDING"), 2: planningBadge("PROCESSING"), 3: planningBadge("SUCCESS"), 4: planningBadge("FAILED") })[r.bcProductionOrderCreateStatus] ?? "-" },
-    { title: "ACTION", render: () => "-" },
-  ] })}`;
-}
-export function mountPlanningPoExpansion(target, detail) {
-  const rows = planningPoRows(detail);
-  target.querySelectorAll("[data-expand]").forEach(button => {
-    const item = rows.find(r => r.id === button.dataset.expand), row = document.createElement("tr");
-    row.hidden = true; row.dataset.expansion = item.id; row.innerHTML = html`<td colspan="8" class="p-2">${renderPlanningPoItems(item)}</td>`;
-    button.closest("tr").after(row); button.onclick = () => { row.hidden = !row.hidden; button.setAttribute("aria-expanded", String(!row.hidden)); };
-  });
+  return table({ rows: planningLaneRows(detail), empty: "No lanes assigned.", columns: [
+    { title: "LANE", className: "whitespace-nowrap font-bold", render: lane => formatLaneLabel(lane.laneCode, detail.yardCode) },
+    { title: "PO NUMBER (BC)", render: lane => renderOrders(lane.orders) },
+    { title: "PRODUCTS", render: lane => renderProducts(lane.products) },
+    { title: "TOTAL PCS / BUNDLES", className: "text-right whitespace-nowrap", render: lane => html`<strong>${formatPlanningCount(lane.pcs)} / ${formatPlanningCount(lane.bundles)}</strong>` },
+    { title: "USED / CAPACITY (m)", className: "text-right whitespace-nowrap", render: lane => {
+      const remaining = lane.capacityMm - lane.usedMm;
+      return html`${formatPlanningMeters(lane.usedMm)} / ${formatPlanningMeters(lane.capacityMm)}
+        ${lane.capacityMm == null ? "" : html`<p class="text-xs ${remaining < 0 ? "text-destructive" : "text-muted-foreground"}">
+          ${remaining < 0 ? "Over by" : "Remaining"} ${formatPlanningMeters(Math.abs(remaining))} m
+        </p>`}`;
+    } },
+  ] });
 }

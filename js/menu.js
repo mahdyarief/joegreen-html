@@ -3,6 +3,20 @@ import { auth, hasPermission } from "./auth.js";
 
 const item = (label, path, permission, icon, children) => ({ label, path, permission, icon, children });
 
+const productSettings = item("Product Settings", "/master-data/product-settings", "settings.system_setting.read", "settings");
+const productSettingsLinks = [
+  { slug: "panel-types", label: "Panel Types", permission: "settings.system_setting.read", description: "Manage panel types and the prefixes used to generate product and item codes." },
+  { slug: "concrete-density", label: "Concrete Density", permission: "settings.system_setting.read", description: "Set density by panel type and the fallback for production planning." },
+  { slug: "bc-mapping", label: "BC Mapping", permission: "master_data.product_master.read", description: "Configure how Business Central item codes map to products." },
+].map(link => ({ ...link, path: `/master-data/product/${link.slug}` }));
+export const PRODUCT_SETTINGS_PATH = productSettings.path;
+export const PRODUCT_SETTINGS_PERMISSION = productSettings.permission;
+export const visibleProductSettingsLinks = (user = auth.user) =>
+  productSettingsLinks.filter(link => hasPermission(user, link.permission));
+export const activeMenuPath = (pathname, user = auth.user) =>
+  hasPermission(user, productSettings.permission) && visibleProductSettingsLinks(user).some(link => link.path === pathname)
+    ? productSettings.path : pathname;
+
 const customerMenus = [
   item("Projects", "/projects", null, "folder", [
     item("Order History", "/projects/order-history", "order.order.read_active_project", "history"),
@@ -37,6 +51,7 @@ const adminMenus = [
     item("Customer Management", "/master-data/customer-management", "master_data.customer.read", "users"),
     item("Project Management", "/master-data/project-management", "master_data.project.read", "folder"),
     item("Product", "/master-data/product", "master_data.product_master.read", "boxCheck"),
+    productSettings,
     item("Truck", "/master-data/truck", "master_data.truck.read", "truck"),
     item("Yard Configuration", "/master-data/yard-configuration", "master_data.yard_configuration.read", "layout"),
     item("User Management", "/master-data/user-management", "master_data.account.read", "userSquare"),

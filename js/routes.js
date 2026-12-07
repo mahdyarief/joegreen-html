@@ -1,11 +1,12 @@
 // Route table. `permission` may be a code or an array (any of). `page` lazy-loads a module whose default export is
 //   async (el: HTMLElement, ctx: { params, query, navigate }) => (cleanup?: () => void)
 // Add a real page here; menu paths without one fall back to the placeholder.
-import { allMenuPaths } from "./menu.js";
+import { allMenuPaths, PRODUCT_SETTINGS_PATH, PRODUCT_SETTINGS_PERMISSION } from "./menu.js";
 
 const explicit = [
   { path: "/inventories/inventory-management", layout: "dashboard", permission: "inventory.item.read", page: () => import("./pages/inventories/inventory-management-list.js") },
   { path: "/inventories/inventory-management/:id", layout: "dashboard", permission: "inventory.stock_movement.read", page: () => import("./pages/inventories/inventory-management-detail.js") },
+  { path: "/inventories/stock-management/scan-report", layout: "dashboard", permission: ["inventory.scan_report.read_own", "inventory.scan_report.read_all"], page: () => import("./pages/inventories/scan-history.js") },
   { path: "/inventories/adjustment", layout: "dashboard", permission: "inventory.repacking.read", page: () => import("./pages/inventories/adjustment-list.js") },
   { path: "/inventories/adjustment/:id", layout: "dashboard", permission: "inventory.repacking.read", page: () => import("./pages/inventories/adjustment-detail.js") },
   { path: "/inventories/broken-product", layout: "dashboard", permission: "inventory.repacking.read", page: () => import("./pages/inventories/broken-product-list.js") },
@@ -56,8 +57,10 @@ const explicit = [
   { path: "/master-data/role-management/:id", layout: "dashboard", permission: "master_data.role.read", page: () => import("./pages/master-data/role-page.js") },
   { path: "/master-data/role-management/:id/edit", layout: "dashboard", permission: "master_data.role.update", page: () => import("./pages/master-data/role-page.js") },
   { path: "/master-data/product", layout: "dashboard", permission: "master_data.product_master.read", page: () => import("./pages/master-data/product-page.js") },
+  { path: PRODUCT_SETTINGS_PATH, layout: "dashboard", permission: PRODUCT_SETTINGS_PERMISSION, page: () => import("./pages/master-data/product-settings.js") },
   { path: "/master-data/product/bc-mapping", layout: "dashboard", permission: "master_data.product_master.read", page: () => import("./pages/master-data/bc-mapping-page.js") },
   { path: "/master-data/product/concrete-density", layout: "dashboard", permission: "settings.system_setting.read", page: () => import("./pages/master-data/concrete-density.js") },
+  { path: "/master-data/product/panel-types", layout: "dashboard", permission: "settings.system_setting.read", page: () => import("./pages/master-data/panel-types.js") },
   { path: "/master-data/product/add", layout: "dashboard", permission: "master_data.product_master.create", page: () => import("./pages/master-data/product-page.js") },
   { path: "/master-data/product/:id", layout: "dashboard", permission: "master_data.product_master.read", page: () => import("./pages/master-data/product-page.js") },
   { path: "/master-data/product/:id/edit", layout: "dashboard", permission: "master_data.product_master.update", page: () => import("./pages/master-data/product-page.js") },

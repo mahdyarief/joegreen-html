@@ -18,6 +18,7 @@ menu must be updated.
 | User decision: NIIMBOT app only, web = monitoring | 2026-12-06 | PRD-07, SYNC-03; B18 dropped |
 | User clarification on Project Management navigation | 2026-12-06 | Keep the Master Data menu and the Customer → Projects path to the same projects (MD-03, MD-04). |
 | User decision on Concrete Density navigation | 2026-12-06 | Put Concrete Density under Master Data → Product, beside BC Mapping (MD-04, MD-06). |
+| User request to simplify Product navigation | 2026-12-06 | Put product configuration in a separate Product Settings menu beside Product (MD-04). |
 | Code check `backend-feat-166` / `fe-feat-166` on BC product sync + user decision | 2026-12-06 | Why sync skips (all mapping rules hard-coded); MD-01 made configurable, new MD-08 (product gone from BC → INACTIVE) |
 | User decisions on open questions 4, 8, 9, 17–23, 29 + feedback follow-ups (follow recommendation) | 2026-12-06 | All open questions closed |
 | User decision on open question 1 | 2026-12-06 | §4 floor terms (Replacement, Repacking, Recutting), ORD-09, INV-04 type names |
@@ -100,7 +101,7 @@ trial, pilot and customer rollout from 2027-01-02 (§10).
 | Planning | Plan Management | SO Planning Monitor, Production Planning, Production Plan Report | The planner plans one yard and shift from open SO lines with producible lanes; work is never lost; confirming closes those SO lines in BC and generates QR labels (PRD-01 to PRD-07, PRD-09, PRD-10) | Change: PRD-01, 03, 04, 06, 09, 10 · Verify: PRD-02, 05, 07 |
 | Operation | Plan Management | Cutting List (new), packing list / QR print | The planner prints one A4 cutting list per yard and shift, plus the packing list and QR labels (PRD-08) | Gap: PRD-08 |
 | Inventory | Inventory Management (web) + mobile app | Stock Management, Adjustment; Role Management (Warehouse role); app Stock In / Out, Adjustment | The app scans QR from web plans; scans and adjustments show as one live stock on web and app; short bundles and unused QR go back to the planner (INV-01 to INV-06, §7.0, §7.1, §3.2) | Gap: INV-02, 03, SYNC-04, 05, 07 · Change: INV-06, SYNC-01, 02, 08 · Verify: INV-01, 04, 05, SYNC-03, 06, 09, 10 |
-| Supporting | Master Data, Settings | Product (code mapping, concrete density), Customer → Project (load cap), Settings (auto-save), sidebar | New BC codes sync; caps and auto-save are configurable; menus regrouped (MD-01 to MD-07) | Gap: MD-01, 05, 06 · Change: MD-03, 04, 07 · Data: MD-02 |
+| Supporting | Master Data, Settings | Product Settings (panel types, code mapping, concrete density), Customer → Project (load cap), Settings (auto-save), sidebar | New BC codes sync; caps and auto-save are configurable; menus regrouped (MD-01 to MD-09) | Gap: MD-01, 05, 06, 08 · Change: MD-03, 04, 07, 09 · Data: MD-02 |
 
 **Milestone acceptance: one end-to-end run** *(proposed; run on the BC UAT environment and in the demo)*:
 
@@ -363,11 +364,14 @@ production output, as the QR-batch path does today. No production is posted twic
 Acceptance: stock in one plan bundle → one BC output entry against the lane's Production Order; a failed post can be
 retried from the web.
 
-**Mockup (`fe-html`) today.** The mobile mock (`fe-html/mobile/`, mirrors `inventory-scanner`) already reads the
-web's processed plans and their bundles, but: it renames each plan `BATCH-<plan code>` and drops yard, shift and
-lane; it copies the bundles and adjustments, so its status changes stay on the phone; and the web (`/`) and mobile
-(`/mobile/`) are separate pages with in-memory data, so a scan on the phone never reaches the web. The mockup needs
-one shared store (localStorage, mock only) before any SYNC item can be shown end to end.
+**Mockup (`fe-html`), 2026-12-06.** The mobile Planning list uses the web plan code and shows yard, shift and
+bundle lanes. Both mocks submit stock movements against the same bundle records. Free use persists locally,
+while Journey 1 carries its own order, plan and movements between Web and Mobile in the same browser tab.
+The guide runs from customer order through review of the cutting and packing lists, partial stock-in, lane validation
+and stock-out. The walkthrough uses five Product IDs from two processed plans in the same yard and shift.
+The prototype also demonstrates authorized quantity corrections in Web and Mobile, audit history, Undo and a mock
+production output retry. A successful mock BC confirmation releases the same SO to the Planning Monitor and the
+planning wizard in Free Use. The closure scenario applies a simulated BC response and retains the order and history.
 
 **Status, side to change, and where the tasks are** (plan tasks in `docs/plan/`, log in
 `docs/plan/requirement-changes.md`):
@@ -551,6 +555,10 @@ checkbox is ticked; an over-load blocks Next on the Select Panel step.
 Source: `[27:51]`–`[33:21]`. Length input is limited to the product's min/max from master data (e.g. max 5,200 mm).
 The wrong 7,710 mm maximum came from BC data and is fixed in BC, then re-synced (MD-02).
 
+Panel length, width, thickness and diameter use whole millimetres (`lengthMm`, `widthMm`, `thicknessMm`,
+`diameterMm`). `minLengthMm` and `maxLengthMm` come from Product Master. A new panel defaults to a 50 mm
+`lengthStepMm`; orders use the step configured for the product.
+
 Current: wizard validates against `maxLengthMm` (`order-logic.js:17`). Acceptance: an out-of-range length cannot be
 submitted; after the BC fix, product 164 shows max 5,200.
 
@@ -662,9 +670,12 @@ plan → its SO lines show as closed in BC.
 
 Source: notes, `[48:20]–[51:33]`, client feedback `feedback/client#1.md` 12:03 ("Product ID must match under same lanes - except length"). Implements the lane rules in §4.
 
-Current: lanes match on thickness + diameter only (`production-planning-logic.js:21`), so wire and non-wire of the
-same thickness were mixed in the demo. Acceptance: two lines with the same thickness/diameter but different Product
-ID never share a lane; within a lane, bundles are ordered by length descending.
+A lane takes its Product ID from the product assigned in the plan. Yard Configuration provides lane capacity and
+availability. **Clarified 2026-12-07 (user):** the product assignment applies to the production date and shift.
+In another slot the same available lane can take any eligible Product ID that fits its capacity.
+
+Acceptance: two lines with different Product IDs never share a lane, including products with identical thickness and
+diameter. Within a lane, bundles are grouped by length and ordered longest first.
 
 ### PRD-04 Lanes filled in priority order — Change
 
@@ -686,7 +697,9 @@ Source: `[51:36]–[54:44]`.
 - The October prototype also had **M1 Extra**, a virtual yard for loose / spare pieces (the extra pieces planned for
   breakage, §4). **Decided 2026-12-06 (user, recommendation):** kept, and the planner may plan standard sizes for stock without an SO (backend already has
   `WITHOUT_SO` plans and the `EXTRA` Production Order) (open question 18).
-- A lane already used by a plan (same date/shift) cannot be selected again.
+- A lane used by a processed plan is unavailable to another plan for that same date and shift. A draft does not reserve capacity.
+- **Decided 2026-12-07 (user):** Production Planning offers only active yards. Lanes marked Missing from BC are
+  excluded from lane selection. Reports and Master Data retain those records.
 - Going back and changing products clears selected lanes.
 - Insufficient capacity offers "reduce" to fit (e.g. 430 → 220), then re-applies.
 - Lane colours show product type, with a legend; another legend shows the SO.
@@ -770,21 +783,30 @@ Problems in the Excel that the web version removes:
 - Simple printable table on **A4**, large enough to read on the floor. No planner jargon.
 - Header: yard, shift, production date, **total concrete volume (m³)** for the yard/shift.
 - Rows, by lane: lane, Product ID / product type, length, pieces to cut, customer (optional, for special customers).
+  When a row serves multiple customers, show each customer on its own bullet in the Customer column.
 - Blank columns for the cutter to write actual pieces cut / shortfall (paper feedback to the planner).
+- The Cutting List shows quantities in pieces. Bundle and QR counts are shown on the Packing List.
 - Who uses it: supervisor (m³, which product on which lane → deploys machines, decides overtime; ~80 m³/shift is the
   normal limit) and cutting operator (lane, length, pieces).
+- **Decided 2026-12-07 (user):** Master Data → Product Settings → Concrete Density holds the editable concrete
+  volume limit per shift, beside Fallback density. Seed 80 m³ from the meeting. Cutting List displays the saved
+  limit and flags overtime when the planned volume exceeds it.
 - The **packing list** is the QR side: how many bundles/QR per lane, with customer name, and the **packing
-  instruction** per line: **Standard** (pieces per bundle from the bundle rule) or **Special** (text, e.g. "3 + 3 per
-  bundle"). **Decided 2026-12-06 (user, following client feedback):** (client feedback `feedback/client#1.md` 11:54: "pack according to Standard or Special Instruction").
+  instruction** per line: **Standard** (pieces per bundle from the bundle rule) or **Special** (a note entered by the
+  planner). **Decided 2026-12-06 (user, following client feedback):** (client feedback `feedback/client#1.md` 11:54: "pack according to Standard or Special Instruction").
   Where the Special instruction is entered: **Decided 2026-12-06 (user, recommendation):** by the **planner on the plan line**; Standard is filled from the
   bundle rule (open question 29).
+  The allocation determines the bundle quantities and QR codes displayed with the note.
+- The packing list states how many bundles to make at each planned size. For example, show `2 bundles × 12 pcs each`
+  for 24 pieces in equal bundles. Show each size separately when the sizes vary, and keep different item codes or
+  lengths on separate rows. The web list can expand a row to show each bundle's QR and planned pieces.
 - The planner can also issue a **re-cutting** or **re-packing** list.
 
 #### Ideas from the Excel *(reference only, proposed; confirm in review)*
 
 The Excel is not a template to copy. These ideas could make the hand-over to production clearer:
 
-- Show every lane of the yard, with its thickness and machine (BLOCK / W30 / W45 / 2IN1) from yard configuration.
+- Show every lane of the yard. For assigned lanes, show the thickness and machine of the planned product for the selected date and shift.
 - Per lane: metres used, usable length, balance (metres left); flag a lane over length.
 - Per line: PO and SO next to the customer, and the packing instruction from the bundle rule (e.g. "3 + 3 per bundle").
 - A line split across POs or stock shown as separate references, not free text.
@@ -815,6 +837,9 @@ Source: `[1:01:41]–[1:20:11]`. The current report is "too messy" and shows one
 - Show all lanes (1–20) of a yard on one page as the bar summary (occupied % / remaining).
 - Add **concrete volume (m³) per yard** to the summary.
 - Remove jargon-heavy detail from the default view; detail stays reachable but is not the first thing.
+- **Decided 2026-12-07 (user):** In Production Planning Detail, the **Lanes** tab lists the lane first, then its
+  Production Order numbers, products and quantities. Product IDs and item lengths are visible in each lane row.
+  The **Bundles** tab shows a QR preview for each generated, valid bundle in the mock.
 
 This is the planner's view; the shop-floor view is PRD-08.
 
@@ -874,7 +899,7 @@ Every situation raised in the meeting, and the requirement that covers it:
 | S1 | Bundle packed as planned (6 pcs) | Packer scans the QR | +6 | Bundle realised | INV-01 |
 | S2 | **Short or extra bundle**: QR says 6, 5 (or 7) packed | Authorised user scans and changes the QR quantity 6 → 5 in the app ("from six to five to three") | +5 | 1 piece back to the SO as remaining | INV-02 |
 | S3 | Short bundle, quantity edit not available | Cancel the 6-pc QR, print a 5-pc QR (yard has a printer), stick it over the old one, scan | +5; old QR void | 1 piece back to the SO | INV-02 fallback |
-| S4 | **Spare QR**: planned 10 bundles, packed 9 | Planner sees the unscanned QR; **keeps** it for the next plan (no new QR) or **cancels** it with a reason (broken / not produced / error) | none | Cancelled pieces back to the SO; planner replans | INV-03 |
+| S4 | **Spare QR**: planned 10 bundles, packed 9 | Planner sees the unscanned QR and validates the lane with a reason (broken / not produced / error), cancelling unused QR | none | Cancelled pieces back to the SO; planner replans | INV-03, decision 2026-12-05 |
 | S5 | **Repack**: bundle short or a piece broken in storage | Take a piece from another (standard or extra) bundle: stock out the source bundle (6), stock it in again as 5; the target bundle is completed | Source −1, target +1 | none | INV-04 |
 | S6 | **Recut**: change a panel's length to fill a short line | Stock out the original item, stock in the recut item (new item code) | −1 old item, +1 new item | Can fill a short SO line | INV-04 |
 | S7 | **Broken at loading, replaced**: logistics takes the broken piece out and puts in a good one; the label stays, the bundle still has 6 | **Deduct 1 piece** from inventory (the replacement came from stock) | −1 | none | INV-04 |
@@ -888,8 +913,7 @@ Acceptance for the whole set *(S5–S8 proposed: the meeting described the moves
 2. S2: change one bundle 6 → 5 → stock shows 5; the SO line shows 1 remaining in the monitor; history records who,
    when, from, to and why; a user without the adjust permission cannot do it.
 3. S3: the cancelled 6-pc QR is rejected on scan; the new 5-pc QR scans in as 5.
-4. S4: plan 10, scan 9 → the planner sees 1 unused QR; *cancel* returns its pieces to the SO; *keep* lets the next
-   plan reuse it without a new QR.
+4. S4: plan 10, scan 9 → the planner sees 1 unused QR. Validate Lane cancels it and returns its pieces to the SO.
 5. S5: one repack adjustment links the source and target bundles; stock equals the physical count.
 6. S6: recut 1 × 3,000 mm to 1 × 2,500 mm → old item −1, new item +1.
 7. S7/S8: deduct 1 broken piece at loading → stock −1; the bundle label is unchanged.
@@ -910,9 +934,8 @@ What the mobile app covers today, per situation:
 | S9 | Partly: Stock Out by scan | Not linked to a DO / picking list (INV-05) |
 | S10 | — | PRD-08 |
 
-Open: is the S2 quantity edit in the app this release, or only S3 through Adjustment? (open question 5). Is a repack
-one linked adjustment or two separate moves? The app already does **one linked adjustment** (sources and results in
-one record).
+The 2026-12-05 decision for question 5 covers S2 in the app and on the web. The app records repack as **one linked
+adjustment** with its sources and results.
 
 ### INV-01 Scan in = stock in — Verify
 
@@ -1140,7 +1163,7 @@ Notes from the code check:
   which rule failed.
 
 Required:
-- **One mapping setting** (Master Data → Product → "BC mapping"), editable by Admin: R1 prefix → panel type, R2 tail
+- **One mapping setting** (Master Data → Product Settings → BC Mapping), editable by Admin: R1 prefix → panel type, R2 tail
   → wire type, R3 wire thickness codes, R4 accessory Item No pattern, R6 standard lengths. Preview and worker both
   read it; nothing stays in code.
 - **Decided 2026-12-06 (user): today's hard-coded values become the seeder's initial data.** A backend seeder (B20)
@@ -1188,12 +1211,15 @@ sidebar is in §0; this table is the full target.
 | Order Management | Order List & Tracking, Create Order, Order Replacement |
 | Plan Management | Sales Order Planning Monitor, Production Planning, Production Plan Report, Cutting List (new) |
 | Inventory Management | Stock Management (QR scan in/out), Adjustment (repack, recut, broken). QR access is set in Role Management (open question 10) |
-| Master Data | Customer (with its Projects inside), Project Management, User, Role, Product (+ BC code mapping and Concrete Density), Truck, Yard Configuration |
+| Master Data | Customer (with its Projects inside), Project Management, User, Role, Product, Product Settings (Panel Types, Concrete Density and BC Mapping), Truck, Yard Configuration |
 | Reports | Order Volume & Trend, Product Contribution, Customer Activity, Customer Complaint / Panel Replacement (all kept) |
 | Settings | Delivery Calendar, BC Integration Logs, User Guide (admin: upload / manage), auto-save interval |
 | Customer sidebar | Projects (Order History, Create Order, Order Replacement), **User Guide** (own item, not under Settings; MD-07) |
 
-Acceptance: the sidebar shows these groups. Project Management is reachable from Master Data and from the customer’s Projects tab with the same project permissions.
+Acceptance: the sidebar shows these groups. Project Management is reachable from Master Data and from the customer’s
+Projects tab with the same project permissions. Product Settings is a single sidebar item beside Product and links
+to its three configuration pages. The Product header shows Import From BC, Sync From BC and BC Integration Logs
+for users with the existing permission. The Journeys use these app entry points.
 
 ### MD-05 Auto-save interval — Gap
 
@@ -1207,8 +1233,8 @@ weight ÷ density (PRD-08). Today the density is **hard-coded** in the backend
 (`PRODUCTION_PLANNING.CONCRETE_DENSITY_KG_PER_M3_BY_PANEL_TYPE`, `AppConstants.ts`): XS 2370, X1 900, X2 1300,
 X3 1600 (and their L / T shapes); waterproof and UL have none, so volume falls back to an estimated 1,000 kg/m³.
 
-- **Master Data → Product → Concrete Density** holds the density table (panel type → kg/m³), beside BC Mapping. Admin can add, edit or remove a row; a new panel type is
-  added there, not in code.
+- **Master Data → Product Settings → Concrete Density** holds the density table (panel type → kg/m³), beside BC Mapping.
+  Admin can add, edit or remove a density row. Register new types in **Panel Types** first (MD-09).
 - The backend reads density from this setting. A panel type with no row keeps the current "estimated, confirm
   density" warning.
 - **Decided 2026-12-06 (user), same as MD-01: today's hard-coded values become the seeder's initial data.** A backend
@@ -1220,7 +1246,7 @@ X3 1600 (and their L / T shapes); waterproof and UL have none, so volume falls b
 - A changed density applies to new and edited plans; processed plans keep the density they were saved with
   (`densityUsedKgPerM3`).
 
-Acceptance: add `XS_WATERPROOF = 2370` in Product → Concrete Density → a new plan with that product shows m³ without the estimate
+Acceptance: add `XS_WATERPROOF = 2370` in Product Settings → Concrete Density → a new plan with that product shows m³ without the estimate
 warning; change X2 to 1350 → the next plan uses 1350, an existing processed plan still shows its old m³. Change the fallback density to 1100 → a
 plan with a UL product (no row) uses 1100 and still shows the estimate warning.
 
@@ -1258,6 +1284,25 @@ Source: user 2026-12-06. Today nothing happens to a product that BC no longer ha
 Acceptance: remove an item in BC UAT (or filter it out) → after the next full sync the product shows INACTIVE and is
 not in the order product list; a failed sync run changes nothing; the item returns in BC → the product is back to
 its old status.
+
+### MD-09 Manage Panel Types — Change
+
+Source is the user's 2026-12-06 request to manage the Panel Type list in Master Data.
+
+- **Master Data → Product Settings → Panel Types** is the shared catalog for the Product Master form, BC Mapping R1 and
+  Concrete Density. Seed the 20 existing type codes, labels and prefixes from the Product Master and item code rules.
+- Admins use System Setting Manage to register types and edit names and status. The management page uses System
+  Setting Read. A new entry has a unique type code and two-letter Product Master prefix. If standard and custom
+  items require different prefixes, supply both. Otherwise both item codes use the Product Master prefix. Keep
+  BC input prefixes in BC Mapping. Reserve catalog prefixes across active and inactive types.
+- The type code and output prefixes are fixed once saved so references and issued codes stay valid. An inactive
+  type is excluded from new selections and imports. Existing products, mappings and density rows retain it, and
+  linked BC products with the same type can still refresh. Reactivation makes the type available again.
+
+Acceptance starts by registering a type using available prefixes. The new type appears in Product Master, BC
+Mapping and Concrete Density. A new panel uses those prefixes for the Product Master and item codes, and its
+density is available to planning. Deactivate it and verify that new selections exclude it while existing
+records and codes remain valid, then reactivate it. Journey 0 uses the same editor.
 
 ---
 

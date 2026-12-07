@@ -4,9 +4,13 @@ import { journeys } from "./journeys.js";
 import { on } from "./events.js";
 import { api } from "../api.js";
 import { auth } from "../auth.js";
+import { icon } from "../lib/icons.js";
 import { resetLayout } from "../router.js";
+import { mockSnapshot, restoreMockSnapshot } from "../mock/persist.js";
+import { createPlayback, playbackDelays, stepAction } from "./playback.js";
 
 const MODE_KEY = "jg-mode";
+const HANDOFF_KEY = "jg-journey-handoff";
 const allChapters = () => journeys.flatMap(journey => journey.chapters.map(chapter => ({ ...chapter, journey: journey.no })));
 const isMobileShell = () => Boolean(typeof document !== "undefined" && document.getElementById("frame"));
 const webBaseUrl = () => new URL(isMobileShell() ? "../" : ".", location.href);
@@ -40,9 +44,14 @@ export async function bootScenario(id, { signIn, clear } = {}) {
     auth.save(user);
     resetLayout();
   }
-  await chapter.setup?.({ api });
-  location.hash = `#${chapter.steps[0].route}`;
-  return chapter;
+  const saved = sessionStorage.getItem(HANDOFF_KEY);
+  sessionStorage.removeItem(HANDOFF_KEY);
+  const continuation = saved ? JSON.parse(saved) : null;
+  const handoff = continuation?.chapter === id ? continuation : null;
+  if (handoff?.snapshot) restoreMockSnapshot(handoff.snapshot);
+  await chapter.setup?.({ api, user, handoff: handoff?.context ?? null });
+  location.hash = `#${chapter.start?.() ?? chapter.steps[0].route}`;
+  return { ...chapter, autoplay: handoff?.autoplay };
 }
 
 const routeMatches = (match) => {
@@ -53,10 +62,12 @@ const routeMatches = (match) => {
 };
 
 const targetFor = (name) => name ? document.querySelector(`[data-tour="${CSS.escape(name)}"]`) : null;
+const targetName = step => typeof step?.target === "function" ? step.target() : step?.target;
 
 export function startChapter(chapter) {
   if (!chapter?.steps?.length || document.querySelector("[data-tour-host]")) return () => {};
   const steps = chapter.steps;
+  const nextChapter = chapter.next ? findChapter(chapter.next) : null;
   const frameEl = document.getElementById("frame");
   const state = { index: 0, stopStep: null, currentTarget: null, ended: false, frame: 0 };
 
@@ -72,6 +83,8 @@ export function startChapter(chapter) {
   card.setAttribute("aria-live", "polite");
   card.setAttribute("aria-label", `Guided journey: ${chapter.title}`);
   card.tabIndex = -1;
+  // A Next click can open an app menu. Keep the original card click out of outside-click handlers.
+  card.addEventListener("click", event => event.stopPropagation());
   card.style.cssText = `position:${frameEl ? "absolute" : "fixed"};z-index:2;width:${frameEl ? "calc(100% - 24px)" : "min(360px,calc(100vw - 24px))"};max-width:360px;background:var(--background,#ffffff);color:var(--foreground,#0c0c26);border:1px solid var(--border,#ebebeb);border-radius:12px;box-shadow:0 18px 40px rgba(15,23,42,.28);padding:16px;pointer-events:auto;`;
   host.append(spot, card);
   (frameEl ?? document.body).append(host);
@@ -81,6 +94,52 @@ export function startChapter(chapter) {
     : variant === "ghost"
       ? ' style="border:0;background:transparent;color:#5f5f70;border-radius:8px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;"'
       : ' style="border:0;background:#35a042;color:#fff;border-radius:8px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;"';
+
+  let playbackControls;
+  const playback = createPlayback({
+    autoplay: chapter.autoplay,
+    getAction() {
+      if (state.ended) return nextChapter && { perform: continueChapter };
+      const step = steps[state.index];
+      if (!step.act) return { perform: advance };
+      const action = stepAction(step, targetFor(targetName(step)));
+      if (!action || step.done) return action;
+      return { perform() { action.perform(); advance(); } };
+    },
+    update({ auto, ready, message }) {
+      if (!playbackControls) return;
+      const { next, toggle, status } = playbackControls;
+      const toggleText = auto ? "Pause" : "Auto";
+      if (toggle.textContent !== toggleText) toggle.textContent = toggleText;
+      if (next.disabled === ready) next.disabled = !ready;
+      if (status.textContent !== message) status.textContent = message;
+      if (status.hidden === Boolean(message)) status.hidden = !message;
+    },
+  });
+
+  function playbackButtons(next, actions = "") {
+    return `<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">
+      <div style="display:flex;align-items:center;gap:8px">
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px">Delay (s)
+          <input data-tour-delay type="number" inputmode="decimal" min="${playbackDelays.min}" max="${playbackDelays.max}" step="${playbackDelays.step}" value="${playback.delay}"
+            style="width:56px;height:32px;padding:0 5px;border:1px solid var(--border,#ebebeb);border-radius:6px;background:var(--background,#fff);color:inherit">
+        </label>
+        <button class="btn" data-variant="outline" data-size="sm" type="button" data-tour-auto${btnStyle("outline")}>Auto</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">${next}${actions}</div>
+    </div>
+    <p data-tour-status role="status" style="margin:8px 0 0;font-size:12px;color:var(--muted-foreground,#777682)" hidden></p>`;
+  }
+
+  function bindPlayback(next) {
+    const toggle = card.querySelector("[data-tour-auto]"), delay = card.querySelector("[data-tour-delay]");
+    playbackControls = { next: card.querySelector(next), toggle, status: card.querySelector("[data-tour-status]") };
+    playbackControls.next.onclick = playback.run;
+    toggle.onclick = playback.toggle;
+    delay.oninput = () => playback.setDelay(delay.valueAsNumber);
+    delay.onchange = () => { delay.value = playback.delay; };
+    playback.sync();
+  }
 
   // A native <dialog> lives in the top layer, above the overlay. When the step's target is inside a modal, the
   // overlay moves into that dialog so the cut-out and card stay visible. On mobile, keep it last inside #frame.
@@ -117,8 +176,9 @@ export function startChapter(chapter) {
   }
 
   function reposition() {
+    playback.sync();
     if (state.ended) return;
-    const target = targetFor(steps[state.index]?.target);
+    const target = targetFor(targetName(steps[state.index]));
     state.currentTarget = target;
     placeCard(target);
   }
@@ -127,12 +187,15 @@ export function startChapter(chapter) {
     const step = steps[state.index];
     state.stopStep?.();
     const stopPreparation = step.prepare?.();
-    card.innerHTML = `<p style="margin:0 0 6px;font-size:12px;color:var(--muted-foreground,#777682)">Chapter ${chapter.no} · Step ${state.index + 1} of ${steps.length}${chapter.next ? ` · next: chapter ${allChapters().find(c => c.id === chapter.next)?.no ?? ""}` : ""}</p>
+    const value = step.value?.();
+    card.dataset.tourValue = value ?? "";
+    card.dataset.tourTarget = targetName(step) ?? "";
+    card.innerHTML = `<p style="margin:0 0 6px;font-size:12px;color:var(--muted-foreground,#777682)">Chapter ${chapter.no} · Step ${state.index + 1} of ${steps.length}${nextChapter ? ` · next: chapter ${nextChapter.no}` : ""}</p>
       <h2 style="margin:0 0 6px;font-size:16px;font-weight:700">${chapter.title}</h2>
-      <p style="margin:0 0 14px;font-size:14px;line-height:1.45">${step.text}</p>
-      <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn" data-variant="outline" data-size="sm" type="button" data-tour-skip${btnStyle("outline")}>Skip step</button><button class="btn" data-variant="ghost" data-size="sm" type="button" data-tour-exit${btnStyle("ghost")}>Exit</button></div>
-      <p style="margin:8px 0 0;font-size:11px;line-height:1.4;color:var(--muted-foreground,#777682)">Do what the step says and the tour moves on by itself. Skip step does it for you.</p>`;
-    card.querySelector("[data-tour-skip]").onclick = () => skip();
+      <p data-step-text style="margin:0 0 14px;font-size:14px;line-height:1.45"></p>
+      ${playbackButtons(`<button class="btn" data-size="sm" type="button" data-tour-step-next${btnStyle()}>Next</button>`,
+        `<button class="btn" data-variant="ghost" data-size="sm" type="button" data-tour-exit${btnStyle("ghost")}>Exit</button>`)}`;
+    card.querySelector("[data-step-text]").textContent = step.text.replace("{value}", value ?? "");
     card.querySelector("[data-tour-exit]").onclick = () => exit();
     let observer, fallback;
     const attach = (target) => {
@@ -144,17 +207,22 @@ export function startChapter(chapter) {
       placeCard(target);
     };
     if (step.target) {
-      const existing = targetFor(step.target);
+      const existing = targetFor(targetName(step));
       if (existing) attach(existing);
       else {
         placeCard(null);
-        observer = new MutationObserver(() => attach(targetFor(step.target)));
+        observer = new MutationObserver(() => attach(targetFor(targetName(step))));
         observer.observe(document.body, { childList: true, subtree: true });
         fallback = setTimeout(() => { if (!state.currentTarget) placeCard(null); }, 3000);
       }
     } else placeCard(null);
 
     const stops = [];
+    if (step.done?.appear) {
+      const nextTarget = new MutationObserver(() => { if (targetFor(step.done.appear)) advance(); });
+      nextTarget.observe(document.body, { childList: true, subtree: true });
+      stops.push(() => nextTarget.disconnect());
+    }
     if (step.done?.event) stops.push(on(step.done.event, (detail) => {
       if (Object.entries(step.done.match ?? {}).every(([k, v]) => detail?.[k] === v)) advance();
     }));
@@ -163,42 +231,38 @@ export function startChapter(chapter) {
       addEventListener("hashchange", listener);
       stops.push(() => removeEventListener("hashchange", listener));
     }
-    const inTarget = (e) => targetFor(step.target)?.contains(e.target);
+    const inTarget = (e) => targetFor(targetName(step))?.contains(e.target);
     const listen = (types, fn) => {
       types.forEach(t => addEventListener(t, fn, true));
       stops.push(() => types.forEach(t => removeEventListener(t, fn, true)));
     };
+    if (step.done?.toggle) listen(["toggle"], (e) => {
+      const details = targetFor(targetName(step))?.closest("details");
+      if (details && e.target === details && details.open === step.done.toggle.open) advance();
+    });
     // done.input: a field inside the target was filled. A string waits until exactly that value is typed or picked;
     // true waits for a committed (change) non-empty value; a checkbox or switch advances on any toggle.
     if (step.done?.input) listen(["input", "change"], (e) => {
       if (!inTarget(e)) return;
-      const el = e.target, want = step.done.input;
+      const el = e.target, want = step.value?.() ?? step.done.input;
       if (el.type === "checkbox" || el.type === "radio") { if (e.type === "change") advance(); return; }
       const value = String(el.value ?? "").trim();
       if (want === true ? e.type === "change" && value : e.type === "input" && value.toUpperCase() === String(want).toUpperCase()) advance();
     });
     state.stopStep = () => { observer?.disconnect(); clearTimeout(fallback); stops.forEach(stop => stop()); stopPreparation?.(); };
+    bindPlayback("[data-tour-step-next]");
     placeCard(state.currentTarget);
     card.focus({ preventScroll: true });
   }
 
-  // Skip step = do the step's action for the user (`act`), so the page moves with the card; the step then completes
-  // through its own `done`. No act or target, or no progress within 4 s: only the card moves on.
-  async function skip() {
-    const step = steps[state.index], index = state.index, [kind, arg] = step.act ?? [];
-    const el = targetFor(step.target), f = el && kind && (kind !== "type" && arg ? el.querySelector(arg) : el);
-    if (!f) return advance();
-    for (let n = 0; n < 20 && f.disabled; n++) await new Promise(r => setTimeout(r, 200)); // e.g. Close while an import is polled
-    if (kind === "type") {
-      const field = f.matches("input,select,textarea") ? f : f.querySelector("input,select,textarea");
-      if (arg !== undefined) field.value = typeof arg === "object" ? field.getAttribute(arg.from) ?? "" : arg;
-      field.dispatchEvent(new Event("input", { bubbles: true }));
-      field.dispatchEvent(new Event("change", { bubbles: true }));
-    } else (kind === "check" && !f.matches("input") ? f.querySelector("input") : f).click();
-    setTimeout(() => { if (state.index === index && !state.ended) advance(); }, 4000);
+  function continueChapter() {
+    const context = chapter.handoff ? { snapshot: mockSnapshot(), context: chapter.handoff() } : {};
+    sessionStorage.setItem(HANDOFF_KEY, JSON.stringify({ chapter: nextChapter.id, autoplay: playback.auto, ...context }));
+    location.href = scenarioUrl(nextChapter.id);
   }
 
   function advance() {
+    playback.reset();
     if (state.index >= steps.length - 1) return end();
     state.index += 1;
     state.currentTarget = null;
@@ -212,15 +276,22 @@ export function startChapter(chapter) {
     state.stopStep = null;
     state.currentTarget = null;
     spot.style.display = "none";
-    const next = chapter.next ? findChapter(chapter.next) : null;
-    card.innerHTML = `<p style="margin:0 0 6px;font-size:12px;color:var(--muted-foreground,#777682)">Chapter ${chapter.no} · complete</p>
-      <h2 style="margin:0 0 6px;font-size:16px;font-weight:700">${chapter.title}</h2>
-      <p style="margin:0 0 14px;font-size:14px;line-height:1.45">That is the whole chapter. You can go back to the journey list or continue with the next chapter.</p>
-      <div style="display:flex;justify-content:flex-end;gap:8px">${next ? `<button class="btn" data-size="sm" type="button" data-tour-next${btnStyle("primary")}>Next chapter</button>` : ""}<button class="btn" data-variant="outline" data-size="sm" type="button" data-tour-journeys${btnStyle("outline")}>Back to journeys</button></div>`;
+    delete card.dataset.tourTarget;
+    const back = `<button class="btn" data-variant="outline" data-size="sm" type="button" data-tour-journeys${btnStyle("outline")}>Back to journeys</button>`;
+    card.innerHTML = `<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:6px">
+        <div>
+          <p style="margin:0 0 6px;font-size:12px;color:var(--muted-foreground,#777682)">Chapter ${chapter.no} · complete</p>
+          <h2 style="margin:0;font-size:16px;font-weight:700">${chapter.title}</h2>
+        </div>
+        <button class="btn" data-variant="ghost" data-size="icon-sm" type="button" data-tour-close
+          aria-label="Close guide" title="Close guide"${btnStyle("ghost")}>${icon("circleX", 'width="18" height="18"')}</button>
+      </div>
+      ${nextChapter ? playbackButtons(`<button class="btn" data-size="sm" type="button" data-tour-next${btnStyle()}>Next chapter</button>`, back)
+        : `<div style="display:flex;justify-content:flex-end">${back}</div>`}`;
+    card.querySelector("[data-tour-close]").onclick = exit;
     card.querySelector("[data-tour-journeys]").onclick = () => backToJourneys();
-    card.querySelector("[data-tour-next]")?.addEventListener("click", () => {
-      location.href = scenarioUrl(next.id);
-    });
+    playbackControls = null;
+    if (nextChapter) bindPlayback("[data-tour-next]");
     placeCard(null);
     card.focus({ preventScroll: true });
   }
@@ -229,6 +300,7 @@ export function startChapter(chapter) {
   function teardown() {
     if (stopped) return;
     stopped = true;
+    playback.reset();
     state.stopStep?.();
     cancelAnimationFrame(state.frame);
     removeEventListener("scroll", reposition, true);
@@ -236,14 +308,14 @@ export function startChapter(chapter) {
     removeEventListener("keydown", onKey);
     host.remove();
   }
-  // Web Exit: stay on this screen as it is (free use from here). Mobile Exit: return to web #/journeys (E-4).
   function exit() {
-    if (frameEl) return backToJourneys();
     teardown();
     sessionStorage.removeItem(MODE_KEY);
-    history.replaceState(null, "", `${location.pathname}${location.hash}`);
+    const url = new URL(location.href);
+    url.searchParams.delete("scenario");
+    history.replaceState(history.state, "", url);
   }
-  // End card "Back to journeys" (and mobile Exit): the list on a fresh mock (seed state), via a full navigation.
+  // The end card's Back to journeys action opens the list with a fresh mock.
   function backToJourneys() {
     teardown();
     sessionStorage.removeItem(MODE_KEY);

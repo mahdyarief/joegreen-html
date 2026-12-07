@@ -5,9 +5,10 @@ import { products as masterProducts } from "../mock/products.js";
 import { trucks } from "../mock/trucks.js";
 import { auth } from "../auth.js";
 import { delay, fail, paginate, nextId } from "./_util.js";
-import { addDays, getPanelLengthError } from "../pages/projects/order-logic.js";
+import { addDays, getInformationDateErrors, getPanelLengthError } from "../pages/projects/order-logic.js";
 import { systemSettings, deliveryBlackouts } from "../mock/settings.js";
 import { getReplacementClaimReasonOptions } from "../pages/orders/replacement-claim-reasons.js";
+import { registerReleasedSalesOrder } from "./released-sales-orders.js";
 const internal = () => auth.user?.permissionType === "INTERNAL";
 const error = (message, code, details) => Promise.reject(Object.assign(new Error(message), { code, details }));
 const match = (value, search) => !search || String(value ?? "").toLowerCase().includes(search.toLowerCase());
@@ -16,6 +17,10 @@ const find = id => rows.find(r => String(r.id) === String(id) && visible(r));
 const now = () => new Date().toISOString();
 const bcRuns = new Map();
 function permissions(r) {
+  if (r.status === "order_closed") return {
+    canEdit: false, canAllowCustomerEdit: false, canCancel: false, canReview: false,
+    canEditBcRelevantFields: false, canEditTruckFields: false, canMarkOnDelivery: false, canMarkDelivered: false,
+  };
   const project = projects.find(p => Number(p.id) === Number(r.ProjectId)), orderable = !project || project.bsoStatus === "IN_PROGRESS", busy = ["PENDING", "PROCESSING"].includes(bcRuns.get(r.id)?.status), cancelled = r.status === "order_cancelled";
   const canEdit = !cancelled && !busy && orderable && (internal() ? auth.has("order.order.update_any") : ["order_created", "order_rejected_by_customer", "order_rejected_by_admin"].includes(r.status) && (auth.has("order.order.update_project") || auth.has("order.order.update_own") && r.CreatedByAccountId === auth.user?.id));
   return { canEdit, canAllowCustomerEdit: !cancelled && orderable && auth.has("order.order.allow_customer_edit") && r.status === "order_confirmed" && !r.isCustomerEditAllowed,
@@ -70,6 +75,15 @@ function collectionDateError(body, project) {
   return "";
 }
 
+function deliveryConfig() {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Singapore", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const delivery = Number(systemSettings.find(r => r.key === "delivery.leadTimeDays")?.value ?? 2);
+  const collection = Number(systemSettings.find(r => r.key === "collection.leadTimeDays")?.value ?? 1);
+  return { timezone: "Asia/Singapore", currentDateBusiness: today, leadTimeDays: delivery, deliveryLeadTimeDays: delivery,
+    collectionLeadTimeDays: collection, earliestDeliveryDate: addDays(today, delivery), earliestCollectionDate: addDays(today, collection),
+    BlackoutDates: deliveryBlackouts.filter(r => r.status === "ACTIVE") };
+}
+
 export const orders = {
   list(f = {}) { const list = rows.filter(r => visible(r) && (!f.projectId || Number(f.projectId) === Number(r.ProjectId)) && (!f.search || match(r.orderCode, f.search) || match(r.customerPoNumber, f.search)) && match(projectView(r).Customer?.company, f.companyName) && match(projectView(r).name, f.projectName) && (!f.status || r.status === f.status) && (!f.fulfillmentMethod || r.fulfillmentMethod === f.fulfillmentMethod)).map(decorate); return delay(paginate(sort(list, f.sortBy, f.sortOrder), f)); },
   get(id) { const row = find(id); return row ? delay(decorate(row)) : fail("Order not found"); },
@@ -77,7 +91,15 @@ export const orders = {
   listOrderReplacementClaims(id, params = {}) { return find(id) ? delay(paginate(replacementClaims.filter(r => String(r.OrderId) === String(id)).map(claim), params)) : fail("Order not found"); },
   bcSoStagingStatus(id) {
     const r = find(id); if (!r) return fail("Order not found"); const run = bcRuns.get(r.id);
-    if (run && ["PENDING", "PROCESSING"].includes(run.status)) { run.calls++; run.status = run.calls < 3 ? "PROCESSING" : r.bcScenario === "fail" ? "FAILED" : "SUCCESS"; if (run.status === "SUCCESS") { r.bcSalesOrderNo = `SO-${r.orderCode}`; log(r, "order_confirmed"); } }
+    if (run && ["PENDING", "PROCESSING"].includes(run.status)) {
+      run.calls++;
+      run.status = run.calls < 3 ? "PROCESSING" : r.bcScenario === "fail" ? "FAILED" : "SUCCESS";
+      if (run.status === "SUCCESS") {
+        r.bcSalesOrderNo = `SO-${r.orderCode}`;
+        log(r, "order_confirmed");
+        registerReleasedSalesOrder(decorate(r));
+      }
+    }
     return delay({ orderId: r.id, orderStatus: r.status, bcSoStagingStatus: run?.status ?? null, isProcessing: ["PENDING", "PROCESSING"].includes(run?.status), isSuccess: run?.status === "SUCCESS", isFailed: run?.status === "FAILED", bcDocumentNo: r.bcSalesOrderNo, processedAt: run?.status === "SUCCESS" ? now() : null, updatedAt: r.updatedAt });
   },
   approval(id, { action, note }) {
@@ -102,7 +124,7 @@ export const orders = {
       return delay(paginate(catalogFor(project, f.fulfillmentMethod).filter(r => (!f.category || r.category === f.category) && (!f.search || match(r.name, f.search) || match(r.code, f.search))), { page: f.page ?? 1, pageSize: f.pageSize ?? 100 }));
     } catch (err) { return fail(err.message); }
   },
-  config() { const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Singapore", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()), delivery = Number(systemSettings.find(r => r.key === "delivery.leadTimeDays")?.value ?? 2), collection = Number(systemSettings.find(r => r.key === "collection.leadTimeDays")?.value ?? 1); return delay({ timezone: "Asia/Singapore", currentDateBusiness: today, leadTimeDays: delivery, deliveryLeadTimeDays: delivery, collectionLeadTimeDays: collection, earliestDeliveryDate: addDays(today, delivery), earliestCollectionDate: addDays(today, collection), BlackoutDates: deliveryBlackouts.filter(r => r.status === "ACTIVE") }); },
+  config() { return delay(deliveryConfig()); },
   create(body) {
     const projectId = Number(body.ProjectId ?? auth.activeProjectId), project = projects.find(r => Number(r.id) === projectId); if (!project || project.status !== "ACTIVE" || project.bsoStatus !== "IN_PROGRESS") return error("Project is not available for new orders");
     if (!body.items?.length || body.items.length > 50) return error("An order must contain between 1 and 50 panel and accessory rows combined.");
@@ -111,6 +133,11 @@ export const orders = {
     const cap = project.maxLoadsPerOrder ?? 20;
     if (body.fulfillmentMethod !== "SELF_COLLECTION" && (!Number.isInteger(body.truckCount) || body.truckCount < 1 || body.truckCount > cap)) return error(`Maximum ${cap} loads for this project`);
     if (body.fulfillmentMethod === "SELF_COLLECTION") { const dateError = collectionDateError(body, project); if (dateError) return error(dateError); }
+    else {
+      const dates = getInformationDateErrors(body, deliveryConfig());
+      const dateError = dates.start || dates.end;
+      if (dateError) return error(dateError);
+    }
     if (body.fulfillmentMethod !== "SELF_COLLECTION" && !trucks.some(t => t.id === body.TruckId && t.status === "ACTIVE")) return error("Please select truck capacity");
     const count = body.fulfillmentMethod !== "SELF_COLLECTION" && body.orderCreationMode === "SPLIT" ? body.truckCount : 1, created = [];
     for (let n = 0; n < count; n++) {

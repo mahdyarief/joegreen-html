@@ -11,10 +11,11 @@ import { accounts } from "./accounts.js";
 import { customers } from "./customers.js";
 import { projects } from "./projects.js";
 import { products } from "./products.js";
+import { panelTypes } from "./panel-types.js";
 import { trucks } from "./trucks.js";
 import { yards } from "./yards.js";
 import { bcMapping } from "./bc-mapping.js";
-import { concreteDensity } from "./concrete-density.js";
+import { concreteDensity, initialShiftVolumeLimitM3 } from "./concrete-density.js";
 import { systemSettings, deliveryBlackouts, userGuides, bcIntegrationLogs, bcDetails } from "./settings.js";
 import { notifications } from "./notifications.js";
 
@@ -25,12 +26,16 @@ export const SEED_VERSION = 1;
 const ARRAYS = {
   orders, orderLogs, replacementClaims, plannings, salesOrders,
   items, bundles, inventoryMovements, mobileBatches, adjustments,
-  brokenProducts, roles, accounts, customers, projects, products,
+  brokenProducts, roles, accounts, customers, projects, products, panelTypes,
   trucks, yards, systemSettings, deliveryBlackouts, userGuides,
   bcIntegrationLogs, notifications,
 };
 const OBJECTS = { bcMapping, bcDetails, concreteDensity };
 const MAPS = { validations };
+
+// Mock only: replace the old Yard L wrapping fixture in saved previews, preserving user edits.
+const yardLSeedName = yards.find(yard => yard.id === "yard-12").name;
+const legacyYardLName = "Yard with an exceptionally long operational configuration name for checking responsive wrapping and readable table alignment ".padEnd(150, "x");
 
 let timer = 0, quotaBlocked = false, quotaHandler = null;
 
@@ -57,34 +62,56 @@ export function restoreState() {
     localStorage.removeItem(STATE_KEY);
     return false;
   }
-  const { arrays = {}, objects = {}, maps = {} } = parsed.data;
+  restoreMockSnapshot(parsed.data);
+  return true;
+}
+
+// Mock only: Free Use and the Journey 1 tab handoff share the same snapshot format.
+export function mockSnapshot() {
+  return { arrays: ARRAYS, objects: OBJECTS, maps: Object.fromEntries(
+    Object.entries(MAPS).map(([key, map]) => [key, [...map]]),
+  ) };
+}
+
+export function restoreMockSnapshot({ arrays = {}, objects = {}, maps = {} }) {
   for (const [key, target] of Object.entries(ARRAYS)) {
     if (Array.isArray(arrays[key])) target.splice(0, target.length, ...arrays[key]);
   }
+  const yardL = yards.find(yard => yard.id === "yard-12" && yard.name === legacyYardLName);
+  if (yardL) yardL.name = yardLSeedName;
   for (const [key, target] of Object.entries(OBJECTS)) {
     if (objects[key] && typeof objects[key] === "object" && !Array.isArray(objects[key])) {
       for (const k of Object.keys(target)) delete target[k];
       Object.assign(target, objects[key]);
     }
   }
+  concreteDensity.shiftVolumeLimitM3 ??= initialShiftVolumeLimitM3;
   for (const [key, target] of Object.entries(MAPS)) {
     if (Array.isArray(maps[key])) {
       target.clear();
       for (const entry of maps[key]) if (Array.isArray(entry) && entry.length === 2) target.set(entry[0], entry[1]);
     }
   }
-  return true;
+  // JSON loses object identity. Reports and both scanners must update the same bundle.
+  const stockById = new Map(bundles.map(bundle => [bundle.id, bundle]));
+  for (const plan of plannings) {
+    plan.bundles = plan.bundles.map(bundle => {
+      const stock = stockById.get(bundle.id);
+      if (!stock) return bundle;
+      if (bundle.qrPrintedAt) stock.qrPrintedAt ??= bundle.qrPrintedAt;
+      if (bundle.validationLocked) {
+        stock.validationLocked = true;
+        if (!["IN_STOCK", "STOCK_OUT"].includes(stock.status)) stock.status = "INVALID";
+      }
+      return stock;
+    });
+  }
 }
 
 export function saveNow() {
   if (typeof localStorage === "undefined" || quotaBlocked || isJourneyMode()) return false;
   try {
-    const data = {
-      arrays: ARRAYS,
-      objects: OBJECTS,
-      maps: Object.fromEntries(Object.entries(MAPS).map(([k, m]) => [k, Array.from(m.entries())])),
-    };
-    localStorage.setItem(STATE_KEY, JSON.stringify({ seed: SEED_VERSION, data }));
+    localStorage.setItem(STATE_KEY, JSON.stringify({ seed: SEED_VERSION, data: mockSnapshot() }));
     return true;
   } catch {
     quotaBlocked = true;

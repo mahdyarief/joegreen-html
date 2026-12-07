@@ -11,6 +11,11 @@ export default async function Batch(ctx) {
   if (!b) return { title: "Batch Detail", back: "/planning", body: emptyState("alert-circle-outline", "Failed to load batch details", html`<div class="w-40">${button("Retry", { variant: "secondary", size: "sm", attrs: "data-retry" })}</div>`), mount: root => { root.querySelector("[data-retry]").onclick = () => ctx.refresh(); } };
   const canPrint = ctx.can("inventory.qr_batch.print"), canDownload = ctx.can("inventory.qr_batch.download");
   let selecting = false, selected = new Set();
+  const lanes = new Map();
+  for (const bundle of b.bundles) {
+    if (!lanes.has(bundle.laneCode)) lanes.set(bundle.laneCode, []);
+    lanes.get(bundle.laneCode).push(bundle);
+  }
 
   const list = () => html`<div class="mb-3 flex items-center justify-between"><p class="flex items-center gap-2 font-bold">${icon("qr-code-outline", "text-lg")}BUNDLE QR CODES</p>
       ${canPrint && b.bundles.length ? html`<button type="button" class="flex items-center gap-1 rounded-full px-3 py-1.5 text-sm font-semibold ${selecting ? "bg-neutral-20 text-neutral-80" : "bg-green-600 text-white"}" data-toggle-select>${selecting ? "Cancel" : html`${icon("checkbox-outline", "text-base")}Select`}</button>` : ""}</div>
@@ -19,7 +24,10 @@ export default async function Batch(ctx) {
       <div class="grid grid-cols-2 gap-2"><input class="rounded-lg border border-neutral-30 px-3 py-2" inputmode="numeric" placeholder="1" aria-label="From" data-from><input class="rounded-lg border border-neutral-30 px-3 py-2" inputmode="numeric" placeholder="${b.bundles.length}" aria-label="To" data-to></div>
       <button type="button" class="w-full rounded-lg bg-neutral-90 py-2.5 font-bold text-white" data-apply>Apply range</button>
       <div class="grid grid-cols-2 gap-2"><button type="button" class="rounded-lg bg-green-50 py-2 font-semibold text-green-700" data-all>Select all</button><button type="button" class="rounded-lg border border-neutral-30 py-2 font-semibold" data-none>Clear</button></div></div>` : ""}
-    <div class="space-y-3">${b.bundles.length ? b.bundles.map(x => qrCard(x, { selectable: selecting, selected: selected.has(x.bundleCode) })) : emptyState("qr-code-outline", "No bundles found for this batch.")}</div>`;
+    <div class="space-y-3">${lanes.size ? [...lanes].map(([code, bundles]) => html`<section class="space-y-2">
+      ${code ? html`<h3 class="text-sm font-bold">${code}</h3>` : ""}
+      ${bundles.map(bundle => qrCard(bundle, { selectable: selecting, selected: selected.has(bundle.bundleCode) }))}
+    </section>`) : emptyState("qr-code-outline", "No bundles found for this batch.")}</div>`;
   const actions = () => html`${b.pdfReady ? "" : html`<div class="flex items-center gap-2 border-b border-orange-200 bg-orange-50 px-4 py-2 text-sm text-orange-800">${icon("warning-outline", "text-lg text-orange-600")}PDF is being generated. Please pull to refresh in a few moments.</div>`}
     ${bottomBar(html`<div class="space-y-2">${canDownload ? html`<div class="grid grid-cols-2 gap-2">${button("Download", { variant: "outline", size: "sm", iconName: "download-outline", attrs: "data-download", disabled: selecting || !b.pdfReady })}${button("Share", { variant: "outline", size: "sm", iconName: "share-social-outline", attrs: "data-share", disabled: selecting || !b.pdfReady })}</div>` : ""}
       ${canPrint ? html`${button("Print", { iconName: "print-outline", attrs: "data-print", disabled: selecting || !b.pdfReady })}${button(selecting && selected.size ? `Print ${selected.size} Label${selected.size > 1 ? "s" : ""} to NIIMBOT` : "Print to NIIMBOT", { variant: "secondary", size: "sm", iconName: "bluetooth-outline", attrs: "data-niimbot", disabled: !b.pdfReady })}` : ""}</div>`)}`;
@@ -28,7 +36,9 @@ export default async function Batch(ctx) {
     title: b.batchCode, back: "/planning",
     body: html`<div class="space-y-4 p-4">
       <section class="rounded-xl border border-neutral-20 p-4">${sectionTitle("BUNDLE DETAILS", "cube-outline")}
-        ${row("Batch ID", b.batchCode)}${row("Item", `${b.itemCode} - ${b.productName}`)}${row("Length (mm)", b.lengthMm ? fmt(b.lengthMm) : "-")}${row("Dimensions", b.spec)}
+        ${row(b.yardCode ? "Plan code" : "Batch ID", b.batchCode)}
+        ${b.yardCode ? row("Yard and shift", `${b.yardCode} · ${b.shift === "NIGHT" ? "Night" : "Day"}`) : ""}
+        ${row("Item", `${b.itemCode} - ${b.productName}`)}${row("Length (mm)", b.lengthMm ? fmt(b.lengthMm) : "-")}${row("Dimensions", b.spec)}
         ${row("Total Bundles", fmt(b.bundleCount))}${row("Total Pieces", fmt(b.totalPcs))}${row("Valid Bundles", fmt(b.validCount))}${row("Invalid Bundles", fmt(b.invalidCount))}
         <div class="space-y-2 border-b border-neutral-20 py-2.5">${progressRow("Stock In", b.stockIn)}${progressRow("Stock Out", b.stockOut)}</div>
         ${row("Created By", b.createdBy)}${row("Created At", dateTime(b.createdAt))}</section>

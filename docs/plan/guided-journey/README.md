@@ -17,7 +17,7 @@ Decided with the user (2026-12-05):
 |---|---|
 | Structure | A **User Journey** list; each journey has chapters; every chapter can be started on its own |
 | Progress | **None.** No done state, no progress bar, no "x/5". It is a showcase |
-| Step advance | By the user's real action (route change or app event), not a "Next" button. "Skip step" and "Exit" always shown |
+| Step advance | The user's real action, **Next** for one action, or **Auto** with an adjustable delay across linked chapters. The guide waits for the action result |
 | Free use | Auto save to localStorage; **Reset data** button |
 | Guided journey | Always starts from the seed data; never saves |
 | Markers | No `// Mock only:` comments for this feature |

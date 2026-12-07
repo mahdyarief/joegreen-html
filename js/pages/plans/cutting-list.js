@@ -2,15 +2,17 @@
 // and packer. ?view=packing switches to the packing list (bundles / QR per lane, with the QR label sheet).
 import { html } from "../../lib/dom.js";
 import { icon } from "../../lib/icons.js";
+import { formatLaneLabel } from "../../lib/lane-label.js";
 import { api } from "../../api.js";
 import { planningToday } from "../../api/production-plannings.js";
 import { auth } from "../../auth.js";
 import { pageTitle } from "../../components/page-title.js";
 import { controls, input, select, table, loading, errorBlock } from "../inventories/inventory-ui.js";
 import { formatPlanningCount } from "../inventories/planning-shared.js";
+import { confirm } from "../../components/confirm.js";
 import { bundleQrSheet, printBundleQrSheet } from "../../lib/bundle-qr-sheet.js";
+import { renderPackingRows } from "./packing-list-view.js";
 
-const SHIFT_LIMIT_M3 = 80; // normal shift concrete volume quoted in the 2026-12-05 meeting
 const m3 = value => value == null ? "—" : value.toFixed(2);
 const blank = () => html`<span class="block min-h-5 min-w-16 border-b border-dashed border-muted-foreground/40"></span>`;
 
@@ -39,7 +41,7 @@ export default async function CuttingList(el, ctx) {
     <button type="button" class="btn" data-print>${icon("printer")}Print</button>
   </div>`;
   el.innerHTML = html`${pageTitle({ title: "Cutting List", action })}<section class="cutting-list p-4 lg:px-6 min-w-0" aria-label="${view === "packing" ? "Packing list" : "Cutting list"}">
-    <div class="button-group mb-4 w-fit print:hidden" role="tablist">${[["cutting", "Cutting List"], ["packing", "Packing List"]].map(([value, label]) => html`<button type="button" class="btn" data-variant="${view === value ? "primary" : "outline"}" role="tab" aria-selected="${String(view === value)}" data-view="${value}">${label}</button>`)}</div>
+    <div class="button-group mb-4 w-fit print:hidden" role="tablist">${[["cutting", "Cutting List"], ["packing", "Packing List"]].map(([value, label]) => html`<button type="button" class="btn" data-variant="${view === value ? "primary" : "outline"}" role="tab" aria-selected="${String(view === value)}" data-view="${value}" data-tour="planning-view-${value}">${label}</button>`)}</div>
     <div id="cutting-list">${loading()}</div></section>`;
   const state = controls(el, ctx, { pagination: false });
   const target = el.querySelector("#cutting-list");
@@ -59,29 +61,28 @@ export default async function CuttingList(el, ctx) {
       target.innerHTML = html`<header class="mb-3 flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm">
         <h2 class="text-base font-bold">Packing List · ${data.yard.code} · ${shift === "NIGHT" ? "Night" : "Day"} shift · ${date}</h2>
         <span><strong class="tabular-nums">${formatPlanningCount(data.totalBundles)}</strong> bundles · <strong class="tabular-nums">${formatPlanningCount(data.totalQrReady)}</strong> QR ready</span>
-        <span class="text-muted-foreground">Printed ${printed}</span>
+        <span class="hidden text-muted-foreground print:inline">Printed ${printed}</span>
         <button type="button" class="btn ml-auto print:hidden" data-variant="outline" data-print-qr ${data.qrBundles.length ? "" : "disabled"}>${icon("qr")}Print QR Labels</button>
-      </header>${data.rows.length ? table({
-        rows: data.rows,
-        striped: true,
-        columns: [
-          { title: "LANE", className: "font-bold whitespace-nowrap", render: row => row.laneCode },
-          { title: "CUSTOMER", render: row => row.customer },
-          { title: "SALES ORDER", className: "whitespace-nowrap", render: row => row.orderCodes.join(", ") || "—" },
-          { title: "PRODUCT ID", className: "whitespace-nowrap tabular-nums", render: row => row.itemCode },
-          { title: "LENGTH (mm)", className: "text-right tabular-nums", render: row => formatPlanningCount(row.lengthMm) },
-          { title: "BUNDLES", className: "text-right font-bold tabular-nums", render: row => formatPlanningCount(row.bundles) },
-          { title: "PCS", className: "text-right tabular-nums", render: row => formatPlanningCount(row.pcs) },
-          { title: "PACKING", className: "whitespace-nowrap", render: row => row.packing },
-          { title: "QR READY", className: "text-right tabular-nums", render: row => `${formatPlanningCount(row.qrReady)} / ${formatPlanningCount(row.bundles)}` },
-          { title: "PACKED", render: blank },
-        ],
-      }) : html`<p class="text-muted-foreground">No processed production plan for ${data.yard.code}, ${slot}. Pick another date, shift or yard.</p>`}`;
+      </header>${data.rows.length ? renderPackingRows(data.rows, data.yard.code, blank)
+        : html`<p class="text-muted-foreground">No processed production plan for ${data.yard.code}, ${slot}. Pick another date, shift or yard.</p>`}`;
+      if (data.rows.length) target.dataset.tour = "packing-results";
       target.querySelector("[data-print-qr]").onclick = async event => {
         const button = event.currentTarget; button.disabled = true;
-        try { await printBundleQrSheet(bundleQrSheet(`${data.yard.code} ${shift === "NIGHT" ? "Night" : "Day"} ${date}`, data.qrBundles)); }
+        let closeSheet;
+        try {
+          closeSheet = await printBundleQrSheet(bundleQrSheet(`${data.yard.code} ${shift === "NIGHT" ? "Night" : "Day"} ${date}`, data.qrBundles));
+          if (!target.isConnected || !await confirm({ title: "Confirm bundle QR printing",
+            description: `Did all ${data.qrBundles.length} labels print successfully?`, action: "Mark as Printed",
+            destructive: false })) return;
+          const byPlan = new Map();
+          for (const bundle of data.qrBundles) {
+            if (!byPlan.has(bundle.planId)) byPlan.set(bundle.planId, []);
+            byPlan.get(bundle.planId).push(bundle.id);
+          }
+          await Promise.all([...byPlan].map(([planId, bundleIds]) => api.productionPlanReports.markQrPrinted(planId, bundleIds)));
+        }
         catch (error) { target.querySelector("header").insertAdjacentHTML("beforeend", String(html`<p class="w-full text-destructive" role="alert">${error.message}</p>`)); }
-        finally { button.disabled = false; }
+        finally { closeSheet?.(); button.disabled = false; }
       };
     } catch (error) {
       if (target.isConnected) { target.innerHTML = errorBlock(error.message); target.querySelector("[data-reset]").onclick = () => ctx.navigate(ctx.path); }
@@ -92,14 +93,13 @@ export default async function CuttingList(el, ctx) {
   try {
     const data = await api.productionPlannings.cuttingList({ date, yardId, shift });
     if (!target.isConnected) return state.cleanup;
-    const over = data.totalM3 != null && data.totalM3 > SHIFT_LIMIT_M3;
     const printed = new Date().toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" });
     const summary = html`<header class="mb-3 flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm">
       <h2 class="text-base font-bold">${data.yard.code} · ${shift === "NIGHT" ? "Night" : "Day"} shift · ${date}</h2>
-      <span>Concrete <strong class="tabular-nums">${m3(data.totalM3)} m³</strong> / ${SHIFT_LIMIT_M3} m³</span>
-      ${over ? html`<span class="badge" data-variant="destructive">Over ${SHIFT_LIMIT_M3} m³: overtime</span>` : ""}
-      <span><strong class="tabular-nums">${formatPlanningCount(data.totalPcs)}</strong> pcs · <strong class="tabular-nums">${formatPlanningCount(data.totalBundles)}</strong> bundles</span>
-      <span class="text-muted-foreground">Printed ${printed}</span>
+      <span>Concrete <strong class="tabular-nums">${m3(data.totalM3)} m³</strong> / ${data.shiftVolumeLimitM3} m³</span>
+      ${data.overShiftVolumeLimit ? html`<span class="badge" data-variant="destructive">Over ${data.shiftVolumeLimitM3} m³: overtime</span>` : ""}
+      <span><strong class="tabular-nums">${formatPlanningCount(data.totalPcs)}</strong> pcs</span>
+      <span class="hidden text-muted-foreground print:inline">Printed ${printed}</span>
     </header>`;
     if (!data.rows.length) {
       target.innerHTML = html`${summary}<p class="text-muted-foreground">No processed production plan for ${data.yard.code}, ${shift === "NIGHT" ? "night" : "day"} shift on ${date}. Pick another date, shift or yard.</p>`;
@@ -109,18 +109,20 @@ export default async function CuttingList(el, ctx) {
       rows: data.rows,
       striped: true,
       columns: [
-        { title: "LANE", className: "font-bold whitespace-nowrap", render: row => row.laneCode },
-        { title: "PRODUCT ID", className: "whitespace-nowrap tabular-nums", render: row => row.itemCode },
-        { title: "PRODUCT", render: row => row.productName },
+        { title: "LANE", className: "font-bold whitespace-nowrap", render: row => formatLaneLabel(row.laneCode, data.yard.code) },
+        { title: "PRODUCT ID", className: "whitespace-nowrap tabular-nums", render: row => row.productCode ?? "—" },
+        { title: "PRODUCT / ITEM CODE", render: row => html`${row.productName}<p class="text-xs text-muted-foreground">${row.itemCode}</p>` },
         { title: "LENGTH (mm)", className: "text-right tabular-nums", render: row => formatPlanningCount(row.lengthMm) },
         { title: "PCS", className: "text-right font-bold tabular-nums", render: row => formatPlanningCount(row.pcs) },
-        { title: "BUNDLES", className: "text-right tabular-nums", render: row => formatPlanningCount(row.bundles) },
         { title: "m³", className: "text-right tabular-nums", render: row => row.volumeMissing ? "—" : m3(row.volumeM3) },
-        { title: "CUSTOMER", render: row => row.customers.join(", ") || "Stock" },
+        { title: "CUSTOMER", render: row => row.customers.length > 1
+          ? html`<ul class="list-disc space-y-0.5 pl-4">${row.customers.map(customer => html`<li>${customer}</li>`)}</ul>`
+          : row.customers[0] ?? "Stock" },
         { title: "ACTUAL CUT", render: blank },
         { title: "SHORT", render: blank },
       ],
-    })}`;
+    })}<p class="mt-3 text-xs text-muted-foreground"><strong>SHORT</strong> is the number of planned pieces still uncut. If you planned 24 pcs and cut 22, enter 2.</p>`;
+    target.dataset.tour = "cutting-results";
   } catch (error) {
     if (target.isConnected) {
       target.innerHTML = errorBlock(error.message);

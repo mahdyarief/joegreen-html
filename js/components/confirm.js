@@ -7,6 +7,7 @@ export function confirm({
   description = "Are you sure you want to delete this item? This action cannot be undone.",
   action = "Confirm",
   destructive = true,
+  tourTarget,
 } = {}) {
   const d = document.createElement("dialog");
   d.className = "alert-dialog max-h-[calc(100dvh-2rem)]! overflow-y-auto!";
@@ -16,7 +17,7 @@ export function confirm({
       <header class="min-h-0 overflow-y-auto"><h2 id="confirm-title">${title}</h2>${description ? html`<p>${description}</p>` : ""}</header>
       <footer class="shrink-0 flex-wrap">
         <button type="button" class="btn" data-variant="outline" value="no">Cancel</button>
-        <button type="button" class="btn" ${destructive ? html`data-variant="destructive"` : ""} value="yes">${action}</button>
+        <button type="button" class="btn" ${destructive ? html`data-variant="destructive"` : ""} ${tourTarget ? html`data-tour="${tourTarget}"` : ""} value="yes">${action}</button>
       </footer>
     </div>`;
   document.body.append(d);

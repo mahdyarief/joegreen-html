@@ -1,7 +1,7 @@
 import { concreteDensity } from "../mock/concrete-density.js";
 import { products } from "../mock/products.js";
 import { yards } from "../mock/yards.js";
-import { yards as seededPlanningYards, products as seededPlanningProducts } from "../mock/production-plannings.js";
+import { yards as seededPlanningYards } from "../mock/production-plannings.js";
 
 export const inactiveProduct = id => products.some(p => p.id === id && (p.status === "INACTIVE" || p.deletedAt));
 
@@ -20,15 +20,11 @@ export function planningProducts() {
 export function planningYards({ historical = false } = {}) {
   // Existing plan and reporting fixtures keep their legacy IDs. New configurations use the saved Master Data record.
   return [...seededPlanningYards, ...yards.filter(yard => historical || yard.status === "ACTIVE").map(yard => ({
-    id: yard.id, code: yard.code, name: yard.name, lanes: yard.lanes.map((lane, index) => {
-      // Mock only: resource records have no geometry fields. Reuse the existing planning fixture profiles.
-      const profile = seededPlanningYards[0].lanes[index % seededPlanningYards[0].lanes.length];
-      const panel = products.find(p => p.id === seededPlanningProducts[index % seededPlanningProducts.length].id);
-      return { id: lane.BcResourceId, BcResourceId: lane.BcResourceId, laneCode: lane.no,
-        capacityMm: Math.round((lane.capacityMeters ?? 0) * 1000), otherUsedMm: 0,
-        thicknessMm: lane.thicknessMm ?? panel?.thicknessMm ?? profile.thicknessMm,
-        diameterMm: lane.diameterMm ?? panel?.diameterMm ?? profile.diameterMm,
-        ready: lane.laneStatus === "CONFIGURED" && lane.capacityMeters > 0, status: lane.laneStatus };
-    }),
+    id: yard.id, code: yard.code, name: yard.name,
+    lanes: yard.lanes.filter(lane => historical || lane.laneStatus !== "MISSING_FROM_BC").map(lane => ({
+      id: lane.BcResourceId, BcResourceId: lane.BcResourceId, laneCode: lane.no,
+      capacityMm: Math.round((lane.capacityMeters ?? 0) * 1000), otherUsedMm: 0,
+      ready: lane.laneStatus === "CONFIGURED" && lane.capacityMeters > 0, status: lane.laneStatus,
+    })),
   }))];
 }

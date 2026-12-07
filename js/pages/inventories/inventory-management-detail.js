@@ -2,19 +2,86 @@ import { html, toast } from "../../lib/dom.js";
 import { auth } from "../../auth.js";
 import { api } from "../../api.js";
 import { pageTitle } from "../../components/page-title.js";
+import { statusBadge } from "../../components/status-badge.js";
+import { emit } from "../../tour/events.js";
 import { controls, table, loading } from "./inventory-ui.js";
 import { renderMovementFilter } from "./movement-filter.js";
-import { isUuid,isDateOnly,isStockReportTimezone,getStockReportPaginationError,typeBadge } from "./stock-logic.js";
-export default async function StockDetail(el,ctx) {
-  if(!auth.has("inventory.item.read"))return ctx.navigate("/403",{replace:true});
-  document.title="Stock Movement History | JOE Green"; const tz=Intl.DateTimeFormat().resolvedOptions().timeZone;
-  el.innerHTML=html`${pageTitle({title:"Stock Management - —",backUrl:"/inventories/inventory-management",action:html`<div class="card px-4 py-2">Current Stock: <strong id="current-stock">—</strong></div>`})}${renderMovementFilter(ctx.query)}<div id="movements" class="p-4 lg:px-6 min-w-0">${loading()}</div>`;
-  const state=controls(el,ctx), target=el.querySelector("#movements");
-  const date=ctx.query.get("createdAt"),search=(ctx.query.get("search")??"").trim();
-  const error=!isUuid(ctx.params.id)?"Invalid Item ID.":!isStockReportTimezone(tz)?"Display timezone is unavailable.":date&&(!isDateOnly(date)||date<"1001-01-01"||date>"9998-12-31")?"Enter a valid movement date.":search.length>150?"Search must not exceed 150 characters.":getStockReportPaginationError(state.page,state.pageSize);
-  if(error){target.innerHTML=html`<p role="status" class="text-destructive">${error}</p>`;return state.cleanup;}
-  async function load(){try{const [item,response]=await Promise.all([api.stock.item(ctx.params.id),api.stock.inventoryMovements({itemId:ctx.params.id,page:state.page,pageSize:state.pageSize,search,createdAt:date,timezone:tz})]);if(!target.isConnected)return;el.querySelector("h1").textContent=`Stock Management - ${item.ProductMaster.name}`;el.querySelector("#current-stock").textContent=item.stockPcs;
-    const formatter=options=>new Intl.DateTimeFormat("en-GB",{timeZone:tz,...options}); target.innerHTML=html`<p class="mb-4 text-muted-foreground">${item.itemCode}</p>${table({rows:response.records,meta:{page:response.page,pageSize:response.pageSize,total:response.count},columns:[{title:"#",render:r=>(state.page-1)*state.pageSize+r._index+1},{title:"MOVEMENT CODE",render:r=>r.movementCode},{title:"MOVEMENT DATE",render:r=>formatter({day:"2-digit",month:"short",year:"numeric"}).format(new Date(r.createdAt))},{title:"MOVEMENT TIME",render:r=>formatter({hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(new Date(r.createdAt))},{title:"CREATED BY",render:r=>r.CreatedByAccount?.fullName||"—"},{title:"TYPE",render:r=>typeBadge(r.movementType)},{title:"QTY BEFORE",render:r=>r.qtyBefore},{title:"QTY IN",render:r=>r.movementType==="IN"?html`<span class="text-primary">+${r.qty}</span>`:"—"},{title:"QTY OUT",render:r=>r.movementType==="OUT"?html`<span class="text-destructive">-${r.qty}</span>`:"—"},{title:"QTY AFTER",render:r=>r.qtyAfter},{title:"REFERENCE",render:r=>r.refType==="PRODUCTION_PLANNING"&&auth.has("inventory.production_planning.read")?html`<a class="text-primary underline" href="#/inventories/production-planning/${r.refId}">${r.refCode}</a>`:r.refCode}]})}`;
-  }catch(err){target.innerHTML=html`<p role="status" class="text-destructive">${err.message||"Unable to load stock movement history."}</p>`;toast("error","Unable to load stock movement history",err.message);}}
-  await load();return state.cleanup;
+import { isUuid, isDateOnly, isStockReportTimezone, getStockReportPaginationError, typeBadge } from "./stock-logic.js";
+import { openStockUndo } from "./stock-movement-actions.js";
+
+export default async function StockDetail(el, ctx) {
+  if (!auth.has("inventory.item.read")) return ctx.navigate("/403", { replace: true });
+  document.title = "Stock Movement History | JOE Green";
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const date = ctx.query.get("createdAt"), search = (ctx.query.get("search") ?? "").trim();
+  el.innerHTML = html`${pageTitle({ title: "Stock Management - —", backUrl: "/inventories/inventory-management",
+    action: html`<div class="card px-4 py-2">Current Stock: <strong id="current-stock">—</strong></div>` })}
+    ${renderMovementFilter(ctx.query)}<div id="movements" class="min-w-0 p-4 lg:px-6">${loading()}</div>`;
+  const state = controls(el, ctx), target = el.querySelector("#movements");
+  const error = !isUuid(ctx.params.id) ? "Invalid Item ID." : !isStockReportTimezone(timezone) ? "Display timezone is unavailable."
+    : date && (!isDateOnly(date) || date < "1001-01-01" || date > "9998-12-31") ? "Enter a valid movement date."
+    : search.length > 150 ? "Search must not exceed 150 characters." : getStockReportPaginationError(state.page, state.pageSize);
+  if (error) {
+    target.innerHTML = html`<p role="status" class="text-destructive">${error}</p>`;
+    return state.cleanup;
+  }
+
+  let timer, modal;
+  const formatter = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, dateStyle: "short", timeStyle: "medium" });
+  const columns = [
+    { title: "MOVEMENT CODE", render: row => html`${row.movementCode}<p class="text-xs text-muted-foreground">${formatter.format(new Date(row.createdAt))}</p>` },
+    { title: "CREATED BY", render: row => row.CreatedByAccount?.fullName || "—" },
+    { title: "TYPE", render: row => html`${typeBadge(row.movementType)}
+      ${row.undoOf ? html`<p class="text-xs text-muted-foreground">Undo of ${row.undoOf.movementCode}</p>` : ""}
+      ${row.undoneBy ? html`<p class="text-xs text-muted-foreground">Undone by ${row.undoneBy.movementCode}</p>` : ""}` },
+    { title: "QUANTITY", render: row => html`${row.movementType === "IN" ? "+" : "−"}${row.qty} pcs
+      ${row.quantityChange ? html`<p class="text-xs text-muted-foreground">${row.quantityChange.previous} → ${row.quantityChange.actual} pcs · ${row.quantityChange.reason}</p>` : ""}` },
+    { title: "STOCK BEFORE → AFTER", render: row => `${row.qtyBefore} → ${row.qtyAfter}` },
+    { title: "REFERENCE", render: row => html`${row.refType === "PRODUCTION_PLANNING" && auth.has("inventory.production_planning.read")
+      ? html`<a class="text-primary underline" href="#/inventories/production-planning/${row.refId}">${row.refCode}</a>` : row.refCode}
+      <p class="text-xs text-muted-foreground">${row.refType === "PRODUCTION_PLANNING" ? "Production plan" : row.refType === "QR_BATCH" ? "QR batch" : row.refType}</p>` },
+    { title: "BC OUTPUT", render: row => {
+      const output = row.bcProductionEntryOutbox;
+      return output ? html`<span data-tour="stock-bc-${output.status.toLowerCase()}">${statusBadge(output.status)}</span>
+        <p class="text-xs text-muted-foreground">${output.bcEntryNo ?? output.lastErrorMessage ?? output.bcProdOrderNo}</p>` : "—";
+    } },
+    { title: "ACTIONS", render: row => html`<div class="flex flex-wrap gap-1">
+      ${row.actions?.undo.canPreview ? html`<button class="btn" data-variant="outline" data-size="sm" type="button" data-undo-stock="${row.id}" data-tour="stock-undo">Undo</button>` : ""}
+      ${row.bcProductionEntryOutbox?.status === "FAILED" && !row.undoneBy ? html`<button class="btn" data-variant="outline" data-size="sm" type="button" data-retry-bc="${row.id}" data-tour="stock-retry-bc">Retry BC Sync</button>` : ""}
+    </div>` },
+  ];
+
+  async function load() {
+    clearTimeout(timer);
+    try {
+      const [item, response] = await Promise.all([api.stock.item(ctx.params.id),
+        api.stock.inventoryMovements({ itemId: ctx.params.id, page: state.page, pageSize: state.pageSize, search, createdAt: date, timezone })]);
+      if (!target.isConnected) return;
+      el.querySelector("h1").textContent = `Stock Management - ${item.ProductMaster.name}`;
+      el.querySelector("#current-stock").textContent = item.stockPcs;
+      target.innerHTML = html`<p class="mb-4 text-muted-foreground">${item.itemCode}</p>${table({
+        rows: response.records, meta: { page: response.page, pageSize: response.pageSize, total: response.count }, columns,
+      })}`;
+      if (response.records.some(row => ["PENDING", "RETRY_SCHEDULED"].includes(row.bcProductionEntryOutbox?.status))) timer = setTimeout(load, 700);
+    } catch (error) {
+      if (!target.isConnected) return;
+      target.innerHTML = html`<p role="status" class="text-destructive">${error.message || "Unable to load stock movement history."}</p>`;
+    }
+  }
+  target.addEventListener("click", async event => {
+    const undo = event.target.closest("[data-undo-stock]");
+    if (undo) modal = openStockUndo(undo.dataset.undoStock, load);
+    const retry = event.target.closest("[data-retry-bc]");
+    if (retry) {
+      retry.disabled = true;
+      try {
+        await api.stock.retryBcProductionEntry(retry.dataset.retryBc);
+        toast("success", "BC Sync Retry Queued");
+        await load();
+        emit("stock:bc-retry-queued");
+      } catch (error) { toast("error", "Failed to Retry BC Sync", error.message); retry.disabled = false; }
+    }
+  });
+  await load();
+  return () => { modal?.close(); clearTimeout(timer); state.cleanup(); };
 }

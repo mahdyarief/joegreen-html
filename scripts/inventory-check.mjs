@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { stock } from "../js/api/stock.js";
 import { adjustments } from "../js/api/adjustments.js";
 import { brokenProduct } from "../js/api/broken-product.js";
-import { productionPlannings } from "../js/api/production-plannings.js";
+import { buildPackingList, productionPlannings } from "../js/api/production-plannings.js";
 import { salesOrderPlanningMonitors } from "../js/api/sales-order-planning-monitors.js";
 import { deriveReport, productionPlanReports } from "../js/api/production-plan-reports.js";
 import { items,bundles } from "../js/mock/stock.js";
@@ -42,7 +42,15 @@ const o=allocateLanes(wire,[lane("L3"),lane("L1")]);
 assert.equal(o.lanes[0].laneCode,"L3");assert(o.lanes[0].bundles.length>0&&o.lanes[1].bundles.length===0,"first selected lane fills first");
 const lengths=o.lanes[0].bundles.map(b=>b.line.lengthMm);assert.deepEqual(lengths,[...lengths].sort((a,b)=>b-a),"longest first in a lane");
 const full=allocateLanes(mixed,[{...lane("L1"),capacityMm:18000},lane("L2"),lane("L3")]);
-assert.deepEqual(full.lanes.map(l=>l.bundles.map(b=>b.line.ProductMasterId)),[["WIRE"],["WIRE"],["NONWIRE","NONWIRE"]],"overflow goes to the next selected lane");}
+assert.deepEqual(full.lanes.map(l=>l.bundles.map(b=>b.line.ProductMasterId)),[["WIRE"],["WIRE"],["NONWIRE","NONWIRE"]],"overflow goes to the next selected lane");
+const differentSize = processAutoBundles([{...base, id:"other", ProductMasterId:"OTHER", thicknessMm:150, diameterMm:64, quantity:4, lengthMm:3000}]);
+const reused = allocateLanes(differentSize, [lane("L1")]);
+assert.equal(reused.unallocated.length, 0, "an available lane can take any panel size that fits its capacity");
+assert.equal(reused.lanes[0].thicknessMm, 150);
+assert.equal(reused.lanes[0].diameterMm, 64);
+const assigned = allocateLanes(mixed, [{ ...lane("L1"), productKey:"NONWIRE" }, { ...lane("L2"), productKey:"WIRE" }]);
+assert.deepEqual(assigned.lanes.map(l => l.bundles[0].line.ProductMasterId), ["NONWIRE", "WIRE"]);
+}
 console.log("PASS: QR normalization, item code prefixes, month boundaries, exact panel allocation, auto bundles lane capacities, one product per lane and lane order (PRD-03/04)");
 const volumeLine={quantity:10,lengthMm:3000,widthMm:640,dryWeightPerM2:50,concreteDensityKgPerM3:2400};
 assert.equal(summarizeConcreteVolume([volumeLine]).totalM3,0.4);
@@ -117,15 +125,23 @@ console.log("PASS: derived report status coverage, 409 lock, lane validation, re
 
 const order=salesOrders.find(o=>o.lines.some(l=>l.qtyRemainingToPlan>6)),planLine=order.lines.find(l=>l.qtyRemainingToPlan>6),product=products.find(p=>p.id===planLine.ProductMasterId),sourceId=crypto.randomUUID(),planned=6;
 const inputSource={id:sourceId,sourceType:"SO",OrderId:order.id,OrderItemId:planLine.id,ProductMasterId:product.id,itemCodeSnapshot:planLine.itemCode,productNameSnapshot:product.name,lengthMm:planLine.lengthMm,plannedQty:planned,thicknessMm:product.thicknessMm,diameterMm:product.diameterMm,widthMm:product.widthMm,dryWeightPerM2:product.dryWeightPerM2,densityUsedKgPerM3:2400,minPcsPerBundle:4,maxPcsPerBundle:6,orderCode:order.orderCode,Project:order.Project,Customer:order.Project.Customer};
-const auto=processAutoBundles([{...inputSource,quantity:planned}]),lanes=allocateLanes(auto,[yards[0].lanes.find(l=>l.thicknessMm===product.thicknessMm)]).lanes;
-const initialRemaining=planLine.qtyRemainingToPlan,inputPlan={status:"DRAFT",productionDueDate:new Date().toISOString().slice(0,10),YardConfigurationId:yards[0].id,sources:[inputSource],lanes};
+const planningSlot = { productionDueDate: new Date().toISOString().slice(0, 10), shift: "NIGHT" };
+const laneOptions = await productionPlannings.yardLanes(yards[0].id, planningSlot);
+const auto = processAutoBundles([{ ...inputSource, quantity: planned }]);
+const lanes = allocateLanes(auto, laneOptions.lanes.filter(lane => lane.ready)).lanes.filter(lane => lane.bundles.length);
+const initialRemaining=planLine.qtyRemainingToPlan,inputPlan={status:"DRAFT",...planningSlot,YardConfigurationId:yards[0].id,sources:[inputSource],lanes};
 const draft=await productionPlannings.create(inputPlan);assert.equal(planLine.qtyRemainingToPlan,initialRemaining);assert.equal((await productionPlannings.editData(draft.id)).draft.status,"DRAFT");
 await assert.rejects(productionPlannings.update(draft.id,{...inputPlan,status:"PROCESSED",version:99}),/changed/);
 await productionPlannings.update(draft.id,{...inputPlan,status:"PROCESSED",version:draft.version});assert.equal(planLine.qtyRemainingToPlan,initialRemaining-planned);
+await assert.rejects(async () => productionPlannings.create({...inputPlan,status:"PROCESSED"}), {code:"LANE_CAPACITY_CHANGED"});
 const processed = await productionPlannings.get(draft.id);
 assert.equal(processed.sources[0].densityUsedKgPerM3, concreteDensity.byPanelType.XS);
 assert.equal(processed.concreteVolumeM3, summarizeConcreteVolume([planningVolumeLine({ ...inputSource, densityUsedKgPerM3: concreteDensity.byPanelType.XS })], true).totalM3);
 await assert.rejects(productionPlannings.editData(draft.id),/already processed/);assert((await productionPlannings.bundles(draft.id,{pageSize:100})).data.length>0);
+const qrPreviews = (await productionPlannings.bundles(laneLifecycleDemo.id, { pageSize: 100 })).data;
+assert.ok(qrPreviews.some(bundle => bundle.qrGenerated && bundle.qrPreviewUrl?.startsWith("data:image/svg+xml")));
+assert.ok(qrPreviews.some(bundle => bundle.status === "PENDING_QR" && bundle.qrPreviewUrl === null));
+assert.ok(qrPreviews.some(bundle => bundle.status === "INVALID" && bundle.qrPreviewUrl === null));
 const draft2=await productionPlannings.create(inputPlan);await productionPlannings.remove(draft2.id,draft2.version);await assert.rejects(productionPlannings.get(draft2.id),/not found/);
 const extraSource={...inputSource,id:crypto.randomUUID(),sourceType:"EXTRA",OrderId:null,OrderItemId:null,plannedQty:2};
 const mixedLane={...lanes[0],bundles:[...lanes[0].bundles,{id:crypto.randomUUID(),line:{...extraSource,quantity:2},pcsPerBundle:2,usedMm:extraSource.lengthMm*2}]};
@@ -133,9 +149,31 @@ const mixedDraft=await productionPlannings.create({...inputPlan,sources:[inputSo
 await productionPlannings.remove(mixedDraft.id,mixedDraft.version);
 assert.equal((await salesOrderPlanningMonitors.lines(1,{page:3,pageSize:10})).data.length,5);
 // PRD-08 packing list: same slot as the cutting list, bundle counts agree, "n × pcs" breakdown adds up, QR list matches.
-{const slot={date:inputPlan.productionDueDate,yardId:yards[0].id,shift:"DAY"},pk=await productionPlannings.packingList(slot),ct=await productionPlannings.cuttingList(slot);
+{const slot={date:inputPlan.productionDueDate,yardId:yards[0].id,shift:inputPlan.shift},pk=await productionPlannings.packingList(slot),ct=await productionPlannings.cuttingList(slot);
 assert(pk.totalBundles>0);assert.equal(pk.totalBundles,ct.totalBundles,"packing and cutting list count the same bundles");
-assert(pk.rows.every(r=>r.packing.split(" + ").reduce((sum,part)=>{const [count,,pcs]=part.split(" ");return sum+Number(count)*Number(pcs);},0)===r.pcs),"packing breakdown adds up to PCS");
+assert(pk.rows.every(row => row.bundleSizes.reduce((sum, size) => sum + size.count * size.pieces, 0) === row.pcs), "packing sizes add up to PCS");
+assert(pk.rows.every(row => row.bundleDetails.length === row.bundles), "each planned bundle appears in the details");
 assert.equal(pk.qrBundles.length,pk.totalQrReady);assert.equal(pk.totalQrReady,pk.rows.reduce((sum,r)=>sum+r.qrReady,0));}
+
+{
+  const plan = structuredClone(processed);
+  const [source] = plan.sources;
+  const [line] = plan.poLines;
+  const [bundle] = plan.bundles;
+  source.packingInstruction = "3 + 3 per bundle";
+  plan.bundles.push({ ...bundle, bundleCode: "TEST-PACK-2", piecesCount: 5, plannedPiecesCount: 4 });
+  const longerSource = { ...source, id: "test-packing-source", lengthMm: source.lengthMm + 100,
+    itemCodeSnapshot: generateItemCode(source.itemCodeSnapshot, source.lengthMm + 100), packingInstruction: "" };
+  plan.sources.push(longerSource);
+  plan.poLines.push({ ...line, id: "test-packing-line", ProductionPlanningSourceId: longerSource.id });
+  plan.bundles.push({ ...bundle, bundleCode: "TEST-PACK-3", ProductionPlanningPoLineId: "test-packing-line" });
+  const packing = buildPackingList([plan], plan.YardConfigurationId, plan.productionDueDate, plan.shift);
+  assert.equal(packing.rows.length, 2, "different lengths of one Product ID have separate packing rows");
+  const mixedSizes = packing.rows.find(row => row.itemCode === source.itemCodeSnapshot);
+  assert.equal(mixedSizes.instruction, source.packingInstruction);
+  assert.deepEqual(mixedSizes.bundleSizes, [{ pieces: 6, count: 1 }, { pieces: 4, count: 1 }]);
+  assert.deepEqual(mixedSizes.bundleDetails.map(row => [row.bundleCode, row.plannedPieces]), [[bundle.bundleCode, 6], ["TEST-PACK-2", 4]]);
+  assert.equal(packing.qrBundles.find(row => row.bundleCode === "TEST-PACK-2").piecesCount, 5);
+}
 console.log("PASS: draft/create/edit/process/delete versions, processed SO counter write-through, bundle read, Monitor pagination, packing list (PRD-08)");
 console.log("PASS: WP5/WP6 API and pure logic regression checks; browser NOT RUN (host sandbox blocks browser processes)");

@@ -200,14 +200,14 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 
 ### INV-01 Scan in = stock in — Verify / Change
 
-- [ ] **INV-01.1** Scanning a printed QR adds its quantity to live stock.
+- [x] **INV-01.1** (2026-12-06, mock) Scanning a printed QR adds its quantity to live stock.
   Where: `scan-input.js`, `js/api/stock.js`. Done when: stock goes up by the bundle quantity.
-- [ ] **INV-01.2** Scanning the same QR twice is rejected *(proposed)*; an unknown or cancelled QR shows an error and
+- [x] **INV-01.2** (2026-12-06, mock) Scanning the same QR twice is rejected *(proposed)*; an unknown or cancelled QR shows an error and
   changes nothing. Done when: both cases show an error.
-- [ ] **INV-01.3** Movement history shows an **Undo** for a wrong scan.
+- [x] **INV-01.3** (2026-12-06, mock) Movement history shows an **Undo** for a wrong scan.
   Where: `inventory-management-detail.js`, `js/api/stock.js` (add `undoMovement`). Done when: undo reverses stock
   and adds a history entry.
-- [ ] **INV-01.4** A stock in whose BC production entry failed shows **Retry BC posting**.
+- [x] **INV-01.4** (2026-12-06, mock) A stock in whose BC production entry failed shows **Retry BC posting**.
   Where: same files (add a mock failed entry and `retryBcProductionEntry`). Done when: retry flips it to posted.
 
 ### INV-02 Bundle quantity differs from QR — Gap
@@ -215,19 +215,19 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 - [ ] ~~**INV-02.1** "Adjust quantity" action on a bundle (lower only, never above planned).
   Where: `inventory-movement-modal.js` or `adjustment-add-modal.js`. Done when: 6 → 5 is allowed, 6 → 7 is not.~~
   Struck 2026-12-06: client feedback allows extra pieces; replaced by INV-02.6.
-- [ ] **INV-02.2** Reason required; history entry with who, when, from, to, reason *(proposed)*.
+- [x] **INV-02.2** (2026-12-06, mock) Reason required; history entry with who, when, from, to, reason *(proposed)*.
   Done when: no reason → blocked; history shows the entry.
-- [ ] **INV-02.3** The shortfall goes back to the SO line as quantity to plan.
+- [x] **INV-02.3** (2026-12-06, mock) The shortfall goes back to the SO line as quantity to plan.
   Where: `js/api/stock.js` → `js/api/sales-order-planning-monitors.js`. Done when: the SO line shows 1 piece open
   again in the monitor.
-- [ ] **INV-02.4** Only users with the adjust permission see the action. Done when: hidden without it.
+- [x] **INV-02.4** (2026-12-06, mock) Only users with the adjust permission see the action. Done when: hidden without it.
 - [ ] **INV-02.5** ~~Blocked (Q5)~~ **Decided 2026-12-05:** both app and web, one backend action (B13).
 
 ### INV-05 DO → picking list → scan out — Verify
 
-- [ ] **INV-05.1** Scan out reduces live stock by the bundle quantity.
+- [x] **INV-05.1** (2026-12-06, mock) Scan out reduces live stock by the bundle quantity.
   Where: `inventory-movement-modal.js`, `js/api/stock.js`. Done when: stock goes down.
-- [ ] **INV-05.2** A bundle never stocked in, or already stocked out, is rejected *(proposed)*.
+- [x] **INV-05.2** (2026-12-06, mock) A bundle never stocked in, or already stocked out, is rejected *(proposed)*.
 - [ ] **INV-05.3** Manual stock out (no scan) needs a reason and shows in history *(proposed)*.
 - [ ] **INV-05.4** ~~Blocked (Q6)~~ **Decided 2026-12-05:** DO / picking list from BC; not in the mockup.
 
@@ -251,10 +251,10 @@ never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
 
 ### SYNC-05 Bundle quantity change at scan — Gap
 
-- [ ] **SYNC-05.1** In mobile Stock In review, a user with the adjust permission can lower a bundle's pieces (6 → 5)
+- [x] **SYNC-05.1** (2026-12-06, mock) In mobile Stock In review, a user with the adjust permission can lower a bundle's pieces (6 → 5)
   with a reason; stock records 5. Where: `mobile/screens/review.js`, `mobile/data.js`; same API as INV-02.1
   (`js/api/stock.js`). Done when: ~~6 → 7 blocked,~~ (2026-12-06: up allowed, see INV-02.6) no reason blocked.
-- [ ] **SYNC-05.2** The shortfall returns to the SO line (INV-02.3) and the change shows in web movement history.
+- [x] **SYNC-05.2** (2026-12-06, mock) The shortfall returns to the SO line (INV-02.3) and the change shows in web movement history.
   Done when: the monitor shows 1 piece open; the web history row says who, from, to, reason.
 - [ ] **SYNC-05.3** ~~Blocked (Q5)~~ **Decided 2026-12-05:** both, one API.
 
@@ -277,10 +277,10 @@ never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
 
 ### Client feedback 2026-12-06 (`workflow/feedback/client#1.md` 11:54)
 
-- [ ] **INV-02.6** **Decided 2026-12-06 (client feedback):** "Adjust quantity" on a bundle, **down or up** (6 → 5, 6 → 7), reason required,
+- [x] **INV-02.6** (2026-12-06, mock) **Decided 2026-12-06 (client feedback):** "Adjust quantity" on a bundle, **down or up** (6 → 5, 6 → 7), reason required,
   up to the product's `maxPcsPerBundle` (decided 2026-12-06); extra adds stock only, SO unchanged. Where: `inventory-movement-modal.js` or
   `adjustment-add-modal.js`, `js/api/stock.js`; app in SYNC-05.1. Done when: 6 → 5 and 6 → 7 allowed, 0 and above the
   max blocked; under returns pieces to the SO (INV-02.3), extra adds stock only.
-- [ ] **INV-01.5** Stock-in screens (web scan modal, mobile Stock In) show the bundle's **packing instruction**
+- [x] **INV-01.5** (2026-12-06, mock) Stock-in screens (web scan modal, mobile Stock In) show the bundle's **packing instruction**
   (Standard / Special) from the plan, so the packer bundles accordingly. Where: `scan-input.js`,
   `mobile/screens/scanner.js`. Needs PRD-08.17.

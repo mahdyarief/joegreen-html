@@ -5,7 +5,7 @@ import { processAutoBundles, hydratePlanningCalculations, getPanelLengthError } 
 import { summarizeConcreteVolume } from "../js/pages/inventories/production-planning-volume.js";
 import { renderAutoBundleResults, renderSelectedSources } from "../js/pages/inventories/production-planning-summary.js";
 import { groupPlanningSources, renderPlanningSources, renderPlanningSourceLines } from "../js/pages/inventories/production-planning-sources.js";
-import { planningPoRows, renderPlanningPoLanes } from "../js/pages/inventories/production-planning-po-lanes.js";
+import { planningLaneRows, renderPlanningPoLanes } from "../js/pages/inventories/production-planning-po-lanes.js";
 import { plannings, products, yards } from "../js/mock/production-plannings.js";
 import { brokenProductReasons } from "../js/pages/inventories/broken-product-logic.js";
 const source={id:"s1",sourceType:"SO",OrderId:7,orderCode:"SO-7",customerPoNumber:"PO-7",productNameSnapshot:"Green <Panel>",itemCodeSnapshot:"PS10064076003000W30",quantity:23,lengthMm:3000,widthMm:640,dryWeightPerM2:50,concreteDensityKgPerM3:2400,thicknessMm:100,diameterMm:7,minPcsPerBundle:4,maxPcsPerBundle:6};
@@ -23,8 +23,25 @@ const groups=groupPlanningSources(detail);assert.equal(groups.length,4);assert.d
 assert.deepEqual(groups[0].lines[0].laneCodes,["L01"]);assert.deepEqual(groups[0].lines[1].laneCodes,["L02"]);assert.deepEqual(groups[1].lines[0].laneCodes,[]);
 assert.match(String(renderPlanningSources(detail)),/18 \/ 3/);assert.match(String(renderPlanningSources(detail)),/Customer PO: PO-7/);assert.match(String(renderPlanningSources(detail)),/Partial/);
 assert.match(String(renderPlanningSourceLines(groups[0])),/SALES ORDER/);assert.match(String(renderPlanningSourceLines(groups[0])),/L01/);assert.doesNotMatch(String(renderPlanningSourceLines(groups[2])),/SALES ORDER<br>/);
-const poDetail={...detail,pos:[{id:"po1",poType:"REGULAR",bcProdOrderNo:"BC-1"},{id:"po2",poType:"EXTRA"}],lanes:detail.lanes.map(l=>({...l,capacityMm:100000})),poLines:detail.poLines.map(l=>({...l,ProductionPlanningPoId:"po1",allocatedQty:l.bundleCount*6}))};
-const pos=planningPoRows(poDetail);assert.equal(pos[0].items.length,1);assert.equal(pos[0].items[0].pcs,18);assert.equal(pos[0].usage,54000);assert.equal(pos[0].capacity,200000);assert.deepEqual(pos[0].codes,["L01","L02"]);assert.match(String(renderPlanningPoLanes(poDetail)),/Regular/);assert.match(String(renderPlanningPoLanes(poDetail)),/Extra/);
+const poDetail = {
+  ...detail,
+  sources: detail.sources.map(row => ({ ...row, ProductMasterId: "product-1", productCodeSnapshot: "PX1006407600XXXXW30" })),
+  pos: [{ id: "po1", poType: "REGULAR", bcProdOrderNo: "BC-1" }, { id: "po2", poType: "EXTRA", bcProdOrderNo: "BC-EXTRA" }],
+  lanes: [...detail.lanes].reverse().map(lane => ({ ...lane, capacityMm: 100000 })),
+  poLines: [...detail.poLines.map(line => ({ ...line, ProductionPlanningPoId: "po1", allocatedQty: line.bundleCount * 6 })),
+    ...detail.lanes.map(lane => ({ ProductionPlanningSourceId: "s5", ProductionPlanningLaneId: lane.id, ProductionPlanningPoId: "po2", allocatedQty: 1, bundleCount: 1 }))],
+};
+const laneRows = planningLaneRows(poDetail);
+assert.deepEqual(laneRows.map(lane => [lane.laneCode, lane.pcs, lane.bundles, lane.usedMm, lane.capacityMm]),
+  [["L01", 13, 3, 39000, 100000], ["L02", 7, 2, 21000, 100000]]);
+assert.deepEqual(laneRows.map(lane => [...lane.orders.keys()]), [["po1", "po2"], ["po1", "po2"]]);
+const laneMarkup = String(renderPlanningPoLanes(poDetail));
+assert.match(laneMarkup, /LANE<\/th>.*PO NUMBER \(BC\)<\/th>.*PRODUCTS<\/th>/s);
+assert.match(laneMarkup, /Green &lt;Panel&gt;/);
+assert.match(laneMarkup, /Product ID PX1006407600XXXXW30/);
+assert.match(laneMarkup, /PS10064076003000W30/);
+assert.match(laneMarkup, /BC-EXTRA/);
+assert.doesNotMatch(laneMarkup, /data-expand/);
 assert.equal(getPanelLengthError({minLengthMm:500,maxLengthMm:3300,lengthStepMm:50},520),"Length must increase by 50 mm from 500 mm");
 assert.equal(getPanelLengthError({minLengthMm:500,maxLengthMm:3300,lengthStepMm:50},400),"Length must be between 500 and 3300 mm");
 assert(brokenProductReasons("PANEL").some(([code])=>code==="CRACK_BROKEN_PANEL"));assert(brokenProductReasons("ACCESSORY").some(([code])=>code==="TOO_COARSE"));assert(!brokenProductReasons("ACCESSORY").some(([code])=>code==="CRACK_BROKEN_PANEL"));
@@ -71,8 +88,8 @@ try {
     ["broken-product-list","/inventories/broken-product",{},"","#broken",/REPLACEMENT PO/],
     ["production-planning-list","/inventories/production-planning",{},"","#plans",/CONCRETE VOLUME/],
     ["production-planning-detail",`/inventories/production-planning/${plannings[0].id}`,{id:plannings[0].id},"","#planning-tab",/PCS \/ BUNDLES/],
-    ["production-planning-detail",`/inventories/production-planning/${plannings[0].id}`,{id:plannings[0].id},"tab=po-lane","#planning-tab",/PO TYPE/],
-    ["production-planning-detail",`/inventories/production-planning/${plannings[0].id}`,{id:plannings[0].id},"tab=bundles","#planning-tab #bundle-table",/BUNDLE STATUS/],
+    ["production-planning-detail",`/inventories/production-planning/${plannings[0].id}`,{id:plannings[0].id},"tab=po-lane","#planning-tab",/PRODUCTS/],
+    ["production-planning-detail",`/inventories/production-planning/${plannings[0].id}`,{id:plannings[0].id},"tab=bundles","#planning-tab #bundle-table",/data:image\/svg\+xml/],
     ["so-planning-monitor-list","/inventories/sales-order-planning-monitor",{},"","#monitor-table",/ORDER LINES/],
     ["so-planning-monitor-detail","/inventories/sales-order-planning-monitor/1",{id:"1"},"","#monitor-lines",/REMAINING TO PLAN/],
     ["production-plan-report-list","/inventories/production-plan-report",{},"","#lane-usage",/lanes used/],

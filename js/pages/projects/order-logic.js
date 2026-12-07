@@ -99,6 +99,6 @@ export function getInformationDateErrors(info, config, { isEdit = false, initial
 export function getOrderFormSteps(selfCollection, mode = "NONE") {
   return [{ key: "information", title: "Information", description: "Project Information" },
     ...(!selfCollection || ["PANEL_ONLY", "BOTH"].includes(mode) ? [{ key: "product", title: "Product", description: "Browse Product You Want" }] : []),
-    ...(!selfCollection || ["ACCESSORY_ONLY", "BOTH"].includes(mode) ? [{ key: "accessories", title: "Accessories", description: "Choose Accessories" }] : []),
+    ...(!selfCollection || ["ACCESSORY_ONLY", "BOTH"].includes(mode) ? [{ key: "accessories", title: "Accessories", description: "Select Accessories" }] : []),
     { key: "review", title: "Review", description: "Review Order" }];
 }

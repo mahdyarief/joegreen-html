@@ -1,5 +1,7 @@
 // stock-in/review.tsx and stock-out/review.tsx: ScanSummaryCard + bundle details + confirm, then the receipt sheet.
 import { html, icon, button, bottomBar, bundleItemCard, emptyState, dialog, fmt, frame } from "../ui.js";
+import { emit } from "../../js/tour/events.js";
+import { bundleQuantityEditor, revisedQuantities, updateBundleQuantityEdit } from "../../js/components/bundle-quantity-editor.js";
 import { submitStock } from "../data.js";
 
 const FLOW = {
@@ -39,9 +41,9 @@ function receipt(flow, results, onDone) {
       <h3 class="font-bold">Stock list (${results.length})</h3>
       ${results.map(r => html`<div class="rounded-xl border border-neutral-20 bg-white p-4"><div class="flex items-center gap-2">${icon("cube-outline", "text-lg text-neutral-60")}<p class="min-w-0 flex-1 truncate font-bold">${r.bundleCode}</p>
         <span class="rounded-full border px-3 py-1 text-xs font-bold ${r.status === "SUCCESS" ? "border-green-600 text-green-600" : "border-red-500 text-red-500"}">${r.status === "SUCCESS" ? "Completed" : "Failed"}</span></div>
-        ${r.status === "SUCCESS" ? "" : html`<p class="mt-2 text-xs font-bold uppercase text-neutral-50">Reason</p><p class="text-sm text-neutral-70">${REASON[r.reason] ?? "We couldn't process this bundle. Please contact the admin."}</p>`}</div>`)}
+        ${r.status === "SUCCESS" ? "" : html`<p class="mt-2 text-xs font-bold uppercase text-neutral-50">Reason</p><p class="text-sm text-neutral-70">${r.reasonMessage ?? REASON[r.reason] ?? "We couldn't process this bundle. Please contact the admin."}</p>`}</div>`)}
     </div>
-    <div class="border-t border-neutral-20 bg-white p-4" data-done>${button("Done")}</div>`;
+    <div class="border-t border-neutral-20 bg-white p-4" data-done data-tour="mobile-receipt-done">${button("Done")}</div>`;
   el.addEventListener("click", e => { if (e.target.closest("[data-done]")) { el.remove(); onDone(); } });
   frame().append(el);
 }
@@ -49,21 +51,26 @@ function receipt(flow, results, onDone) {
 export default function Review(ctx) {
   const f = FLOW[ctx.flow];
   let list = ctx.drafts.get(ctx.flow);
-  const totals = () => html`<div class="overflow-hidden rounded-xl border border-neutral-20">
+  const edits = {};
+  const totals = (list = revisedQuantities(ctx.drafts.get(ctx.flow), edits)) => html`<div class="overflow-hidden rounded-xl border border-neutral-20">
       <div class="flex justify-between bg-green-700 p-4 text-white"><div><p class="text-xs uppercase text-green-100">Total Bundles</p><p class="text-2xl font-bold tabular-nums">${list.length}</p></div>
         <div class="text-right"><p class="text-xs uppercase text-green-100">Total Quantity</p><p class="text-2xl font-bold tabular-nums">${fmt(list.reduce((s, b) => s + b.piecesCount, 0))} pcs</p></div></div>
       <div class="bg-white p-4"><p class="mb-2 text-sm font-bold uppercase text-neutral-50">Summary Breakdown</p>
         ${groups(list, f.bc).map(g => html`<div class="border-t border-neutral-20 py-3 first:border-0"><div class="flex gap-3"><div class="min-w-0 flex-1"><p class="font-bold">${g.itemCode ?? "No Code"}</p><p class="text-sm text-neutral-60">${g.productName ?? "Unknown Product"}</p><p class="text-xs text-neutral-50">${g.spec ?? ""}</p></div>
           <div class="h-fit rounded-lg border border-neutral-20 bg-neutral-10 px-3 py-1.5 text-right"><p class="font-bold tabular-nums">${fmt(g.pcs)} pcs</p><p class="text-xs text-neutral-60">${g.count} bundles</p></div></div>
           ${f.bc ? html`<div class="mt-2 grid grid-cols-2 text-sm"><p><span class="block text-xs uppercase text-neutral-50">BC Production Order</span><span class="font-semibold">${g.bcPo ?? "-"}</span></p><p><span class="block text-xs uppercase text-neutral-50">BC Prod. Line</span><span class="font-semibold">${g.bcLine ?? "-"}</span></p></div>` : ""}</div>`)}</div></div>`;
-  const body = () => list.length ? html`<div class="space-y-4 p-4">${totals()}<p class="text-sm font-bold uppercase tracking-wider text-neutral-50">Bundle Details</p><div>${list.map(b => bundleItemCard(b, { bc: f.bc }))}</div></div>`
+  const body = () => list.length ? html`<div class="space-y-4 p-4"><div data-review-totals>${totals()}</div><p class="text-sm font-bold uppercase tracking-wider text-neutral-50">Bundle Details</p><div>${list.map(b => html`
+    ${bundleItemCard(b, { bc: f.bc })}${ctx.flow === "stock-in" ? bundleQuantityEditor(b, edits[b.id], { mobile: true }) : ""}`)}</div></div>`
     : emptyState("document-text-outline", "No bundles to review.", html`<div class="w-40" data-goback>${button("Go Back", { size: "sm" })}</div>`);
   return {
     title: f.title, back: f.back,
     body: body(),
-    bottom: list.length ? bottomBar(html`<div data-confirm>${button(f.confirm)}</div>`) : "",
+    bottom: list.length ? bottomBar(html`<div data-confirm data-tour="mobile-stock-confirm">${button(f.confirm)}</div>`) : "",
     mount(root) {
       const screen = root.querySelector("#screen");
+      root.addEventListener("input", event => {
+        if (updateBundleQuantityEdit(event, edits)) root.querySelector("[data-review-totals]").innerHTML = totals();
+      });
       root.addEventListener("click", async e => {
         if (e.target.closest("[data-goback]")) return ctx.back(f.back);
         const rm = e.target.closest("[data-remove]");
@@ -73,9 +80,9 @@ export default function Review(ctx) {
         if (e.target.closest("[data-confirm] button")) {
           const slot = root.querySelector("[data-confirm]"); slot.innerHTML = button("Processing...", { loading: true });
           try {
-            const results = await submitStock(ctx.flow, list.map(b => b.bundleCode));
+            const results = await submitStock(ctx.flow, list.map(b => b.bundleCode), edits);
             ctx.drafts.clear(ctx.flow);
-            receipt(ctx.flow, results, () => ctx.leave(f.back));
+            receipt(ctx.flow, results, () => { ctx.leave(f.back); emit("stock:receipt-closed", { flow: ctx.flow, success: results.some(row => row.status === "SUCCESS") }); });
           } catch { slot.innerHTML = button(f.confirm); dialog("Submission Failed", f.fail); }
         }
       });

@@ -7,8 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const CHROME = process.env.CHROME_PATH ?? (process.platform === "win32" ? "C:/Program Files/Google/Chrome/Application/chrome.exe" : "/usr/bin/google-chrome");
-const BASE = new URL("/", process.env.JG_BASE_URL ?? "http://localhost:5599/").href;
 const args = process.argv.slice(2);
+const BASE = new URL(args.includes("--mobile") ? "/mobile/" : "/", process.env.JG_BASE_URL ?? "http://localhost:5599/").href;
 // Pass paths without a leading slash on Git Bash (MSYS rewrites leading-slash args into Windows paths).
 const path = "/" + (args.find((a) => !a.startsWith("--")) ?? "master-data/truck").replace(/^\/+/, "");
 const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.split("=").slice(1).join("=") ?? d;
@@ -95,7 +95,18 @@ await send("Runtime.enable");
 await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 600 });
 
 const goto = async (url) => {
-  await send("Page.navigate", { url });
+  const result = await send("Page.navigate", { url });
+  if (result.errorText) throw new Error(result.errorText);
+  for (let attempt = 0; attempt < 75; attempt++) {
+    try {
+      const ready = await evaluate(`Boolean(document.body && location.origin === ${JSON.stringify(new URL(url).origin)})`);
+      if (ready) break;
+    } catch (error) {
+      if (attempt === 74) throw error;
+    }
+    if (attempt === 74) throw new Error(`No document body at ${url}`);
+    await sleep(200);
+  }
   await sleep(1200);
 };
 

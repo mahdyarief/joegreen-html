@@ -3,7 +3,8 @@ import { html, toast } from "../lib/dom.js";
 import { icon } from "../lib/icons.js";
 import { auth } from "../auth.js";
 import { api } from "../api.js";
-import { menus } from "../menu.js";
+import { activeMenuPath, menus } from "../menu.js";
+import { emit } from "../tour/events.js";
 import { journeysUrl } from "../tour/tour.js";
 import { confirm } from "../components/confirm.js";
 import { resetAllData } from "../mock/persist.js";
@@ -12,7 +13,7 @@ const sidebarItem = (m) =>
   m.children
     ? html`<li>
         <details data-path="${m.path}">
-          <summary class="min-h-10 gap-3 px-4 text-sm font-semibold" aria-controls="sub-${m.path.slice(1)}">${icon(m.icon, 'class="size-5 shrink-0"')}<span>${m.label}</span></summary>
+          <summary data-tour="nav-group-${m.path.slice(1)}" class="min-h-10 gap-3 px-4 text-sm font-semibold" aria-controls="sub-${m.path.slice(1)}">${icon(m.icon, 'class="size-5 shrink-0"')}<span>${m.label}</span></summary>
           <ul id="sub-${m.path.slice(1)}">${m.children.map(sidebarLink)}</ul>
         </details>
       </li>`
@@ -148,13 +149,17 @@ export default async function mount(root) {
   root.addEventListener("click", onClick);
   loadNotifications(root);
 
+  root.querySelectorAll(".sidebar details").forEach(group => group.addEventListener("toggle", () => {
+    if (group.open) emit("nav:group-opened", { path: group.dataset.path });
+  }));
   const links = [...root.querySelectorAll(".sidebar a[data-path]")];
   return {
     outlet: root.querySelector("#outlet"),
     destroy: () => root.removeEventListener("click", onClick),
     // Highlight the longest menu path that prefixes the current path, open its group.
     update(pathname) {
-      const best = links.filter((a) => pathname === a.dataset.path || pathname.startsWith(`${a.dataset.path}/`))
+      const menuPath = activeMenuPath(pathname, user);
+      const best = links.filter((a) => menuPath === a.dataset.path || menuPath.startsWith(`${a.dataset.path}/`))
         .sort((a, b) => b.dataset.path.length - a.dataset.path.length)[0];
       links.forEach((a) => (a === best ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
       const group = best?.closest("details");

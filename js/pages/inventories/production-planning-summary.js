@@ -1,4 +1,5 @@
 import { html } from "../../lib/dom.js";
+import { formatLaneLabel } from "../../lib/lane-label.js";
 import { table } from "./inventory-ui.js";
 import { formatPlanningVolume, formatPlanningMeters } from "./planning-shared.js";
 export const concreteVolumeCell = row => row.volumeM3 == null
@@ -16,18 +17,20 @@ export function renderAutoBundleResults(bundleResult) {
   ] })}<p class="p-3 border-t text-right font-semibold">Total · ${bundleResult.totalBundles} bundles · ${bundleResult.totalPcs} PCS</p>`;
 }
 export function renderSelectedSources(volumeSummary) {
-  return html`${table({ rows: volumeSummary.rows, columns: [
+  return html`${table({ rows: volumeSummary.rows.map((row, index) => ({ ...row, position: index + 1 })), columns: [
     { title: "Source / Product", render: r => html`<strong>${r.line.orderCode ?? (r.line.sourceType === "EXTRA" ? "Extra" : "Product Without SO")}</strong><p>${r.line.productNameSnapshot}</p><p class="text-xs text-muted-foreground">${r.line.itemCodeSnapshot}</p>` },
     { title: "Product Dimension", render: r => r.line.displaySpecification ?? "-" },
     { title: "Length (mm)", className: "text-right", render: r => r.line.lengthMm },
     { title: "Qty to Plan (PCS)", className: "text-right", render: r => r.line.quantity },
     { title: "Concrete Volume (m³)", className: "text-right", render: concreteVolumeCell },
+    { title: "Packing instruction", render: r => html`<input class="input h-9 min-w-44" aria-label="Packing instruction for ${r.line.productNameSnapshot}, ${r.line.lengthMm} mm"
+      data-packing-source="${r.line.id}" data-tour="planning-packing-instruction${r.position === 1 ? "" : `-${r.position}`}" value="${r.line.packingInstruction ?? ""}" placeholder="Standard">` },
   ] })}<p class="p-3 border-t text-right font-semibold">Total · ${volumeSummary.availableM3 == null ? "Not calculated" : formatPlanningVolume(volumeSummary.availableM3)} m³${volumeSummary.unavailableLines ? " · Partial" : ""}</p>`;
 }
-export function renderSummaryExtraItems(summary, lanes) {
+export function renderSummaryExtraItems(summary, lanes, yardCode) {
   if (!summary.rows.length) return "";
   return table({ rows: summary.rows, columns: [
-    { title: "Lane", render: r => lanes.find(l => l.id === r.line.laneId)?.laneCode ?? r.line.laneCode ?? "-" },
+    { title: "Lane", render: r => formatLaneLabel(lanes.find(l => l.id === r.line.laneId)?.laneCode ?? r.line.laneCode, yardCode) ?? "-" },
     { title: "Product / Item Code", render: r => html`<strong>${r.line.productNameSnapshot}</strong><p class="text-xs text-muted-foreground">${r.line.itemCodeSnapshot}</p>` },
     { title: "Product Dimension", render: r => r.line.displaySpecification ?? "-" },
     { title: "Length (mm)", className: "text-right", render: r => r.line.lengthMm },

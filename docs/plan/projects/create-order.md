@@ -204,7 +204,7 @@ Blackout dates: the source colors calendar cells (holiday red, operational blue,
      - otherwise: `1 order, {n} load(s)`
    - `CUSTOMER PO BASE`, or `Customer PO Number` in edit (`getOrderPoPreview`)
    - Lorry crane warning alert: `Lorry Crane` / `Transfer via lorry/lorry crane may be required for restricted access sites.`
-   - **Panel List** table: `#`, `ITEM NAME`, `DESCRIPTION`, `QUANTITY`, `DRY WEIGHT (KG/M²)` (`Unavailable` if null), `WEIGHT (KG)`.
+   - **Panel List** table: `#`, `ITEM NAME`, `DESCRIPTION`, `LENGTH (mm)`, `QUANTITY`, `DRY WEIGHT (KG/M²)` (`Unavailable` if null), `WEIGHT (KG)`.
    - **Accessories List** table: `#`, `ITEM NAME`, `DESCRIPTION`, `QUANTITY`, `WEIGHT (KG)`.
    - Both tables use the `getOrderReviewProjection` values. For REPEAT each cell adds the sub-line `{n} loads x {perLoad} {unit}` (unit = `unitOfMeasure`, defaulting to `pcs`). Totals: `Total Panels Weight: X KG` / `Total Accessories Weight: X KG` (+ `{n} loads x Y KG per load`).
 3. Error alert when items are < 1 or > 50: `An order must contain between 1 and 50 panel and accessory rows combined.`
@@ -319,9 +319,9 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 
 ### ORD-01 Self-service ordering by day or week — Verify
 
-- [ ] **ORD-01.1** As a customer, create a Day order and a Week order end to end.
+- [x] **ORD-01.1** (2026-12-06, mock) As a customer, create a Day order and a Week order end to end.
   Done when: both submit; a Week order spans the week.
-- [ ] **ORD-01.2** Try a date before the Delivery lead time and a blackout date.
+- [x] **ORD-01.2** (2026-12-06, mock) Try a date before the Delivery lead time and a blackout date.
   Where: `order-form.js:81`, Settings → Delivery Calendar. Done when: both cannot be picked.
 
 ### ORD-02 Customer PO Number mandatory — Change

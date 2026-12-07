@@ -18,7 +18,9 @@ export function processAutoBundles(lines) {
 // selection order); bundles go product by product, longest first, so a lane's contents are length-descending.
 export const productKeyOf = line => line.ProductMasterId ?? line.productId ?? line.itemCode ?? line.id;
 export function allocateLanes(bundleResult, lanes) {
-  const states = lanes.map(l => ({ ...l, usedMm: 0, balanceMm: Math.max(0, l.capacityMm - (l.otherUsedMm ?? 0)), bundles: [], productKey: null }));
+  const states = lanes.map(({ thicknessMm, diameterMm, ...lane }) => ({
+    ...lane, usedMm: 0, balanceMm: Math.max(0, lane.capacityMm - (lane.otherUsedMm ?? 0)), bundles: [], productKey: lane.productKey ?? null,
+  }));
   const productOrder = [...new Set(bundleResult.groups.map(g => productKeyOf(g.line)))];
   const bundles = bundleResult.groups
     .flatMap(g => Array.from({ length: g.bundleCount }, (_, i) => ({ ...g, id: `${g.id}:${i}`, usedMm: g.pcsPerBundle * g.line.lengthMm })))
@@ -27,11 +29,10 @@ export function allocateLanes(bundleResult, lanes) {
   const unallocated = [];
   for (const b of bundles) {
     const key = productKeyOf(b.line);
-    // shortcut: lanes partly used by other plans (otherUsedMm) are not checked for their product, upgrade when lane state carries it.
-    const lane = states.find(l => l.ready !== false && l.thicknessMm === b.line.thicknessMm && l.diameterMm === b.line.diameterMm
-      && (l.productKey === null || l.productKey === key) && l.balanceMm >= b.usedMm);
+    const lane = states.find(l => l.ready !== false && (l.productKey === null || l.productKey === key) && l.balanceMm >= b.usedMm);
     if (!lane) { unallocated.push(b); continue; }
-    lane.productKey = key; lane.usedMm += b.usedMm; lane.balanceMm -= b.usedMm; lane.bundles.push(b);
+    if (!lane.bundles.length) Object.assign(lane, { productKey: key, thicknessMm: b.line.thicknessMm, diameterMm: b.line.diameterMm });
+    lane.usedMm += b.usedMm; lane.balanceMm -= b.usedMm; lane.bundles.push(b);
   }
   return { lanes: states, unallocated };
 }
@@ -56,7 +57,10 @@ export function hydratePlanningCalculations(detail, sources, laneOptions) {
       return savedBundles.map(bundle => ({ id: bundle.id, line: toLine(source), pcsPerBundle: bundle.piecesCount, bundleCount: 1, usedMm: bundle.piecesCount * source.lengthMm }));
     });
     const usedMm = bundles.reduce((sum, bundle) => sum + bundle.usedMm, 0);
-    return { ...saved, ...current, bundles, usedMm, balanceMm: current.capacityMm - (current.otherUsedMm ?? 0) - usedMm };
+    const first = bundles[0]?.line;
+    return { ...saved, ...current, bundles, usedMm, balanceMm: current.capacityMm - (current.otherUsedMm ?? 0) - usedMm,
+      productKey: first ? productKeyOf(first) : saved.productKey,
+      thicknessMm: first?.thicknessMm, diameterMm: first?.diameterMm };
   });
   for (const source of sources.filter(s => s.sourceType === "EXTRA")) {
     const lane = lanes.find(lane => lane.bundles.some(bundle => bundle.line.id === source.id));
@@ -65,5 +69,6 @@ export function hydratePlanningCalculations(detail, sources, laneOptions) {
   bundleResult.totalPcs += sources.filter(s => s.sourceType === "EXTRA").reduce((sum, source) => sum + source.plannedQty, 0);
   bundleResult.totalBundles += lanes.flatMap(lane => lane.bundles).filter(bundle => bundle.line.sourceType === "EXTRA").length;
   const allocatedPcs = lanes.flatMap(lane => lane.bundles).reduce((sum, bundle) => sum + bundle.pcsPerBundle, 0);
-  return { bundleResult, allocation: { lanes, unallocated: allocatedPcs === sources.reduce((sum, source) => sum + source.plannedQty, 0) ? [] : [{ reason: "Saved bundle allocations are incomplete." }] }, laneIds: new Set(lanes.map(lane => lane.id)) };
+  return { bundleResult, allocation: { lanes, unallocated: allocatedPcs === sources.reduce((sum, source) => sum + source.plannedQty, 0) ? [] : [{ reason: "Saved bundle allocations are incomplete." }] },
+    laneAssignments: new Map(lanes.filter(lane => lane.productKey != null).map(lane => [lane.id, lane.productKey])) };
 }

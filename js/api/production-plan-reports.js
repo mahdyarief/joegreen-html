@@ -4,6 +4,7 @@ import { plannings, salesOrders } from "../mock/production-plannings.js";
 import { validations } from "../mock/production-plan-reports.js";
 import { auth } from "../auth.js";
 import { delay, fail, paginate } from "./_util.js";
+import { plannedBundlePieces } from "./stock-bundle-quantity.js";
 
 function reportQrBundles(plan) {
   const laneById = new Map(plan.lanes.map(lane => [lane.id, lane]));
@@ -17,8 +18,9 @@ function reportQrBundles(plan) {
     const generated = hasGeneratedQr(bundle);
     return [{
       id: bundle.id, bundleCode: bundle.bundleCode, laneId: lane.id, laneCode: lane.laneCode,
-      itemCode: source?.itemCodeSnapshot, orderCode: source?.orderCode, piecesCount: bundle.piecesCount,
+      itemCode: source?.itemCodeSnapshot, orderCode: source?.orderCode, piecesCount: bundle.piecesCount, customer: source?.Customer?.company,
       generated, printable: generated && bundle.status !== "INVALID", printedAt: bundle.qrPrintedAt ?? null,
+      status: bundle.status,
     }];
   });
 }
@@ -43,14 +45,19 @@ export function deriveReport(p) {
     const validation = validations.get(`${p.id}:${lane.id}`);
     const sources = lines.map(line => {
       const source = sourceById.get(line.ProductionPlanningSourceId);
-      const stocked = (bundlesByLine.get(line.id) ?? []).filter(stockedOnce);
+      const bundles = bundlesByLine.get(line.id) ?? [];
+      const stocked = bundles.filter(stockedOnce);
       const stockInPcs = stocked.reduce((sum, bundle) => sum + bundle.piecesCount, 0);
-      const gapPcs = line.allocatedQty - stockInPcs;
+      const covered = stocked.reduce((sum, bundle) => sum + Math.min(bundle.piecesCount, plannedBundlePieces(bundle)), 0);
+      const gapPcs = Math.max(0, line.allocatedQty - covered);
+      const unscannedPcs = Math.max(0, line.allocatedQty - stocked.reduce((sum, bundle) => sum + plannedBundlePieces(bundle), 0));
       return {
         ...source, itemCode: source.itemCodeSnapshot, productName: source.productNameSnapshot,
         plannedBundles: line.bundleCount, plannedPcs: line.allocatedQty,
         stockInBundles: stocked.length, stockInPcs, gapBundles: line.bundleCount - stocked.length, gapPcs,
-        returnedPcs: validation && source.sourceType === "SO" ? gapPcs : null,
+        stockOutBundles: bundles.filter(bundle => bundle.status === "STOCK_OUT").length,
+        invalidBundles: bundles.filter(bundle => bundle.status === "INVALID").length,
+        unscannedPcs, returnedPcs: validation && source.sourceType === "SO" ? (validation.returnedBySource?.[source.id] ?? unscannedPcs) : null,
       };
     });
     const sum = key => sources.reduce((total, source) => total + source[key], 0);
@@ -64,6 +71,7 @@ export function deriveReport(p) {
     else if (stockInBundles > 0) laneStatus = "ON_CHECKING";
     return {
       ...lane, plannedBundles, plannedPcs: sum("plannedPcs"), stockInBundles, stockInPcs: sum("stockInPcs"),
+      stockOutBundles: sum("stockOutBundles"), invalidBundles: sum("invalidBundles"),
       gapBundles, gapPcs: sum("gapPcs"), laneStatus, reportStatus: laneStatus, canValidate: laneStatus === "ON_CHECKING",
       validation, returnedPcs: validation ? sources.reduce((total, source) => total + (source.returnedPcs ?? 0), 0) : null,
       sources,
@@ -85,6 +93,7 @@ export function deriveReport(p) {
     id: p.id, code: p.code, productionDueDate: p.productionDueDate, shift: p.shift ?? "DAY", yardCode: p.yardCode,
     YardConfigurationId: p.YardConfigurationId, soCount: p.salesOrderCount, laneCount: lanes.length,
     completed, notCompleted, onChecking, plannedBundles, stockInBundles, gapBundles: sum("gapBundles"),
+    stockOutBundles: sum("stockOutBundles"), invalidBundles: sum("invalidBundles"),
     percentageStockIn: plannedBundles ? stockInBundles / plannedBundles * 100 : null, status, lanes,
   };
 }
@@ -114,8 +123,14 @@ export const productionPlanReports = {
     const p = plannings.find(p => p.id === id), lane = p && deriveReport(p).lanes.find(l => l.id === laneId);
     if (!lane || !lane.canValidate || lane.stockInBundles !== expectedStockInBundles) throw Object.assign(new Error("Lane data has changed. Refresh the report."), { status: 409 });
     if (!note?.trim() || note.trim().length > 1000) throw new Error("Required, up to 1,000 characters. Saved with your name and validation time.");
-    validations.set(`${id}:${laneId}`, { note: note.trim(), validatedAt: new Date().toISOString(), validatedBy: { id: auth.user?.id ?? 1, fullName: auth.user?.fullName ?? "Admin Joe Green" } });
-    for (const source of lane.sources.filter(s => s.sourceType === "SO")) { const line = salesOrders.flatMap(o => o.lines).find(l => l.id === source.OrderItemId); if (line) { line.qtyRemainingToPlan += source.gapPcs; line.qtyProductionPlanned -= source.gapPcs; } }
+    const returnedBySource = {};
+    for (const source of lane.sources.filter(s => s.sourceType === "SO")) {
+      const line = salesOrders.find(o => o.id === source.OrderId)?.lines.find(l => l.id === source.OrderItemId);
+      const returned = line ? Math.min(source.unscannedPcs, line.qtyProductionPlanned) : 0;
+      returnedBySource[source.id] = returned;
+      if (line) { line.qtyRemainingToPlan += returned; line.qtyProductionPlanned -= returned; }
+    }
+    validations.set(`${id}:${laneId}`, { note: note.trim(), returnedBySource, validatedAt: new Date().toISOString(), validatedBy: { id: auth.user?.id ?? 1, fullName: auth.user?.fullName ?? "Admin Joe Green" } });
     p.bundles.filter(b => p.poLines.find(l => l.id === b.ProductionPlanningPoLineId)?.ProductionPlanningLaneId === laneId).forEach(b => { b.validationLocked = true; if (!["IN_STOCK", "STOCK_OUT"].includes(b.status)) b.status = "INVALID"; });
     return delay({ message: "Lane validated successfully." });
   },

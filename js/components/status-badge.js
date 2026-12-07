@@ -20,6 +20,7 @@ const MAP = {
   order_created: GREEN,
   order_sent: AMBER,
   order_confirmed: BLUE,
+  order_closed: GREY,
   order_rejected_by_admin: RED,
   order_rejected_by_customer: RED,
   order_cancelled: RED,
@@ -86,5 +87,5 @@ export const labelize = (s) =>
 // options.inactive: "secondary" (truck, default) | "destructive" (user list)
 export const statusBadge = (status, { inactive = "secondary", label } = {}) => {
   const variant = status === "INACTIVE" && inactive === "destructive" ? RED : MAP[status] ?? GREY;
-  return html`<span ${variant}>${label ?? (labelize(status) || "-")}</span>`;
+  return html`<span ${variant}>${label ?? (status === "order_closed" ? "Closed" : labelize(status) || "-")}</span>`;
 };

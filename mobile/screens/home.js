@@ -2,7 +2,7 @@
 import { html, icon } from "../ui.js";
 import { environments } from "../data.js";
 
-const card = (href, title, sub, iconName, cls, circle, subCls) => html`<a href="#${href}" class="flex flex-1 flex-col items-center gap-3 rounded-2xl p-6 text-center ${cls} active:opacity-90">
+const card = (href, title, sub, iconName, cls, circle, subCls) => html`<a href="#${href}" data-tour="mobile${href.replaceAll("/", "-")}" class="flex flex-1 flex-col items-center gap-3 rounded-2xl p-6 text-center ${cls} active:opacity-90">
   <span class="rounded-full p-4 ${circle}">${icon(iconName, "text-[40px] text-white")}</span><span class="text-lg font-bold text-white">${title}</span><span class="text-xs ${subCls}">${sub}</span></a>`;
 
 export default function Home({ user, can }) {

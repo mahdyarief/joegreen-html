@@ -8,6 +8,10 @@ export function bundleQrSvg(code) {
   return raw(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" role="img" aria-label="Bundle QR code" shape-rendering="crispEdges"><rect width="${size}" height="${size}" fill="white"/><path fill="black" d="${path}"/></svg>`);
 }
 
+export function bundleQrImageUrl(code) {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(String(bundleQrSvg(code)))}`;
+}
+
 export function bundleQrSheet(planCode, bundles) {
   const lanes = new Map();
   for (const bundle of bundles) {
@@ -23,7 +27,7 @@ export function bundleQrSheet(planCode, bundles) {
       svg { display: block; width: 32mm; margin: auto; }
     </style>
     <h1>${planCode} · Bundle QR Codes</h1>
-    ${[...lanes].map(([name, rows]) => html`<h2>${name}</h2><div>${rows.map(row => html`<article>${bundleQrSvg(row.bundleCode)}<strong>${row.bundleCode}</strong><div>${row.itemCode ?? ""} · ${row.piecesCount} PCS</div></article>`)}</div>`)}
+    ${[...lanes].map(([name, rows]) => html`<h2>${name}</h2><div>${rows.map(row => html`<article>${bundleQrSvg(row.bundleCode)}<strong>${row.bundleCode}</strong><div>${row.itemCode ?? ""} · ${row.piecesCount} PCS</div>${row.customer ? html`<div>${row.customer}</div>` : ""}</article>`)}</div>`)}
     </html>`);
 }
 

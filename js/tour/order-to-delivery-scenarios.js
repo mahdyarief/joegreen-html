@@ -1,0 +1,245 @@
+import { api } from "../api.js";
+import { syncClosedSalesOrders } from "../api/released-sales-orders.js";
+import { stagedProductionOutputFailures } from "../mock/bc-production-output.js";
+import { on } from "./events.js";
+import { orderToDelivery, planningSourceSteps } from "./order-to-delivery.js";
+import { delivery, deliveryExample, setupDelivery, startDelivery } from "./order-to-delivery-setup.js";
+
+const click = (target, text, done, child) => ({ target, text, act: child ? ["click", child] : ["click"], done });
+const check = (target, text) => ({ target, text, act: ["check"], done: { input: true } });
+const input = (target, text, value) => typeof value === "function"
+  ? { target, text, value, act: ["type"], done: { input: true } }
+  : { target, text, act: ["type", String(value)], done: { input: String(value) } };
+const event = (name, match) => ({ event: name, match });
+const route = path => ({ route: path });
+const appear = target => ({ appear: target });
+const submitInfo = (text, done) => click("order-information-next", text, done);
+const orderSteps = orderToDelivery[0].steps;
+const panelSteps = orderSteps.slice(4, 9);
+const finishOrder = orderSteps.slice(10);
+const orderDetail = (id, customer = false) => `${customer ? "/projects/order-history" : "/orders/order-list-and-tracking"}/${id}`;
+const stockDetail = () => `/inventories/inventory-management/${delivery.stockItemId}?search=${encodeURIComponent(delivery.planCode)}`;
+
+function multiLoad({ id, no, title, mode, label, dateMode, checks = false }) {
+  return {
+    id, no, title, persona: "Customer", role: "Customer Creator", app: "Web", setup: startDelivery,
+    goal: dateMode === "WEEK" ? "Schedule one delivery week and place three separate orders under the customer PO."
+      : `Use three loads and check the outcome of ${label} in Review.`,
+    steps: [
+      orderSteps[0],
+      ...(dateMode === "WEEK" ? [check("order-period-WEEK", "Choose Week for the delivery period.")] : []),
+      ...(checks ? [
+        input("order-delivery-date", "Try {value}, which is before the delivery lead time.", () => delivery.today),
+        submitInfo("Click Next. The date must respect the delivery lead time.", event("order:validation", { field: "date" })),
+      ] : []),
+      input("order-delivery-date", "Set {value} as the start date.", () => dateMode === "WEEK" ? delivery.week : delivery.date),
+      ...(checks ? [
+        submitInfo("Leave the PO blank and click Next to see the required PO warning.", event("order:validation", { field: "customerPO" })),
+        orderSteps[2],
+        input("order-load-count", "Enter {value}, one load above the project's cap.", () => delivery.maxLoads + 1),
+        submitInfo("Click Next to see the cap enforced.", event("order:load-cap-hit")),
+      ] : [orderSteps[2]]),
+      input("order-load-count", "Set the number of loads to 3.", 3),
+      ...(mode === "COMBINE" ? [] : [check(`order-mode-${mode}`, `Choose ${label}. Review the highlighted load and order counts.`)]),
+      orderSteps[3],
+      ...panelSteps.slice(0, 2),
+      ...(checks ? [
+        input("order-panel-length", "Try 3350 mm, which is above this product's maximum.", 3350),
+        submitInfo("Continue to see length validation on the panel row.", event("order:validation", { field: "length" })),
+      ] : []),
+      panelSteps[2],
+      ...(checks ? [
+        input("order-panel-quantity", "Enter 300 pieces to exceed the selected truck's upper limit.", 300),
+        submitInfo("Click Next. The overload must be corrected on the Product step.", event("order:validation", { field: "overload" })),
+      ] : []),
+      panelSteps[3], panelSteps[4], orderSteps[9],
+      ...finishOrder,
+    ],
+  };
+}
+
+const collection = {
+  id: "order-collection-dates", no: "1.11", title: "Self collect panels and accessories on different dates",
+  persona: "Customer", role: "Customer Creator", app: "Web", setup: startDelivery,
+  goal: "Use the project that allows both categories and submit one order with two collection dates.",
+  steps: [
+    { ...check("order-self-collection", "Turn on Self Collection for this project."), route: "/projects/create-order" },
+    input("order-collection-start", "Set the panel collection date to {value} after the delivery lead time.", () => delivery.date),
+    input("order-collection-end", "Use the same date, {value}, for the end of panel collection.", () => delivery.date),
+    input("order-accessory-date", "Set accessory collection to today, {value}.", () => delivery.today),
+    orderSteps[2], orderSteps[3], ...panelSteps,
+    input("order-catalog-search", "Find Panel Adhesive in the project's allowed accessories.", "Panel Adhesive"),
+    { ...check("order-accessory-product-21", "Select Panel Adhesive."), done: event("order:accessory-selected", { id: "product-21" }) },
+    submitInfo("Continue and review the two collection dates.", event("order:step", { key: "review" })),
+    click("order-place", "Place the self-collection order.", route("/projects/order-history")),
+  ],
+};
+
+function bcIssue(id, no, title, orderId, errorCode) {
+  return {
+    id, no, title, persona: "Sales / Admin", role: "Admin", app: "Web", start: () => orderDetail(orderId),
+    goal: "Check the Business Central response and keep the order unconfirmed.",
+    steps: [
+      click("order-approve", "Open order confirmation.", event("order:approval-opened")),
+      { ...click("order-approve-submit", "Send the confirmation and review the Business Central response.", event("order:approval-blocked", { code: errorCode })), waitMs: 15000 },
+    ],
+  };
+}
+
+const revision = {
+  id: "order-revision-request", no: "1.12", title: "Request a correction before customer approval",
+  persona: "Customer Approver", role: "Customer Approver", app: "Web",
+  setup: setupDelivery("created"), start: () => orderDetail(delivery.orderId, true),
+  goal: "Reject the submitted order with a reason so the creator can revise it.",
+  steps: [
+    click("order-revise", "Open Revise on the submitted order.", appear("order-revise-reason")),
+    input("order-revise-reason", "Enter what the creator needs to correct.", "Check the requested delivery date"),
+    click("order-revise-save", "Save the reason and verify that the order is returned for revision.", event("order:revision-requested")),
+  ],
+};
+
+const draft = {
+  id: "planning-draft-resume", no: "1.17", title: "Save and reopen a planning draft",
+  persona: "Planner", role: "Admin", app: "Web", setup: setupDelivery("released"),
+  goal: "Save the released order line in a draft and reopen it before processing.",
+  steps: [
+    ...planningSourceSteps,
+    { ...click("planning-save-draft", "Save the draft from Select Sources.", event("planning:draft-saved")),
+      prepare: () => on("planning:draft-saved", row => { delivery.draftId = row.id; }) },
+    click("nav-inventories-production-planning", "Return to the planning list.", route("/inventories/production-planning")),
+    click(() => `planning-edit-${delivery.draftId}`, "Reopen the saved draft and check that the Sales Order line is still selected.", route(/production-planning\/[^/?]+\/edit/)),
+  ],
+};
+
+const mobileStockIn = code => [
+  { ...click("mobile-stock-in", "Open Stock In.", route("/stock-in")), route: "/home" },
+  input("mobile-scan-code", "Enter bundle code {value}.", code),
+  click("mobile-scan-add", "Add the bundle.", event("scan:ok", { flow: "stock-in" }), "button"),
+  click("mobile-alert-0", "Acknowledge the scan.", event("mobile:alert-closed", { title: "Success" })),
+];
+const mobileReview = click("mobile-scan-review", "Open Review Stock In.", route("/stock-in/review"), "button");
+const mobileSubmit = [
+  click("mobile-stock-confirm", "Confirm Stock In and review the receipt.", appear("mobile-receipt-done"), "button"),
+  click("mobile-receipt-done", "Close the completed Stock In receipt.", event("stock:receipt-closed", { flow: "stock-in", success: true }), "button"),
+];
+
+function quantityCase(id, no, actual) {
+  return {
+    id, no, title: actual < 6 ? "Stock in a short bundle" : "Stock in a bundle with extra pieces",
+    persona: "Packer", role: "Warehouse", app: "Mobile", setup: setupDelivery("plan", { quantity: 18, bundlePieces: 6 }),
+    goal: actual < 6 ? "Stock 5 pieces from a 6-piece QR and return 1 piece to its Sales Order."
+      : "Stock 7 pieces from a 6-piece QR. The extra piece affects stock only.",
+    steps: [
+      ...mobileStockIn(() => delivery.adjustableCode), mobileReview,
+      click("stock-adjust-quantity", "Open Adjust quantity on the six-piece bundle.", { toggle: { open: true } }),
+      input("stock-actual-pcs", `Enter ${actual} packed pieces.`, actual),
+      input("stock-quantity-reason", "Record the reason for the corrected count.", actual < 6 ? "One piece missing at packing" : "One extra piece packed"),
+      ...mobileSubmit,
+    ],
+  };
+}
+
+const scannerValidation = {
+  id: "stock-scan-validation", no: "1.20", title: "Reject unknown and duplicate QR codes",
+  persona: "Packer", role: "Warehouse", app: "Mobile", setup: setupDelivery("plan"),
+  goal: "See the rejected scans and accept a legacy QR-batch label through the normal scanner.",
+  steps: [
+    { ...click("mobile-stock-in", "Open Stock In.", route("/stock-in")), route: "/home" },
+    input("mobile-scan-code", "Enter an unknown label.", "UNKNOWN"),
+    click("mobile-scan-add", "Try to add it.", appear("mobile-alert-0"), "button"),
+    click("mobile-alert-0", "Read and close the Bundle not found message.", event("mobile:alert-closed", { title: "Error" })),
+    ...mobileStockIn(() => "Batch-A003-B001").slice(1),
+    input("mobile-scan-code", "Enter the same legacy label again.", "Batch-A003-B001"),
+    click("mobile-scan-add", "Try to add the bundle a second time.", appear("mobile-alert-0"), "button"),
+    click("mobile-alert-0", "Close Duplicate Scan. The draft still has one bundle.", event("mobile:alert-closed", { title: "Duplicate Scan" })),
+    mobileReview, ...mobileSubmit,
+  ],
+};
+
+const retry = {
+  id: "stock-production-output-retry", no: "1.21", title: "Retry a failed BC production output",
+  persona: "Admin", role: "Admin", app: "Web", start: stockDetail,
+  goal: "Retry the output against the original Production Order without posting stock again.",
+  async setup(context) {
+    await setupDelivery("plan")(context);
+    const bundle = await api.stock.lookupBundle(delivery.bundleCode);
+    stagedProductionOutputFailures.add(bundle.id);
+    await api.stock.submitMovement("IN", [bundle.id], context.user);
+  },
+  steps: [click("stock-retry-bc", "The Stock In is recorded, and the BC production output failed. Retry the posting and wait for Success.", appear("stock-bc-success"))],
+};
+
+const undo = {
+  id: "stock-movement-undo", no: "1.22", title: "Undo an incorrect scan",
+  persona: "Admin", role: "Admin", app: "Web", setup: setupDelivery("stocked"), start: stockDetail,
+  goal: "Post a compensating movement with a reason and keep the original movement in history.",
+  steps: [
+    click("stock-undo", "Open Undo to review the projected balance.", appear("stock-undo-reason")),
+    input("stock-undo-reason", "Choose Wrong item scanned.", "WRONG_ITEM_SCANNED"),
+    click("stock-post-undo", "Post Undo and check the updated stock and history.", event("stock:undone")),
+  ],
+};
+
+const shortfall = {
+  id: "planning-shortfall-monitor", no: "1.23", title: "Trace one returned piece in the Planning Monitor",
+  persona: "Planner", role: "Admin", app: "Web", start: () => `/inventories/sales-order-planning-monitor/${delivery.orderId}`,
+  goal: "See the previous allocation, the piece returned at Stock In, and the remaining quantity to plan.",
+  async setup(context) {
+    await setupDelivery("plan", { quantity: 18, bundlePieces: 6 })(context);
+    const bundle = await api.stock.lookupBundle(delivery.adjustableCode);
+    await api.stock.submitMovement("IN", [bundle.id], context.user, {
+      [bundle.id]: { piecesCount: 5, reason: "One piece missing at packing" },
+    });
+  },
+  steps: [click("monitor-expand-all", "Expand the allocations. Compare the initial 18 PCS, 1 PCS returned, and 17 PCS still planned.", appear("monitor-allocation"))],
+};
+
+const closedOrder = {
+  id: "order-closed-audit", no: "1.24", title: "Review the audit history of a closed Sales Order",
+  persona: "Sales", role: "Admin", app: "Web", start: () => "/orders/order-list-and-tracking?status=order_closed",
+  goal: "Find a Sales Order closed by BC sync and open its read-only record.",
+  async setup(context) {
+    await setupDelivery("released")(context);
+    syncClosedSalesOrders([delivery.so]);
+  },
+  steps: [click(() => `order-link-${delivery.orderId}`, "Open the Closed order and check Closed in Business Central in the Order Log.", appear("order-log"))],
+};
+
+const scanHistory = {
+  id: "stock-scan-history", no: "1.25", title: "Trace a scan by date and user",
+  persona: "Admin", role: "Admin", app: "Web", setup: setupDelivery("stocked"),
+  goal: "Find the bundle code, actor, quantity and plan reference in Scan History.",
+  steps: [{ ...click("stock-scan-history", "Open Scan History. Check today's scan and the User filter.", appear("scan-history-results")),
+    route: "/inventories/inventory-management" }],
+};
+
+const webQuantity = {
+  id: "stock-web-quantity", no: "1.26", title: "Correct packed pieces from web Stock In",
+  persona: "Admin", role: "Admin", app: "Web", setup: setupDelivery("plan", { quantity: 18, bundlePieces: 6 }),
+  goal: "Use web Stock In to record the same packed quantity and reason as the Mobile flow.",
+  steps: [
+    { ...click("stock-web-create", "Open the Create menu in Stock Management.", event("stock:web-menu")), route: "/inventories/inventory-management" },
+    click("stock-web-in", "Choose Stock In.", appear("stock-web-scan")),
+    input("stock-web-scan", "Enter the plan bundle code {value}.", () => delivery.adjustableCode),
+    click("stock-web-scan", "Scan the plan bundle.", event("stock:web-scan-added"), "button"),
+    click("stock-web-next", "Open Summary to review the selected bundle.", event("stock:web-summary")),
+    click("stock-adjust-quantity", "Open Adjust quantity.", { toggle: { open: true } }),
+    input("stock-actual-pcs", "Record 5 packed pieces.", 5),
+    input("stock-quantity-reason", "Enter the reason for the short bundle.", "One piece missing at packing"),
+    click("stock-web-next", "Confirm Stock In and check the completed receipt.", event("stock:web-receipt", { success: true })),
+  ],
+};
+
+export const orderToDeliveryScenarios = [
+  multiLoad({ id: "order-bulk-week", no: "1.8", title: "Validate an order and submit a weekly Bulk Order", label: "Bulk Order", mode: "SPLIT", dateMode: "WEEK", checks: true }),
+  multiLoad({ id: "order-duplicate-loads", no: "1.9", title: "Duplicate the same panels across loads", label: "Duplicate loads", mode: "REPEAT" }),
+  multiLoad({ id: "order-individual-loads", no: "1.10", title: "Enter the combined quantities for individual loads", label: "Individual loads", mode: "COMBINE" }),
+  collection, revision,
+  bcIssue("order-bc-shortage", "1.13", "Confirm an order with insufficient BC quantity", 8, "ORDER_BSO_QUANTITY_INSUFFICIENT"),
+  bcIssue("order-bc-line-mapping", "1.14", "Confirm an order requiring BSO line mapping", 9, "ORDER_BSO_LINE_MAPPING_REQUIRED"),
+  bcIssue("order-bc-unavailable", "1.15", "Handle an unavailable BC availability check", 10, "ORDER_BSO_AVAILABILITY_CHECK_FAILED"),
+  bcIssue("order-bc-failed", "1.16", "Handle a failed BC order confirmation", 7, "BC_CONFIRMATION_FAILED"),
+  draft,
+  quantityCase("stock-short-quantity", "1.18", 5), quantityCase("stock-extra-quantity", "1.19", 7),
+  scannerValidation, retry, undo, shortfall, closedOrder, scanHistory, webQuantity,
+];

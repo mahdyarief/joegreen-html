@@ -127,15 +127,16 @@ then shows "Back to SO Monitor" (`$id._index/route.tsx:31-32`).
 - **Step 2: Auto Lane** (`demo/auto-lane-step.tsx:200-286`)
   - Section "Products" with actions "Reset" (tooltip "Clear lane allocation results and Extra items. Selected lanes are kept.") and "Process Auto Lane" (dark).
   - Field "Yard *": searchable select, "Select yard", options "{code} - {name}" from `api.productionPlannings.yards({search})` (500 ms debounce).
-  - Group table columns: "Thickness x Diameter (mm)" ("{t} x {d} mm"), Bundles, "Required (m)" ⓘ "Total panel length to allocate for this thickness and diameter group, in meters.", Lanes (badges or "-"), Action "Select Lanes".
+  - Active yards appear in the picker. If a draft's yard has since become inactive, the planner must select an active yard and recalculate Auto Lane.
+  - Group table columns: Product (one row per Product ID), Bundles, Required (m), Lanes, and Select Lanes.
   - **Select Lanes modal** (`demo/select-lanes-modal.tsx:38-81`, 720 px wide):
-    - Title "Select Lanes: {t} x {d} mm". Text "Select lanes for this panel size.", "{n} selected".
-    - A 4-column checkbox-card grid (2 columns on narrow screens). Each card shows the code, "Available x m", "Capacity x m" and a status chip: Assigned / Not ready / Unavailable / Full / Different size / Partial. Disabled cards use a dashed gray style. The reason texts are at `:57-60`, shown as a tooltip/title.
+    - The title identifies the selected product. The dialog shows the yard, production date, shift and number of lanes selected.
+    - Each lane shows its code, available metres, capacity and status. Lanes used by a processed plan in the same date and shift are marked Used this shift. A lane already selected for another product in this plan shows that product's name and cannot also be selected here.
+    - Lanes marked Missing from BC are excluded. Newly synced lanes that still need configuration remain visible as Not ready.
     - Alerts: "Select up to 100 lanes across all groups." / "**All lanes are full.** Select another Yard or try again later." / "No lanes available".
     - Footer: Cancel / Apply.
   - Alerts below the table:
     - "Bundle results are no longer available" (with "Return to Auto Bundle and process the selected sources again.").
-    - "Thickness or diameter is unavailable".
     - "Planning sources are not ready".
     - "Planning limit: 1,000 bundles".
     - Lookup error "Unable to load Yard or lane options." with "Retry".
@@ -147,7 +148,7 @@ then shows "Back to SO Monitor" (`$id._index/route.tsx:31-32`).
     - A `<details>` "Source Lines" legend with swatches.
   - **Add Extra modal** (`demo/add-extra-modal.tsx`):
     - Title "Add Extra - {lane}". A `<dl>` shows Lane Group and Available Length.
-    - Fields: Product (products filtered by `thicknessMm`, `diameterMm`, `availableLengthMm`, `pageSize: 100`), Length (mm) (help "{min} - {max} mm, +{step} mm"), Item Code (readonly), Product Dimension (readonly), Qty (PCS).
+    - Fields: Product (the Product ID already allocated to the lane, subject to available length), Length (mm) (help "{min} - {max} mm, +{step} mm"), Item Code (readonly), Product Dimension (readonly), Qty (PCS).
     - Errors: `laneExtraError` (`lib/production-plan-demo-extras.ts:19-31`), "An Extra bundle supports up to 65,535 PCS.". Info: "Adds PCS to the existing extra bundle ({n} PCS).". Preview line "Used: x m" / "Remaining after Add: y m".
   - Section "Extra Items" (only when extras exist; `demo/extra-items-section.tsx`). Columns: Lane, Product / Item Code, Product Dimension, Length (mm), Bundles ("1"), PCS / Bundle, Used (m), Action (delete).
   - Lane issues alert "Review the selected Yard and lanes" (`lib/production-planning-issues.ts:9-32`).
@@ -188,20 +189,20 @@ then shows "Back to SO Monitor" (`$id._index/route.tsx:31-32`).
     - STOCK IN ⓘ and STOCK OUT ⓘ: milestones.
   - Grid 3: CREATED BY, CREATED AT ("DD/MM/YYYY hh:mm:ss A").
   - Tile row: TOTAL PCS, TOTAL BUNDLES, CONCRETE VOLUME, TOTAL PANEL LENGTH ("x m").
-- **Tabs** (`planning-detail-tabs.tsx`): a button-group "Sources" | "PO & Lanes" | "Planning Bundles", kept in the `?tab=` query (`po-lane`, `bundles`; omit the param for sources).
+- **Tabs**: a button-group "Lanes" | "Sources" | "Bundles". The mock keeps the active tab in `?tab=` and defaults to Lanes.
   - **Sources** (`real-planning-sources.tsx`):
     - "Expand All" / "Collapse All", then a grouped table (`groupSources`, `:30-62`; groups ordered SO, then Without SO, then Extra).
     - Columns: TYPE (badge: Sales Order blue, Without Sales Order purple, Extra orange), SOURCE (order code + "Customer PO: x"), PROJECT, COMPANY NAME, LINES, PCS / BUNDLES, CONCRETE VOLUME (orange "Partial" badge with a tooltip).
     - The expanded row is a lines table: SALES ORDER LINE (SO only), PRODUCT / ITEM CODE, LENGTH (mm), PLANNED QTY (PCS) ⓘ, BUNDLES, LANES (badges), CONCRETE VOLUME (m³). The volume error texts are at `:136-140`.
     - Empty text "No planning sources.".
-  - **PO & Lanes** (`real-planning-po-lanes.tsx`):
-    - "Expand All" / "Collapse All". Columns: PO NUMBER (BC) ⓘ, LANE (badges, or an "Extra" badge), PO TYPE ⓘ (Regular blue / Extra orange, with the group text under it), USED / CAPACITY (m) ⓘ, PCS / BUNDLES, BC STATUS ⓘ (1 Pending orange, 2 Processing blue, 3 Success green, 4 Failed red, otherwise "-"), ACTION ("-").
-    - The expanded row shows ITEM CODE, LENGTH (mm), PCS and BUNDLES. Empty text "No Production Orders.".
+  - **Lanes** (`?tab=po-lane`, also the default):
+    - One row per physical lane, ordered by lane code. Columns: LANE, PO NUMBER (BC), PRODUCTS, TOTAL PCS / BUNDLES, USED / CAPACITY (m).
+    - Show Regular and Extra Production Orders with their status on the lanes they use. The product cell shows Product ID, item code, length and quantities directly. Used length includes both Regular and Extra allocations. Show the lane's remaining metres or metres over capacity. Empty text "No lanes assigned.".
   - **Planning Bundles** (`planning-bundles.tsx`). Load it only when this tab is opened.
     - Search "Search Bundle, Item, Order ID or PO" (500 ms; info tooltip "Search by Bundle Code, Item Code, Order ID or PO Number (BC).").
     - Select "All Types": Sales Order / Without Sales Order / Extra.
     - Select "All Bundle Statuses": QR Generated / In Stock / Stock Out / Invalid.
-    - Table with page sizes 10 / 20 / 50 / 100. Columns: TYPE, ORDER ID, PO NUMBER (BC) ⓘ, BUNDLE CODE ("-" plus "Item Code: x" when null), PCS, YARD / LANE, QR STATUS ⓘ (Draft "-"; otherwise Generated or Not Generated), BUNDLE STATUS (QR Generated blue, In Stock lime, Stock Out default, Invalid default; null shows "—"), QR CODE (a 64 px thumbnail through `image-zoom` when `File.url` is set and the plan is Processed; otherwise "-"; when the image fails, "QR image unavailable").
+    - Table with page sizes 10 / 20 / 50 / 100. Columns: QR CODE, BUNDLE CODE and item code, YARD / LANE, SOURCE with order ID, PO NUMBER (BC), PCS and BUNDLE STATUS. On processed plans, generated bundles get a zoomable 64 px thumbnail. The mock builds it from the saved bundle code when the uploaded image is absent. Draft, pending and invalid bundles omit the thumbnail.
     - Empty texts: "No bundles match the selected filters." when a filter is set, otherwise "No planning bundles.". On error, show an alert with the message, "Bundles could not be loaded. Your filters are retained." and "Retry Bundles" (`:60`).
 
 ## Data (mock API)
@@ -285,7 +286,7 @@ Port into `production-planning-logic.js`, verbatim apart from removing types. Ad
 - [ ] Qty to Plan above remaining shows "Enter a whole quantity from 1 to N." and NEXT is disabled.
 - [ ] Add Product validates length steps, generates the item code, and rejects a duplicate product + length.
 - [ ] Auto Bundle splits e.g. 23 PCS with min 4 / max 6 into 6,6,6,5 (assert).
-- [ ] Auto Lane: Select Lanes disables Not ready, Full and Different size lanes. Process allocates. Insufficient capacity shows unallocated bundles and "Reduce Plan Qty to Fit".
+- [ ] Auto Lane: Select Lanes disables Not ready, Full, Used this shift and lanes assigned to another Product ID in this plan. Process allocates. Insufficient capacity shows unallocated bundles and "Reduce Plan Qty to Fit".
 - [ ] Add Extra appears only on eligible lanes and respects the remaining capacity and the 65,535 cap.
 - [ ] Summary shows "Concrete volume needs confirmation" for a null-density product, and "Process Planning" is disabled while "Save Draft" works.
 - [ ] Save Draft and Process show their toasts and return to the list with its previous query. A processed plan's SO remaining decreases in the Monitor.
@@ -316,6 +317,12 @@ Implemented list, four-step create/edit, source-line selection/quantity/refresh/
 Auto Bundle uses the shared non-empty renderer tested through the real Draft wizard. Concrete volume is projected dry mass divided by density, following `production-plan-demo-summary.ts`, including 1,000 kg/m³ estimates, partial totals and Process gating. Draft edit hydrates saved placements; selecting SO checkboxes does not refetch. Sources group by SO identity / Without SO / Extra with correct per-source lanes. PO & Lanes groups repeated item/length rows, computes distinct-lane capacity and uses one Extra PO. Summary separates regular sources and Extra Items, with regular/extra totals. See [verification](../../testing/wp5-wp6-checks.md). Browser visual parity is still NOT RUN.
 
 
+## Requirement changes — 2026-12-07
+
+- [x] (2026-12-07) Production Planning Detail shows lane, PO numbers, products and quantities in the main Lanes table. The Bundles tab previews issued QR codes in the mock.
+- [x] (2026-12-07) PRD-05 excludes inactive yards and lanes missing from BC from the planning pickers. Reopened drafts require the planner to replace unavailable assignments.
+- [x] (2026-12-07) PRD-03/05 groups allocation by Product ID and checks availability by production date and shift. Show dimensions from the allocated product in planning and reports. Verify that a lane can take a different product in another slot.
+
 ## Requirement changes — 2026-12-05
 
 From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` with the date when done; never delete a task, strike it (`~~…~~`) and say why. Log in [requirement-changes.md](../requirement-changes.md). Line numbers are from 2026-12-05.
@@ -323,7 +330,7 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 ### PRD-03 One Product ID per lane — Change
 
 - [x] **PRD-03.1** (2026-12-05) Lane matching uses Product ID instead of thickness + diameter.
-  Where: `production-planning-logic.js:17` `allocateLanes` (filter `l.thicknessMm === … && l.diameterMm === …`).
+  Where: `production-planning-logic.js` `allocateLanes` and `production-plannings.js` `verifySlotCapacity`.
   Done when: two lines with the same thickness / diameter but different Product ID never share a lane.
 - [x] **PRD-03.2** (2026-12-05) Within a lane, bundles are ordered by length, longest first.
   Where: same function, bundle sort. Done when: lane contents are length-descending.
@@ -333,20 +340,18 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 ### PRD-04 Lanes filled in selected order — Change
 
 - [x] **PRD-04.1** (2026-12-05) Keep the planner's lane selection order (not sorted by balance).
-  Where: `production-planning-form.js` `laneIds` (a `Set`, keeps insertion order) → pass ordered lanes to
+  Where: `production-planning-form.js` `laneAssignments` (a `Map`, keeps insertion order) → pass ordered lanes to
   `allocateLanes`. Done when: lanes reach the allocator in selection order.
 - [x] **PRD-04.2** (2026-12-05) Fill the current lane before moving to the next (no best-fit sort).
   Where: `allocateLanes` lane `.sort((a, c) => a.balanceMm - c.balanceMm)`. Done when: with lanes 1–6 selected, the
   occupied lanes are a contiguous prefix (subject to PRD-03).
 - [x] **PRD-04.3** (2026-12-05) Add an assert-based check for the prefix rule. Where: `scripts/inventory-check.mjs`.
-- Result 2026-12-05: `allocateLanes` (`production-planning-logic.js`) now matches lanes on Product ID
-  (`ProductMasterId`) plus thickness / diameter, fills lanes first-fit in the given order, and sorts bundles product by
-  product, longest first. The form passes lanes in selection order (`[...laneIds]`, both call sites) and the lane
+- Result updated 2026-12-07: `allocateLanes` (`production-planning-logic.js`) assigns one Product ID
+  (`ProductMasterId`) per lane, fills lanes first-fit in the given order, and sorts bundles product by
+  product, longest first. The form passes lanes in selection order and the lane
   dialog keeps that order when reopened. `inventory-check.mjs` asserts one product per lane, used lanes are a prefix
   of the selection, the first selected lane fills first, longest first in a lane, overflow to the next lane.
   Browser (:54316, Yard 1, lanes picked L07 → L04 → L01): filled L07, then L04, then L01; one product per lane.
-  Known limit (code `shortcut:` comment): a lane partly used by **other plans** is not checked for its product,
-  because the lane data does not carry it yet.
 
 ### PRD-05 One yard per plan — Verify
 

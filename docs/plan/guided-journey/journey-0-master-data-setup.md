@@ -12,6 +12,7 @@ and what is configured when BC changes). Runs before Journey 1: orders need cust
 | 0.5 | Sync a lane and verify its planning capacity | Admin | YRD-B-L01 can be picked with the saved capacity, then becomes unavailable after BC removes it |
 | 0.6 | Check product removal, failed pulls, and return | Admin | Failed pull preserves QX, complete pull marks it inactive, return restores Published (MD-08) |
 | 0.7 | Set concrete density for planning | Admin | XS Waterproof, X2 and the fallback values are saved (MD-06) |
+| 0.8 | Manage the panel type catalog | Admin | Admin opens the add form, deactivates X2 and makes it active again (MD-09) |
 
 All chapters are Web and start on their own seed. Use Free use: Web for a continuous session. Chapters 0.4 and
 0.6 set up the QX product so they can be started on their own. Chapter 0.4 also imports the demo customer and
@@ -20,7 +21,8 @@ prepares an unassigned account using its BC fixture. The customer user is assign
 The guided overlay uses the same pages and actions as Free use. Product pulls use **Sync From BC** and the
 real integration run detail. Yard verification uses **View Lane Usage** on the standard yard detail and opens
 the lane in Production Plan Report. Project onboarding uses **Preview Create Order** and the order form's
-regular date fields. Chapter 0.7 opens **Concrete Density** from **Product**, beside **BC Mapping**. Walkthrough preparation can stage a BC response without changing the app screen.
+regular date fields. Chapters 0.1, 0.7 and 0.8 use **Product Settings** in the Master Data sidebar to reach
+**BC Mapping**, **Concrete Density** and **Panel Types**. Walkthrough preparation can stage a BC response without changing the app screen.
 
 ## What comes from BC and what is set here
 
@@ -30,7 +32,7 @@ selected imports against local fixtures.
 | Cron | BC → app | Set in the app |
 |---|---|---|
 | 00:30 | Customer details | Status, other details, customer users |
-| 01:00 | Items → Product Master, via BC mapping | Mapping, publication status |
+| 01:00 | Items → Product Master, via BC mapping | Panel type catalog, mapping, publication status |
 | 02:30 | Blanket Sales Order (BSO) → project and allowed products | Project status, address, contact, load cap, self collection and users |
 | 03:00 | Resources → yard membership | Yard status and net lane capacity in metres |
 | 03:00 | Released production orders | Addressed in Plan Management |
@@ -39,7 +41,7 @@ selected imports against local fixtures.
 - For a new or corrected BC item, find the item in the import preview, fix the named mapping rule or correct the source data in BC, then pull again. Integration Logs shows the row outcome. Product 164's actual BC length correction is a BC UAT data task.
 - For a missing or returned BC item, a complete pull records status changes and restores automatically inactivated products on return. An interrupted pull leaves product statuses alone. R7 still blocks bringing back a soft-deleted Product Master by importing it.
 - For a new or changed BSO, import the customer, then import or sync from its Projects tab. The global Project Management menu gives a second path to the same project details. The BSO lines drive availability. Active local settings such as account assignments, cap and self collection survive a refresh.
-- New and returning lanes need capacity. The planning API reads the saved yard and marks missing lanes unavailable. The prototype reuses the existing planning fixtures for lane geometry when the resource fixture lacks it.
+- New and returning lanes need capacity. Production Planning takes its yard choices from active Yard Configuration records and hides lanes missing from BC. Each plan assigns a Product ID to a lane for its date and shift.
 
 ## Tasks
 
@@ -71,3 +73,6 @@ selected imports against local fixtures.
 - [x] **0-10** (2026-12-06) Share the same app controls in the guide and Free use. Stage lifecycle responses in the demo feed and use the real Sync, Lane Usage, Create Order and Concrete Density screens.
 
 - [x] **0-11** (2026-12-06) Move Concrete Density to Product alongside BC Mapping and guide the user through that normal entry point.
+- [x] **0-12** (2026-12-06) Guide Admin through the Panel Types editor, explain the item prefix fields, then
+  deactivate and reactivate X2 using the same controls as Free use.
+- [x] **0-13** (2026-12-06) Point chapters 0.1, 0.7 and 0.8 at the Product Settings sidebar menu and its index.

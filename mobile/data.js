@@ -1,10 +1,11 @@
 // Mock backend for the scanner app. Reuses the web mock (plans, bundles, adjustments, products) so the same
 // bundle codes and batches appear on web and mobile. Free-use mutations persist via js/mock/persist.js.
-import { bundles as stockBundles, items as stockItems, inventoryMovements, mobileBatches } from "../js/mock/stock.js";
+import { bundles as stockBundles, mobileBatches } from "../js/mock/stock.js";
 import { plannings, products, yards } from "../js/mock/production-plannings.js";
 import { generateItemCode } from "../js/pages/inventories/item-code-logic.js";
 import { adjustments as webAdjustments } from "../js/mock/adjustments.js";
 import { users } from "../js/mock/users.js";
+import { stock } from "../js/api/stock.js";
 import { scheduleSave } from "../js/mock/persist.js";
 import { emit } from "../js/tour/events.js";
 
@@ -15,7 +16,6 @@ const bundles = [];
 const byCode = new Map();
 const stockBundleById = new Map();
 const batches = [];
-const stockItem = b => stockItems.find(i => i.id === stockBundleById.get(b.id)?.Item?.id);
 const BC = plan => plan.pos?.[0] ?? {};
 
 export function rebuildMobileData() {
@@ -23,22 +23,27 @@ export function rebuildMobileData() {
   byCode.clear();
   stockBundleById.clear();
   batches.length = 0;
+  const plans = new Map(plannings.map(plan => [plan.id, plan]));
   for (const b of stockBundles) {
     stockBundleById.set(b.id, b);
+    const plan = plans.get(b.ProductionPlanning?.id);
+    const poLine = plan?.poLines.find(line => line.id === b.ProductionPlanningPoLineId);
+    const source = plan?.sources.find(row => row.id === poLine?.ProductionPlanningSourceId);
     const row = {
       id: b.id, bundleCode: b.bundleCode, piecesCount: b.piecesCount, status: b.status,
       itemCode: b.Item?.itemCode ?? null, lengthMm: b.Item?.lengthMm ?? null,
       productName: b.ProductMaster?.name ?? null, spec: b.ProductMaster?.displaySpecification ?? null,
       // BC prod. line "10000": inventory-scanner src/dev/stockInFixtures.ts (bcProdOrderLineNo).
       batchId: b.Batch?.id ?? b.QrBatchId, batchCode: b.Batch?.batchCode ?? b.batchCode, bcPo: b.bcProdOrderNo ?? null, bcLine: b.bcProdOrderNo ? "10000" : null,
-      planId: b.ProductionPlanning?.id, createdAt: b.createdAt ?? plannings.find(p => p.id === b.ProductionPlanning?.id)?.createdAt ?? today(),
+      planId: plan?.id, laneCode: b.Lane?.laneCode, customer: source?.Customer?.company, validationLocked: b.validationLocked,
+      stockedIn: b.hasBeenStockedIn, createdAt: b.createdAt ?? plan?.createdAt ?? today(),
     };
     bundles.push(row);
     byCode.set(row.bundleCode.toUpperCase(), row);
   }
   for (const p of plannings.filter(p => p.status === "PROCESSED")) {
     batches.push({
-      id: p.id, batchCode: `BATCH-${p.code}`, planCode: p.code,
+      id: p.id, batchCode: p.code, planCode: p.code, yardCode: p.yardCode, shift: p.shift ?? "DAY",
       itemCode: p.sources[0]?.itemCodeSnapshot ?? "-", productName: p.sources[0]?.productNameSnapshot ?? "-",
       lengthMm: p.sources[0]?.lengthMm ?? null, spec: p.sources[0] ? `${p.sources[0].thicknessMm} mm thickness / ${p.sources[0].widthMm} mm width / ${p.sources[0].lengthMm} mm length` : "-",
       createdBy: p.CreatedByAccount?.fullName ?? "-", createdAt: p.createdAt,
@@ -52,7 +57,7 @@ export function rebuildMobileData() {
 rebuildMobileData();
 
 const BC_LABEL = { 1: "Pending", 2: "Syncing", 3: "Synced", 4: "Failed" };
-const batchBundles = batch => bundles.filter(b => b.batchId === `batch-${batch.id}` || b.batchId === batch.id);
+const batchBundles = batch => bundles.filter(b => b.batchId === `batch-${batch.id}` || b.batchId === batch.id || b.batchId === `${batch.id}-batch`);
 const progress = (list, done) => {
   const valid = list.filter(b => b.status !== "INVALID" && b.status !== "CANCELLED");
   if (!valid.length) return { count: "-", status: "NOT_APPLICABLE" };
@@ -60,16 +65,6 @@ const progress = (list, done) => {
   return { count: `${n}/${valid.length}`, status: n === 0 ? "NOT_STARTED" : n === valid.length ? "FULL" : "PARTIAL" };
 };
 const stockedIn = b => ["IN_STOCK", "STOCK_OUT"].includes(b.status) || b.stockedIn;
-const syncStock = (b, direction, user) => {
-  const row = stockBundleById.get(b.id), item = stockItem(b);
-  if (!row || !item) return;
-  const qtyBefore = item.stockPcs;
-  item.stockPcs += (direction === "IN" ? 1 : -1) * b.piecesCount;
-  if (item.ProductMaster.category === "PANEL") item.totalAreaM2 = Number((item.stockPcs * item.lengthMm / 1000 * item.ProductMaster.widthMm / 1000).toFixed(4));
-  row.status = b.status; row.hasBeenStockedIn = b.stockedIn;
-  const now = today();
-  inventoryMovements.unshift({ id: inventoryMovements.length + 1, movementCode: `MV-${Date.now()}-${b.id.slice(-4)}`, ItemId: item.id, movementType: direction, qty: b.piecesCount, qtyBefore, qtyAfter: item.stockPcs, refType: "PRODUCTION_PLANNING", refId: row.ProductionPlanning.id, refCode: row.ProductionPlanning.code, createdAt: now, CreatedByAccount: { id: 1, fullName: user?.fullName ?? "Admin Joe Green" } });
-};
 function batchView(batch) {
   const list = batchBundles(batch);
   return {
@@ -93,7 +88,7 @@ export const session = {
   },
   // Mock only: signed in from the web login's role switcher (api.auth.demoUser).
   loginAs(u) {
-    const user = { fullName: u.fullName, email: u.email, role: u.roleName, permissions: u.permissions, status: "active", env: localStorage.getItem("jg-mobile-env") ?? "stg-sg" };
+    const user = { id: u.id, fullName: u.fullName, email: u.email, role: u.roleName, permissions: u.permissions, status: "active", env: localStorage.getItem("jg-mobile-env") ?? "stg-sg" };
     localStorage.setItem("jg-mobile-user", JSON.stringify(user));
     return user;
   },
@@ -101,7 +96,15 @@ export const session = {
 };
 
 export const ACCEPT = { "stock-in": ["QR_GENERATED", "STOCK_OUT"], "stock-out": ["IN_STOCK"], adjustment: ["QR_GENERATED", "IN_STOCK"] };
-export const findBundle = async code => { await wait(300); return byCode.get(String(code).trim().toUpperCase()) ?? null; };
+export async function findBundle(code) {
+  try {
+    const row = await stock.lookupBundle(code, session.user);
+    const mobileBundle = byCode.get(String(code).trim().toUpperCase());
+    return mobileBundle?.id === row.id ? {
+      ...mobileBundle, canChangeQuantity: row.canChangeQuantity, packingInstruction: row.packingInstruction,
+    } : null;
+  } catch { return null; }
+}
 // Mock only: demo chips under the camera stand in for a physical QR (one acceptable bundle, one in the wrong status).
 export const demoCodes = flow => {
   const ok = bundles.find(b => ACCEPT[flow].includes(b.status) && b.itemCode);
@@ -109,19 +112,18 @@ export const demoCodes = flow => {
   return { ok, wrong, pick: exclude => bundles.find(b => ACCEPT[flow].includes(b.status) && b.itemCode && !exclude.has(b.bundleCode)) };
 };
 
-export async function submitStock(flow, codes) {
-  await wait(900);
-  const results = codes.map(code => {
-    const b = byCode.get(code.toUpperCase());
-    if (!b) return { bundleCode: code, status: "FAILED", reason: flow === "stock-in" ? "NOT_FOUND" : "BUNDLE_NOT_FOUND" };
-    if (!ACCEPT[flow].includes(b.status)) return { bundleCode: code, status: "FAILED", reason: flow === "stock-in" ? "INVALID_STATUS" : "INVALID_BUNDLE_STATUS" };
-    if (flow === "stock-in" && !b.bcPo) return { bundleCode: code, status: "FAILED", reason: "BC_MAPPING_INCOMPLETE" };
-    b.status = flow === "stock-in" ? "IN_STOCK" : "STOCK_OUT";
-    b.stockedIn = true;
-    syncStock(b, flow === "stock-in" ? "IN" : "OUT", session.user);
-    return { bundleCode: code, status: "SUCCESS" };
-  });
-  scheduleSave();
+export async function submitStock(flow, codes, edits) {
+  const direction = flow === "stock-in" ? "IN" : "OUT";
+  const actor = session.user;
+  if (!actor?.permissions?.includes(`inventory.stock_movement.stock_${direction.toLowerCase()}`)) throw new Error("Stock movement permission required.");
+  const attempted = codes.map(bundleCode => ({ bundleCode, bundle: byCode.get(bundleCode.toUpperCase()) }));
+  const eligible = attempted.filter(({ bundle }) => bundle && (direction === "OUT" || bundle.bcPo));
+  const result = eligible.length ? await stock.submitMovement(direction, eligible.map(({ bundle }) => bundle.id), actor, edits) : { results: [] };
+  const byId = new Map(result.results.map(row => [row.bundleId, row]));
+  const results = attempted.map(({ bundleCode, bundle }) => ({
+    bundleCode, ...(byId.get(bundle?.id) ?? { status: "FAILED", reason: bundle ? "BC_MAPPING_INCOMPLETE" : "NOT_FOUND" }),
+  }));
+  rebuildMobileData();
   if (results.some(r => r.status === "SUCCESS")) emit("stock:submitted", { flow, results });
   return results;
 }

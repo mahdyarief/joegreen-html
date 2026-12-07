@@ -38,6 +38,9 @@ assert.equal(generatePanelCode({panelType:"XS",thicknessMm:100,diameterMm:64,hol
 const products=await api.products.list({page:1,pageSize:100});assert.equal(products.data.length,28);const inactive=products.data.find(r=>r.status==="INACTIVE"),published=products.data.find(r=>r.everPublished&&r.status!=="INACTIVE"),bc=products.data.find(r=>r.source==="BC"&&r.status!=="INACTIVE");
 await assert.rejects(api.products.update(inactive.id,{notes:"blocked"}),/Inactive product/);await assert.rejects(api.products.update(published.id,{thicknessMm:101}),/locked/);await assert.rejects(api.products.update(bc.id,{name:"blocked"}),/Business Central/);
 const created=await api.products.create({name:"QA Panel",category:"PANEL",status:"DRAFT",unitOfMeasure:"PC",panelType:"XS",thicknessMm:100,diameterMm:64,hollowCount:7,widthMm:600,wireType:"WIRED",wiredCode:"30",dryWeightPerM2:110,minLengthMm:500,maxLengthMm:3300});assert.equal(created.code,"PX1006407600XXXXW30");
+assert.equal(created.lengthStepMm, 50);
+await assert.rejects(api.products.update(created.id, { widthMm: 600.5 }), /whole millimetres/);
+assert.equal((await api.products.get(created.id)).widthMm, 600);
 const found=await api.products.bcSearch({no:"PC070"});assert(found.items.length>=6);const imported=await api.products.bcImport({itemNos:[found.items[1].no]});assert.equal((await api.products.bcImportStatus(imported.jobId)).state,"completed");const importedCandidate=(await api.products.bcSearch({no:found.items[1].no})).items[0];const importedProduct=await api.products.get(importedCandidate.localStatus.productMasterId);assert.equal(importedProduct.widthMm,found.items[1].width);assert.equal(importedProduct.unitOfMeasure,found.items[1].baseUOM);assert.equal(importedProduct.wireType,"NON_WIRE");assert.equal(importedProduct.code,found.items[1].normalizedProductCode);
 assert.equal((await api.customers.get(1)).company,"PT Bangun Hijau");assert((await api.customers.dropdown()).some(r=>r.id===1));
 const bcCustomer=(await api.customers.bcSearch({customerNo:"C-000"})).items.find(r=>!r.localStatus.isImported);const bcCustomerJob=await api.customers.bcImport({customerNos:[bcCustomer.no,"MISSING-CUSTOMER"]});const bcCustomerResult=await api.customers.bcImportStatus(bcCustomerJob.jobId);assert.equal(bcCustomerResult.result.summary.missingCustomerNos.length,1);const importedCustomer=(await api.customers.list({search:bcCustomer.no})).data[0];assert.equal(importedCustomer.fullAddress,bcCustomer.address);assert.equal(importedCustomer.postalCode,bcCustomer.postCode);assert.equal(importedCustomer.phone,bcCustomer.phoneNo);
@@ -66,5 +69,18 @@ assert(!(await api.yards.candidates()).some(c=>c.id===candidate.YardCandidateId)
  await api.bcMapping.save({...m,prefixes:{...m.prefixes,QX:"XS"}});assert.equal((await api.products.bcSearch({no:"QX"})).items[0].localStatus.status,"NEW");
  await api.products.bcImport({itemNos:["QX07064076003000W30"]});assert.equal((await api.products.bcSearch({no:"QX"})).items[0].localStatus.status,"IMPORTED");
  await api.bcMapping.save(m);}
-const {routes}=await import("../js/routes.js");for(const route of routes.filter(r=>r.path.startsWith("/master-data/"))){assert.equal(typeof(await route.page()).default,"function",route.path);}assert.equal(routes.filter(r=>r.path.startsWith("/master-data/")).length,33);
-console.log("PASS MD-01 BC mapping rules R1-R7 + save/unblock/import; WP1/WP2: 91-permission registry (84/10 audiences), permission tree/closure, role guards, account CRUD/protection, product generation/locks/BC import, customer/project joins and assignments, allowed-product updates, yard capacity/version rules, 33 route imports. Browser NOT RUN: environment blocks Chrome launch.");
+const { routes } = await import("../js/routes.js");
+const masterDataRoutes = routes.filter(route => route.path.startsWith("/master-data/"));
+for (const route of masterDataRoutes) assert.equal(typeof (await route.page()).default, "function", route.path);
+assert.equal(masterDataRoutes.length, 35);
+
+const { activeMenuPath, menus, PRODUCT_SETTINGS_PATH, visibleProductSettingsLinks } = await import("../js/menu.js");
+const settingsReader = { permissionType: "INTERNAL", permissions: ["settings.system_setting.read"] };
+const productReader = { permissionType: "INTERNAL", permissions: ["master_data.product_master.read"] };
+const settingsItems = user => menus(null, user).flatMap(item => item.children ?? []).map(item => item.path);
+assert.ok(settingsItems(settingsReader).includes(PRODUCT_SETTINGS_PATH));
+assert.ok(!settingsItems(productReader).includes(PRODUCT_SETTINGS_PATH));
+assert.deepEqual(visibleProductSettingsLinks(settingsReader).map(link => link.slug), ["panel-types", "concrete-density"]);
+assert.equal(activeMenuPath("/master-data/product/panel-types", settingsReader), PRODUCT_SETTINGS_PATH);
+assert.equal(activeMenuPath("/master-data/product/bc-mapping", productReader), "/master-data/product/bc-mapping");
+console.log("PASS master data: permissions, roles, accounts, Product Settings navigation, BC mapping and import, customer/project assignments, yards and 35 route imports.");

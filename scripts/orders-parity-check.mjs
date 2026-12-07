@@ -38,7 +38,9 @@ await assert.rejects(orders.availableProducts({ projectId: 2 }), /Invalid projec
 const payload = { ProjectId: 1, fulfillmentMethod: "SELF_COLLECTION", customerPoBase: "ACME-TOWER-001", items: [{ ProductMasterId: product.id, lengthMm: 3000, quantity: 1 }] };
 const denied = first.allowedProducts.find(a => !a.selfCollectionEnabled && catalog.some(p => p.id === a.ProductMasterId));
 await assert.rejects(orders.create({ ...payload, items: [{ ProductMasterId: denied.ProductMasterId, lengthMm: 3000, quantity: 1 }] }), /Invalid order items/);
-const created = await orders.create({ ...payload, fulfillmentMethod: "DELIVERY", TruckId: "trk-02", truckCount: 1 });
+const deliveryDate = logic.firstAvailableCollectionDate(await orders.config(), false);
+const created = await orders.create({ ...payload, fulfillmentMethod: "DELIVERY", TruckId: "trk-02", truckCount: 1,
+  deliveryStartDate: deliveryDate, deliveryEndDate: deliveryDate });
 const saved = await orders.get(created.orders[0].id);
 assert.equal(saved.Items[0].ProductMasterId, product.id);
 assert.equal(saved.Items[0].totalWeightKg, logic.roundWeightKg(product.dryWeightPerM2 * product.widthMm / 1000 * 3));
@@ -84,15 +86,15 @@ function informationMarkup(patch = {}) {
   const defaults = { info: { numberOfTrucks: 1, orderCreationMode: "COMBINE", deliveryPeriod: "DAY", selfCollection: false, customerPO: "", deliveryStartDate: "2026-12-03" }, edit: false, truckReadOnly: false, bcReadOnly: false, initial: null, opts: {}, config, configError: null, trucks: [{ id: "truck", size: "STANDARD", maxLoadTon: 4 }], mode: () => "NONE", maxLoads: () => 20, accessoryOnly: () => false, accessoryDate: () => false, html, icon, labelize, formatDate, getOrderDeliveryEndDate: logic.getOrderDeliveryEndDate, getOrderPoPreview: logic.getOrderPoPreview, firstAvailableCollectionDate: logic.firstAvailableCollectionDate, buttons: () => html`<button>NEXT</button>`, field: (label,name,body) => html`<div class="field"><label for="${name}">${label}</label>${body}</div>`, card: (label, body) => html`<div class="card"><h2>${label}</h2>${body}</div>` };
   const values = { ...defaults, ...patch }; return Function(...Object.keys(values), `${schedulingNotes}${renderInfo};return renderInformation().toString();`)(...Object.values(values));
 }
-let markup = informationMarkup(); assert(!markup.includes('name="selfCollection"')); assert(markup.includes('name="deliveryPeriod" value="DAY"')); assert(markup.includes('name="deliveryPeriod" value="WEEK"')); assert(!markup.includes('name="deliveryEndDate"')); assert(markup.includes('name="TruckId"'));
+let markup = informationMarkup(); assert(!markup.includes('name="selfCollection"')); assert.match(markup, /name="deliveryPeriod"[^>]*value="DAY"/); assert.match(markup, /name="deliveryPeriod"[^>]*value="WEEK"/); assert(!markup.includes('name="deliveryEndDate"')); assert(markup.includes('name="TruckId"'));
 markup = informationMarkup({ config: { ...config, BlackoutDates: [{ type: "HOLIDAY", startDate: "2026-12-03", endDate: "2026-12-04", reason: "Public holiday" }] } });
 assert.match(markup, /Unavailable dates/); assert.match(markup, /03 Dec 2026 – 04 Dec 2026/); assert.match(markup, /Public holiday/);
 markup = informationMarkup({ info: { numberOfTrucks: 3, selfCollection: false, deliveryPeriod: "WEEK", orderCreationMode: "SPLIT", deliveryStartDate: "2026-12-03" } });
 assert(markup.includes("End Date (Read-only)") && markup.includes('value="2026-12-09"')); assert(markup.includes("Individual loads") && markup.includes("Duplicate loads") && markup.includes("Bulk Order") && markup.includes("3 orders"));
-markup = informationMarkup({ mode: () => "ACCESSORY_ONLY", accessoryOnly: () => true, info: { selfCollection: true, deliveryStartDate: "2026-12-01", numberOfTrucks: 1 } }); assert(markup.includes("Accessory Collection Period") && !markup.includes("Choose Truck Capacity"));
+markup = informationMarkup({ mode: () => "ACCESSORY_ONLY", accessoryOnly: () => true, info: { selfCollection: true, deliveryStartDate: "2026-12-01", numberOfTrucks: 1 } }); assert(markup.includes("Collection Period for Accessories") && !markup.includes("Choose Truck Capacity"));
 // ORD-07 both: panel period + separate accessory date; ORD-04 red load badge; ORD-03 cap in max.
-markup = informationMarkup({ mode: () => "BOTH", accessoryDate: () => true, info: { selfCollection: true, deliveryStartDate: "2026-12-10", numberOfTrucks: 1 } }); assert(markup.includes("Panel Collection Period") && markup.includes('name="accessoryCollectionDate"'));
-markup = informationMarkup({ maxLoads: () => 30, info: { numberOfTrucks: 3, selfCollection: false, deliveryPeriod: "DAY", orderCreationMode: "REPEAT", deliveryStartDate: "2026-12-03", customerPO: "" } }); assert(markup.includes('max="30"') && markup.includes('You are ordering <strong class="text-lg">3 loads</strong>') && !markup.includes('data-variant="destructive">3 loads') && markup.includes('placeholder="COMPANY-PROJECT-XXX"') && markup.includes("Customer PO Number is required"));
+markup = informationMarkup({ mode: () => "BOTH", accessoryDate: () => true, info: { selfCollection: true, deliveryStartDate: "2026-12-10", numberOfTrucks: 1 } }); assert(markup.includes("Collection Period for Panel") && markup.includes('name="accessoryCollectionDate"'));
+markup = informationMarkup({ maxLoads: () => 30, info: { numberOfTrucks: 3, selfCollection: false, deliveryPeriod: "DAY", orderCreationMode: "REPEAT", deliveryStartDate: "2026-12-03", customerPO: "" } }); assert(markup.includes('max="30"') && markup.includes('class="alert bg-destructive/10 text-destructive"') && markup.includes('<strong class="text-lg font-bold">3 loads</strong>') && markup.includes('placeholder="COMPANY-PROJECT-XXX"') && markup.includes("Customer PO Number is required"));
 console.log("PASS: source date validation, unchanged edit dates, conditional steps, source date format, actual Information renderer DAY/WEEK/SPLIT/self-collection states");
 
 const reviewSource = source.slice(source.indexOf("  function renderReview() {"), source.indexOf("  function render() {"));

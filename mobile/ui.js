@@ -1,6 +1,7 @@
 // Shared building blocks, mirroring inventory-scanner src/components (Button, BundleItemCard, BundleQrCard, badges,
 // Alert dialogs, toasts, bottom sheets). Overlays render inside the phone frame.
 import { html, raw } from "../js/lib/dom.js";
+import { emit } from "../js/tour/events.js";
 import { bundleQrSvg } from "../js/lib/bundle-qr-sheet.js";
 
 export { html, raw };
@@ -25,6 +26,9 @@ export const bottomBar = body => html`<div class="border-t border-neutral-20 bg-
 export const loadingScreen = () => html`<div class="flex h-full items-center justify-center py-24">${spinner("text-green-600", "size-9")}</div>`;
 export const emptyState = (iconName, text, action = "") => html`<div class="flex flex-col items-center gap-3 px-6 py-16 text-center">${icon(iconName, "text-6xl text-neutral-30")}<p class="whitespace-pre-line text-neutral-60">${text}</p>${action}</div>`;
 export const label = text => html`<p class="text-xs font-medium uppercase tracking-wide text-neutral-50">${text}</p>`;
+export const sectionHeader = (title, description) => html`<header class="shrink-0 border-b border-neutral-20 bg-white px-6 pb-3 pt-4">
+  <h1 class="text-3xl font-bold">${title}</h1><p class="text-neutral-50">${description}</p>
+</header>`;
 export const sectionTitle = (text, iconName) => html`<div class="mb-3 flex items-center gap-2 border-b border-neutral-20 pb-2 font-bold">${iconName ? icon(iconName, "text-lg") : ""}${text}</div>`;
 
 // status.ts: bundle status labels and colours.
@@ -50,6 +54,7 @@ export const bundleItemCard = (b, { bc = false, removable = true } = {}) => html
       <span class="mt-1 inline-block rounded bg-neutral-10 px-1.5 py-0.5 text-sm font-medium uppercase text-neutral-50">${b.itemCode ?? "No Code"}</span>
       <p class="mt-1 text-sm text-neutral-70">${b.productName ?? "Unknown Product"}</p>
       ${b.spec ? html`<p class="text-xs text-neutral-50">${b.spec}</p>` : ""}
+      ${bc && b.packingInstruction ? html`<p class="mt-1 text-sm font-medium">${b.packingInstruction}</p>` : ""}
     </div>
     <div class="flex flex-col items-end gap-2">${pcsBadge(b.piecesCount)}${removable ? html`<button type="button" class="flex size-9 items-center justify-center rounded-full bg-red-50 text-red-600" aria-label="Remove ${b.bundleCode}" data-remove="${b.bundleCode}">${icon("trash-outline", "text-lg")}</button>` : ""}</div>
   </div>
@@ -69,7 +74,7 @@ export const qrCard = (b, { selectable = false, selected = false } = {}) => html
 </article>`;
 
 // InlineErrorBanner / SearchBar
-export const searchBar = (placeholder, value, key) => html`<label class="flex items-center gap-2 rounded-xl border border-neutral-20 bg-white px-4 py-2.5">${icon("search-outline", "text-xl text-neutral-40")}<input class="min-w-0 flex-1 bg-transparent text-base text-neutral-80 outline-none placeholder:text-neutral-40" type="search" placeholder="${placeholder}" value="${value ?? ""}" data-search="${key}" aria-label="${placeholder}"></label>`;
+export const searchBar = (placeholder, value, key) => html`<label class="flex items-center gap-2 rounded-xl border border-neutral-20 bg-white px-4 py-2.5">${icon("search-outline", "text-xl text-neutral-40")}<input class="min-w-0 flex-1 bg-transparent text-base text-neutral-80 outline-none placeholder:text-neutral-40" type="search" placeholder="${placeholder}" value="${value ?? ""}" data-search="${key}" data-tour="mobile-plan-search" aria-label="${placeholder}"></label>`;
 
 // Native Alert.alert → centred dialog. Resolves with the pressed button's value.
 export function dialog(title, message, buttons = [{ label: "OK", value: true }]) {
@@ -78,8 +83,8 @@ export function dialog(title, message, buttons = [{ label: "OK", value: true }])
     el.className = "absolute inset-0 z-50 flex items-center justify-center bg-black/40 p-8";
     el.innerHTML = html`<div role="alertdialog" aria-modal="true" aria-labelledby="dlg-t" class="w-full max-w-xs rounded-2xl bg-white p-5 shadow-xl">
       <h2 id="dlg-t" class="text-lg font-bold">${title}</h2>${message ? html`<p class="mt-2 whitespace-pre-line text-sm text-neutral-70">${message}</p>` : ""}
-      <div class="mt-5 flex justify-end gap-1">${buttons.map((b, i) => html`<button type="button" class="rounded-lg px-3 py-2 text-sm font-bold uppercase tracking-wide ${b.destructive ? "text-red-600" : "text-green-700"}" data-i="${i}">${b.label}</button>`)}</div></div>`;
-    el.onclick = e => { const b = e.target.closest("[data-i]"); if (b) { el.remove(); resolve(buttons[b.dataset.i].value); } };
+      <div class="mt-5 flex justify-end gap-1">${buttons.map((b, i) => html`<button type="button" class="rounded-lg px-3 py-2 text-sm font-bold uppercase tracking-wide ${b.destructive ? "text-red-600" : "text-green-700"}" data-i="${i}" data-tour="mobile-alert-${i}">${b.label}</button>`)}</div></div>`;
+    el.onclick = e => { const b = e.target.closest("[data-i]"); if (b) { el.remove(); resolve(buttons[b.dataset.i].value); emit("mobile:alert-closed", { title }); } };
     frame().append(el); el.querySelector(`[data-i="${buttons.length - 1}"]`).focus();
   });
 }

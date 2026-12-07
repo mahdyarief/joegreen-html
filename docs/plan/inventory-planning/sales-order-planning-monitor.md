@@ -169,15 +169,15 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 
 ### PRD-02 Monitor follows BC — Verify
 
-- [ ] **PRD-02.1** Add one mock SO marked closed in BC.
+- [x] **PRD-02.1** (2026-12-06, mock) Add one mock SO marked closed in BC.
   Where: mock data behind `api/sales-order-planning-monitors.js`. Done when: the SO exists in mock data.
-- [ ] **PRD-02.2** Hide closed SOs from the monitor and from planning source selection.
+- [x] **PRD-02.2** (2026-12-06, mock) Hide closed SOs from the monitor and from planning source selection.
   Where: `api/sales-order-planning-monitors.js`, `api/production-plannings.js` `salesOrderCandidates`. Done when:
   the closed SO appears in neither.
 
 ### Decision 2026-12-05 (open question 11): closed SO by sync, kept for audit
 
 - [ ] **PRD-02.3** An SO closed in BC becomes **Closed** at the next sync: hidden from the monitor and planning sources
-  (PRD-02.2), but the order stays in Order List with status Closed, detail and history read-only. Nothing is deleted.
+  (PRD-02.2), but the order stays in Order List with status Closed, detail and history read-only. Nothing is deleted. The mock applies a simulated BC close in Journey 1.24 and verifies the closed SO is absent from both processing views (2026-12-06).
   Where: mock BC sync in `js/api/sales-order-planning-monitors.js`, `js/api/orders.js` status. Backend B17. Done when:
   the closed mock SO is gone from the monitor and shows as Closed in Order List.

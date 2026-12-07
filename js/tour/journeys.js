@@ -1,8 +1,10 @@
 // Guided journeys: data only. Plan: docs/plan/guided-journey/ (one doc per journey).
 // Chapters come from workflow/requirement.md §3 / §3.2 (J1–J9); `role` is a seeded role in js/mock/roles.js.
 // `target` is a data-tour attribute on the element the step points at; `done` is the real action that advances.
-// `act` is that action, done for the user by Skip step and by scripts/journeys-check.mjs: ["click", child?] |
+// `act` is that action, used by Next, Auto and scripts/journeys-check.mjs: ["click", child?] |
 // ["type", value?] (no value: commit what the field holds) | ["check", child?].
+import { orderToDeliveryScenarios } from "./order-to-delivery-scenarios.js";
+import { orderToDelivery } from "./order-to-delivery.js";
 import { stagedBcPulls } from "../mock/bc-pull-responses.js";
 // QX acceptance item in js/mock/bc-items.js. The onboarding and lifecycle chapters start independently.
 const qxItem = "QX07064076003000W30";
@@ -26,7 +28,8 @@ export const journeys = [
       goal: "The rules that turn a BC Item No into a product.",
       next: "customer-sync",
       steps: [
-        { route: "/master-data/product", target: "bc-mapping-link", text: "Open BC Mapping from the Product page. These rules decide which BC Items become products.", act: ["click"], done: { route: "/master-data/product/bc-mapping" } },
+        { route: "/master-data/product", target: "nav-master-data-product-settings", text: "Open Product Settings in the Master Data sidebar.", act: ["click"], done: { route: "/master-data/product-settings" } },
+        { target: "product-setting-bc-mapping", text: "Open BC Mapping. These rules decide which BC items become products.", act: ["click"], done: { route: "/master-data/product/bc-mapping" } },
         // QX07064076003000W30: the unmapped-prefix row in js/mock/bc-items.js (MD-01 acceptance example), skipped by R1 today.
         { target: "bc-mapping-add-prefixes", text: "R1–R4 map an Item No to a panel or accessory type, R6 sets the standard lengths. BC item QX07064076003000W30 is skipped today: its prefix QX is not in R1. Click Add row under Panel prefix → panel type.", act: ["click"], done: { event: "mapping:row-added", match: { group: "prefixes" } } },
         { target: "bc-mapping-new-prefixes", text: "Type QX, the first 2 letters of the BC Item No, then click outside the field.", act: ["type", "QX"], done: { event: "mapping:key-set", match: { group: "prefixes", key: "QX" } } },
@@ -120,13 +123,13 @@ export const journeys = [
         { target: "yard-save", text: "Save the yard.", act: ["click"], done: { event: "yard:saved" } },
         { target: "yard-view-configurable", text: "View YRD-B again.", act: ["click"], done: { route: "/master-data/yard-configuration/yard-2" } },
         { target: "yard-plan-report", text: "Click View Lane Usage to open the Production Plan Report for YRD-B.", act: ["click"], done: { route: /production-plan-report\?.*yard=yard-2/ } },
-        { target: "plan-report-lane-YRD-B-L01", text: "Open YRD-B-L01. The report shows that this lane is available with 12.345 m capacity.", act: ["click"], done: { event: "plan-report:lane-opened", match: { laneCode: "YRD-B-L01", ready: true } } },
+        { target: "plan-report-lane-YRD-B-L01", text: "Open L01. The report shows that this lane is available with 12.345 m capacity.", act: ["click"], done: { event: "plan-report:lane-opened", match: { laneCode: "YRD-B-L01", ready: true } } },
         { target: "plan-report-lane-close", text: "Close the lane details.", act: ["click"], done: { event: "plan-report:lane-closed" } },
         { target: "nav-master-data-yard-configuration", text: "Return to Yard Configuration from the sidebar.", act: ["click"], done: { route: "/master-data/yard-configuration" } },
         { target: "yard-bc-sync", text: "Click Sync From BC. This time the demo BC response omits YRD-B-L01.", act: ["click"], prepare: stageBcPull("RESOURCE", { omitLaneNo: "YRD-B-L01" }), done: { event: "bc:pull-finished", match: { domain: "RESOURCE" } } },
         { target: "yard-view-configurable", text: "Open YRD-B. The lane is marked Missing from BC.", act: ["click"], done: { route: "/master-data/yard-configuration/yard-2" } },
         { target: "yard-plan-report", text: "Open View Lane Usage again to check the current availability.", act: ["click"], done: { route: /production-plan-report\?.*yard=yard-2/ } },
-        { target: "plan-report-lane-YRD-B-L01", text: "Open the lane in the report. A lane missing from BC is unavailable for new plans.", act: ["click"], done: { event: "plan-report:lane-opened", match: { laneCode: "YRD-B-L01", ready: false } } },
+        { target: "plan-report-lane-YRD-B-L01", text: "Open L01 in the report. A lane missing from BC is unavailable for new plans.", act: ["click"], done: { event: "plan-report:lane-opened", match: { laneCode: "YRD-B-L01", ready: false } } },
         { target: "plan-report-lane-close", text: "Close the lane details.", act: ["click"], done: { event: "plan-report:lane-closed" } },
       ] },
     { id: "product-lifecycle", no: "0.6", title: "Check product removal, failed pulls, and return", persona: "Admin", role: "Admin", app: "Web",
@@ -151,25 +154,34 @@ export const journeys = [
       ] },
     { id: "concrete-density", no: "0.7", title: "Set concrete density for planning", persona: "Admin", role: "Admin", app: "Web",
       goal: "Configure one panel type, update X2 and set the fallback for products without a configured density.",
+      next: "panel-types",
       steps: [
-        { route: "/master-data/product", target: "product-concrete-density", text: "Open Concrete Density from Product.", act: ["click"], done: { route: "/master-data/product/concrete-density" } },
-        { target: "density-add", text: "Click Add panel type in Concrete Density.", act: ["click"], done: { event: "density:row-added" } },
+        { route: "/master-data/product", target: "nav-master-data-product-settings", text: "Open Product Settings in the Master Data sidebar.", act: ["click"], done: { route: "/master-data/product-settings" } },
+        { target: "product-setting-concrete-density", text: "Open Concrete Density.", act: ["click"], done: { route: "/master-data/product/concrete-density" } },
+        { target: "density-add", text: "Click Add density in Concrete Density.", act: ["click"], done: { event: "density:row-added" } },
         { target: "density-type-new", text: "Select XS Waterproof.", act: ["type", "XS_WATERPROOF"], done: { input: "XS_WATERPROOF" } },
         { target: "density-value-new", text: "Enter 2370 kg/m³ for XS Waterproof, the MD-06 acceptance example.", act: ["type", "2370"], done: { input: "2370" } },
         { target: "density-value-X2", text: "Change X2 to 1350 kg/m³. New and edited plans use the new setting, and processed plans keep their recorded density.", act: ["type", "1350"], done: { input: "1350" } },
         { target: "density-fallback", text: "Enter 1100 kg/m³ as the fallback. Planning still shows an estimate warning for types without a row.", act: ["type", "1100"], done: { input: "1100" } },
-        { target: "density-save", text: "Click Save density.", act: ["click"], done: { event: "density:saved" } },
+        { target: "concrete-shift-limit", text: "Cutting List uses this limit to flag a shift that may need overtime. Click Next to continue." },
+        { target: "density-save", text: "Click Save settings.", act: ["click"], done: { event: "density:saved" } },
+      ] },
+    { id: "panel-types", no: "0.8", title: "Manage the panel type catalog", persona: "Admin", role: "Admin", app: "Web",
+      goal: "Find where to add a panel type, then deactivate and reactivate X2.",
+      steps: [
+        { route: "/master-data/product", target: "nav-master-data-product-settings", text: "Open Product Settings in the Master Data sidebar.", act: ["click"], done: { route: "/master-data/product-settings" } },
+        { target: "product-setting-panel-types", text: "Open Panel Types. Product Master, BC Mapping and Concrete Density use this catalog.", act: ["click"], done: { route: "/master-data/product/panel-types" } },
+        { target: "panel-type-add", text: "Click Add panel type to see how a new type is registered.", act: ["click"], done: { event: "panel-type:opened" } },
+        { target: "panel-type-cancel", text: "A new type needs a code, name and two-letter product prefix. For separate standard and custom item prefixes, fill both fields. Click Cancel to practice on an existing type.", act: ["click"], done: { event: "panel-type:closed" } },
+        { target: "panel-type-edit-X2", text: "Edit X2. You can change its name or status here.", act: ["click"], done: { event: "panel-type:opened", match: { code: "X2" } } },
+        { target: "panel-type-status", text: "Select Inactive to hide X2 from new selections.", act: ["type", "INACTIVE"], done: { input: "INACTIVE" } },
+        { target: "panel-type-save", text: "Save. Existing products and settings that use X2 keep their reference.", act: ["click"], done: { event: "panel-type:saved", match: { code: "X2", active: false } } },
+        { target: "panel-type-edit-X2", text: "Edit X2 again to make it available for new selections.", act: ["click"], done: { event: "panel-type:opened", match: { code: "X2" } } },
+        { target: "panel-type-status", text: "Select Active.", act: ["type", "ACTIVE"], done: { input: "ACTIVE" } },
+        { target: "panel-type-save", text: "Save the active status.", act: ["click"], done: { event: "panel-type:saved", match: { code: "X2", active: true } } },
       ] },
   ] },
-  { no: 1, title: "Order to delivery", goal: "One order from the customer to the trailer, through planning, QR and stock.", chapters: [
-    { id: "order-create", no: "1.1", title: "Customer creates an order", persona: "Customer", role: "Customer Creator", app: "Web" },
-    { id: "order-approve", no: "1.2", title: "The order is approved", persona: "Customer approver, sales", role: "Customer Approver", app: "Web" },
-    { id: "plan", no: "1.3", title: "Plan the open order lines", persona: "Planner", role: "Admin", app: "Web" },
-    { id: "print", no: "1.4", title: "Print the cutting list and QR labels", persona: "Planner", role: "Admin", app: "Web" },
-    { id: "stock-in", no: "1.5", title: "Scan bundles into stock", persona: "Packer", role: "Warehouse", app: "Mobile" },
-    { id: "plan-report", no: "1.6", title: "Check planned vs stocked", persona: "Planner", role: "Admin", app: "Web" },
-    { id: "stock-out", no: "1.7", title: "Scan bundles out for delivery", persona: "Forklift picker", role: "Warehouse", app: "Mobile" },
-  ] },
+  { no: 1, title: "Order to delivery", goal: "One order from the customer to the trailer, through planning, QR and stock.", chapters: [...orderToDelivery, ...orderToDeliveryScenarios] },
   { no: 2, title: "Stock correction", goal: "Fix stock when bundles are recut or broken.", chapters: [
     { id: "recut", no: "2.1", title: "Recut bundles to a new length", persona: "Repacking team", role: "Warehouse", app: "Mobile" },
     { id: "broken", no: "2.2", title: "Record a broken product", persona: "Logistics", role: "Admin", app: "Web" },

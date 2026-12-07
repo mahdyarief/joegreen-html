@@ -4,6 +4,7 @@ import { validate, values } from "../../lib/form.js";
 import { auth } from "../../auth.js";
 import { api } from "../../api.js";
 import { openModal } from "../../components/modal.js";
+import { emit } from "../../tour/events.js";
 import { dataTable } from "../../components/data-table.js";
 
 export async function printOrder(id) {
@@ -52,7 +53,7 @@ export function mountOrderActions(el, { onChanged }) {
 }
 export function mountOrderApproval(el, order, { isBcProcessing = false, onChanged } = {}) {
   const internal = auth.user?.permissionType === "INTERNAL";
-  el.innerHTML = html`<div class="flex flex-wrap justify-end gap-3 print:hidden"><button class="btn min-w-40" data-variant="outline" data-revise ${isBcProcessing ? "disabled" : ""}>REVISE</button><button class="btn min-w-40" data-approve ${isBcProcessing ? "disabled" : ""} title="${isBcProcessing ? "Order is being sent to Business Central." : ""}">${icon("shield")}${internal ? "CONFIRM" : "APPROVE"}</button></div>`;
+  el.innerHTML = html`<div class="flex flex-wrap justify-end gap-3 print:hidden"><button class="btn min-w-40" data-variant="outline" data-revise data-tour="order-revise" ${isBcProcessing ? "disabled" : ""}>REVISE</button><button class="btn min-w-40" data-approve data-tour="order-approve" ${isBcProcessing ? "disabled" : ""} title="${isBcProcessing ? "Order is being sent to Business Central." : ""}">${icon("shield")}${internal ? "CONFIRM" : "APPROVE"}</button></div>`;
   let modal, interval, timeout, disposed = false, busy = false;
   const stop = () => { clearInterval(interval); clearTimeout(timeout); };
   function showError(err, current) {
@@ -70,20 +71,21 @@ export function mountOrderApproval(el, order, { isBcProcessing = false, onChange
       current.footer.innerHTML = html`<button class="btn w-full" data-close>Close</button>`;
     }
     current.footer.querySelector("[data-close]").onclick = () => current.close();
+    emit("order:approval-blocked", { code: err.code });
   }
   async function submitApproval(current) {
     if (busy || disposed) return; busy = true; current.el.querySelectorAll("button").forEach(b => b.disabled = true);
     try {
       const result = await api.orders.approval(order.id, { action: "approve" });
       if (disposed) return;
-      if (!result.isBcProcessing) { toast("success", "Order Approved", "Order has been approved successfully."); current.close(); await onChanged(); return; }
+      if (!result.isBcProcessing) { toast("success", "Order Approved", "Order has been approved successfully."); current.close(); emit("order:approved", { id: order.id }); await onChanged(); return; }
       toast("info", "Confirming Order", "Order is being sent to Business Central.");
       current.body.innerHTML = html`<p>Sending order to Business Central...</p><p class="text-muted-foreground">This may take a moment. Please keep this dialog open.</p>`;
       current.footer.innerHTML = "";
       let polling = false;
       interval = setInterval(async () => {
         if (polling || disposed) return; polling = true;
-        try { const status = await api.orders.bcSoStagingStatus(order.id); if (!status.isProcessing) { stop(); current.close(); toast(status.isSuccess ? "success" : "error", status.isSuccess ? "Order Confirmed" : "Failed to Confirm Order", status.isSuccess ? "Order has been confirmed successfully." : "Failed to send order to Business Central."); if (!disposed) await onChanged(); } }
+        try { const status = await api.orders.bcSoStagingStatus(order.id); if (!status.isProcessing) { stop(); current.close(); if (status.isSuccess) emit("order:confirmed", { id: order.id }); else emit("order:approval-blocked", { code: "BC_CONFIRMATION_FAILED" }); toast(status.isSuccess ? "success" : "error", status.isSuccess ? "Order Confirmed" : "Failed to Confirm Order", status.isSuccess ? "Order has been confirmed successfully." : "Failed to send order to Business Central."); if (!disposed) await onChanged(); } }
         catch (err) { stop(); current.close(); toast("error", "Unable to Check Confirmation Status", err.message || "Failed to check confirmation status."); }
         finally { polling = false; }
       }, 3000);
@@ -93,22 +95,23 @@ export function mountOrderApproval(el, order, { isBcProcessing = false, onChange
   }
   el.querySelector("[data-approve]").onclick = () => {
     if (modal?.el.open) return;
-    modal = openModal({ title: internal ? "CONFIRM ORDER" : "APPROVE ORDER", dismissible: false, body: html`<p>Are you sure you want to ${internal ? "confirm" : "approve"} this order?</p>`, footer: html`<button class="btn" data-variant="outline" data-close>Close</button><button class="btn" data-submit>${internal ? "Confirm" : "Approve"}</button>` });
+    modal = openModal({ title: internal ? "CONFIRM ORDER" : "APPROVE ORDER", dismissible: false, body: html`<p>Are you sure you want to ${internal ? "confirm" : "approve"} this order?</p>`, footer: html`<button class="btn" data-variant="outline" data-close>Close</button><button class="btn" data-submit data-tour="order-approve-submit">${internal ? "Confirm" : "Approve"}</button>` });
     const current = modal;
     current.el.addEventListener("cancel", e => { e.preventDefault(); if (!busy && !interval) current.close(); });
     current.footer.querySelector("[data-close]").onclick = () => { if (!busy) current.close(); };
     current.footer.querySelector("[data-submit]").onclick = () => submitApproval(current);
     current.closed.then(stop);
+    emit("order:approval-opened");
   };
   el.querySelector("[data-revise]").onclick = () => {
     if (modal?.el.open) return;
-    modal = openModal({ title: "REVISE ORDER", dismissible: false, body: html`<form novalidate><div class="field"><label for="revise-reason">Reasons for rejection</label><textarea id="revise-reason" name="reason" rows="4" maxlength="1000" required data-required="Please provide reasons for rejection" placeholder="Enter reasons for rejection"></textarea><p class="text-xs text-muted-foreground" data-count>0 / 1000</p></div><button class="btn mt-4 w-full" type="submit">Save</button><button class="btn mt-2 w-full" data-variant="outline" type="button" data-close>Close</button></form>` });
+    modal = openModal({ title: "REVISE ORDER", dismissible: false, body: html`<form novalidate><div class="field"><label for="revise-reason">Reasons for rejection</label><textarea id="revise-reason" data-tour="order-revise-reason" name="reason" rows="4" maxlength="1000" required data-required="Please provide reasons for rejection" placeholder="Enter reasons for rejection"></textarea><p class="text-xs text-muted-foreground" data-count>0 / 1000</p></div><button class="btn mt-4 w-full" type="submit" data-tour="order-revise-save">Save</button><button class="btn mt-2 w-full" data-variant="outline" type="button" data-close>Close</button></form>` });
     const current = modal, form = current.body.querySelector("form");
     current.el.addEventListener("cancel", e => { e.preventDefault(); if (!busy) current.close(); });
     form.querySelector("[data-close]").onclick = () => { if (!busy) current.close(); };
     form.elements.reason.oninput = e => { form.querySelector("[data-count]").textContent = `${e.target.value.length} / 1000`; e.target.setCustomValidity(""); };
     form.onsubmit = async e => { e.preventDefault(); form.elements.reason.setCustomValidity(form.elements.reason.value.trim() ? "" : "Please provide reasons for rejection"); if (busy || !validate(form)) return; const note = values(form).reason; busy = true; form.querySelectorAll("button,textarea").forEach(b => b.disabled = true);
-      try { await api.orders.approval(order.id, { action: "reject", note }); toast("success", "Order Revised", "Order has been revised successfully."); current.close(); if (!disposed) await onChanged(); } catch (err) { toast("error", "Failed to revise order", err.message); } finally { busy = false; form.querySelectorAll("button,textarea").forEach(b => b.disabled = false); } };
+      try { await api.orders.approval(order.id, { action: "reject", note }); toast("success", "Order Revised", "Order has been revised successfully."); current.close(); emit("order:revision-requested", { id: order.id }); if (!disposed) await onChanged(); } catch (err) { toast("error", "Failed to revise order", err.message); } finally { busy = false; form.querySelectorAll("button,textarea").forEach(b => b.disabled = false); } };
   };
   return () => { disposed = true; stop(); modal?.close(); };
 }

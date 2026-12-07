@@ -1,5 +1,5 @@
 // app/(tabs)/qr-generator.tsx: Production Planning list (search + Stock In status filter + batch cards).
-import { html, icon, button, bottomBar, searchBar, loadingScreen, emptyState, label, progressRow, bcPill, sheet, fmt } from "../ui.js";
+import { html, icon, button, bottomBar, sectionHeader, searchBar, loadingScreen, emptyState, label, progressRow, bcPill, sheet, fmt } from "../ui.js";
 import { listBatches } from "../data.js";
 
 const FILTERS = [["", "All"], ["NOT_STARTED", "Not Started"], ["PARTIAL", "Partial"], ["FULL", "Full"], ["NOT_APPLICABLE", "N/A"]];
@@ -8,8 +8,9 @@ export const bcHelp = () => sheet("What does this status mean?", html`<dl class=
   ${[["Pending", "Your production order is waiting to be created in Business Central"], ["Syncing", "Your production order is being created in Business Central"], ["Synced", "Your production order has been created in Business Central"], ["Failed", "Your production order could not be created in Business Central. Open the batch details and check BC Error for more information."]].map(([t, d]) => html`<div><dt class="font-bold">${t}</dt><dd class="text-neutral-70">${d}</dd></div>`)}
   </dl><div class="mt-4 space-y-2 border-t border-neutral-20 pt-4 text-sm text-neutral-70"><p>This status is only for the production order in Business Central. If it fails, your production plan still exists. Do not create the same production plan again.</p><p>You can download or print the QR codes once the PDF is ready, even if this status is Failed</p><p>A dash (-) means no status is available. If you see a status not listed here, ask your admin for help.</p></div>`);
 
-const batchCard = b => html`<a href="#/planning/${b.id}" class="block space-y-3 rounded-xl border border-neutral-20 bg-white p-4 active:bg-neutral-10">
+const batchCard = b => html`<a href="#/planning/${b.id}" data-tour="mobile-plan-${b.id}" class="block space-y-3 rounded-xl border border-neutral-20 bg-white p-4 active:bg-neutral-10">
   <div class="flex items-center justify-between gap-2"><p class="truncate font-bold">${b.batchCode}</p><span class="inline-flex shrink-0 items-center gap-1 rounded-full border border-blue-600/25 bg-blue-50 px-2 py-0.5 text-sm font-semibold text-blue-600">${icon("cube-outline", "text-sm")}${fmt(b.bundleCount)} Bundle</span></div>
+  ${b.yardCode ? html`<p class="text-sm text-neutral-70">${b.yardCode} · ${b.shift === "NIGHT" ? "Night" : "Day"} · ${b.bcDueDate}</p>` : ""}
   <div class="flex items-end justify-between gap-2"><div class="min-w-0">${label("Item Code")}<p class="truncate text-sm text-neutral-80">${b.itemCode}</p></div><p class="flex min-w-0 items-center gap-1 text-sm text-neutral-70">${icon("person-outline", "text-base")}<span class="truncate">${b.createdBy}</span></p></div>
   ${progressRow("Stock In", b.stockIn)}
   <div class="grid grid-cols-2 gap-x-3 gap-y-2 border-t border-neutral-20 pt-3"><div class="col-span-2">${label("BC Production Order")}<p class="text-sm font-semibold">${b.bcPo ?? "-"}</p></div>
@@ -22,7 +23,8 @@ export default function Planning(ctx) {
   const setQuery = patch => { const q = new URLSearchParams({ q: search, status, ...patch }); [...q].forEach(([k, v]) => !v && q.delete(k)); ctx.go(`/planning${q.size ? `?${q}` : ""}`, { replace: true }); };
   return {
     tab: true,
-    body: html`<div class="space-y-4 px-6 pb-6 pt-8"><div><h1 class="text-3xl font-bold">Production Planning</h1><p class="text-neutral-50">Create plans and track Stock In progress.</p></div>
+    sectionHeader: sectionHeader("Production Planning", "View production plans and track Stock In progress."),
+    body: html`<div class="space-y-4 px-6 pb-6 pt-4">
       ${searchBar("Search batch, item, or product", search, "q")}
       <div><p class="mb-1.5 text-sm font-semibold text-neutral-80">Stock In Status</p><button type="button" class="flex w-full items-center justify-between rounded-xl border border-neutral-20 px-4 py-3.5" data-filter><span>${FILTERS.find(f => f[0] === status)[1]}</span>${icon("chevron-down", "text-lg text-neutral-50")}</button></div>
       <div class="space-y-3" data-list>${loadingScreen()}</div></div>`,

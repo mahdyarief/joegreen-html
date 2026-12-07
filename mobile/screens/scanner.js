@@ -40,10 +40,10 @@ export default function Scanner(ctx) {
     title: f.title, back: ctx.flow === "adjustment" ? "/adjustment" : "/home",
     body: html`<div class="p-4 pb-24"><div data-camera>${cameraBox()}</div>
       <label for="manual" class="mt-5 block text-sm text-neutral-70">Or enter bundle ID manually</label>
-      <input id="manual" class="mt-1.5 w-full rounded-xl border border-neutral-30 bg-neutral-10 px-4 py-4 uppercase outline-none placeholder:normal-case focus:border-green-500" placeholder="e.g. ${demoCodes(ctx.flow).ok?.bundleCode ?? "BATCH-26020012-B0001"}" autocapitalize="characters" autocomplete="off">
-      <div class="mt-3" data-manual>${button("Add Manually", { variant: "success", iconName: "add", disabled: true })}</div>
+      <input id="manual" data-tour="mobile-scan-code" class="mt-1.5 w-full rounded-xl border border-neutral-30 bg-neutral-10 px-4 py-4 uppercase outline-none placeholder:normal-case focus:border-green-500" placeholder="e.g. ${demoCodes(ctx.flow).ok?.bundleCode ?? "BATCH-26020012-B0001"}" autocapitalize="characters" autocomplete="off">
+      <div class="mt-3" data-manual data-tour="mobile-scan-add">${button("Add Manually", { variant: "success", iconName: "add", disabled: true })}</div>
       <section data-list>${listHtml()}</section></div>`,
-    bottom: bottomBar(html`<div data-next>${button(f.next, { disabled: !list.length })}</div>`),
+    bottom: bottomBar(html`<div data-next data-tour="mobile-scan-review">${button(f.next, { disabled: !list.length })}</div>`),
     mount(root) {
       const $ = s => root.querySelector(s);
       let timer;
@@ -67,7 +67,7 @@ export default function Scanner(ctx) {
         if (!alert) {
           const b = await findBundle(code);
           if (!b) alert = ["Error", f.notFound];
-          else if (!ACCEPT[ctx.flow].includes(b.status)) alert = ["Invalid Status", `This bundle cannot be processed because its status is ${statusLabel(b.status).toUpperCase()}.\n\nExpected status: ${ACCEPT[ctx.flow].map(s => statusLabel(s).toUpperCase()).join(" or ")}`];
+          else if (!ACCEPT[ctx.flow].includes(b.status) || ctx.flow === "stock-in" && b.validationLocked) alert = ["Invalid Status", `This bundle cannot be processed because its status is ${statusLabel(b.status).toUpperCase()}.\n\nExpected status: ${ACCEPT[ctx.flow].map(s => statusLabel(s).toUpperCase()).join(" or ")}`];
           else { list = [{ ...b }, ...list]; save(); paint(); emit("scan:ok", { flow: ctx.flow, bundleCode: b.bundleCode }); alert = ["Success", `Bundle ${b.bundleCode} added successfully.`]; if (!fromCamera) $("#manual").value = ""; }
         }
         await dialog(alert[0], alert[1]);
