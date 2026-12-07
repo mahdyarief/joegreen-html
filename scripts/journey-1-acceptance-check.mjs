@@ -163,8 +163,8 @@ assert.equal(reusableLane.thicknessMm, undefined);
 const previousProduct = plan.sources[0];
 const { data: [legacyOrder] } = await api.productionPlannings.salesOrderCandidates({ productionDueDate: short.date, search: "SO-2026-0002" });
 const newProduct = (await api.productionPlannings.salesOrderLines(legacyOrder.id)).find(line => line.ProductMasterId !== previousProduct.ProductMasterId
-  && line.qtyRemainingToPlan >= 2 && (line.thicknessMm !== previousProduct.thicknessMm || line.diameterMm !== previousProduct.diameterMm));
-assert.ok(newProduct, "legacy released SO contains a different in-stock panel size");
+  && line.qtyRemainingToPlan >= 2);
+assert.ok(newProduct, "released SO contains a different Product ID available to plan");
 const { lengthMm, thicknessMm, diameterMm, snapWidthMm, snapDryWeightPerM2, minPcsPerBundle, maxPcsPerBundle } = newProduct;
 const newSource = {
   id: crypto.randomUUID(), sourceType: "SO", ProductMasterId: newProduct.ProductMasterId,

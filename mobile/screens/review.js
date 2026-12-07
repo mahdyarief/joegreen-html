@@ -48,19 +48,35 @@ function receipt(flow, results, onDone) {
   frame().append(el);
 }
 
+function validatePackedPieces(screen, edits) {
+  for (const editor of screen.querySelectorAll("[data-bundle-quantity]")) {
+    if (!edits[editor.dataset.bundleQuantity]) continue;
+    const packed = editor.querySelector("[data-actual-pcs]");
+    if (!packed.reportValidity()) return false;
+    const reason = editor.querySelector("[data-quantity-reason]");
+    reason.setCustomValidity(reason.value.trim() ? "" : "Enter a reason for changing the bundle quantity.");
+    if (!reason.reportValidity()) return false;
+  }
+  return true;
+}
+
 export default function Review(ctx) {
   const f = FLOW[ctx.flow];
   let list = ctx.drafts.get(ctx.flow);
-  const edits = {};
+  const edits = Object.fromEntries(list.filter(bundle => bundle.canChangeQuantity && bundle.quantityEdit)
+    .map(bundle => [bundle.id, bundle.quantityEdit]));
+  const saveDraft = () => ctx.drafts.set(ctx.flow, list.map(bundle => ({ ...bundle, quantityEdit: edits[bundle.id] })));
   const totals = (list = revisedQuantities(ctx.drafts.get(ctx.flow), edits)) => html`<div class="overflow-hidden rounded-xl border border-neutral-20">
       <div class="flex justify-between bg-green-700 p-4 text-white"><div><p class="text-xs uppercase text-green-100">Total Bundles</p><p class="text-2xl font-bold tabular-nums">${list.length}</p></div>
-        <div class="text-right"><p class="text-xs uppercase text-green-100">Total Quantity</p><p class="text-2xl font-bold tabular-nums">${fmt(list.reduce((s, b) => s + b.piecesCount, 0))} pcs</p></div></div>
+        <div class="text-right"><p class="text-xs uppercase text-green-100">${f.bc ? "Total Packed" : "Total Quantity"}</p><p class="text-2xl font-bold tabular-nums">${fmt(list.reduce((s, b) => s + b.piecesCount, 0))} pcs</p></div></div>
       <div class="bg-white p-4"><p class="mb-2 text-sm font-bold uppercase text-neutral-50">Summary Breakdown</p>
         ${groups(list, f.bc).map(g => html`<div class="border-t border-neutral-20 py-3 first:border-0"><div class="flex gap-3"><div class="min-w-0 flex-1"><p class="font-bold">${g.itemCode ?? "No Code"}</p><p class="text-sm text-neutral-60">${g.productName ?? "Unknown Product"}</p><p class="text-xs text-neutral-50">${g.spec ?? ""}</p></div>
-          <div class="h-fit rounded-lg border border-neutral-20 bg-neutral-10 px-3 py-1.5 text-right"><p class="font-bold tabular-nums">${fmt(g.pcs)} pcs</p><p class="text-xs text-neutral-60">${g.count} bundles</p></div></div>
-          ${f.bc ? html`<div class="mt-2 grid grid-cols-2 text-sm"><p><span class="block text-xs uppercase text-neutral-50">BC Production Order</span><span class="font-semibold">${g.bcPo ?? "-"}</span></p><p><span class="block text-xs uppercase text-neutral-50">BC Prod. Line</span><span class="font-semibold">${g.bcLine ?? "-"}</span></p></div>` : ""}</div>`)}</div></div>`;
-  const body = () => list.length ? html`<div class="space-y-4 p-4"><div data-review-totals>${totals()}</div><p class="text-sm font-bold uppercase tracking-wider text-neutral-50">Bundle Details</p><div>${list.map(b => html`
-    ${bundleItemCard(b, { bc: f.bc })}${ctx.flow === "stock-in" ? bundleQuantityEditor(b, edits[b.id], { mobile: true }) : ""}`)}</div></div>`
+          <div class="h-fit rounded-lg border border-neutral-20 bg-neutral-10 px-3 py-1.5 text-right"><p class="font-bold tabular-nums">${fmt(g.pcs)} pcs</p><p class="text-xs text-neutral-60">${g.count} ${g.count === 1 ? "bundle" : "bundles"}</p></div></div>
+          ${f.bc ? html`<div class="mt-2 grid grid-cols-2 gap-x-3 text-sm"><p class="wrap-anywhere"><span class="block text-xs uppercase text-neutral-50">BC Production Order</span><span class="font-semibold">${g.bcPo ?? "-"}</span></p><p><span class="block text-xs uppercase text-neutral-50">BC Prod. Line</span><span class="font-semibold">${g.bcLine ?? "-"}</span></p></div>` : ""}</div>`)}</div></div>`;
+  const body = () => list.length ? html`<div class="space-y-4 p-4"><div data-review-totals>${totals()}</div><p class="text-sm font-bold uppercase tracking-wider text-neutral-50">Bundle Details</p><div>${list.map(bundle => bundleItemCard(bundle, {
+    bc: f.bc,
+    quantityEditor: ctx.flow === "stock-in" ? bundleQuantityEditor(bundle, edits[bundle.id], { mobile: true }) : "",
+  }))}</div></div>`
     : emptyState("document-text-outline", "No bundles to review.", html`<div class="w-40" data-goback>${button("Go Back", { size: "sm" })}</div>`);
   return {
     title: f.title, back: f.back,
@@ -69,15 +85,23 @@ export default function Review(ctx) {
     mount(root) {
       const screen = root.querySelector("#screen");
       root.addEventListener("input", event => {
-        if (updateBundleQuantityEdit(event, edits)) root.querySelector("[data-review-totals]").innerHTML = totals();
+        if (!updateBundleQuantityEdit(event, edits)) return;
+        saveDraft();
+        root.querySelector("[data-review-totals]").innerHTML = totals();
       });
       root.addEventListener("click", async e => {
         if (e.target.closest("[data-goback]")) return ctx.back(f.back);
         const rm = e.target.closest("[data-remove]");
         if (rm && await dialog("Remove Bundle", "Are you sure you want to remove this bundle from the list?", [{ label: "Cancel", value: false }, { label: "Remove", value: true, destructive: true }])) {
-          list = list.filter(b => b.bundleCode !== rm.dataset.remove); ctx.drafts.set(ctx.flow, list); screen.innerHTML = body(); if (!list.length) root.querySelector("#bottom")?.remove();
+          const removed = list.find(bundle => bundle.bundleCode === rm.dataset.remove);
+          list = list.filter(bundle => bundle !== removed);
+          if (removed) delete edits[removed.id];
+          saveDraft();
+          screen.innerHTML = body();
+          if (!list.length) root.querySelector("#bottom")?.remove();
         }
         if (e.target.closest("[data-confirm] button")) {
+          if (!validatePackedPieces(screen, edits)) return;
           const slot = root.querySelector("[data-confirm]"); slot.innerHTML = button("Processing...", { loading: true });
           try {
             const results = await submitStock(ctx.flow, list.map(b => b.bundleCode), edits);

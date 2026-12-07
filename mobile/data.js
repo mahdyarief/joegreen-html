@@ -101,7 +101,8 @@ export async function findBundle(code) {
     const row = await stock.lookupBundle(code, session.user);
     const mobileBundle = byCode.get(String(code).trim().toUpperCase());
     return mobileBundle?.id === row.id ? {
-      ...mobileBundle, canChangeQuantity: row.canChangeQuantity, packingInstruction: row.packingInstruction,
+      ...mobileBundle, canChangeQuantity: row.canChangeQuantity, maxPackedPieces: row.maxPackedPieces,
+      packingInstruction: row.packingInstruction,
     } : null;
   } catch { return null; }
 }

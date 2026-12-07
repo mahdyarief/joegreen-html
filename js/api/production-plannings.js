@@ -101,6 +101,24 @@ function verifySlotCapacity(yard, dueDate, shift, laneRows, sources) {
 }
 
 export function planningRecord(p) { return { ...p, shift: p.shift ?? "DAY", stockInBundles: p.bundles.filter(b => ["IN_STOCK", "STOCK_OUT"].includes(b.status)).length }; }
+
+function plannedProducts(plan) {
+  const sources = new Map(plan.sources.map(source => [source.id, source]));
+  const quantities = plan.status === "DRAFT"
+    ? plan.sources.map(source => [source, source.plannedQty])
+    : plan.poLines.map(line => [sources.get(line.ProductionPlanningSourceId), line.allocatedQty]);
+  const products = new Map();
+  for (const [source, pcs] of quantities) {
+    if (!source || !pcs) continue;
+    const { ProductMasterId, productNameSnapshot: name, itemCodeSnapshot: itemCode, lengthMm } = source;
+    const key = JSON.stringify([ProductMasterId, itemCode, lengthMm]);
+    const row = products.get(key) ?? { name, itemCode, lengthMm, pcs: 0 };
+    row.pcs += pcs;
+    products.set(key, row);
+  }
+  return [...products.values()].sort((a, b) => (a.name ?? "").localeCompare(b.name ?? "") || b.lengthMm - a.lengthMm);
+}
+
 function save(input, existing) {
   const status = input.status ?? "DRAFT", sources = (input.sources ?? []).map(currentPlanDensity), laneRows = input.lanes ?? [];
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.productionDueDate) || sources.length === 0 || sources.length > 100) throw new Error("Review the due date and selected sources.");
@@ -253,7 +271,16 @@ export const productionPlannings = {
     if (!yard) return fail("Select a valid yard.");
     return delay({ yard, ...buildPackingList(plannings, yardId, date, shift) });
   },
-  list: ({ search, itemCode, yardConfigurationId, sourceCategory, status, ...paging } = {}) => delay(paginate(plannings.filter(p => (!search || contains(p.code, search) || p.sources.some(s => contains(s.orderCode, search))) && (!itemCode || p.sources.some(s => contains(s.itemCodeSnapshot, itemCode))) && (!yardConfigurationId || p.YardConfigurationId === yardConfigurationId) && (!sourceCategory || p.sourceCategory === sourceCategory) && (!status || p.status === status)).map(planningRecord), paging)),
+  list({ search, itemCode, yardConfigurationId, sourceCategory, status, ...paging } = {}) {
+    const matches = plannings.filter(plan =>
+      (!search || contains(plan.code, search) || plan.sources.some(source => contains(source.orderCode, search)))
+      && (!itemCode || plan.sources.some(source => contains(source.itemCodeSnapshot, itemCode)))
+      && (!yardConfigurationId || plan.YardConfigurationId === yardConfigurationId)
+      && (!sourceCategory || plan.sourceCategory === sourceCategory)
+      && (!status || plan.status === status));
+    const { data, meta } = paginate(matches, paging);
+    return delay({ data: data.map(plan => ({ ...planningRecord(plan), plannedProducts: plannedProducts(plan) })), meta });
+  },
   get(id) {
     const plan = plannings.find(row => row.id === id);
     if (!plan) return fail("Production planning not found.");

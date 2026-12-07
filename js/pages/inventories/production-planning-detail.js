@@ -6,13 +6,120 @@ import { pageTitle } from "../../components/page-title.js";
 import { imageZoom,initImageZooms } from "../../components/image-zoom.js";
 import { openModal } from "../../components/modal.js";
 import { table,dl,loading,controls,filters,input,select,backSearch } from "./inventory-ui.js";
+import { mountStockIn } from "./production-planning-stock-in.js";
 import { renderPlanningPoLanes } from "./production-planning-po-lanes.js";
 import { renderPlanningSources, mountPlanningSourceExpansion } from "./production-planning-sources.js";
 import { isUuid } from "./stock-logic.js";
 import { planningBadge,formatPlanningCount,formatPlanningVolume,formatPlanningMeters,bundleMilestone,planningOperationalProgress,formatPlanningDateTime } from "./planning-shared.js";
-export default async function PlanningDetail(el,ctx){document.title="Production Planning | JOE Green";if(!isUuid(ctx.params.id)){el.innerHTML=html`<div class="p-8">Invalid production planning link. <a class="btn" href="#/inventories/production-planning">Back to list</a></div>`;return;}el.innerHTML=loading();let modal,p;try{p=await api.productionPlannings.get(ctx.params.id);}catch(err){el.innerHTML=html`<div class="p-6 flex flex-col gap-4"><div class="alert" data-variant="destructive">${err.message||"Production planning not found."}</div><div class="flex gap-2"><button class="btn" data-retry-detail>Retry</button><a class="btn" data-variant="outline" href="#/inventories/production-planning">Back to list</a></div></div>`;el.querySelector("[data-retry-detail]").onclick=async()=>{const {refresh}=await import("../../router.js");refresh();};return;}if(!el.isConnected)return;document.title=`${p.code} | JOE Green`;const progress=planningOperationalProgress(p),tab=ctx.query.get("tab")??"po-lane",monitor=ctx.query.get("monitor"),back=monitor?`/inventories/sales-order-planning-monitor/${encodeURIComponent(monitor)}`:backSearch("planning-list-search","/inventories/production-planning");
-  el.innerHTML=html`${pageTitle({title:p.code,backUrl:back,action:html`<div class="flex flex-wrap gap-2">${p.status==="PROCESSED"?html`<a class="btn" data-variant="outline" data-tour="planning-cutting-list" href="#/plans/cutting-list?${new URLSearchParams({date:p.productionDueDate,shift:p.shift??"DAY",yard:p.YardConfigurationId})}">Cutting List</a>`:""}${monitor?html`<a class="btn" data-variant="outline" href="#${back}">Back to SO Monitor</a>`:""}${p.status==="DRAFT"&&p.permissions.canEdit&&auth.has("inventory.production_planning.update")?html`<a class="btn" href="#/inventories/production-planning/${p.id}/edit">Edit Draft</a>`:""}${p.status==="PROCESSED"&&auth.has("inventory.production_planning.print")?html`<button class="btn" data-variant="outline" data-pdf="print">Print</button>`:""}${p.status==="PROCESSED"&&auth.has("inventory.production_planning.download")?html`<button class="btn" data-variant="outline" data-pdf="download">Download PDF</button>`:""}</div>`})}<div class="p-4 lg:px-6 flex min-w-0 flex-col gap-4"><section aria-label="Overview" class="card gap-0 px-4 py-3"><div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm"><span class="flex gap-2">${planningBadge(p.status)}${p.status==="DRAFT"?"":planningBadge(p.qrStatus)}</span><span class="whitespace-nowrap"><span class="text-muted-foreground">Date</span> <strong>${p.productionDueDate}</strong></span><span class="whitespace-nowrap"><span class="text-muted-foreground">Shift</span> <strong>${p.shift==="NIGHT"?"Night":"Day"}</strong></span><span class="whitespace-nowrap"><span class="text-muted-foreground">Yard</span> <strong>${p.yardCode}</strong></span><span class="whitespace-nowrap"><span class="text-muted-foreground">Pcs</span> <strong class="tabular-nums">${p.totalPcs}</strong></span><span class="whitespace-nowrap"><span class="text-muted-foreground">Bundles</span> <strong class="tabular-nums">${p.totalBundles}</strong></span><span class="whitespace-nowrap"><span class="text-muted-foreground">Concrete</span> <strong class="tabular-nums">${formatPlanningVolume(p.concreteVolumeM3)} m³</strong></span><span class="whitespace-nowrap"><span class="text-muted-foreground">Length</span> <strong class="tabular-nums">${formatPlanningMeters(p.totalPanelLengthMm)} m</strong></span><span class="whitespace-nowrap"><span class="text-muted-foreground">Stock in</span> <strong class="tabular-nums">${bundleMilestone(progress.stockIn,p.totalBundles)}</strong></span><span class="whitespace-nowrap"><span class="text-muted-foreground">Stock out</span> <strong class="tabular-nums">${bundleMilestone(progress.stockOut,p.totalBundles)}</strong></span></div><details class="mt-2 text-sm"><summary class="cursor-pointer text-muted-foreground">More details</summary><div class="mt-2">${dl([["YARD",`${p.yardCode} - ${p.yardName}`],["SOURCES",planningBadge(p.sourceCategory)],["SALES ORDER COUNT",p.salesOrderCount],["LANES",p.laneCount],["CREATED BY",p.CreatedByAccount?.fullName??"-"],["CREATED AT",formatPlanningDateTime(p.createdAt)]])}</div></details></section><div class="button-group w-fit flex flex-wrap" role="tablist">${[["po-lane","Lanes"],["sources","Sources"],["bundles","Bundles"]].map(([value,label])=>html`<button class="btn" data-variant="${tab===value?"primary":"outline"}" role="tab" aria-selected="${tab===value}" data-tab="${value}">${label}</button>`)}</div><div id="planning-tab" class="min-w-0"></div></div>`;
-  const state=controls(el,ctx),target=el.querySelector("#planning-tab");let nested, stopImageZooms;el.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>state.set({tab:b.dataset.tab==="po-lane"?"":b.dataset.tab,page:"",search:"",sourceType:"",status:""}));
+const reportPath = "/inventories/production-plan-report";
+const planningPath = "/inventories/production-planning";
+const planningTabs = [["po-lane", "Lanes"], ["sources", "Sources"], ["bundles", "Bundles"]];
+const stockTab = ["stock-in", "Stock In & Validation"];
+
+function backToReport(query) {
+  const filters = new URLSearchParams();
+  for (const key of ["productionDueDate", "shift", "yard"]) {
+    if (query.has(key)) filters.set(key, query.get(key));
+  }
+  return filters.size ? `${reportPath}?${filters}` : backSearch("report-list-search", reportPath);
+}
+
+function planningActions(plan, back, monitor) {
+  const processed = plan.status === "PROCESSED";
+  const cuttingQuery = new URLSearchParams({ date: plan.productionDueDate, shift: plan.shift, yard: plan.YardConfigurationId });
+  return html`<div class="flex flex-wrap gap-2">
+    ${processed ? html`<a class="btn" data-variant="outline" data-tour="planning-cutting-list" href="#/plans/cutting-list?${cuttingQuery}">Cutting List</a>` : ""}
+    ${monitor ? html`<a class="btn" data-variant="outline" href="#${back}">Back to SO Monitor</a>` : ""}
+    ${plan.status === "DRAFT" && plan.permissions.canEdit && auth.has("inventory.production_planning.update") ? html`<a class="btn" href="#${planningPath}/${plan.id}/edit">Edit Draft</a>` : ""}
+    ${processed && auth.has("inventory.production_planning.print") ? html`<button class="btn" data-variant="outline" data-pdf="print">Print</button>` : ""}
+    ${processed && auth.has("inventory.production_planning.download") ? html`<button class="btn" data-variant="outline" data-pdf="download">Download PDF</button>` : ""}
+  </div>`;
+}
+
+function planOverview(data, plan) {
+  const progress = plan ? planningOperationalProgress(plan) : null;
+  return html`<section aria-label="Overview" class="card gap-0 px-4 py-3">
+    <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+      ${plan ? html`<span class="flex gap-2">${planningBadge(plan.status)}${plan.status === "DRAFT" ? "" : planningBadge(plan.qrStatus)}</span>` : ""}
+      <span class="whitespace-nowrap"><span class="text-muted-foreground">Date</span> <strong>${data.productionDueDate}</strong></span>
+      <span class="whitespace-nowrap"><span class="text-muted-foreground">Shift</span> <strong>${data.shift === "NIGHT" ? "Night" : "Day"}</strong></span>
+      <span class="whitespace-nowrap"><span class="text-muted-foreground">Yard</span> <strong>${data.yardCode}</strong></span>
+      ${plan ? html`
+        <span class="whitespace-nowrap"><span class="text-muted-foreground">Pcs</span> <strong class="tabular-nums">${plan.totalPcs}</strong></span>
+        <span class="whitespace-nowrap"><span class="text-muted-foreground">Bundles</span> <strong class="tabular-nums">${plan.totalBundles}</strong></span>
+        <span class="whitespace-nowrap"><span class="text-muted-foreground">Concrete</span> <strong class="tabular-nums">${formatPlanningVolume(plan.concreteVolumeM3)} m³</strong></span>
+        <span class="whitespace-nowrap"><span class="text-muted-foreground">Length</span> <strong class="tabular-nums">${formatPlanningMeters(plan.totalPanelLengthMm)} m</strong></span>
+        <span class="whitespace-nowrap"><span class="text-muted-foreground">Stock in</span> <strong class="tabular-nums">${bundleMilestone(progress.stockIn, plan.totalBundles)}</strong></span>
+        <span class="whitespace-nowrap"><span class="text-muted-foreground">Stock out</span> <strong class="tabular-nums">${bundleMilestone(progress.stockOut, plan.totalBundles)}</strong></span>` : ""}
+    </div>
+    ${plan ? html`<details class="mt-2 text-sm">
+      <summary class="cursor-pointer text-muted-foreground">More details</summary>
+      <div class="mt-2">${dl([["YARD", `${plan.yardCode} - ${plan.yardName}`], ["SOURCES", planningBadge(plan.sourceCategory)], ["SALES ORDER COUNT", plan.salesOrderCount], ["LANES", plan.laneCount], ["CREATED BY", plan.CreatedByAccount?.fullName ?? "—"], ["CREATED AT", formatPlanningDateTime(plan.createdAt)]])}</div>
+    </details>` : ""}
+  </section>`;
+}
+
+export default async function PlanningDetail(el, ctx) {
+  const reportEntry = ctx.path.startsWith(`${reportPath}/`);
+  const canReadPlanning = auth.has("inventory.production_planning.read");
+  const canReadReport = auth.user?.permissionType === "INTERNAL" && auth.has("inventory.production_plan_report.read");
+  if (reportEntry ? !canReadReport : !canReadPlanning) return ctx.navigate("/403", { replace: true });
+
+  const monitor = ctx.query.get("monitor");
+  const back = reportEntry ? backToReport(ctx.query) : monitor
+    ? `/inventories/sales-order-planning-monitor/${encodeURIComponent(monitor)}`
+    : backSearch("planning-list-search", planningPath);
+  const defaultTab = reportEntry ? "stock-in" : "po-lane";
+  const tabs = [...(canReadPlanning ? planningTabs : []), ...(canReadReport ? [stockTab] : [])];
+  const requestedTab = ctx.query.get("tab");
+  const tab = tabs.some(([value]) => value === requestedTab) ? requestedTab : defaultTab;
+  const stockIn = tab === "stock-in";
+
+  if (!isUuid(ctx.params.id)) {
+    el.innerHTML = html`<div class="p-8">Invalid production planning link. <a class="btn" href="#${back}">Back to list</a></div>`;
+    return;
+  }
+  el.innerHTML = loading();
+  let data;
+  try {
+    data = await (stockIn ? api.productionPlanReports : api.productionPlannings).get(ctx.params.id);
+  } catch (error) {
+    if (!el.isConnected) return;
+    el.innerHTML = html`<div class="p-6 flex flex-col gap-4">
+      <div class="alert" data-variant="destructive">${error.message || "Production planning could not be loaded."}</div>
+      <div class="flex gap-2"><button class="btn" data-retry-detail>Retry</button><a class="btn" data-variant="outline" href="#${back}">Back to list</a></div>
+    </div>`;
+    el.querySelector("[data-retry-detail]").onclick = async () => (await import("../../router.js")).refresh();
+    return;
+  }
+  if (!el.isConnected) return;
+
+  const p = stockIn ? null : data;
+  const visibleTabs = p?.status === "DRAFT" ? tabs.filter(([value]) => value !== "stock-in") : tabs;
+  document.title = `${data.code} | JOE Green`;
+  el.innerHTML = html`
+    ${pageTitle({ title: data.code, backUrl: back, action: p ? planningActions(p, back, monitor) : "" })}
+    <div class="p-4 lg:px-6 flex min-w-0 flex-col gap-4">
+      ${planOverview(data, p)}
+      <div class="button-group w-fit flex flex-wrap" role="tablist" aria-label="Production plan detail">
+        ${visibleTabs.map(([value, label]) => html`<button type="button" class="btn" data-variant="${tab === value ? "primary" : "outline"}" role="tab" aria-controls="planning-tab" aria-selected="${tab === value}" data-tab="${value}">${label}</button>`)}
+      </div>
+      <div id="planning-tab" role="tabpanel" aria-label="${visibleTabs.find(([value]) => value === tab)?.[1]}" class="min-w-0"></div>
+    </div>`;
+  const state = controls(el, ctx, { pagination: !stockIn });
+  const target = el.querySelector("#planning-tab");
+  el.querySelectorAll("[data-tab]").forEach(button => {
+    button.onclick = () => {
+      if (button.dataset.tab === tab) return;
+      state.set({ tab: button.dataset.tab === defaultTab ? "" : button.dataset.tab, page: "", pageSize: "", search: "", sourceType: "", status: "" });
+    };
+  });
+  if (stockIn) {
+    const cleanup = mountStockIn(target, data, ctx.query.get("lane"));
+    return () => { cleanup(); state.cleanup(); };
+  }
+
+  let modal, nested, stopImageZooms;
   if(tab==="bundles"){
     target.innerHTML=html`${filters(html`${input(ctx.query,"search","Search Bundle, Item, Order ID or PO")}${select(ctx.query,"sourceType","All Types",[["SO","Sales Order"],["WITHOUT_SO","Without Sales Order"],["EXTRA","Extra"]])}${select(ctx.query,"status","All Bundle Statuses",[["QR_GENERATED","QR Generated"],["IN_STOCK","In Stock"],["STOCK_OUT","Stock Out"],["INVALID","Invalid"]])}`)}<div id="bundle-table" class="min-w-0 mt-4">${loading()}</div><label class="flex gap-2 items-center mt-3">Rows per page<select class="select w-24" data-query="pageSize">${[10,20,50,100].map(n=>html`<option ${Number(ctx.query.get("pageSize")??10)===n?"selected":""}>${n}</option>`)}</select></label>`;
     nested=controls(target,ctx,{pagination:false});

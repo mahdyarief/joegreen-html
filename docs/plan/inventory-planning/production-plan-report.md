@@ -4,7 +4,7 @@
 |---|---|
 | Menu path | `/inventories/production-plan-report` (sidebar group: Inventory) |
 | Visible to | INTERNAL only. The route also redirects non-INTERNAL users to `/403` (`_index/route.tsx:188-196`) |
-| Permission | `inventory.production_plan_report.read` (route guard). The Validate action needs `inventory.production_plan_report.validate`. "Open Production Planning" needs `inventory.production_planning.read` |
+| Permission | `inventory.production_plan_report.read` (route guard and stock-in tab). The Validate action needs `inventory.production_plan_report.validate`. The planning tabs need `inventory.production_planning.read`. |
 | Work package | WP-6 |
 | Depends on | WP-0 `modal.js`, `lib/format.js`, `status-badge.js` MAP extension. `planning-shared.js` (`formatPlanningCount`, `formatPlanningPercentage`, `headerHint`, `reportHints`) from `production-planning.md`. Stock-report period validators: reuse them if WP-5 ports `app/lib/stock-report.ts`, otherwise port them here |
 | Size | ~470 route LOC (without `debug/`) + 20 summary cards + 14 hints. Complexity **Medium** (one write: Validate Lane) |
@@ -17,9 +17,9 @@ Background: `fe-feat-166/docs/production-plan-report/plan.md` is the original pl
 | Hash path | Page file to create (`fe-html/js/pages/inventories/`) | Source (`fe-feat-166/app/routes/`) | Permission |
 |---|---|---|---|
 | `/inventories/production-plan-report` | `production-plan-report-list.js` | `_dashboard.inventories.production-plan-report._index/route.tsx`, `app/components/production-plan-report-summary-cards.tsx` | `inventory.production_plan_report.read` + INTERNAL |
-| `/inventories/production-plan-report/:id` | `production-plan-report-detail.js` | `_dashboard.inventories.production-plan-report.$id/{route,report-overview}.tsx` | same |
+| `/inventories/production-plan-report/:id` | `production-planning-detail.js` and `production-planning-stock-in.js` | `_dashboard.inventories.production-plan-report.$id/{route,report-overview}.tsx` | same |
 
-`:id` is the **planning id**. "Open Production Planning" links to `/inventories/production-planning/{id}`. The list stores its query in `sessionStorage["report-list-search"]` for the detail back link (the source uses `state.reportListSearch`).
+`:id` is the **planning id**. The report link carries the physical lane ID and the selected date, shift and yard. Direct detail links without filters use the last report query in `sessionStorage["report-list-search"]` for the back link.
 
 ## Screens
 
@@ -70,7 +70,9 @@ The main report now shows [Lane Usage by Shift](production-plan-report-lane-usag
   - A 403 from any read → `navigate("/403")` (`:116`).
 - Pager: "a-b of N" (numbers formatted).
 
-### Detail (`$id/route.tsx`, `report-overview.tsx`)
+### Previous detail (`$id/route.tsx`, `report-overview.tsx`)
+
+The shipped React route is described below. The mock now mounts the same stock-in workflow in the shared detail's Stock In & Validation tab.
 
 - Title = `data.code`, falling back to "Production Plan Report Detail". Back link "Back to Production Plan Report". Header action "Open Production Planning" (outline, rounded), shown with `inventory.production_planning.read` (`route.tsx:118-119`).
 - States (`:121-132`):
@@ -174,7 +176,7 @@ The main report now shows [Lane Usage by Shift](production-plan-report-lane-usag
 - [ ] The Validate icon appears only with `.validate` and only on On Checking lanes. It is disabled when stock-in is 0, with the `noStockIn` tooltip.
 - [ ] Confirm Validate is disabled until a note is entered. On success, the toast "Lane validated" shows, the lane becomes "Not Completed", the planning status recomputes, and the SO remaining increases in the Monitor.
 - [ ] Simulating a 409 (e.g. a stock-in change in the mock) shows "Lane data has changed" with "Refresh Report" and the Close button.
-- [ ] "Open Production Planning" opens the planning detail for the same id.
+- [ ] ~~"Open Production Planning" opens the planning detail for the same id.~~ (2026-12-07, planning tabs are in the shared detail.)
 
 ## Out of scope / deviations / open questions
 
@@ -199,6 +201,10 @@ Implemented period/status/yard/code filters and summaries, derived lane/source r
 Summary and table reads preserve independent error states. Period inputs expose the supported bounds and inline validation. Validate Lane includes the note counter, disabled controls during save, the locked conflict footer, and Refresh Report behavior. Browser visual acceptance remains NOT RUN; see [verification](../../testing/wp5-wp6-checks.md).
 
 
+## Requirement changes — 2026-12-07
+
+- [x] (2026-12-07) **PRD-09.6** Both production routes render one plan detail. Clicking a plan in the report table or lane dialog opens Stock In & Validation and highlights that lane. Back restores the report filters. Report-only users see the stock-in tab, and validation requires its existing permission. Journey 1.6 follows the report link and validates the lane.
+
 ## Requirement changes — 2026-12-05
 
 From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` with the date when done; never delete a task, strike it (`~~…~~`) and say why. Log in [requirement-changes.md](../requirement-changes.md). Line numbers are from 2026-12-05.
@@ -212,7 +218,7 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 ### PRD-09 Production Plan Report: summary first — Change
 
 - [x] **PRD-09.1** (2026-12-05, already in the code) Default view shows all lanes of the yard as bars (occupied % / remaining), not one lane at a time.
-  Where: `production-plan-report-detail.js`. Done when: lanes 1–20 show on one screen.
+  Where: `production-plan-report-list.js`. Done when: lanes 1–20 show on one screen.
 - [x] **PRD-09.2** (2026-12-05, already in the code) Add the yard's concrete m³ to the summary.
   Where: same file, volume from `production-planning-volume.js`. Done when: m³ equals the cutting list total for the
   same yard / shift.
@@ -230,7 +236,7 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 ### INV-03 Unused QR returned to the planner — Gap
 
 - [x] **INV-03.1** (2026-12-06, mock) Plan shows planned vs scanned QR counts and lists unscanned QR.
-  Where: `production-plan-report-detail.js`, `js/api/production-plan-reports.js`. Done when: 10 planned / 9 scanned
+  Where: `production-planning-stock-in.js`, `js/api/production-plan-reports.js`. Done when: 10 planned / 9 scanned
   shows 1 unscanned QR.
 - [x] **INV-03.2** (2026-12-06, mock) Cancel an unscanned QR with a reason (broken / not produced); its quantity returns to the SO line.
   Done when: the SO line shows the quantity open again.
@@ -264,7 +270,7 @@ never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
   demo chips). Where: `mobile/screens/scanner.js`, `mobile/data.js` (`findBundle`). Done when: every processed-plan
   bundle code scans.
 - [ ] **SYNC-03.2** Label shows the customer *(proposed, `[1:20:11]`)*. Where: QR label render in
-  `production-plan-report-detail.js` and the mobile batch PDF preview.
+  `production-planning-stock-in.js` and the mobile batch PDF preview.
 
 ### SYNC-06 Unused QR handled once, seen on both — Verify / Change
 
@@ -284,7 +290,7 @@ never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
 ### Decisions 2026-12-05 (open questions 16, 24, 28)
 
 - [ ] ~~**SYNC-03.3** QR labels print on **NIIMBOT** from the web as well as the app (Q28). The web has no NIIMBOT print
-  today (`fe-feat-166`, `fe-html`). Where: label print action in `production-plan-report-detail.js`; backend / print
+  today (`fe-feat-166`, `fe-html`). Where: label print action in `production-planning-stock-in.js`; backend / print
   method B18: Web Bluetooth (Chrome / Edge), porting the app's protocol from
   `inventory-scanner/src/services/niimbot/blePlxAdapter.ts` and `labelRenderer.ts` (decided 2026-12-06). Done when: one plan bundle prints on NIIMBOT from the web and scans in the app.~~
   Struck 2026-12-06 (user): NIIMBOT print is app-only; the web only monitors live quantities (SYNC-06).

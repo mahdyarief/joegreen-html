@@ -1,7 +1,7 @@
 // Free-use persistence (plan: docs/plan/guided-journey/auto-save.md).
 // Restores mutable mock exports in place at boot when not in journey mode, and debounces saves to localStorage.
 import { orders, orderLogs, replacementClaims } from "./orders.js";
-import { plannings, salesOrders } from "./production-plannings.js";
+import { plannings, products as planningProducts, refreshPlanningVolumeSnapshot, salesOrders } from "./production-plannings.js";
 import { validations } from "./production-plan-reports.js";
 import { items, bundles, inventoryMovements, mobileBatches } from "./stock.js";
 import { adjustments } from "./adjustments.js";
@@ -36,6 +36,35 @@ const MAPS = { validations };
 // Mock only: replace the old Yard L wrapping fixture in saved previews, preserving user edits.
 const yardLSeedName = yards.find(yard => yard.id === "yard-12").name;
 const legacyYardLName = "Yard with an exceptionally long operational configuration name for checking responsive wrapping and readable table alignment ".padEnd(150, "x");
+const planningProductById = new Map(planningProducts.map(product => [product.id, product]));
+
+// Mock only: repair the old planning fixture dimensions when reopening a saved preview.
+function restorePlanningDimensions() {
+  for (const order of salesOrders) {
+    for (const line of order.lines) {
+      const product = planningProductById.get(line.ProductMasterId);
+      if (!product || line.snapProductCode !== product.code || line.diameterMm !== 7 || line.snapWidthMm !== 640) continue;
+      Object.assign(line, { thicknessMm: product.thicknessMm, diameterMm: product.diameterMm,
+        snapWidthMm: product.widthMm, snapDisplaySpecification: product.displaySpecification });
+    }
+  }
+  for (const plan of plannings) {
+    const corrected = new Map();
+    for (const source of plan.sources) {
+      const product = planningProductById.get(source.ProductMasterId);
+      if (!product || source.diameterMm !== 7 || source.widthMm !== 640
+        || source.itemCodeSnapshot?.slice(2, 12) !== product.code.slice(2, 12)) continue;
+      const { thicknessMm, diameterMm, widthMm, displaySpecification } = product;
+      Object.assign(source, { thicknessMm, diameterMm, widthMm, displaySpecification });
+      corrected.set(source.id, { thicknessMm, diameterMm });
+    }
+    if (!corrected.size) continue;
+    const byLane = new Map(plan.poLines.filter(line => corrected.has(line.ProductionPlanningSourceId))
+      .map(line => [line.ProductionPlanningLaneId, corrected.get(line.ProductionPlanningSourceId)]));
+    for (const lane of plan.lanes) Object.assign(lane, byLane.get(lane.id));
+    refreshPlanningVolumeSnapshot(plan);
+  }
+}
 
 let timer = 0, quotaBlocked = false, quotaHandler = null;
 
@@ -86,6 +115,7 @@ export function restoreMockSnapshot({ arrays = {}, objects = {}, maps = {} }) {
     }
   }
   concreteDensity.shiftVolumeLimitM3 ??= initialShiftVolumeLimitM3;
+  if (Array.isArray(arrays.plannings) || Array.isArray(arrays.salesOrders)) restorePlanningDimensions();
   for (const [key, target] of Object.entries(MAPS)) {
     if (Array.isArray(maps[key])) {
       target.clear();

@@ -47,7 +47,7 @@ export const bcPill = (code, text) => text ? html`<span class="inline-flex round
 export const pcsBadge = n => html`<span class="inline-flex items-center gap-1 rounded-full border border-blue-600/20 bg-blue-50 px-2 py-0.5 text-xs font-bold text-blue-800">${icon("cube-outline", "text-sm")}${fmt(n)} pcs</span>`;
 
 // BundleItemCard.tsx
-export const bundleItemCard = (b, { bc = false, removable = true } = {}) => html`<article class="mb-2 rounded-xl border border-neutral-20 bg-white p-4">
+export const bundleItemCard = (b, { bc = false, removable = true, quantityEditor = "" } = {}) => html`<article class="mb-2 rounded-xl border border-neutral-20 bg-white p-4">
   <div class="flex gap-3">
     <div class="min-w-0 flex-1">
       <p class="font-bold">${b.bundleCode}</p>
@@ -56,8 +56,9 @@ export const bundleItemCard = (b, { bc = false, removable = true } = {}) => html
       ${b.spec ? html`<p class="text-xs text-neutral-50">${b.spec}</p>` : ""}
       ${bc && b.packingInstruction ? html`<p class="mt-1 text-sm font-medium">${b.packingInstruction}</p>` : ""}
     </div>
-    <div class="flex flex-col items-end gap-2">${pcsBadge(b.piecesCount)}${removable ? html`<button type="button" class="flex size-9 items-center justify-center rounded-full bg-red-50 text-red-600" aria-label="Remove ${b.bundleCode}" data-remove="${b.bundleCode}">${icon("trash-outline", "text-lg")}</button>` : ""}</div>
+    <div class="flex flex-col items-end gap-2">${quantityEditor ? "" : pcsBadge(b.piecesCount)}${removable ? html`<button type="button" class="flex size-9 items-center justify-center rounded-full bg-red-50 text-red-600" aria-label="Remove ${b.bundleCode}" data-remove="${b.bundleCode}">${icon("trash-outline", "text-lg")}</button>` : ""}</div>
   </div>
+  ${quantityEditor}
   ${bc ? html`<div class="mt-3 grid grid-cols-2 gap-3 border-t border-neutral-20 pt-3">${label("BC Production Order")}${label("BC Prod. Line")}<p class="-mt-2 text-sm font-semibold">${b.bcPo ?? "-"}</p><p class="-mt-2 text-sm font-semibold">${b.bcLine ?? "-"}</p></div>` : ""}
 </article>`;
 

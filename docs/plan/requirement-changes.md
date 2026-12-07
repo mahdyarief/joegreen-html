@@ -13,6 +13,38 @@ How to record a change:
 
 ## Log
 
+### 2026-12-07 — Self Collection dates control item selection
+
+- The user requested that Panel and Accessories each require their own collection dates before selection.
+  The wizard explains the missing dates in the corresponding selection step. Review and the saved order
+  show the dates for the categories ordered. See [ORD-07.8](projects/create-order.md#requirement-changes--2026-12-07).
+
+### 2026-12-07 — Packed quantity in mobile Stock In review
+
+- Show the planned and actual bundle counts together in the mobile review. Keep the proposed count and reason in the scan draft until Stock In is confirmed. The existing shared stock movement applies the adjustment. See [SYNC-05](inventory-stock/inventory-management.md#sync-05-bundle-quantity-change-at-scan--gap).
+
+### 2026-12-07 — Customer PO duplicate check and Individual Loads
+
+- The user clarified the local recording. ORD-02 compares the exact Customer PO input before any generated suffix.
+  Added ORD-02.5 for the create validation and shared wizard error. Comparison scope across projects and customers
+  is still open. [Create Order plan](projects/create-order.md#ord-02-customer-po-number-mandatory--change)
+- The user confirmed that 24 Individual Loads go into one order under one PO. ORD-05 and its existing verification
+  task now include this example. [Create Order plan](projects/create-order.md#ord-05-order-types--verify)
+
+### 2026-12-07 — Products visible in the Production Planning list
+
+- The user asked for each plan row to show its products by default. The expanded row includes item codes, lengths and pieces. See [Production Planning](inventory-planning/production-planning.md#requirement-changes--2026-12-07).
+
+### 2026-12-07 — Packing List bundle preview
+
+- The user requested a per-bundle table that expands directly below its Packing List row. The transcript calls out
+  the number of QR labels issued and the customer on each assigned bundle. The client's packing instruction appears
+  in the packing row alongside the planned quantities. See [PRD-08.24](inventory-planning/cutting-list.md#client-feedback-2026-12-06-packing-instruction).
+
+### 2026-12-07 — Shared Production Plan Detail
+
+- The user approved one plan detail for both menus. Keep the existing permission checks, open Lanes from Production Planning, and open Stock In & Validation at the selected lane from the report. See [PRD-09](inventory-planning/production-plan-report.md#requirement-changes--2026-12-07).
+
 ### 2026-12-07 — Lane-first Production Planning Detail
 
 - The user requested a lane-first detail table with products and quantities visible on each row, plus generated QR previews in Bundles. See [Production Planning](inventory-planning/production-planning.md#requirement-changes--2026-12-07).

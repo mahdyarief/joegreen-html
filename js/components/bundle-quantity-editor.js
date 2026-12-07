@@ -3,15 +3,29 @@ import { html } from "../lib/dom.js";
 export function bundleQuantityEditor(bundle, edit, { mobile = false } = {}) {
   if (!bundle.canChangeQuantity) return "";
   const control = mobile ? "w-full rounded-lg border border-neutral-30 px-3 py-2" : "input h-9 w-full";
+  const actual = edit ? (Number.isFinite(edit.piecesCount) ? edit.piecesCount : "") : bundle.piecesCount;
+  const hasMax = mobile && Number.isFinite(bundle.maxPackedPieces);
+  const packed = html`<label class="block space-y-1 text-sm font-medium">Packed pieces
+    <input class="${control}" type="number" inputmode="numeric" step="1" min="1" ${hasMax ? html`max="${bundle.maxPackedPieces}"` : ""}
+      required data-actual-pcs data-tour="stock-actual-pcs" value="${actual}">
+  </label>`;
+  const reason = html`<label class="block space-y-1 text-sm font-medium" ${mobile ? html`data-packed-reason ${edit ? "" : "hidden"}` : ""}>Reason for adjustment
+      <input class="${control}" type="text" data-quantity-reason data-tour="stock-quantity-reason" value="${edit?.reason ?? ""}">
+    </label>`;
+  if (mobile) return html`<div class="mt-3 space-y-3 border-t border-neutral-20 pt-3"
+    data-bundle-quantity="${bundle.id}" data-original-pcs="${bundle.piecesCount}">
+      <div class="grid grid-cols-2 items-start gap-3">
+        <div class="space-y-1 text-sm"><p>Planned pieces</p><strong class="tabular-nums">${bundle.piecesCount}</strong>
+          ${hasMax ? html`<p class="text-xs text-neutral-60">Maximum ${bundle.maxPackedPieces} per bundle</p>` : ""}
+        </div>
+        ${packed}
+      </div>
+      ${reason}
+    </div>`;
   return html`<details class="mt-2 space-y-2" data-bundle-quantity="${bundle.id}" data-original-pcs="${bundle.piecesCount}">
     <summary class="cursor-pointer text-sm font-semibold" data-tour="stock-adjust-quantity">Adjust quantity</summary>
-    <label class="block text-sm">Packed pieces
-      <input class="${control}" type="number" step="1" min="1" data-actual-pcs data-tour="stock-actual-pcs"
-        value="${edit?.piecesCount ?? bundle.piecesCount}">
-    </label>
-    <label class="block text-sm">Reason for adjustment
-      <input class="${control}" type="text" data-quantity-reason data-tour="stock-quantity-reason" value="${edit?.reason ?? ""}">
-    </label>
+    ${packed}
+    ${reason}
   </details>`;
 }
 
@@ -23,6 +37,11 @@ export function updateBundleQuantityEdit(event, edits) {
   const piecesCount = input.valueAsNumber;
   if (piecesCount === Number(editor.dataset.originalPcs)) delete edits[id];
   else edits[id] = { piecesCount, reason: editor.querySelector("[data-quantity-reason]").value };
+  const reason = editor.querySelector("[data-packed-reason]");
+  if (reason) {
+    reason.hidden = !edits[id];
+    reason.querySelector("input").setCustomValidity("");
+  }
   return true;
 }
 

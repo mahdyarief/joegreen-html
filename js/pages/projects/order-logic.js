@@ -40,7 +40,12 @@ export const getEffectiveTruckCount = (count, mode, isEdit) => !isEdit && ["SPLI
 export const getOrderQuantityMultiplier = (i, isEdit = false) => !isEdit && !i.selfCollection && i.orderCreationMode === "REPEAT" ? i.numberOfTrucks : 1;
 export const getOrderPoPreview = (base, suffix, stored) => !suffix ? stored ?? null : base?.trim() ? `${base.trim()}-${suffix}` : null;
 export function normalizeCreateOrderInformation(i) { const period = i.selfCollection ? null : i.deliveryPeriod ?? "DAY"; return { ...i, orderCreationMode: i.selfCollection || i.numberOfTrucks === 1 ? "COMBINE" : i.orderCreationMode ?? "COMBINE", deliveryPeriod: period, deliveryEndDate: period ? getOrderDeliveryEndDate(i.deliveryStartDate, period) : i.deliveryEndDate }; }
-export function resetOrderFulfillmentInformation(i, selfCollection, isEdit) { const r = { ...i, selfCollection, TruckId: "", truckMaxLoadTon: 0, truckBelowToleranceTon: 0, truckAboveToleranceTon: 0, truckSize: "", numberOfTrucks: 1, orderCreationMode: "COMBINE" }; return isEdit ? r : normalizeCreateOrderInformation({ ...r, deliveryPeriod: selfCollection ? null : "DAY" }); }
+export function resetOrderFulfillmentInformation(i, selfCollection, isEdit) {
+  const reset = { ...i, selfCollection, TruckId: "", truckMaxLoadTon: 0, truckBelowToleranceTon: 0, truckAboveToleranceTon: 0, truckSize: "", numberOfTrucks: 1, orderCreationMode: "COMBINE" };
+  return isEdit ? reset : normalizeCreateOrderInformation({
+    ...reset, deliveryPeriod: selfCollection ? null : "DAY", deliveryStartDate: "", deliveryEndDate: "", accessoryCollectionDate: "",
+  });
+}
 export { generateItemCode } from "../inventories/item-code-logic.js";
 export function getOrderReviewProjection(information, product, accessories, isEdit = false) {
   const multiplier = getOrderQuantityMultiplier(information, isEdit);
@@ -49,8 +54,12 @@ export function getOrderReviewProjection(information, product, accessories, isEd
 }
 export function buildCreateOrderPayload(values, projectId) {
   const i = normalizeCreateOrderInformation(values.information), multiplier = getOrderQuantityMultiplier(i), self = i.selfCollection, shipping = values.shippingAddress;
-  return { ...(projectId ? { ProjectId: projectId } : {}), fulfillmentMethod: self ? "SELF_COLLECTION" : "DELIVERY", TruckId: self ? null : i.TruckId, deliveryStartDate: i.deliveryStartDate, deliveryEndDate: i.deliveryEndDate,
-    lorryCrane: self ? null : i.isLorryCrane, customerPoBase: i.customerPO?.trim() || null, ...(self && i.accessoryCollectionDate && values.accessories.items.length ? { accessoryCollectionDate: i.accessoryCollectionDate } : {}), ...(!self ? { orderCreationMode: i.orderCreationMode, deliveryPeriod: i.deliveryPeriod } : {}), truckCount: self ? null : i.numberOfTrucks,
+  const accessoryCollectionDate = self && values.accessories.items.length ? i.accessoryCollectionDate : null;
+  // Order history reads the primary period, so a standalone accessory date becomes a one-day period.
+  const accessoryOnlyDate = !values.product.items.length ? accessoryCollectionDate : null;
+  return { ...(projectId ? { ProjectId: projectId } : {}), fulfillmentMethod: self ? "SELF_COLLECTION" : "DELIVERY", TruckId: self ? null : i.TruckId,
+    deliveryStartDate: accessoryOnlyDate || i.deliveryStartDate, deliveryEndDate: accessoryOnlyDate || i.deliveryEndDate,
+    lorryCrane: self ? null : i.isLorryCrane, customerPoBase: i.customerPO?.trim() || null, ...(accessoryCollectionDate ? { accessoryCollectionDate } : {}), ...(!self ? { orderCreationMode: i.orderCreationMode, deliveryPeriod: i.deliveryPeriod } : {}), truckCount: self ? null : i.numberOfTrucks,
     items: [...values.product.items.map(r => ({ ProductMasterId: r.id, lengthMm: r.length, quantity: r.quantity * multiplier })), ...values.accessories.items.map(r => ({ ProductMasterId: r.id, quantity: r.quantity * multiplier }))].map((r, index) => ({ ...r, displayOrder: index + 1 })),
     ...Object.fromEntries(["shippingName", "shippingCompany", "shippingPhone", "shippingAddress", "postalCode", "shippingOtherDetails"].map(k => [k, self ? null : shipping[k] || null])) };
 }
@@ -73,25 +82,38 @@ export function firstAvailableCollectionDate(config, accessoryOnly) {
   return date;
 }
 
-export function getInformationDateErrors(info, config, { isEdit = false, initialInformation, mode = "NONE" } = {}) {
+const isOrderDate = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && dateOnly(new Date(`${value}T12:00:00`)) === value;
+
+export function getInformationDateErrors(info, config, { isEdit = false, initialInformation, mode = "NONE", requirePanel = false, requireAccessory = false } = {}) {
   const errors = { start: "", end: "", accessory: "" };
   // ORD-07: panels follow the Delivery lead time + blackouts; accessory-only collection may start today, no blackout.
   const accessoryOnly = info.selfCollection && mode === "ACCESSORY_ONLY";
-  const isDate = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(+new Date(`${value}T12:00:00`)) && dateOnly(new Date(`${value}T12:00:00`)) === value;
+  const createCollection = info.selfCollection && !isEdit;
   const createDelivery = !isEdit && !info.selfCollection;
-  if (!isDate(info.deliveryStartDate)) errors.start = createDelivery ? "Please select a valid delivery date." : "Please enter delivery start date";
-  if (!isDate(info.deliveryEndDate)) errors.end = "Please enter delivery end date";
+  const validatePeriod = !createCollection || info.deliveryStartDate || info.deliveryEndDate || (accessoryOnly ? requireAccessory : requirePanel);
+  if (validatePeriod) {
+    if (!isOrderDate(info.deliveryStartDate)) errors.start = createDelivery ? "Please select a valid delivery date." : createCollection ? "Please enter a collection start date." : "Please enter delivery start date";
+    if (!isOrderDate(info.deliveryEndDate)) errors.end = createCollection ? "Please enter a collection end date." : "Please enter delivery end date";
+  }
   if (!config) { errors.start ||= "Delivery configuration is unavailable. Please retry."; return errors; }
   const earliest = accessoryOnly ? config.currentDateBusiness : config.earliestDeliveryDate;
-  if (info.selfCollection && mode === "BOTH") errors.accessory = !isDate(info.accessoryCollectionDate) ? "Please select accessory collection date" : info.accessoryCollectionDate < config.currentDateBusiness ? "Accessory collection date cannot be in the past." : "";
+  const validateAccessoryDate = info.selfCollection && (mode === "BOTH" && (!createCollection || requireAccessory) || Boolean(info.accessoryCollectionDate));
+  if (validateAccessoryDate) {
+    const changedAccessory = !isEdit || info.accessoryCollectionDate !== initialInformation?.accessoryCollectionDate;
+    errors.accessory = !isOrderDate(info.accessoryCollectionDate) ? "Please select accessory collection date" : changedAccessory && info.accessoryCollectionDate < config.currentDateBusiness ? "Accessory collection date cannot be in the past." : "";
+  }
   const changedStart = !isEdit || info.deliveryStartDate !== initialInformation?.deliveryStartDate;
-  if (!errors.start && changedStart && info.deliveryStartDate < earliest) errors.start = `Earliest delivery date is ${new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(`${earliest}T12:00:00`))}.`;
+  if (!validatePeriod) return errors;
+  if (!errors.start && changedStart && info.deliveryStartDate < earliest) {
+    const earliestLabel = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(`${earliest}T12:00:00`));
+    errors.start = createCollection ? accessoryOnly ? "Accessory collection date cannot be in the past." : `Earliest panel collection date is ${earliestLabel}.` : `Earliest delivery date is ${earliestLabel}.`;
+  }
   if (!errors.end && info.deliveryEndDate < info.deliveryStartDate) errors.end = "End date must be on or after start date";
   if (!errors.start && !errors.end && !accessoryOnly) {
-    const overlap = config.BlackoutDates.find(b => createDelivery
+    const overlap = config.BlackoutDates.find(b => !isEdit
       ? info.deliveryStartDate <= b.endDate && info.deliveryEndDate >= b.startDate
       : (changedStart && info.deliveryStartDate >= b.startDate && info.deliveryStartDate <= b.endDate) || (info.deliveryEndDate !== initialInformation?.deliveryEndDate && info.deliveryEndDate >= b.startDate && info.deliveryEndDate <= b.endDate));
-    if (overlap) errors.start = `Delivery period overlaps ${overlap.type === "HOLIDAY" ? "Holiday" : "Operational Issue"}: ${overlap.startDate} - ${overlap.endDate}${overlap.reason ? ` (${overlap.reason})` : ""}. Choose another start date or period.`;
+    if (overlap) errors.start = `${createCollection ? "Panel collection period overlaps a blackout date" : "Delivery period overlaps"} ${overlap.type === "HOLIDAY" ? "Holiday" : "Operational Issue"}: ${overlap.startDate} - ${overlap.endDate}${overlap.reason ? ` (${overlap.reason})` : ""}. Choose another start date or period.`;
   }
   return errors;
 }

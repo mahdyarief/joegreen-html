@@ -335,6 +335,11 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
   Where: `js/api/orders.js` create. Done when: a create call without PO returns an error.
 - [x] **ORD-02.4** (2026-12-05) Keep legacy orders without PO editable (read-only legacy field stays as is).
   Done when: opening an old order without PO for edit does not block on the PO.
+- [ ] **ORD-02.5** Reject an exact duplicate of the Customer PO input on create in the mock API and production
+  backend. Show the duplicate PO error in the shared customer and admin wizard. Test a second submission with the
+  same PO input for one project, a similar input with a different value, and a new Bulk Order that creates several
+  order rows from one PO input. Check the entered value before suffix generation. See ORD-02 for the open scope
+  across projects and customers.
 
 ### ORD-03 Number of loads capped per project — Change
 
@@ -366,6 +371,8 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 - [ ] **ORD-05.1** Test Individual (COMBINE), Duplicate (REPEAT) and Bulk (SPLIT) with N = 1, 2 and the project cap;
   check under- and over-weight block "Next".
   Where: `order-logic.js` `getOrderQuantityMultiplier`. Done when: results match the table in ORD-05.
+  The Individual Loads example uses a project cap of at least 24 and creates one order under one PO with 24 loads.
+  Verify that different items or quantities stay with their respective loads.
 
 ### ORD-06 Product length limited by master data — Verify
 
@@ -424,7 +431,7 @@ can be collected today.
   ORD-04.3): order-type cards, the "You are ordering N loads" notice, review "ORDERS TO CREATE", and the review TOTAL
   WEIGHT line "N loads × X KG per load". Where: `order-form.js` (order-type cards, review totals, ~`:157`). Done when:
   N ≥ 2 → red bold on a tinted background; N = 1 → normal.
-- [ ] **ORD-07.7** **Decided 2026-12-06 (client feedback):** date titles **Collection Period for Panel** and **Collection Period for Accessories**
+- [x] **ORD-07.7** (2026-12-07) **Decided 2026-12-06 (client feedback):** date titles **Collection Period for Panel** and **Collection Period for Accessories**
   (drop "Choose"). Where: `order-form.js` information step. Done when: both titles show with self collection on.
 - [ ] **ORD-08.1** Rename the section titles: "List of Panel" → **Select Panel Type**, "Chosen of Panel" → **Input
   Order**, "List of Accessories" → **Select Accessories**, "Choose Accessories" → **Input Order**. Where:
@@ -433,3 +440,9 @@ can be collected today.
 - [ ] **ORD-08.2** Empty states (decided 2026-12-06): "Select Panel Type First", "Select Accessories First". Where:
   `order-form.js:132`.
 - [ ] **ORD-08.3** Update `scripts/orders-parity-check.mjs` if it asserts the old titles.
+
+### Requirement changes — 2026-12-07
+
+- [x] **ORD-07.8** (2026-12-07) On Create Order, each allowed category needs valid collection dates before its
+  items can be selected. An undated step explains which date to enter and provides a button to return to that
+  field in Information. Verify panels only, accessories only and both categories through Review and save.

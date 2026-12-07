@@ -62,17 +62,14 @@ function validateItems(items, project, method, savedItems = []) {
   }
 }
 // ORD-07: panel collection starts after the Delivery lead time, outside blackouts; accessories may be collected today.
-function collectionDateError(body, project) {
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Singapore" }).format(new Date());
-  const lead = Number(systemSettings.find(r => r.key === "delivery.leadTimeDays")?.value ?? 2);
-  const panels = body.items.some(r => productById(r.ProductMasterId)?.category === "PANEL");
-  if (panels && project.selfCollectionMode !== "ACCESSORY_ONLY") {
-    if (body.deliveryStartDate < addDays(today, lead)) return `Earliest panel collection date is ${addDays(today, lead)}`;
-    if (deliveryBlackouts.some(b => b.status === "ACTIVE" && body.deliveryStartDate <= b.endDate && body.deliveryEndDate >= b.startDate)) return "Panel collection period overlaps a blackout date";
-  }
-  const accessoryDate = body.accessoryCollectionDate ?? (!panels ? body.deliveryStartDate : null);
-  if (accessoryDate && accessoryDate < today) return "Accessory collection date cannot be in the past";
-  return "";
+function collectionDateError(body) {
+  const requirePanel = body.items.some(item => productById(item.ProductMasterId)?.category === "PANEL");
+  const requireAccessory = body.items.some(item => productById(item.ProductMasterId)?.category === "ACCESSORY");
+  const mode = requirePanel ? requireAccessory ? "BOTH" : "PANEL_ONLY" : "ACCESSORY_ONLY";
+  const errors = getInformationDateErrors({ ...body, selfCollection: true }, deliveryConfig(), {
+    mode, requirePanel, requireAccessory,
+  });
+  return errors.start || errors.end || errors.accessory;
 }
 
 function deliveryConfig() {
@@ -132,7 +129,7 @@ export const orders = {
     if (!body.customerPoBase?.trim()) return error("Customer PO Number is required");
     const cap = project.maxLoadsPerOrder ?? 20;
     if (body.fulfillmentMethod !== "SELF_COLLECTION" && (!Number.isInteger(body.truckCount) || body.truckCount < 1 || body.truckCount > cap)) return error(`Maximum ${cap} loads for this project`);
-    if (body.fulfillmentMethod === "SELF_COLLECTION") { const dateError = collectionDateError(body, project); if (dateError) return error(dateError); }
+    if (body.fulfillmentMethod === "SELF_COLLECTION") { const dateError = collectionDateError(body); if (dateError) return error(dateError); }
     else {
       const dates = getInformationDateErrors(body, deliveryConfig());
       const dateError = dates.start || dates.end;

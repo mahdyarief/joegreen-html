@@ -41,7 +41,7 @@ Check: `scripts/inventory-check.mjs`, `scripts/inventory-render-check.mjs`.
 - [ ] **PRD-08.8** *(proposed)* Re-cutting and re-packing lists with the same layout, listing only pieces to recut /
   repack. Done when: confirmed in review, then built.
 - [x] **PRD-08.9** Link to the cutting list from a processed plan (plan detail and plan report).
-  Where: `production-planning-detail.js`, `production-plan-report-detail.js`. Done when: the link opens the list
+  Where: `production-planning-detail.js`, `production-plan-report-list.js`. Done when: the link opens the list
   pre-filtered.
 
 ### Proposed 2026-12-05 from the Excel cutting list (reference only; build after review confirms)
@@ -80,10 +80,14 @@ Check: `scripts/inventory-check.mjs`, `scripts/inventory-render-check.mjs`.
   `js/mock/production-plannings.js` + planning wizard. Done when: a Special line prints its text; others print
   "Standard: N pcs / bundle".
 - [x] **PRD-08.18** (2026-12-07, mock) Show the number of bundles at each planned size in Packing Plan, with total
-  pieces and the Standard or Special instruction. Different item codes or lengths stay on separate rows. Expand
-  View bundles to see each QR and its planned pieces. The printed list includes the grouped packing plan.
+  pieces and the Standard or Special instruction. Different item codes or lengths stay on separate rows.
+  View bundles shows each QR and its planned pieces. The printed list includes the grouped packing plan.
 - [x] **PRD-08.19** (2026-12-07) In Journey 1.4, show both XS Panel 2 lengths under the same Product ID and lane, with the 550 mm row before the 500 mm row. The Packing List shows a separate bundle and item code for each length.
 - [x] **PRD-08.20** (2026-12-07) Journey 1.4 shows 13 bundles across seven lanes. The 500 mm X3 Panel 6 row shows two 12-piece bundles and one 4-piece bundle with individual QR codes.
 - [x] **PRD-08.21** (2026-12-07) Cutting List reads the saved concrete volume limit from Concrete Density and flags overtime when the yard's planned volume for that shift exceeds it. Default 80 m³.
 - [x] **PRD-08.22** (2026-12-07) The XS Panel 2 rows in Journey 1.4 use Standard, with one bundle of 12 pieces and one QR per length. The plan note field is available for actual special instructions.
 - [x] **PRD-08.23** (2026-12-07) Journey 1.4 shows a Special instruction to set aside a four-piece stock bundle for replacement of broken panels. The example follows the spare stock case in §4 of the requirements and uses one QR.
+- [x] **PRD-08.24** (2026-12-07) View bundles expands a table directly below the packing row. It shows the QR code,
+  customer and Sales Order when assigned, planned pieces, and QR status for each bundle. Hide bundles collapses
+  the table. The parent row gives the lane, product, length, item code, and packing instruction. Source: [transcript at 1:20:11](../../../workflow/transcript.md#L62)
+  and [client feedback at 11:54](../../../workflow/feedback/client%231.md#L6).

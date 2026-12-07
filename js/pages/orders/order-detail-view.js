@@ -19,8 +19,13 @@ const info = (title, rows) => html`<div class="card min-w-0">
 </div>`;
 export async function renderOrderDetail(el, order, { onChanged, isBcProcessing = false } = {}) {
   const self = order.fulfillmentMethod === "SELF_COLLECTION", internal = auth.user?.permissionType === "INTERNAL";
+  const hasPanels = order.Items.some(item => item.category === "PANEL");
+  const accessoryDate = order.accessoryCollectionDate;
+  const showCollectionPeriod = hasPanels || !accessoryDate || order.deliveryStartDate !== accessoryDate || order.deliveryEndDate !== accessoryDate;
   el.innerHTML = html`<div class="flex flex-col gap-6">${order.status.startsWith("order_rejected") ? html`<div class="alert" data-variant="destructive">${icon("alert")}${order.rejectNote}</div>` : ""}<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 min-w-0">${info("Order Detail", [
-    ["ORDER ID", order.orderCode], ["SO NUMBER", order.bcSalesOrderNo || "-"], ["ORDER TYPE", typeLabel(order)], ...(self ? [[order.Items?.some(r => r.category === "PANEL") ? "PANEL COLLECTION PERIOD" : "COLLECTION PERIOD", `${formatDate(order.deliveryStartDate)} - ${formatDate(order.deliveryEndDate)}`], ...(order.accessoryCollectionDate ? [["ACCESSORY COLLECTION DATE", formatDate(order.accessoryCollectionDate)]] : [])] : []),
+    ["ORDER ID", order.orderCode], ["SO NUMBER", order.bcSalesOrderNo || "-"], ["ORDER TYPE", typeLabel(order)],
+    ...(self && showCollectionPeriod ? [[hasPanels ? "PANEL COLLECTION PERIOD" : "COLLECTION PERIOD", `${formatDate(order.deliveryStartDate)} - ${formatDate(order.deliveryEndDate)}`]] : []),
+    ...(self && accessoryDate ? [["ACCESSORY COLLECTION DATE", formatDate(accessoryDate)]] : []),
     ["PROJECT NAME", order.Project.name], ["PROJECT CODE", order.Project.code], ["CUSTOMER PO", order.customerPoNumber || "-"], ["ORDER DATE", orderDate(order.createdAt)],
     ...(!self ? [["TRUCK CAPACITY", `${labelize(order.truckSize)} (${order.truckMaxLoadTon} tons)`], ["TRUCK TOLERANCE", `-${formatNumber(order.truckBelowToleranceTon)} / +${formatNumber(order.truckAboveToleranceTon)} tons`], ["NUMBER OF TRUCKS", order.truckCount]] : []),
     ["ORDER STATUS", statusBadge(order.status, { label: internal && order.status === "order_sent" ? "Incoming Order" : undefined })],

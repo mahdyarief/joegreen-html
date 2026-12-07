@@ -41,10 +41,17 @@ const laneAvailability = lane => {
   });
 };
 
-function showLaneDetail(lane, { path, productionDueDate, shift, yard }) {
+function stockInHref(path, planId, lane, filters) {
+  const query = new URLSearchParams(filters);
+  query.set("tab", "stock-in");
+  query.set("lane", lane.BcResourceId);
+  return `#${path}/${planId}?${query}`;
+}
+
+function showLaneDetail(lane, { path, filters, yard }) {
   return openModal({
     title: `${yard.code} / ${formatLaneLabel(lane.laneCode, yard.code)}`,
-    description: `${productionDueDate} · ${shift === "NIGHT" ? "Night" : "Day"} shift`,
+    description: `${filters.get("productionDueDate")} · ${filters.get("shift") === "NIGHT" ? "Night" : "Day"} shift`,
     size: "lg",
     onClose: () => emit("plan-report:lane-closed"),
     footer: html`<button type="button" class="btn" data-variant="outline" data-tour="plan-report-lane-close">Close</button>`,
@@ -61,7 +68,7 @@ function showLaneDetail(lane, { path, productionDueDate, shift, yard }) {
           { title: "BUNDLES", render: row => row.bundles },
           { title: "PLANNED (m)", render: row => meter(row.plannedMm) },
         ] })}</div>
-        <a class="mt-3 inline-block text-sm text-primary underline" href="#${path}/${plan.id}">Open ${plan.code} report</a>
+        <a class="mt-3 inline-block text-sm text-primary underline" href="${stockInHref(path, plan.id, lane, filters)}">Stock In &amp; Validation</a>
       </details>`) : html`<p class="text-muted-foreground">No production plans use this lane for the selected date and shift.</p>`}
     </div>`,
   });
@@ -141,7 +148,10 @@ export default async function PlanReports(el, ctx) {
         { title: "USED / CAP (m)", className: "whitespace-nowrap text-right tabular-nums", render: lane => `${meter(lane.plannedMm)} / ${meter(lane.capacityMm > 0 ? lane.capacityMm : null)}` },
         { title: "USAGE", render: usageCell },
         { title: "m³", className: "text-right tabular-nums", render: laneM3 },
-        { title: "PLANS", render: lane => lane.plans.length ? html`<div class="flex flex-wrap gap-2">${lane.plans.map(plan => html`<a class="text-primary underline" href="#${ctx.path}/${plan.id}">${plan.code}</a>`)}</div>` : "—" },
+        { title: "PLANS", render: lane => lane.plans.length ? html`<div class="flex flex-wrap gap-2">
+          ${lane.plans.map(plan => html`<a class="text-primary underline" href="${stockInHref(ctx.path, plan.id, lane, q)}"
+            data-tour="plan-report-plan-${plan.id}-${lane.laneCode}">${plan.code}</a>`)}
+        </div>` : "—" },
       ],
     })}`;
     target.innerHTML = details;
@@ -151,7 +161,7 @@ export default async function PlanReports(el, ctx) {
       const trigger = event.target.closest("[data-lane-detail]");
       const lane = byId.get(trigger?.dataset.laneDetail);
       if (!lane) return;
-      modal = showLaneDetail(lane, { path: ctx.path, productionDueDate, shift, yard });
+      modal = showLaneDetail(lane, { path: ctx.path, filters: q, yard });
       const current = modal;
       current.footer.querySelector("button").onclick = () => current.close();
       emit("plan-report:lane-opened", { laneCode: lane.laneCode, ready: lane.ready });

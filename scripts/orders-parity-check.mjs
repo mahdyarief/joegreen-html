@@ -44,6 +44,32 @@ const created = await orders.create({ ...payload, fulfillmentMethod: "DELIVERY",
 const saved = await orders.get(created.orders[0].id);
 assert.equal(saved.Items[0].ProductMasterId, product.id);
 assert.equal(saved.Items[0].totalWeightKg, logic.roundWeightKg(product.dryWeightPerM2 * product.widthMm / 1000 * 3));
+const accessory = collection.find(item => item.category === "ACCESSORY");
+const { currentDateBusiness: today } = await orders.config();
+const panelItems = [{ id: product.id, length: 3000, quantity: 1 }];
+const accessoryItems = [{ id: accessory.id, quantity: 1 }];
+const collectionPayload = (panels, accessories, suffix) => logic.buildCreateOrderPayload({
+  information: { selfCollection: true, customerPO: `COLLECTION-${suffix}`, deliveryStartDate: deliveryDate,
+    deliveryEndDate: deliveryDate, accessoryCollectionDate: today },
+  product: { items: panels }, accessories: { items: accessories }, shippingAddress: {},
+}, 1);
+const panelOnly = collectionPayload(panelItems, [], "PANEL");
+const accessoryOnly = collectionPayload([], accessoryItems, "ACCESSORY");
+const bothCategories = collectionPayload(panelItems, accessoryItems, "BOTH");
+assert.equal(panelOnly.accessoryCollectionDate, undefined);
+assert.equal(accessoryOnly.deliveryStartDate, today);
+assert.equal(accessoryOnly.deliveryEndDate, today);
+assert.equal(bothCategories.deliveryStartDate, deliveryDate);
+assert.equal(bothCategories.accessoryCollectionDate, today);
+await assert.rejects(orders.create({ ...panelOnly, deliveryStartDate: "", deliveryEndDate: "" }), /collection start date/);
+await assert.rejects(orders.create({ ...bothCategories, accessoryCollectionDate: "" }), /accessory collection date/);
+for (const body of [panelOnly, accessoryOnly, bothCategories]) {
+  const { orders: [createdOrder] } = await orders.create(body);
+  const result = await orders.get(createdOrder.id);
+  assert.deepEqual(result.Items.map(item => item.ProductMasterId), body.items.map(item => item.ProductMasterId));
+  assert.equal(result.deliveryStartDate, body.deliveryStartDate);
+  assert.equal(result.accessoryCollectionDate, body.accessoryCollectionDate);
+}
 await assert.rejects(orders.update(saved.id, { items: [] }), /between 1 and 50/);
 const legacy = await orders.get(4), legacyItem = legacy.Items[0];
 await orders.update(legacy.id, { items: legacy.Items.map(i => ({ ProductMasterId: i.ProductMasterId, lengthMm: i.lengthMm, quantity: i.quantity, displayOrder: i.displayOrder })) });
@@ -67,10 +93,14 @@ cleanup = mountFilters(root, state); root.dispatchEvent(new Event("click")); ass
 input.dispatchEvent(new Event("input")); cleanup(); await new Promise(r => setTimeout(r, 550)); assert.equal(changes.length, 2);
 console.log("PASS: delegated click/input handlers removed on cleanup, debounce cancelled, persistent root remount fires once");
 
-const config = { earliestDeliveryDate: "2026-12-03", earliestCollectionDate: "2026-12-01", deliveryLeadTimeDays: 3, collectionLeadTimeDays: 1, BlackoutDates: [{ startDate: "2026-12-05", endDate: "2026-12-06", type: "HOLIDAY", reason: "Holiday" }] };
+const config = { currentDateBusiness: "2026-11-30", earliestDeliveryDate: "2026-12-03", earliestCollectionDate: "2026-12-01", deliveryLeadTimeDays: 3, collectionLeadTimeDays: 1, BlackoutDates: [{ startDate: "2026-12-05", endDate: "2026-12-06", type: "HOLIDAY", reason: "Holiday" }] };
 assert.equal(logic.getInformationDateErrors({ deliveryStartDate: "", deliveryEndDate: "" }, config).start, "Please select a valid delivery date.");
 assert.match(logic.getInformationDateErrors({ deliveryStartDate: "2026-12-02", deliveryEndDate: "2026-12-02" }, config).start, /^Earliest delivery date/);
 assert.match(logic.getInformationDateErrors({ deliveryStartDate: "2026-12-03", deliveryEndDate: "2026-12-09" }, config).start, /^Delivery period overlaps Holiday/);
+const selfCollection = { selfCollection: true, deliveryStartDate: "2026-12-03", deliveryEndDate: "2026-12-09", accessoryCollectionDate: config.currentDateBusiness };
+const collectionErrors = logic.getInformationDateErrors(selfCollection, config, { mode: "BOTH", requirePanel: true, requireAccessory: true });
+assert.match(collectionErrors.start, /^Panel collection period overlaps a blackout date/);
+assert.equal(collectionErrors.accessory, "");
 const oldDates = { selfCollection: false, deliveryStartDate: "2026-11-20", deliveryEndDate: "2026-11-21" };
 assert.deepEqual(logic.getInformationDateErrors(oldDates, config, { isEdit: true, initialInformation: oldDates }), { start: "", end: "", accessory: "" });
 assert.equal(logic.getInformationDateErrors({ ...oldDates, deliveryEndDate: "2026-11-19" }, config, { isEdit: true, initialInformation: oldDates }).end, "End date must be on or after start date");
@@ -84,7 +114,7 @@ const schedulingNotes = source.slice(source.indexOf("function loadsNotice("), so
 const renderInfo = source.slice(source.indexOf("  function renderSelfCollection() {"), source.indexOf("  async function loadCatalog("));
 function informationMarkup(patch = {}) {
   const defaults = { info: { numberOfTrucks: 1, orderCreationMode: "COMBINE", deliveryPeriod: "DAY", selfCollection: false, customerPO: "", deliveryStartDate: "2026-12-03" }, edit: false, truckReadOnly: false, bcReadOnly: false, initial: null, opts: {}, config, configError: null, trucks: [{ id: "truck", size: "STANDARD", maxLoadTon: 4 }], mode: () => "NONE", maxLoads: () => 20, accessoryOnly: () => false, accessoryDate: () => false, html, icon, labelize, formatDate, getOrderDeliveryEndDate: logic.getOrderDeliveryEndDate, getOrderPoPreview: logic.getOrderPoPreview, firstAvailableCollectionDate: logic.firstAvailableCollectionDate, buttons: () => html`<button>NEXT</button>`, field: (label,name,body) => html`<div class="field"><label for="${name}">${label}</label>${body}</div>`, card: (label, body) => html`<div class="card"><h2>${label}</h2>${body}</div>` };
-  const values = { ...defaults, ...patch }; return Function(...Object.keys(values), `${schedulingNotes}${renderInfo};return renderInformation().toString();`)(...Object.values(values));
+  const values = { ...defaults, ...patch }; return Function(...Object.keys(values), `const useCollectionDates = () => !edit && info.selfCollection; ${schedulingNotes}${renderInfo};return renderInformation().toString();`)(...Object.values(values));
 }
 let markup = informationMarkup(); assert(!markup.includes('name="selfCollection"')); assert.match(markup, /name="deliveryPeriod"[^>]*value="DAY"/); assert.match(markup, /name="deliveryPeriod"[^>]*value="WEEK"/); assert(!markup.includes('name="deliveryEndDate"')); assert(markup.includes('name="TruckId"'));
 markup = informationMarkup({ config: { ...config, BlackoutDates: [{ type: "HOLIDAY", startDate: "2026-12-03", endDate: "2026-12-04", reason: "Public holiday" }] } });
@@ -93,7 +123,11 @@ markup = informationMarkup({ info: { numberOfTrucks: 3, selfCollection: false, d
 assert(markup.includes("End Date (Read-only)") && markup.includes('value="2026-12-09"')); assert(markup.includes("Individual loads") && markup.includes("Duplicate loads") && markup.includes("Bulk Order") && markup.includes("3 orders"));
 markup = informationMarkup({ mode: () => "ACCESSORY_ONLY", accessoryOnly: () => true, info: { selfCollection: true, deliveryStartDate: "2026-12-01", numberOfTrucks: 1 } }); assert(markup.includes("Collection Period for Accessories") && !markup.includes("Choose Truck Capacity"));
 // ORD-07 both: panel period + separate accessory date; ORD-04 red load badge; ORD-03 cap in max.
-markup = informationMarkup({ mode: () => "BOTH", accessoryDate: () => true, info: { selfCollection: true, deliveryStartDate: "2026-12-10", numberOfTrucks: 1 } }); assert(markup.includes("Collection Period for Panel") && markup.includes('name="accessoryCollectionDate"'));
+markup = informationMarkup({ mode: () => "BOTH", accessoryDate: () => true, info: { selfCollection: true, deliveryStartDate: "2026-12-10", numberOfTrucks: 1 } });
+assert(markup.includes("Collection Period for Panel") && markup.includes("Collection Period for Accessories"));
+assert.match(markup, /name="accessoryCollectionDate"[^>]*value=""[^>]*min="2026-11-30"/);
+assert.match(markup, /Enter a start and end date to select panels/);
+assert.match(markup, /Enter a collection date to select accessories/);
 markup = informationMarkup({ maxLoads: () => 30, info: { numberOfTrucks: 3, selfCollection: false, deliveryPeriod: "DAY", orderCreationMode: "REPEAT", deliveryStartDate: "2026-12-03", customerPO: "" } }); assert(markup.includes('max="30"') && markup.includes('class="alert bg-destructive/10 text-destructive"') && markup.includes('<strong class="text-lg font-bold">3 loads</strong>') && markup.includes('placeholder="COMPANY-PROJECT-XXX"') && markup.includes("Customer PO Number is required"));
 console.log("PASS: source date validation, unchanged edit dates, conditional steps, source date format, actual Information renderer DAY/WEEK/SPLIT/self-collection states");
 

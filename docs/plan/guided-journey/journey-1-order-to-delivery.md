@@ -21,8 +21,8 @@ Part of [Guided journeys](README.md). The scenario list reads the main flow from
 | 1.15 | BC availability check unavailable | Admin | Web | See the retryable availability error | PRD-01 |
 | 1.16 | BC confirmation fails | Admin | Web | See the failed confirmation status without releasing the order | PRD-01 |
 | 1.17 | Save and reopen a plan draft | Admin | Web | Reopen the draft from the list with Night and the SO line selected | PRD-06 |
-| 1.18 | Stock in a short bundle | Warehouse | Mobile | Enter 5 PCS for a 6-PCS QR and give a reason | INV-02, SYNC-05 |
-| 1.19 | Stock in a bundle with extra pieces | Warehouse | Mobile | Enter 7 PCS for a 6-PCS QR and give a reason | INV-02, SYNC-05 |
+| 1.18 | Stock in a short bundle | Warehouse | Mobile | Review 6 planned PCS, enter 5 packed PCS and give a reason | INV-02, SYNC-05 |
+| 1.19 | Stock in a bundle with extra pieces | Warehouse | Mobile | Review 6 planned PCS, enter 7 packed PCS and give a reason | INV-02, SYNC-05 |
 | 1.20 | Reject unknown and duplicate QR codes | Warehouse | Mobile | Reject the invalid scans and stock in one eligible legacy QR | INV-01, SYNC-02 |
 | 1.21 | Retry failed BC production output | Admin | Web | Post the existing output entry to its Production Order without a repeat stock movement | INV-01, SYNC-10 |
 | 1.22 | Undo an incorrect scan | Admin | Web | Record a reason and post a compensating movement | INV-01, §7.1 |

@@ -257,6 +257,7 @@ never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
 - [x] **SYNC-05.2** (2026-12-06, mock) The shortfall returns to the SO line (INV-02.3) and the change shows in web movement history.
   Done when: the monitor shows 1 piece open; the web history row says who, from, to, reason.
 - [ ] **SYNC-05.3** ~~Blocked (Q5)~~ **Decided 2026-12-05:** both, one API.
+- [x] **SYNC-05.4** (2026-12-07, mock) Mobile Review Stock In shows Planned pieces and editable Packed pieces on the same bundle card. Require a reason when the packed count changes, validate the product's bundle limit, and preserve the entered count and reason in the scan draft when returning to the scanner.
 
 ### SYNC-07 Stock out against a DO — Gap, decision open
 

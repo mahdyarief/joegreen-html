@@ -1,7 +1,7 @@
 import { items, bundles, inventoryMovements, persistStock } from "../mock/stock.js";
 import { auth } from "../auth.js";
 import { delay, fail, paginate } from "./_util.js";
-import { canChangeBundleQuantity, bundleQuantityChange, applyBundleQuantityChange, planSourceForBundle, plannedBundlePieces } from "./stock-bundle-quantity.js";
+import { canChangeBundleQuantity, bundleQuantityChange, applyBundleQuantityChange, maxPackedPieces, planSourceForBundle, plannedBundlePieces } from "./stock-bundle-quantity.js";
 import { formatPackingInstruction } from "../lib/packing-instruction.js";
 import { writeStockMovement, queueProductionOutput, stockMovementView, undoPreview, undoStockMovement, retryBcProductionEntry } from "./stock-movement-actions.js";
 const scanRows = () => inventoryMovements.filter(row => row.BundleId && !row.undoOf);
@@ -15,7 +15,7 @@ export const stock = {
     if (!row) return fail("Bundle not found");
     const source = planSourceForBundle(row);
     const packingInstruction = source ? formatPackingInstruction(source.packingInstruction, `${plannedBundlePieces(row)} pcs / bundle`) : null;
-    return delay({ ...row, canChangeQuantity: canChangeBundleQuantity(row, actor), packingInstruction });
+    return delay({ ...row, canChangeQuantity: canChangeBundleQuantity(row, actor), maxPackedPieces: maxPackedPieces(source), packingInstruction });
   },
   qrBundle: code => stock.lookupBundle(code),
   async submitMovement(direction, ids, actor = auth.user, edits = {}) {

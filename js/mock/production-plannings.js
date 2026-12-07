@@ -1,8 +1,14 @@
 import { generateItemCode } from "../pages/inventories/item-code-logic.js";
 import { planningVolumeLine, summarizeConcreteVolume } from "../pages/inventories/production-planning-volume.js";
+import { generatePanelCode, panelSpecification } from "../pages/master-data/product-logic.js";
+import { products as masterProducts } from "./products.js";
 export const uuid = n => `50000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const dateOffset = days => { const d = new Date(); d.setDate(d.getDate() + days); return d.toISOString().slice(0, 10); };
-export const products = Array.from({ length: 10 }, (_, i) => ({ id: `product-${i + 1}`, code: `${["PX", "YX", "ZX"][i % 3]}1006407600XXXXW30`, name: `JOE Green Wall Panel ${i + 1}`, category: "PANEL", status: "PUBLISHED", displaySpecification: `${100 + i % 3 * 20} x 640 x 7 mm (W30)`, thicknessMm: 100 + i % 3 * 20, diameterMm: 7, widthMm: 640, unitOfMeasure: "PCS", unitWeightKg: 80, minLengthMm: 1000, maxLengthMm: 6000, lengthStepMm: 100, minPcsPerBundle: 4, maxPcsPerBundle: 6, dryWeightPerM2: 50, concreteDensityKgPerM3: i === 9 ? null : 2400 }));
+export const products = masterProducts.slice(0, 10).map(({ id, thicknessMm, diameterMm, hollowCount, widthMm, wiredCode }, i) => {
+  // Panel geometry comes from js/mock/products.js (products). Preserve the historical XS, X2 and X3 item variants.
+  const panel = { panelType: ["XS", "X2", "X3"][i % 3], thicknessMm, diameterMm, hollowCount, widthMm, wireType: "WIRED", wiredCode };
+  return { id, ...panel, code: generatePanelCode(panel), name: `JOE Green Wall Panel ${i + 1}`, category: "PANEL", status: "PUBLISHED", displaySpecification: panelSpecification(panel), unitOfMeasure: "PCS", unitWeightKg: 80, minLengthMm: 1000, maxLengthMm: 6000, lengthStepMm: 100, minPcsPerBundle: 4, maxPcsPerBundle: 6, dryWeightPerM2: 50, concreteDensityKgPerM3: i === 9 ? null : 2400 };
+});
 export const yards = Array.from({ length: 3 }, (_, i) => ({ id: uuid(i + 1), code: `YARD-${i + 1}`, name: `Production Yard ${i + 1}`, lanes: Array.from({ length: 9 }, (_, j) => ({ id: uuid(100 + i * 10 + j), BcResourceId: uuid(100 + i * 10 + j), laneCode: `L${String(j + 1).padStart(2, "0")}`, capacityMm: j === 7 ? 1000 : 360000, otherUsedMm: 0, ready: j !== 5, status: j === 5 ? "NOT_READY" : "READY" })) }));
 export const salesOrders = Array.from({ length: 26 }, (_, i) => ({ id: i + 1, orderCode: `SO-2026-${String(i + 1).padStart(4, "0")}`, customerPoNumber: `PO-${i + 1}`, status: "order_confirmed", deliveryStartDate: dateOffset(i - 13), deliveryEndDate: dateOffset(i - 11), Project: { id: i % 14 + 1, code: `PRJ-${i % 14 + 1}`, name: `Green Project ${i % 14 + 1}`, Customer: { id: `customer-${i % 5 + 1}`, code: `C-${i % 5 + 1}`, company: `Green Construction ${i % 5 + 1}` } },
   lines: Array.from({ length: i === 0 ? 25 : 2 + i % 4 }, (_, j) => { const p = products[j % products.length]; const quantity = 24 + j * 2; return { id: (i + 1) * 100 + j + 1, orderId: i + 1, displayOrder: j + 1, ProductMasterId: p.id, itemCode: generateItemCode(p.code, 3000), snapProductCode: p.code, snapProductName: p.name, snapDisplaySpecification: p.displaySpecification, category: "PANEL", lengthMm: 3000, quantity, qtyProductionPlanned: 0, qtyRemainingToPlan: quantity, thicknessMm: p.thicknessMm, diameterMm: p.diameterMm, minPcsPerBundle: p.minPcsPerBundle, maxPcsPerBundle: p.maxPcsPerBundle, snapWidthMm: p.widthMm, snapDryWeightPerM2: p.dryWeightPerM2, concreteDensityKgPerM3: p.concreteDensityKgPerM3 }; }) }));
@@ -18,7 +24,7 @@ export const plannings = Array.from({ length: 26 }, (_, i) => {
   const status = i < 14 || isLaneReportSeed ? "PROCESSED" : "DRAFT";
   const count = i === 0 ? 24 : isLaneReportSeed ? [7, 4, 10, 6][i - 22] : 4;
   const withoutSO = i === 25 || (i % 3 === 2 && !isLaneReportSeed);
-  const sources = [{ id: `${id}-source`, sourceType: withoutSO ? "WITHOUT_SO" : "SO", OrderId: withoutSO ? null : order.id, OrderItemId: withoutSO ? null : line.id, ProductMasterId: product.id, itemCodeSnapshot: line.itemCode, productNameSnapshot: product.name, lengthMm: 3000, plannedQty: count * 6, thicknessMm: product.thicknessMm, diameterMm: product.diameterMm, widthMm: 640, dryWeightPerM2: 50, densityUsedKgPerM3: i === 21 ? null : 2400, isDensityEstimated: false, concreteVolumeM3: i === 21 ? null : String(count * .12), orderCode: withoutSO ? null : order.orderCode, customerPoNumber: withoutSO ? null : order.customerPoNumber, displayOrder: 1, Project: withoutSO ? null : order.Project, Customer: withoutSO ? null : order.Project.Customer }];
+  const sources = [{ id: `${id}-source`, sourceType: withoutSO ? "WITHOUT_SO" : "SO", OrderId: withoutSO ? null : order.id, OrderItemId: withoutSO ? null : line.id, ProductMasterId: product.id, itemCodeSnapshot: line.itemCode, productNameSnapshot: product.name, displaySpecification: product.displaySpecification, lengthMm: 3000, plannedQty: count * 6, thicknessMm: product.thicknessMm, diameterMm: product.diameterMm, widthMm: product.widthMm, dryWeightPerM2: product.dryWeightPerM2, densityUsedKgPerM3: i === 21 ? null : product.concreteDensityKgPerM3, isDensityEstimated: false, concreteVolumeM3: i === 21 ? null : String(count * .12), orderCode: withoutSO ? null : order.orderCode, customerPoNumber: withoutSO ? null : order.customerPoNumber, displayOrder: 1, Project: withoutSO ? null : order.Project, Customer: withoutSO ? null : order.Project.Customer }];
   if (i % 3 === 1) sources.push({ ...sources[0], id: `${id}-extra`, sourceType: "EXTRA", OrderId: null, OrderItemId: null, orderCode: null, customerPoNumber: null, Project: null, Customer: null, plannedQty: 6 });
   const lanes = [{ ...yard.lanes[laneIndex], id: uuid(2000 + i), thicknessMm: product.thicknessMm, diameterMm: product.diameterMm, usedMm: (count + sources.length - 1) * 18000, balanceMm: 360000 - (count + sources.length - 1) * 18000 }];
   const pos = [{ id: `${id}-po`, poType: "REGULAR", ProductionPlanningLaneId: lanes[0].id, bcProdOrderNo: status === "PROCESSED" ? `BC-PO-${i + 1}` : null, bcProductionOrderCreateStatus: 3 }];
@@ -75,12 +81,7 @@ laneLifecycleDemo.laneCount = laneLifecycleDemo.lanes.length;
 laneLifecycleDemo.totalBundles = laneLifecycleDemo.bundles.length;
 
 // Snapshots use the same dry-mass/density calculation as the real wizard.
-for (const planning of plannings) {
-  const extraLines = planning.poLines.filter(line => planning.sources.find(source => source.id === line.ProductionPlanningSourceId)?.sourceType === "EXTRA");
-  if (extraLines.length) {
-    const extraPo = { ...planning.pos[0], id: `${planning.id}-extra-po`, poType: "EXTRA", ProductionPlanningLaneId: null, bcProdOrderNo: planning.status === "PROCESSED" ? `BC-PO-${planning.code}-EXTRA` : null };
-    planning.pos.push(extraPo); extraLines.forEach(line => line.ProductionPlanningPoId = extraPo.id);
-  }
+export function refreshPlanningVolumeSnapshot(planning) {
   const volume = summarizeConcreteVolume(planning.sources.map(planningVolumeLine), true);
   planning.concreteVolumeM3 = volume.availableM3;
   planning.volumeState = volume.unavailableLines ? "PARTIAL" : "COMPLETE";
@@ -88,4 +89,13 @@ for (const planning of plannings) {
     source.concreteVolumeM3 = volume.rows[i].volumeM3 == null ? null : String(volume.rows[i].volumeM3);
     source.isDensityEstimated = volume.rows[i].isDensityEstimated ?? false;
   });
+}
+
+for (const planning of plannings) {
+  const extraLines = planning.poLines.filter(line => planning.sources.find(source => source.id === line.ProductionPlanningSourceId)?.sourceType === "EXTRA");
+  if (extraLines.length) {
+    const extraPo = { ...planning.pos[0], id: `${planning.id}-extra-po`, poType: "EXTRA", ProductionPlanningLaneId: null, bcProdOrderNo: planning.status === "PROCESSED" ? `BC-PO-${planning.code}-EXTRA` : null };
+    planning.pos.push(extraPo); extraLines.forEach(line => line.ProductionPlanningPoId = extraPo.id);
+  }
+  refreshPlanningVolumeSnapshot(planning);
 }

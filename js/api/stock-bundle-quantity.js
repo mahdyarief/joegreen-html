@@ -15,13 +15,17 @@ export function canChangeBundleQuantity(bundle, actor) {
     && !bundle.validationLocked && Boolean(planSourceForBundle(bundle));
 }
 
+export function maxPackedPieces(source) {
+  return source ? products.find(row => row.id === source.ProductMasterId)?.maxPcsPerBundle ?? source.maxPcsPerBundle : null;
+}
+
 // INV-02: commit the physical quantity with Stock In. Abandoning the review changes no stock or SO.
 export function bundleQuantityChange(bundle, edit, actor) {
   if (!edit) return null;
   const { piecesCount, reason } = edit;
   if (!canChangeBundleQuantity(bundle, actor)) throw new Error("Quantity can only be adjusted by an authorised user before stocking in a plan bundle.");
   const source = planSourceForBundle(bundle);
-  const maximum = products.find(row => row.id === source.ProductMasterId)?.maxPcsPerBundle ?? source.maxPcsPerBundle;
+  const maximum = maxPackedPieces(source);
   if (!Number.isInteger(piecesCount) || piecesCount < 1 || !Number.isFinite(maximum) || piecesCount > maximum) {
     throw new Error(Number.isFinite(maximum) ? `Enter 1 to ${maximum} pieces.` : "The product's maximum pieces per bundle is unavailable.");
   }

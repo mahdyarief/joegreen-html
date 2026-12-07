@@ -189,15 +189,15 @@ then shows "Back to SO Monitor" (`$id._index/route.tsx:31-32`).
     - STOCK IN ⓘ and STOCK OUT ⓘ: milestones.
   - Grid 3: CREATED BY, CREATED AT ("DD/MM/YYYY hh:mm:ss A").
   - Tile row: TOTAL PCS, TOTAL BUNDLES, CONCRETE VOLUME, TOTAL PANEL LENGTH ("x m").
-- **Tabs**: a button-group "Lanes" | "Sources" | "Bundles". The mock keeps the active tab in `?tab=` and defaults to Lanes.
+- **Tabs**: Lanes, Sources and Bundles, plus Stock In & Validation when report access is available for a processed plan. The active tab is stored in `?tab=` and defaults to Lanes from Production Planning.
   - **Sources** (`real-planning-sources.tsx`):
     - "Expand All" / "Collapse All", then a grouped table (`groupSources`, `:30-62`; groups ordered SO, then Without SO, then Extra).
     - Columns: TYPE (badge: Sales Order blue, Without Sales Order purple, Extra orange), SOURCE (order code + "Customer PO: x"), PROJECT, COMPANY NAME, LINES, PCS / BUNDLES, CONCRETE VOLUME (orange "Partial" badge with a tooltip).
     - The expanded row is a lines table: SALES ORDER LINE (SO only), PRODUCT / ITEM CODE, LENGTH (mm), PLANNED QTY (PCS) ⓘ, BUNDLES, LANES (badges), CONCRETE VOLUME (m³). The volume error texts are at `:136-140`.
     - Empty text "No planning sources.".
   - **Lanes** (`?tab=po-lane`, also the default):
-    - One row per physical lane, ordered by lane code. Columns: LANE, PO NUMBER (BC), PRODUCTS, TOTAL PCS / BUNDLES, USED / CAPACITY (m).
-    - Show Regular and Extra Production Orders with their status on the lanes they use. The product cell shows Product ID, item code, length and quantities directly. Used length includes both Regular and Extra allocations. Show the lane's remaining metres or metres over capacity. Empty text "No lanes assigned.".
+    - One row per physical lane, ordered by lane code. Columns: LANE, PRODUCTION ORDER, PRODUCTS, TOTAL PCS / BUNDLES, USED / CAPACITY (m).
+    - The Production Order cell shows the number, the allocation's purpose (From plan sources or Extra for stock), and the order creation status in Business Central. The product cell shows Product ID, item code, length and quantities directly. Used length includes both Regular and Extra allocations. Show the lane's remaining metres or metres over capacity. Empty text "No lanes assigned.".
   - **Planning Bundles** (`planning-bundles.tsx`). Load it only when this tab is opened.
     - Search "Search Bundle, Item, Order ID or PO" (500 ms; info tooltip "Search by Bundle Code, Item Code, Order ID or PO Number (BC).").
     - Select "All Types": Sales Order / Without Sales Order / Extra.
@@ -319,6 +319,8 @@ Auto Bundle uses the shared non-empty renderer tested through the real Draft wiz
 
 ## Requirement changes — 2026-12-07
 
+- [x] (2026-12-07) PRD-09 expands product rows by default in the Production Planning list. Show the saved draft quantities or the processed allocations, grouped by product, item code and length. The planning-code row toggles its product list.
+- [x] (2026-12-07) PRD-09 opens Lanes by default in the shared plan detail. Users with report read permission also see Stock In & Validation for processed plans. See [Production Plan Report](production-plan-report.md#requirement-changes--2026-12-07).
 - [x] (2026-12-07) Production Planning Detail shows lane, PO numbers, products and quantities in the main Lanes table. The Bundles tab previews issued QR codes in the mock.
 - [x] (2026-12-07) PRD-05 excludes inactive yards and lanes missing from BC from the planning pickers. Reopened drafts require the planner to replace unavailable assignments.
 - [x] (2026-12-07) PRD-03/05 groups allocation by Product ID and checks availability by production date and shift. Show dimensions from the allocated product in planning and reports. Verify that a lane can take a different product in another slot.

@@ -18,9 +18,9 @@ export function paginationControls(meta, { variant = "full", pageSizeOptions = [
     </div>
   </footer>`;
 }
-export function dataTable({ columns, rows, meta, empty = "No data", headerVariant = "primary", striped = true, pagination = "full", pageSizeOptions = [], pageSizeId, showQuickJumper = false }) {
+export function dataTable({ columns, rows, meta, empty = "No data", headerVariant = "primary", striped = true, pagination = "full", pageSizeOptions = [], pageSizeId, showQuickJumper = false, wrapperClass = "card p-0" }) {
   return html`
-    <div class="card p-0">
+    <div class="${wrapperClass}">
       <div class="table-container scrollbar scrollbar-thin overflow-x-auto">
         <table class="table text-sm leading-5">
           <thead><tr>${columns.map((c) => html`<th class="px-3 py-2 ${headerVariant === "primary" ? "bg-table-header text-table-header-foreground border-b text-xs font-semibold tracking-wide" : "bg-transparent text-foreground"} ${c.className ?? ""}">${c.title}</th>`)}</tr></thead>

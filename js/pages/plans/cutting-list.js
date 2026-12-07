@@ -11,7 +11,7 @@ import { controls, input, select, table, loading, errorBlock } from "../inventor
 import { formatPlanningCount } from "../inventories/planning-shared.js";
 import { confirm } from "../../components/confirm.js";
 import { bundleQrSheet, printBundleQrSheet } from "../../lib/bundle-qr-sheet.js";
-import { renderPackingRows } from "./packing-list-view.js";
+import { bindPackingBundlePreview, renderPackingRows } from "./packing-list-view.js";
 
 const m3 = value => value == null ? "—" : value.toFixed(2);
 const blank = () => html`<span class="block min-h-5 min-w-16 border-b border-dashed border-muted-foreground/40"></span>`;
@@ -57,9 +57,10 @@ export default async function CuttingList(el, ctx) {
     try {
       const data = await api.productionPlannings.packingList({ date, yardId, shift });
       if (!target.isConnected) return state.cleanup;
+      const shiftLabel = shift === "NIGHT" ? "Night" : "Day";
       const printed = new Date().toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" });
       target.innerHTML = html`<header class="mb-3 flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm">
-        <h2 class="text-base font-bold">Packing List · ${data.yard.code} · ${shift === "NIGHT" ? "Night" : "Day"} shift · ${date}</h2>
+        <h2 class="text-base font-bold">Packing List · ${data.yard.code} · ${shiftLabel} shift · ${date}</h2>
         <span><strong class="tabular-nums">${formatPlanningCount(data.totalBundles)}</strong> bundles · <strong class="tabular-nums">${formatPlanningCount(data.totalQrReady)}</strong> QR ready</span>
         <span class="hidden text-muted-foreground print:inline">Printed ${printed}</span>
         <button type="button" class="btn ml-auto print:hidden" data-variant="outline" data-print-qr ${data.qrBundles.length ? "" : "disabled"}>${icon("qr")}Print QR Labels</button>
@@ -70,7 +71,7 @@ export default async function CuttingList(el, ctx) {
         const button = event.currentTarget; button.disabled = true;
         let closeSheet;
         try {
-          closeSheet = await printBundleQrSheet(bundleQrSheet(`${data.yard.code} ${shift === "NIGHT" ? "Night" : "Day"} ${date}`, data.qrBundles));
+          closeSheet = await printBundleQrSheet(bundleQrSheet(`${data.yard.code} ${shiftLabel} ${date}`, data.qrBundles));
           if (!target.isConnected || !await confirm({ title: "Confirm bundle QR printing",
             description: `Did all ${data.qrBundles.length} labels print successfully?`, action: "Mark as Printed",
             destructive: false })) return;
@@ -84,6 +85,7 @@ export default async function CuttingList(el, ctx) {
         catch (error) { target.querySelector("header").insertAdjacentHTML("beforeend", String(html`<p class="w-full text-destructive" role="alert">${error.message}</p>`)); }
         finally { closeSheet?.(); button.disabled = false; }
       };
+      bindPackingBundlePreview(target, data.rows);
     } catch (error) {
       if (target.isConnected) { target.innerHTML = errorBlock(error.message); target.querySelector("[data-reset]").onclick = () => ctx.navigate(ctx.path); }
     }

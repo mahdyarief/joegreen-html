@@ -316,6 +316,8 @@ live stock equals the physical count on web and app, and the record shows on the
 
 The packer with the adjust permission changes a plan bundle's quantity at Stock In, down (6 → 5) or up (6 → 7), with a
 reason; stock records the packed count; a missing piece goes back to the SO line as remaining to plan (INV-02). The web shows the same change.
+In the mobile mock, Review Stock In shows planned and packed pieces side by side. A changed count requires a reason
+and stays in the scan draft until the packer confirms Stock In.
 
 Acceptance: as INV-02, done from the app; the SO Planning Monitor shows 1 remaining; a packer without permission
 cannot change it.
@@ -475,14 +477,20 @@ lead time must be configurable per project.
 
 ### ORD-02 Customer PO Number is mandatory — Change
 
-Source: notes.
+Source: notes and [local recording 12:01–14:58](transkrip-audio-recording-rapi.md#00002443-pembahasan-sebelum-sesi-zoom), clarified by the user on 2026-12-07.
 
 - Customer PO Number is required on create (customer and admin).
 - Placeholder: `COMPANY-PROJECT-XXX`.
+- Reject a new order submission when its entered Customer PO Number exactly matches a value already submitted.
+  Compare the input (`customerPoBase`) before the system adds a suffix. Check once per submission so a Bulk Order
+  can still create multiple orders from the same input. The comparison scope across customers or projects remains
+  to be confirmed.
 
 Current: optional (empty shows `-` in review), placeholder `e.g PO-2026-001`, max 25 chars (`order-form.js:78`).
 Acceptance: the wizard cannot go past the step with an empty PO and shows an inline error; the placeholder reads
-`COMPANY-PROJECT-XXX`; a legacy order without a PO still opens for edit.
+`COMPANY-PROJECT-XXX`; a legacy order without a PO still opens for edit. Submit the same PO input twice for one
+project. The second submission shows a duplicate PO error and creates no order, even though the saved PO has a
+generated suffix. A similar input with a different value passes the duplicate check.
 
 ### ORD-03 Number of loads capped per project — Change
 
@@ -526,9 +534,12 @@ Source: `[10:58]`–`[20:07]`. With N loads:
 
 | Type | Customer enters | Result |
 |---|---|---|
-| Individual loads | Items for all N loads (each load can differ) | 1 order |
+| Individual loads | Items for all N loads (each load can differ) | 1 order under one Customer PO, containing all N loads |
 | Duplicate loads | Items for one load | 1 order, same items every load |
 | Bulk Order | Items for one load | N orders, one per load, same items |
+
+**Confirmed 2026-12-07 (user):** In the meeting example, 24 individual loads are saved together in one order
+under one PO. Each load can have different items and quantities.
 
 Truck weight per load is checked against the truck's tolerance band. **The sources disagree** (open question 15):
 
@@ -597,6 +608,11 @@ Acceptance:
 - A project with mode None still cannot turn self collection on.
 - **Decided 2026-12-06 (user, following client feedback):** the two date fields are titled **Collection Period for Panel** and **Collection Period
   for Accessories** (screenshot 11:50:47: "Choose" struck out); the panel field shows the lead-time hint.
+- **Decided 2026-12-07 (user):** For a new self-collection order, enter valid collection dates for the product
+  categories needed. A panel period enables panel selection. An accessory date enables accessory selection for a
+  project that allows both categories. An accessory-only project uses its accessory collection period. At least one
+  category needs dates before proceeding. An undated category's selection step explains which dates to enter and
+  offers a return to Information. Review and the saved order use the collection dates of the items ordered.
 
 Open question 14 is decided: one order with two dates.
 
@@ -799,7 +815,12 @@ Problems in the Excel that the web version removes:
   The allocation determines the bundle quantities and QR codes displayed with the note.
 - The packing list states how many bundles to make at each planned size. For example, show `2 bundles × 12 pcs each`
   for 24 pieces in equal bundles. Show each size separately when the sizes vary, and keep different item codes or
-  lengths on separate rows. The web list can expand a row to show each bundle's QR and planned pieces.
+  lengths on separate rows.
+- **View bundles** expands a table directly below the selected Packing List row. **Hide bundles** collapses it.
+  Each planned bundle shows its bundle/QR code, customer (or Stock for stock bundles), Sales Order when assigned,
+  planned pieces, and QR status. The packing row and list header give the production date, yard, shift, lane, product,
+  item code, length, Standard or Special packing instruction, and totals. The customer and issued QR count come from
+  the floor handover discussion at `[1:20:11]`. The instruction comes from the client feedback at 11:54.
 - The planner can also issue a **re-cutting** or **re-packing** list.
 
 #### Ideas from the Excel *(reference only, proposed; confirm in review)*
@@ -840,6 +861,12 @@ Source: `[1:01:41]–[1:20:11]`. The current report is "too messy" and shows one
 - **Decided 2026-12-07 (user):** In Production Planning Detail, the **Lanes** tab lists the lane first, then its
   Production Order numbers, products and quantities. Product IDs and item lengths are visible in each lane row.
   The **Bundles** tab shows a QR preview for each generated, valid bundle in the mock.
+- **Decided 2026-12-07 (user):** In the Production Planning list, each plan opens with its products visible, including
+  item codes, lengths and pieces. The planner can collapse the products for an individual plan.
+- **Decided 2026-12-07 (user):** Both menus open the same plan detail. Production Planning opens **Lanes** by
+  default. A plan link in Production Plan Report opens **Stock In & Validation** and highlights the selected lane.
+  Returning to the report preserves the date, shift and yard. Planning, report and validation permissions still
+  control access to their respective tabs and actions. The report menu keeps the yard and shift summary.
 
 This is the planner's view; the shop-floor view is PRD-08.
 

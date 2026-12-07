@@ -1,7 +1,15 @@
 import { html } from "../../lib/dom.js";
 import { formatLaneLabel } from "../../lib/lane-label.js";
+import { statusBadge } from "../../components/status-badge.js";
 import { table } from "./inventory-ui.js";
-import { planningBadge, formatPlanningCount, formatPlanningMeters } from "./planning-shared.js";
+import { formatPlanningCount, formatPlanningMeters } from "./planning-shared.js";
+
+const creationStatus = {
+  1: { tone: "PENDING", label: "Waiting to create in Business Central" },
+  2: { tone: "PROCESSING", label: "Creating in Business Central" },
+  3: { tone: "SUCCESS", label: "Created in Business Central" },
+  4: { tone: "FAILED", label: "Business Central creation failed" },
+};
 
 export function planningLaneRows(detail) {
   const sources = new Map(detail.sources.map(source => [source.id, source]));
@@ -37,12 +45,17 @@ export function planningLaneRows(detail) {
 }
 
 function renderOrders(orders) {
-  const status = { 1: "PENDING", 2: "PROCESSING", 3: "SUCCESS", 4: "FAILED" };
   if (!orders.size) return "—";
-  return html`<ul class="space-y-2">${[...orders.values()].map(order => html`<li>
-    <strong class="break-words">${order.bcProdOrderNo ?? "—"}</strong>
-    <div class="mt-1 flex flex-wrap gap-1">${planningBadge(order.poType === "EXTRA" ? "EXTRA" : "REGULAR")}${status[order.bcProductionOrderCreateStatus] ? planningBadge(status[order.bcProductionOrderCreateStatus]) : ""}</div>
-  </li>`)}</ul>`;
+  return html`<ul class="space-y-2">${[...orders.values()].map(order => {
+    const status = creationStatus[order.bcProductionOrderCreateStatus];
+    return html`<li>
+      <strong class="break-words">${order.bcProdOrderNo ?? "—"}</strong>
+      <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span class="text-xs text-muted-foreground">${order.poType === "EXTRA" ? "Extra for stock" : "From plan sources"}</span>
+        ${status ? statusBadge(status.tone, { label: status.label }) : ""}
+      </div>
+    </li>`;
+  })}</ul>`;
 }
 
 function renderProducts(products) {
@@ -60,7 +73,7 @@ function renderProducts(products) {
 export function renderPlanningPoLanes(detail) {
   return table({ rows: planningLaneRows(detail), empty: "No lanes assigned.", columns: [
     { title: "LANE", className: "whitespace-nowrap font-bold", render: lane => formatLaneLabel(lane.laneCode, detail.yardCode) },
-    { title: "PO NUMBER (BC)", render: lane => renderOrders(lane.orders) },
+    { title: "PRODUCTION ORDER", render: lane => renderOrders(lane.orders) },
     { title: "PRODUCTS", render: lane => renderProducts(lane.products) },
     { title: "TOTAL PCS / BUNDLES", className: "text-right whitespace-nowrap", render: lane => html`<strong>${formatPlanningCount(lane.pcs)} / ${formatPlanningCount(lane.bundles)}</strong>` },
     { title: "USED / CAPACITY (m)", className: "text-right whitespace-nowrap", render: lane => {
