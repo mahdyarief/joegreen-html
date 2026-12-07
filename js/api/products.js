@@ -55,10 +55,12 @@ function importItem(item) {
   return { product, merged: false };
 }
 
-function pullItems({ incomplete, itemNos } = {}) {
-  // The staging extract is partial. Products absent from the sample keep their lifecycle status.
+function pullItems({ incomplete, itemNos, omitItemNo } = {}) {
+  // The staging extract is partial. Products absent from the sample keep their lifecycle status
+  // unless a guided walkthrough explicitly simulates BC omitting one item (`omitItemNo`).
   if (incomplete) throw new Error("Business Central item pull did not complete. Product statuses were preserved.");
-  const items = itemNos ? bcItems.filter(item => itemNos.includes(item.no)) : bcItems;
+  const requested = itemNos ? bcItems.filter(item => itemNos.includes(item.no)) : bcItems;
+  const items = omitItemNo ? requested.filter(item => item.no !== omitItemNo) : requested;
   const details = items.map(item => {
     const existing = linked(item.no), preview = withRules(item);
     if (preview.localStatus.status === "SKIPPED" || preview.localStatus.status === "CONFLICT") {
@@ -88,6 +90,19 @@ function pullItems({ incomplete, itemNos } = {}) {
     return { externalNo: item.no, localEntityId: product.id, status: merged ? "MERGED" : "SYNCED",
       message: merged ? "Linked to existing Product Master" : "Product imported as Draft" };
   });
+  if (omitItemNo) {
+    const missingItem = bcItems.find(item => item.no === omitItemNo);
+    const product = (missingItem && stagedMaster(missingItem)) ?? linked(omitItemNo);
+    if (product && !product.deletedAt && product.status !== "INACTIVE") {
+      product.statusBeforeBcMissing = product.status;
+      product.status = "INACTIVE";
+      product.updatedAt = new Date().toISOString();
+      details.push({
+        externalNo: omitItemNo, localEntityId: product.id, status: "SYNCED",
+        message: `${product.code}: ${product.statusBeforeBcMissing} → INACTIVE (missing from BC)`,
+      });
+    }
+  }
   return details;
 }
 const pull = bcPull("ITEM", "BC_ITEM_PULL_SYNC", pullItems);

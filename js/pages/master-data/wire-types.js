@@ -70,21 +70,21 @@ function openWireTypeEditor(row, onSave) {
     body: html`<form class="grid gap-4">
       <div class="grid gap-4 sm:grid-cols-2">
         <label class="field"><span class="label">Type code</span>
-          <input class="input h-9 uppercase placeholder:normal-case" name="code" required value="${row?.code}" autocapitalize="characters" spellcheck="false"
+          <input class="input h-9 uppercase placeholder:normal-case" name="code" data-tour="wire-type-code" required value="${row?.code}" autocapitalize="characters" spellcheck="false"
             pattern="[A-Za-z][A-Za-z0-9]*(_[A-Za-z0-9]+)*" placeholder="e.g. REAR" ${row ? "readonly" : "autofocus"}>
         </label>
         <label class="field"><span class="label">Wire type name</span>
-          <input class="input h-9" name="label" required value="${row?.label}" placeholder="e.g. Rear" ${row ? "autofocus" : ""}>
+          <input class="input h-9" name="label" data-tour="wire-type-label" required value="${row?.label}" placeholder="e.g. Rear" ${row ? "autofocus" : ""}>
         </label>
       </div>
       <label class="field"><span class="label">Product tail</span>
-        <select class="select h-9" name="usesWireCode" ${fixed}>
+        <select class="select h-9" name="usesWireCode" data-tour="wire-type-usesWireCode" ${fixed}>
           <option value="true" ${row?.usesWireCode !== false ? "selected" : ""}>Letter + wire code, e.g. F30, F45</option>
           <option value="false" ${row?.usesWireCode === false ? "selected" : ""}>Fixed tail, e.g. N00, N0V</option>
         </select>
       </label>
       <label class="field"><span class="label">Letter or fixed tail</span>
-        <input class="input h-9 uppercase placeholder:normal-case" name="tail" required value="${row?.tail}" maxlength="4" pattern="[A-Za-z][A-Za-z0-9]{0,3}"
+        <input class="input h-9 uppercase placeholder:normal-case" name="tail" data-tour="wire-type-tail" required value="${row?.tail}" maxlength="4" pattern="[A-Za-z][A-Za-z0-9]{0,3}"
           placeholder="e.g. F" spellcheck="false" ${row ? "readonly" : ""}>
         ${row ? "" : html`<span class="text-xs text-muted-foreground">One letter when the tail carries a wire code (F → F30). The whole tail otherwise (N0V).</span>`}
       </label>

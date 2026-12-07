@@ -5,17 +5,27 @@ import { stagedBcPulls } from "../mock/bc-pull-responses.js";
 
 const rearItem = "PC10040022000100F30";
 const lintelItem = "PG10064076003000N00";
+const grooveItem = "PC10040046000100N0B";
 const mappingPath = "/master-data/product/bc-mapping";
 const settingsPath = "/master-data/product-settings";
 const productPath = "/master-data/product";
 const logsPath = "/settings/bc-integration-logs?domain=ITEM";
 
+// Mock only: stage the next Sync From BC response for the lifecycle walkthrough.
+function stageBcPull(domain, response) {
+  return () => {
+    stagedBcPulls.set(domain, response);
+    return () => { if (stagedBcPulls.get(domain) === response) stagedBcPulls.delete(domain); };
+  };
+}
+
 // Mock only: walkthroughs start with a missing rule. `lintel` drops the PG lintel rows (panel code G2R1, prefix PG),
-// which the saved mapping now covers. One save, so the chapter card appears as soon as setup ends.
-async function omitMappings(api, { rear = false, lintel = false }) {
+// `groove` drops U8004 + N0B. One save, so the chapter card appears as soon as setup ends.
+async function omitMappings(api, { rear = false, lintel = false, groove = false }) {
   const mapping = await api.bcMapping.get();
   if (rear) delete mapping.wireLetters.F;
   if (lintel) { delete mapping.panelCodes.G2R1; delete mapping.prefixes.PG; }
+  if (groove) { delete mapping.panelCodes.U8004; delete mapping.wireTails.N0B; }
   await api.bcMapping.save(mapping);
 }
 
@@ -27,7 +37,11 @@ export const bcMappingChapter = {
     await omitMappings(api, { rear: true });
   },
   steps: [
-    { route: mappingPath, target: "bc-mapping-preview-item",
+    { route: productPath, target: "nav-master-data-product-settings", text: "Open Product Settings in the Master Data sidebar.",
+      act: ["click"], done: { route: settingsPath } },
+    { target: "product-setting-bc-mapping", text: "Open BC Mapping. These rules turn a BC Item No into a product.",
+      act: ["click"], done: { route: mappingPath } },
+    { target: "bc-mapping-preview-item",
       text: "Select " + rearItem + ". This walkthrough starts with the F rule absent so you can see the effect of adding it.",
       act: ["type", rearItem], done: { input: rearItem } },
     { target: "bc-mapping-preview-check", text: "Check the item. Rule R2 flags the missing F mapping.",
@@ -98,5 +112,78 @@ export const bcMappingRecoveryChapter = {
     { target: "bc-log-details", text: "Open the latest item sync to review the result for each item.",
       act: ["click"], done: { event: "bc:log-opened" } },
     { target: "bc-log-item-" + rearItem, text: "The Rear item was imported as Draft. The PG item still needs its panel type confirmed and shows its own R1 skip reason." },
+  ],
+};
+
+export const productLifecycleChapter = {
+  id: "product-lifecycle", no: "0.6", title: "Check product removal, failed pulls, and return", persona: "Admin", role: "Admin", app: "Web",
+  goal: "Verify that a failed pull preserves status, a complete pull inactivates a missing product, and a return restores it.",
+  steps: [
+    { route: "/master-data/product?search=PX1004002200XXXXF30", target: "product-bc-sync",
+      text: "Click Sync From BC. This simulated pull fails mid-run, so PX1004002200XXXXF30 stays Published.",
+      act: ["click"], prepare: stageBcPull("ITEM", { incomplete: true }), done: { event: "bc:pull-finished", match: { domain: "ITEM", status: "FAILED" } } },
+    { target: "product-bc-logs", text: "Open BC Integration Logs to check the failed pull.",
+      act: ["click"], done: { route: logsPath } },
+    { target: "bc-log-details", text: "Open the latest run to review the failure reason.",
+      act: ["click"], done: { event: "bc:log-opened" } },
+    { target: "bc-log-close", text: "Close the run details.",
+      act: ["click"], done: { event: "bc:log-closed" } },
+    { target: "nav-master-data-product", text: "Return to Product from the sidebar.",
+      act: ["click"], done: { route: productPath } },
+    { target: "product-bc-sync",
+      text: "Click Sync From BC. This simulated pull omits " + rearItem + ", so PX1004002200XXXXF30 becomes Inactive.",
+      act: ["click"], prepare: stageBcPull("ITEM", { itemNos: [rearItem], omitItemNo: rearItem }), done: { event: "bc:pull-finished", match: { domain: "ITEM", status: "SUCCESS" } } },
+    { target: "product-bc-logs", text: "Open BC Integration Logs to confirm the status change.",
+      act: ["click"], done: { route: logsPath } },
+    { target: "bc-log-details", text: "Open the latest run. The log records PUBLISHED → INACTIVE (missing from BC).",
+      act: ["click"], done: { event: "bc:log-opened" } },
+    { target: "bc-log-close", text: "Close the run details.",
+      act: ["click"], done: { event: "bc:log-closed" } },
+    { target: "nav-master-data-product", text: "Return to Product for the next sync.",
+      act: ["click"], done: { route: productPath } },
+    { target: "product-bc-sync",
+      text: "Click Sync From BC. " + rearItem + " returns in BC and PX1004002200XXXXF30 goes back to Published.",
+      act: ["click"], prepare: stageBcPull("ITEM", { itemNos: [rearItem] }), done: { event: "bc:pull-finished", match: { domain: "ITEM", status: "SUCCESS" } } },
+    { target: "product-bc-logs", text: "Open BC Integration Logs to verify the restoration.",
+      act: ["click"], done: { route: logsPath } },
+    { target: "bc-log-details", text: "Open the latest run. The log records INACTIVE → PUBLISHED.",
+      act: ["click"], done: { event: "bc:log-opened" } },
+    { target: "bc-log-close", text: "Close the run details.",
+      act: ["click"], done: { event: "bc:log-closed" } },
+  ],
+};
+
+export const bcMappingGrooveTailChapter = {
+  id: "bc-mapping-groove-tail", no: "0.12", title: "Map a BC panel code and literal tail", persona: "Admin", role: "Admin", app: "Web",
+  goal: "Configure a BC panel code groove count (R1a) and literal tail (R2) using a staging 4 Groove Hollow item.",
+  async setup({ api }) {
+    // Mock only: omit U8004 and N0B in this chapter's isolated session so Admin maps both rules.
+    await omitMappings(api, { groove: true });
+  },
+  steps: [
+    { route: productPath, target: "nav-master-data-product-settings", text: "Open Product Settings in the Master Data sidebar.",
+      act: ["click"], done: { route: settingsPath } },
+    { target: "product-setting-bc-mapping", text: "Open BC Mapping.",
+      act: ["click"], done: { route: mappingPath } },
+    { target: "bc-mapping-preview-item", text: "Select " + grooveItem + ", a staging 4 Groove Hollow item.",
+      act: ["type", grooveItem], done: { input: grooveItem } },
+    { target: "bc-mapping-preview-check", text: "Check the item. Rule R2 flags the unmapped N0B literal tail.",
+      act: ["click"], done: { event: "mapping:item-checked", match: { itemNo: grooveItem, rule: "R2" } } },
+    { target: "bc-mapping-add-panelCodes", text: "Add a row under BC panel code (R1a) to record its groove count.",
+      act: ["click"], done: { event: "mapping:row-added", match: { group: "panelCodes" } } },
+    { target: "bc-mapping-new-panelCodes", text: "Enter U8004, the BC panel code.",
+      act: ["type", "U8004"], done: { event: "mapping:key-set", match: { group: "panelCodes", key: "U8004" } } },
+    { target: "bc-mapping-field-panelCodes-grooveCount-U8004", text: "Leave Panel Type blank (From prefix = XS) and enter 4 for Groove.",
+      act: ["type", "4"], done: { input: "4" } },
+    { target: "bc-mapping-add-wireTails", text: "Add a row under Literal tail (R2) for N0B.",
+      act: ["click"], done: { event: "mapping:row-added", match: { group: "wireTails" } } },
+    { target: "bc-mapping-new-wireTails", text: "Enter N0B.",
+      act: ["type", "N0B"], done: { event: "mapping:key-set", match: { group: "wireTails", key: "N0B" } } },
+    { target: "bc-mapping-value-wireTails-N0B", text: "Choose Non Wire (wire code stays None).",
+      act: ["type", "NON_WIRE"], done: { event: "mapping:value-set", match: { group: "wireTails", key: "N0B" } } },
+    { target: "bc-mapping-preview-check", text: "Check the item again to confirm it resolves to XS and Non Wire while keeping …N0B.",
+      act: ["click"], done: { event: "mapping:item-checked", match: { itemNo: grooveItem, status: "NEW" } } },
+    { target: "bc-mapping-save", text: "Save the R1a and R2 rules.",
+      act: ["click"], done: { route: settingsPath } },
   ],
 };

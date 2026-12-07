@@ -65,7 +65,7 @@ function openPanelTypeEditor(row, onSave) {
   const prefixField = (name, label, value = "", required = false, example = "", hint = "") => html`<label class="field">
     <span class="label">${label}</span>
     <input class="input h-9 uppercase placeholder:normal-case" name="${name}" value="${value}" placeholder="${example}" pattern="[A-Za-z]{2}" maxlength="2"
-      autocapitalize="characters" spellcheck="false" ${required ? "required" : ""} ${row ? "readonly" : ""}>
+      data-tour="panel-type-${name}" autocapitalize="characters" spellcheck="false" ${required ? "required" : ""} ${row ? "readonly" : ""}>
     ${!row && hint ? html`<span class="text-xs text-muted-foreground">${hint}</span>` : ""}
   </label>`;
   const dialog = openModal({
@@ -75,12 +75,12 @@ function openPanelTypeEditor(row, onSave) {
     body: html`<form class="grid gap-4">
       <div class="grid gap-4 sm:grid-cols-2">
         <label class="field"><span class="label">Type code</span>
-          <input class="input h-9 uppercase placeholder:normal-case" name="code" required value="${row?.code}" autocapitalize="characters" spellcheck="false"
+          <input class="input h-9 uppercase placeholder:normal-case" name="code" data-tour="panel-type-code" required value="${row?.code}" autocapitalize="characters" spellcheck="false"
             pattern="[A-Za-z][A-Za-z0-9]*(_[A-Za-z0-9]+)*" placeholder="e.g. G8T10" ${row ? "readonly" : "autofocus"}>
           ${row ? "" : html`<span class="text-xs text-muted-foreground">BC panel code if BC sends one</span>`}
         </label>
         <label class="field"><span class="label">Panel type name</span>
-          <input class="input h-9" name="label" required value="${row?.label}" placeholder="e.g. G8T10 Lintel & Stiffener" ${row ? "autofocus" : ""}>
+          <input class="input h-9" name="label" data-tour="panel-type-label" required value="${row?.label}" placeholder="e.g. G8T10 Lintel & Stiffener" ${row ? "autofocus" : ""}>
         </label>
       </div>
       ${prefixField("productPrefix", "Product prefix", row?.productPrefix, true, "e.g. PX", "Starts the Product Master code, e.g. PX1004004600XXXXN00")}

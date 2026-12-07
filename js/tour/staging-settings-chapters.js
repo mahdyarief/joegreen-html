@@ -1,4 +1,7 @@
 // Guided edits use the application settings for staging panel types.
+import { panelTypes } from "../mock/panel-types.js";
+import { wireTypes } from "../mock/wire-types.js";
+
 export const settingsChapters = [
   { id: "concrete-density", no: "0.7", title: "Set concrete density for planning", persona: "Admin", role: "Admin", app: "Web",
       goal: "Configure one panel type, update X2 and set the fallback for products without a configured density.",
@@ -45,5 +48,54 @@ export const wireTypesChapter = {
     { target: "wire-type-edit-REAR", text: "Edit Rear again to make it available for new selections.", act: ["click"], done: { event: "wire-type:opened", match: { code: "REAR" } } },
     { target: "wire-type-status", text: "Select Active.", act: ["type", "ACTIVE"], done: { input: "ACTIVE" } },
     { target: "wire-type-save", text: "Save the active status.", act: ["click"], done: { event: "wire-type:saved", match: { code: "REAR", active: true } } },
+  ],
+};
+
+export const productSettingsEndToEndChapter = {
+  id: "product-settings-e2e", no: "0.13", title: "Configure a new panel type end to end", persona: "Admin", role: "Admin", app: "Web",
+  goal: "Add a panel type and wire type, link both in BC Mapping, and configure its concrete density.",
+  async setup({ api }) {
+    // Mock only: omit XS_WATERPROOF (PW) and REAR (F) in this chapter's copy so Admin configures them across all four Product Settings screens.
+    const mapping = await api.bcMapping.get();
+    delete mapping.prefixes.PW;
+    delete mapping.wireLetters.F;
+    await api.bcMapping.save(mapping);
+    const panelIndex = panelTypes.findIndex(row => row.code === "XS_WATERPROOF");
+    if (panelIndex >= 0) panelTypes.splice(panelIndex, 1);
+    const wireIndex = wireTypes.findIndex(row => row.code === "REAR");
+    if (wireIndex >= 0) wireTypes.splice(wireIndex, 1);
+  },
+  steps: [
+    { route: "/master-data/product", target: "nav-master-data-product-settings", text: "Open Product Settings in the Master Data sidebar.", act: ["click"], done: { route: "/master-data/product-settings" } },
+    { target: "product-setting-panel-types", text: "Step 1: Open Panel Types to register the new panel type.", act: ["click"], done: { route: "/master-data/product/panel-types" } },
+    { target: "panel-type-add", text: "Click Add panel type.", act: ["click"], done: { event: "panel-type:opened" } },
+    { target: "panel-type-code", text: "Enter XS_WATERPROOF as the type code.", act: ["type", "XS_WATERPROOF"], done: { input: "XS_WATERPROOF" } },
+    { target: "panel-type-label", text: "Enter XS Waterproof as the panel type name.", act: ["type", "XS Waterproof"], done: { input: "XS Waterproof" } },
+    { target: "panel-type-productPrefix", text: "Enter PW as the product prefix (BC uses PW for all lengths, so leave item prefixes blank).", act: ["type", "PW"], done: { input: "PW" } },
+    { target: "panel-type-save", text: "Save the panel type.", act: ["click"], done: { event: "panel-type:saved", match: { code: "XS_WATERPROOF", active: true } } },
+    { target: "nav-master-data-product-settings", text: "Step 2: Return to Product Settings.", act: ["click"], done: { route: "/master-data/product-settings" } },
+    { target: "product-setting-wire-types", text: "Open Wire Types to register the wire type.", act: ["click"], done: { route: "/master-data/product/wire-types" } },
+    { target: "wire-type-add", text: "Click Add wire type.", act: ["click"], done: { event: "wire-type:opened" } },
+    { target: "wire-type-code", text: "Enter REAR as the type code.", act: ["type", "REAR"], done: { input: "REAR" } },
+    { target: "wire-type-label", text: "Enter Rear as the wire type name.", act: ["type", "Rear"], done: { input: "Rear" } },
+    { target: "wire-type-usesWireCode", text: "Keep Letter + wire code so F carries 2-digit wire codes such as F30. Click Next to continue." },
+    { target: "wire-type-tail", text: "Enter F as the wire letter.", act: ["type", "F"], done: { input: "F" } },
+    { target: "wire-type-save", text: "Save the wire type.", act: ["click"], done: { event: "wire-type:saved", match: { code: "REAR", active: true } } },
+    { target: "nav-master-data-product-settings", text: "Step 3: Return to Product Settings.", act: ["click"], done: { route: "/master-data/product-settings" } },
+    { target: "product-setting-bc-mapping", text: "Open BC Mapping to map PW and F to the new catalog types.", act: ["click"], done: { route: "/master-data/product/bc-mapping" } },
+    { target: "bc-mapping-add-prefixes", text: "Add a row under Panel prefix → panel type.", act: ["click"], done: { event: "mapping:row-added", match: { group: "prefixes" } } },
+    { target: "bc-mapping-new-prefixes", text: "Enter PW.", act: ["type", "PW"], done: { event: "mapping:key-set", match: { group: "prefixes", key: "PW" } } },
+    { target: "bc-mapping-value-prefixes-PW", text: "Select XS Waterproof.", act: ["type", "XS_WATERPROOF"], done: { event: "mapping:value-set", match: { group: "prefixes", key: "PW" } } },
+    { target: "bc-mapping-add-wireLetters", text: "Add a row under Wire letter → wire type.", act: ["click"], done: { event: "mapping:row-added", match: { group: "wireLetters" } } },
+    { target: "bc-mapping-new-wireLetters", text: "Enter F.", act: ["type", "F"], done: { event: "mapping:key-set", match: { group: "wireLetters", key: "F" } } },
+    { target: "bc-mapping-value-wireLetters-F", text: "Select Rear.", act: ["type", "REAR"], done: { event: "mapping:value-set", match: { group: "wireLetters", key: "F" } } },
+    { target: "bc-mapping-preview-item", text: "Select PW10064076003300W30 to verify the new XS_WATERPROOF mapping.", act: ["type", "PW10064076003300W30"], done: { input: "PW10064076003300W30" } },
+    { target: "bc-mapping-preview-check", text: "Check the item. It now resolves to XS_WATERPROOF and Wired (30).", act: ["click"], done: { event: "mapping:item-checked", match: { itemNo: "PW10064076003300W30", status: "NEW" } } },
+    { target: "bc-mapping-save", text: "Save the mapping and return to Product Settings.", act: ["click"], done: { route: "/master-data/product-settings" } },
+    { target: "product-setting-concrete-density", text: "Step 4: Open Concrete Density to configure density for XS Waterproof.", act: ["click"], done: { route: "/master-data/product/concrete-density" } },
+    { target: "density-add", text: "Click Add density.", act: ["click"], done: { event: "density:row-added" } },
+    { target: "density-type-new", text: "Select XS Waterproof.", act: ["type", "XS_WATERPROOF"], done: { input: "XS_WATERPROOF" } },
+    { target: "density-value-new", text: "Enter 2370 kg/m³.", act: ["type", "2370"], done: { input: "2370" } },
+    { target: "density-save", text: "Save the concrete density settings.", act: ["click"], done: { event: "density:saved" } },
   ],
 };

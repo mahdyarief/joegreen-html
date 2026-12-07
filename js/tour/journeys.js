@@ -1,8 +1,8 @@
 import { master, orderData, production } from "../mock/staging-data.js";
-import { settingsChapters, wireTypesChapter } from "./staging-settings-chapters.js";
+import { settingsChapters, wireTypesChapter, productSettingsEndToEndChapter } from "./staging-settings-chapters.js";
 import { orderToDelivery } from "./order-to-delivery.js";
 import { orderToDeliveryScenarios } from "./order-to-delivery-scenarios.js";
-import { bcMappingChapter, bcMappingRecoveryChapter, bcMappingSkipChapter } from "./bc-mapping-chapters.js";
+import { bcMappingChapter, bcMappingGrooveTailChapter, bcMappingRecoveryChapter, bcMappingSkipChapter, productLifecycleChapter } from "./bc-mapping-chapters.js";
 
 const order = orderData.orders[0];
 const plan = production.plannings.find(row => row.status === "PROCESSED");
@@ -32,10 +32,12 @@ export const journeys = [
         steps: yard ? [review("/master-data/yard-configuration/" + yard.id,
           "Review yard " + yard.code + " and its capacity from the staging configuration.")] : [],
       },
-      unavailable("product-lifecycle", "0.6", "Check product removal, failed pulls, and return"),
+      productLifecycleChapter,
       ...settingsChapters,
       bcMappingRecoveryChapter,
       wireTypesChapter,
+      bcMappingGrooveTailChapter,
+      productSettingsEndToEndChapter,
     ],
   },
   {

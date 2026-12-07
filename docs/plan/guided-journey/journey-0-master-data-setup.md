@@ -10,20 +10,23 @@ and what is configured when BC changes). Runs before Journey 1: orders need cust
 | 0.3 | Investigate a skipped BC item | Admin | The PG item is traced from the R1 skip to the BC reference in the editor (MD-01, MD-02) |
 | 0.4 | Inspect a project and its BC products | Admin | The staged project's BSO and allowed products are reviewed |
 | 0.5 | Inspect a configured yard | Admin | The staged yard and its capacity are reviewed |
-| 0.6 | Check product removal, failed pulls, and return | Admin | This staging preview has no lifecycle sample (MD-08) |
+| 0.6 | Check product removal, failed pulls, and return | Admin | Failed pull keeps `PX1004002200XXXXF30` Published; omitted pull marks it Inactive; return restores Published (MD-08) |
 | 0.7 | Set concrete density for planning | Admin | XS Waterproof, X2 and the fallback values are saved (MD-06) |
 | 0.8 | Manage the panel type catalog | Admin | Admin opens the add form, deactivates X2 and makes it active again (MD-09) |
 | ~~0.9~~ | ~~Configure dry weight for a panel profile~~ | Admin | Removed 2026-12-07 with Panel Weight (MD-10.4) |
 | 0.10 | Fix a BC mapping and verify the sync | Admin | The Rear item is imported as Draft and the unresolved PG skip is visible in the same sync log (MD-01) |
 | 0.11 | Manage the wire type catalog | Admin | Admin opens the add form, deactivates Rear and makes it active again (MD-11) |
+| 0.12 | Map a BC panel code and literal tail | Admin | `U8004` (groove 4) and literal tail `N0B` are mapped and verified on `PC10040046000100N0B` (MD-01.9) |
+| 0.13 | Configure a new panel type end to end | Admin | `XS_WATERPROOF` and `REAR` are added, mapped in BC Mapping, verified, and given density `2370` (MD-01, MD-06, MD-09, MD-11) |
 
 All chapters are Web and start from staging data. Use Free use: Web for a continuous session. Chapter 0.1 starts
 with its own copy of BC Mapping with F omitted so the Admin can test the same real item before and after restoring the rule.
 
 The guided overlay uses the same pages and actions as Free use. **Sync From BC** and BC Integration Logs
-are available on Product. Chapter 0.1 opens the shared BC Mapping screen. Chapters 0.7, 0.8 and 0.11 use
-**Product Settings** to reach **Concrete Density**, **Panel Types** and **Wire Types**. Chapter 0.3 uses
-**Import From BC** to open **Add mapping** with the actual PG skip and G2R1 reference.
+are available on Product. Chapters 0.1, 0.7, 0.8, 0.11, 0.12 and 0.13 use **Product Settings** to reach
+**BC Mapping**, **Concrete Density**, **Panel Types** and **Wire Types**. Chapter 0.3 uses **Import From BC** to
+open **Add mapping** with the actual PG skip and G2R1 reference. Chapter 0.6 simulates an interrupted pull, an
+omitted item (`PC10040022000100F30`), and its return against the staged `PX1004002200XXXXF30` product.
 
 ## What comes from BC and what is set here
 
@@ -86,3 +89,6 @@ selected imports against local fixtures.
   without the G2R1 and PG rows and Add mapping opens the G2R1 panel code.
 - [x] **0-18** (2026-12-07) Add chapter 0.11 (`wire-types`, MD-11) for the Wire Types catalog in Product Settings,
   align 0.3 step 4 copy with the G2R1 mapping key, and cover Wire Types and product variant merging in `journey-0-integration-check.mjs`.
+- [x] **0-19** (2026-12-07) Enter 0.1 through Product Settings; restore 0.6 (`product-lifecycle`) using staged item
+  `PC10040022000100F30` (`PX1004002200XXXXF30`); add 0.12 (`bc-mapping-groove-tail`, R1a `U8004` + R2 `N0B`) and
+  0.13 (`product-settings-e2e`, Panel Types → Wire Types → BC Mapping → Concrete Density).

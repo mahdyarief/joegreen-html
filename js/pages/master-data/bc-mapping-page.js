@@ -59,7 +59,7 @@ export default async function BcMapping(el, ctx) {
   // "codeWires": wire types that carry a 2-digit wire code (Wire Types catalog), plus the saved value.
   const listOptions = (options, v) => options === "codeWires" ? wireOptions({ include: [v] }).filter(o => usesWireCode(o.value)) : options;
   const valueCell = (g, k, v, [name, label, kind], first) => {
-    const val = (name ? v?.[name] : v) ?? "", tour = first ? `bc-mapping-value-${g}-${k}` : "";
+    const val = (name ? v?.[name] : v) ?? "", tour = first ? `bc-mapping-value-${g}-${k}` : `bc-mapping-field-${g}-${name}-${k}`;
     if (kind === "number") return html`<input class="input w-20" type="number" min="0" max="9" step="1" value="${val}" data-value="${g}" data-field="${name}" data-old="${k}" data-tour="${tour}" aria-label="${label} for ${k}" ${dis}>`;
     const optional = name === "panelType" || kind === "code";
     const opts = kind === "wire" ? wireOptions({ include: [val] }) : kind === "code" ? m.thicknessCodes.map(c => ({ value: c, label: c }))
@@ -128,7 +128,9 @@ export default async function BcMapping(el, ctx) {
         m[group] = Object.fromEntries(Object.entries(m[group]).map(([k, v]) => [k === old ? next : k, v]));
         const row = t.closest("tr");
         row.querySelectorAll("[data-old]").forEach(control => { control.dataset.old = next; });
-        row.querySelector("[data-value]").dataset.tour = `bc-mapping-value-${group}-${next}`;
+        row.querySelectorAll("[data-value]").forEach((control, index) => {
+          control.dataset.tour = index === 0 ? `bc-mapping-value-${group}-${next}` : `bc-mapping-field-${group}-${control.dataset.field}-${next}`;
+        });
         t.value = next;
         if (next) emit("mapping:key-set", { group, key: next });
       }

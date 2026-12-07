@@ -90,6 +90,16 @@ assert.equal((await api.products.get(productId)).status, "PUBLISHED");
 const itemPull = await pull("ITEM", api.products.bcSync);
 assert(["SUCCESS", "PARTIAL_SUCCESS"].includes(itemPull.run.status));
 assert.equal((await api.products.get(productId)).status, "PUBLISHED");
+const rearProductId = (await api.products.bcSearch({ no: rearItem })).items[0].localStatus.productMasterId;
+assert.equal((await api.products.get(rearProductId)).status, "PUBLISHED");
+const omittedPull = await pull("ITEM", api.products.bcSync, { itemNos: [rearItem], omitItemNo: rearItem });
+assert.equal(omittedPull.run.status, "SUCCESS");
+assert.match(omittedPull.details.syncLogs[0].message, /PUBLISHED → INACTIVE/);
+assert.equal((await api.products.get(rearProductId)).status, "INACTIVE");
+const returnedPull = await pull("ITEM", api.products.bcSync, { itemNos: [rearItem] });
+assert.equal(returnedPull.run.status, "SUCCESS");
+assert.equal(returnedPull.details.syncLogs[0].message, "INACTIVE → PUBLISHED");
+assert.equal((await api.products.get(rearProductId)).status, "PUBLISHED");
 
 await api.projects.update(project.id, { maxLoadsPerOrder: 30 });
 await api.projects.updateSelfCollection(project.id, { items: [{ ProductMasterId: productId, selfCollectionEnabled: true }] });
