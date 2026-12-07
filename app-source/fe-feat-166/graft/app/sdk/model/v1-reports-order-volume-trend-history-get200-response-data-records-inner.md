@@ -1,4 +1,0 @@
-# app/sdk/model/v1-reports-order-volume-trend-history-get200-response-data-records-inner.ts
-
-- V1ReportsOrderVolumeTrendHistoryGet200ResponseDataRecordsInner · interface · L28-L95 — interface V1ReportsOrderVolumeTrendHistoryGet200ResponseDataRecordsInner
-- V1ReportsOrderVolumeTrendHistoryGet200ResponseDataRecordsInnerStatusEnum · type · L107-L107 — type V1ReportsOrderVolumeTrendHistoryGet200ResponseDataRecordsInnerStatusEnum = typeof V1ReportsOrderVolumeTrendHistoryGet200ResponseDataRecordsInnerStatusEnum[keyof typeof V1ReportsOrderVolumeTrendHistoryGet200ResponseDataRecordsInnerStatusEnum];

@@ -1,5 +1,0 @@
-# app/sdk/model/v1-dropdown-orders-order-id-items-get200-response-data-inner.ts
-
-- V1DropdownOrdersOrderIdItemsGet200ResponseDataInner · interface · L22-L149 — interface V1DropdownOrdersOrderIdItemsGet200ResponseDataInner
-- V1DropdownOrdersOrderIdItemsGet200ResponseDataInnerCategoryEnum · type · L156-L156 — type V1DropdownOrdersOrderIdItemsGet200ResponseDataInnerCategoryEnum = typeof V1DropdownOrdersOrderIdItemsGet200ResponseDataInnerCategoryEnum[keyof typeof V1DropdownOrdersOrderIdItemsGet200ResponseDataInnerCategoryEnum];
-- V1DropdownOrdersOrderIdItemsGet200ResponseDataInnerPanelTypeEnum · type · L180-L180 — type V1DropdownOrdersOrderIdItemsGet200ResponseDataInnerPanelTypeEnum = typeof V1DropdownOrdersOrderIdItemsGet200ResponseDataInnerPanelTypeEnum[keyof typeof V1DropdownOrdersOrderIdItemsGet200ResponseDataInnerPanelTypeEnum];

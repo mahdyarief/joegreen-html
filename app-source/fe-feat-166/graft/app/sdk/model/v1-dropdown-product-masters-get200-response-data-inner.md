@@ -1,6 +1,0 @@
-# app/sdk/model/v1-dropdown-product-masters-get200-response-data-inner.ts
-
-- V1DropdownProductMastersGet200ResponseDataInner · interface · L22-L125 — interface V1DropdownProductMastersGet200ResponseDataInner
-- V1DropdownProductMastersGet200ResponseDataInnerCategoryEnum · type · L132-L132 — type V1DropdownProductMastersGet200ResponseDataInnerCategoryEnum = typeof V1DropdownProductMastersGet200ResponseDataInnerCategoryEnum[keyof typeof V1DropdownProductMastersGet200ResponseDataInnerCategoryEnum];
-- V1DropdownProductMastersGet200ResponseDataInnerPanelTypeEnum · type · L156-L156 — type V1DropdownProductMastersGet200ResponseDataInnerPanelTypeEnum = typeof V1DropdownProductMastersGet200ResponseDataInnerPanelTypeEnum[keyof typeof V1DropdownProductMastersGet200ResponseDataInnerPanelTypeEnum];
-- V1DropdownProductMastersGet200ResponseDataInnerStatusEnum · type · L163-L163 — type V1DropdownProductMastersGet200ResponseDataInnerStatusEnum = typeof V1DropdownProductMastersGet200ResponseDataInnerStatusEnum[keyof typeof V1DropdownProductMastersGet200ResponseDataInnerStatusEnum];

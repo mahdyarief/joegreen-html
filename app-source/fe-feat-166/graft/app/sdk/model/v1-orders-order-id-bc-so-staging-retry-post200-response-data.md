@@ -1,5 +1,0 @@
-# app/sdk/model/v1-orders-order-id-bc-so-staging-retry-post200-response-data.ts
-
-- V1OrdersOrderIdBcSoStagingRetryPost200ResponseData · interface · L22-L47 — interface V1OrdersOrderIdBcSoStagingRetryPost200ResponseData
-- V1OrdersOrderIdBcSoStagingRetryPost200ResponseDataQueueNameEnum · type · L53-L53 — type V1OrdersOrderIdBcSoStagingRetryPost200ResponseDataQueueNameEnum = typeof V1OrdersOrderIdBcSoStagingRetryPost200ResponseDataQueueNameEnum[keyof typeof V1OrdersOrderIdBcSoStagingRetryPost200ResponseDataQueueNameEnum];
-- V1OrdersOrderIdBcSoStagingRetryPost200ResponseDataTriggerTypeEnum · type · L58-L58 — type V1OrdersOrderIdBcSoStagingRetryPost200ResponseDataTriggerTypeEnum = typeof V1OrdersOrderIdBcSoStagingRetryPost200ResponseDataTriggerTypeEnum[keyof typeof V1OrdersOrderIdBcSoStagingRetryPost200ResponseDataTriggerTypeEnum];

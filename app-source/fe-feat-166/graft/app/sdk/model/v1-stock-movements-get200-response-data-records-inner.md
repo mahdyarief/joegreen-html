@@ -1,6 +1,0 @@
-# app/sdk/model/v1-stock-movements-get200-response-data-records-inner.ts
-
-- V1StockMovementsGet200ResponseDataRecordsInner · interface · L34-L155 — interface V1StockMovementsGet200ResponseDataRecordsInner
-- V1StockMovementsGet200ResponseDataRecordsInnerUndoReasonCodeEnum · type · L165-L165 — type V1StockMovementsGet200ResponseDataRecordsInnerUndoReasonCodeEnum = typeof V1StockMovementsGet200ResponseDataRecordsInnerUndoReasonCodeEnum[keyof typeof V1StockMovementsGet200ResponseDataRecordsInnerUndoReasonCodeEnum];
-- V1StockMovementsGet200ResponseDataRecordsInnerMovementTypeEnum · type · L171-L171 — type V1StockMovementsGet200ResponseDataRecordsInnerMovementTypeEnum = typeof V1StockMovementsGet200ResponseDataRecordsInnerMovementTypeEnum[keyof typeof V1StockMovementsGet200ResponseDataRecordsInnerMovementTypeEnum];
-- V1StockMovementsGet200ResponseDataRecordsInnerRefTypeEnum · type · L179-L179 — type V1StockMovementsGet200ResponseDataRecordsInnerRefTypeEnum = typeof V1StockMovementsGet200ResponseDataRecordsInnerRefTypeEnum[keyof typeof V1StockMovementsGet200ResponseDataRecordsInnerRefTypeEnum];

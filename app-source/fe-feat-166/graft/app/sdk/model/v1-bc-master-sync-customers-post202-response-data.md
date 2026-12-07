@@ -1,6 +1,0 @@
-# app/sdk/model/v1-bc-master-sync-customers-post202-response-data.ts
-
-- V1BcMasterSyncCustomersPost202ResponseData · interface · L22-L47 — interface V1BcMasterSyncCustomersPost202ResponseData
-- V1BcMasterSyncCustomersPost202ResponseDataQueueNameEnum · type · L53-L53 — type V1BcMasterSyncCustomersPost202ResponseDataQueueNameEnum = typeof V1BcMasterSyncCustomersPost202ResponseDataQueueNameEnum[keyof typeof V1BcMasterSyncCustomersPost202ResponseDataQueueNameEnum];
-- V1BcMasterSyncCustomersPost202ResponseDataSyncDomainEnum · type · L58-L58 — type V1BcMasterSyncCustomersPost202ResponseDataSyncDomainEnum = typeof V1BcMasterSyncCustomersPost202ResponseDataSyncDomainEnum[keyof typeof V1BcMasterSyncCustomersPost202ResponseDataSyncDomainEnum];
-- V1BcMasterSyncCustomersPost202ResponseDataTriggerTypeEnum · type · L63-L63 — type V1BcMasterSyncCustomersPost202ResponseDataTriggerTypeEnum = typeof V1BcMasterSyncCustomersPost202ResponseDataTriggerTypeEnum[keyof typeof V1BcMasterSyncCustomersPost202ResponseDataTriggerTypeEnum];

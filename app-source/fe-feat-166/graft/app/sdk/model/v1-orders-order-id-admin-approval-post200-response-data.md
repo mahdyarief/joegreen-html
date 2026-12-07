@@ -1,5 +1,0 @@
-# app/sdk/model/v1-orders-order-id-admin-approval-post200-response-data.ts
-
-- V1OrdersOrderIdAdminApprovalPost200ResponseData · interface · L22-L59 — interface V1OrdersOrderIdAdminApprovalPost200ResponseData
-- V1OrdersOrderIdAdminApprovalPost200ResponseDataStatusEnum · type · L66-L66 — type V1OrdersOrderIdAdminApprovalPost200ResponseDataStatusEnum = typeof V1OrdersOrderIdAdminApprovalPost200ResponseDataStatusEnum[keyof typeof V1OrdersOrderIdAdminApprovalPost200ResponseDataStatusEnum];
-- V1OrdersOrderIdAdminApprovalPost200ResponseDataBcSoStagingStatusEnum · type · L76-L76 — type V1OrdersOrderIdAdminApprovalPost200ResponseDataBcSoStagingStatusEnum = typeof V1OrdersOrderIdAdminApprovalPost200ResponseDataBcSoStagingStatusEnum[keyof typeof V1OrdersOrderIdAdminApprovalPost200ResponseDataBcSoStagingStatusEnum];

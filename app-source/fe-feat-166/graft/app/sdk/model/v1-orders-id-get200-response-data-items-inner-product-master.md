@@ -1,6 +1,0 @@
-# app/sdk/model/v1-orders-id-get200-response-data-items-inner-product-master.ts
-
-- V1OrdersIdGet200ResponseDataItemsInnerProductMaster · interface · L25-L140 — interface V1OrdersIdGet200ResponseDataItemsInnerProductMaster
-- V1OrdersIdGet200ResponseDataItemsInnerProductMasterPanelTypeEnum · type · L165-L165 — type V1OrdersIdGet200ResponseDataItemsInnerProductMasterPanelTypeEnum = typeof V1OrdersIdGet200ResponseDataItemsInnerProductMasterPanelTypeEnum[keyof typeof V1OrdersIdGet200ResponseDataItemsInnerProductMasterPanelTypeEnum];
-- V1OrdersIdGet200ResponseDataItemsInnerProductMasterWireTypeEnum · type · L176-L176 — type V1OrdersIdGet200ResponseDataItemsInnerProductMasterWireTypeEnum = typeof V1OrdersIdGet200ResponseDataItemsInnerProductMasterWireTypeEnum[keyof typeof V1OrdersIdGet200ResponseDataItemsInnerProductMasterWireTypeEnum];
-- V1OrdersIdGet200ResponseDataItemsInnerProductMasterWiredCodeEnum · type · L185-L185 — type V1OrdersIdGet200ResponseDataItemsInnerProductMasterWiredCodeEnum = typeof V1OrdersIdGet200ResponseDataItemsInnerProductMasterWiredCodeEnum[keyof typeof V1OrdersIdGet200ResponseDataItemsInnerProductMasterWiredCodeEnum];

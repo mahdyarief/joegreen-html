@@ -1,5 +1,0 @@
-# app/sdk/model/v1-profile-get200-response-data-active-project.ts
-
-- V1ProfileGet200ResponseDataActiveProject · interface · L22-L71 — interface V1ProfileGet200ResponseDataActiveProject
-- V1ProfileGet200ResponseDataActiveProjectBsoStatusEnum · type · L78-L78 — type V1ProfileGet200ResponseDataActiveProjectBsoStatusEnum = typeof V1ProfileGet200ResponseDataActiveProjectBsoStatusEnum[keyof typeof V1ProfileGet200ResponseDataActiveProjectBsoStatusEnum];
-- V1ProfileGet200ResponseDataActiveProjectSelfCollectionModeEnum · type · L86-L86 — type V1ProfileGet200ResponseDataActiveProjectSelfCollectionModeEnum = typeof V1ProfileGet200ResponseDataActiveProjectSelfCollectionModeEnum[keyof typeof V1ProfileGet200ResponseDataActiveProjectSelfCollectionModeEnum];

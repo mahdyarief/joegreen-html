@@ -1,4 +1,0 @@
-# app/sdk/model/v1-reports-customer-activity-list-get200-response-data-records-inner.ts
-
-- V1ReportsCustomerActivityListGet200ResponseDataRecordsInner · interface · L22-L71 — interface V1ReportsCustomerActivityListGet200ResponseDataRecordsInner
-- V1ReportsCustomerActivityListGet200ResponseDataRecordsInnerActivityStatusEnum · type · L78-L78 — type V1ReportsCustomerActivityListGet200ResponseDataRecordsInnerActivityStatusEnum = typeof V1ReportsCustomerActivityListGet200ResponseDataRecordsInnerActivityStatusEnum[keyof typeof V1ReportsCustomerActivityListGet200ResponseDataRecordsInnerActivityStatusEnum];

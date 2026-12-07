@@ -1,5 +1,0 @@
-# app/sdk/model/v1-system-settings-get200-response-data-records-inner.ts
-
-- V1SystemSettingsGet200ResponseDataRecordsInner · interface · L22-L71 — interface V1SystemSettingsGet200ResponseDataRecordsInner
-- V1SystemSettingsGet200ResponseDataRecordsInnerValueTypeEnum · type · L79-L79 — type V1SystemSettingsGet200ResponseDataRecordsInnerValueTypeEnum = typeof V1SystemSettingsGet200ResponseDataRecordsInnerValueTypeEnum[keyof typeof V1SystemSettingsGet200ResponseDataRecordsInnerValueTypeEnum];
-- V1SystemSettingsGet200ResponseDataRecordsInnerStatusEnum · type · L85-L85 — type V1SystemSettingsGet200ResponseDataRecordsInnerStatusEnum = typeof V1SystemSettingsGet200ResponseDataRecordsInnerStatusEnum[keyof typeof V1SystemSettingsGet200ResponseDataRecordsInnerStatusEnum];

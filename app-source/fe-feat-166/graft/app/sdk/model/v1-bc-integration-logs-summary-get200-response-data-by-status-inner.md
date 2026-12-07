@@ -1,4 +1,0 @@
-# app/sdk/model/v1-bc-integration-logs-summary-get200-response-data-by-status-inner.ts
-
-- V1BcIntegrationLogsSummaryGet200ResponseDataByStatusInner · interface · L22-L35 — interface V1BcIntegrationLogsSummaryGet200ResponseDataByStatusInner
-- V1BcIntegrationLogsSummaryGet200ResponseDataByStatusInnerStatusEnum · type · L47-L47 — type V1BcIntegrationLogsSummaryGet200ResponseDataByStatusInnerStatusEnum = typeof V1BcIntegrationLogsSummaryGet200ResponseDataByStatusInnerStatusEnum[keyof typeof V1BcIntegrationLogsSummaryGet200ResponseDataByStatusInnerStatusEnum];

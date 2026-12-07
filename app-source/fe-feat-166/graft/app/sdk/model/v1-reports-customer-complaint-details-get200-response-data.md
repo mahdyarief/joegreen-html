@@ -1,4 +1,0 @@
-# app/sdk/model/v1-reports-customer-complaint-details-get200-response-data.ts
-
-- V1ReportsCustomerComplaintDetailsGet200ResponseData · interface · L25-L56 — interface V1ReportsCustomerComplaintDetailsGet200ResponseData
-- V1ReportsCustomerComplaintDetailsGet200ResponseDataPageSizeEnum · type · L62-L62 — type V1ReportsCustomerComplaintDetailsGet200ResponseDataPageSizeEnum = typeof V1ReportsCustomerComplaintDetailsGet200ResponseDataPageSizeEnum[keyof typeof V1ReportsCustomerComplaintDetailsGet200ResponseDataPageSizeEnum];

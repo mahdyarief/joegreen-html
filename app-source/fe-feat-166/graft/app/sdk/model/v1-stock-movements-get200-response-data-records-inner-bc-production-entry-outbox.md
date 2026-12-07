@@ -1,4 +1,0 @@
-# app/sdk/model/v1-stock-movements-get200-response-data-records-inner-bc-production-entry-outbox.ts
-
-- V1StockMovementsGet200ResponseDataRecordsInnerBcProductionEntryOutbox · interface · L22-L71 — interface V1StockMovementsGet200ResponseDataRecordsInnerBcProductionEntryOutbox
-- V1StockMovementsGet200ResponseDataRecordsInnerBcProductionEntryOutboxStatusEnum · type · L82-L82 — type V1StockMovementsGet200ResponseDataRecordsInnerBcProductionEntryOutboxStatusEnum = typeof V1StockMovementsGet200ResponseDataRecordsInnerBcProductionEntryOutboxStatusEnum[keyof typeof V1StockMovementsGet200ResponseDataRecordsInnerBcProductionEntryOutboxStatusEnum];

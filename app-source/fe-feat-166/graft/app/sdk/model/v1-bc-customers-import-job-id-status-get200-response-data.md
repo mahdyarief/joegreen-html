@@ -1,5 +1,0 @@
-# app/sdk/model/v1-bc-customers-import-job-id-status-get200-response-data.ts
-
-- V1BcCustomersImportJobIdStatusGet200ResponseData · interface · L22-L71 — interface V1BcCustomersImportJobIdStatusGet200ResponseData
-- V1BcCustomersImportJobIdStatusGet200ResponseDataQueueNameEnum · type · L77-L77 — type V1BcCustomersImportJobIdStatusGet200ResponseDataQueueNameEnum = typeof V1BcCustomersImportJobIdStatusGet200ResponseDataQueueNameEnum[keyof typeof V1BcCustomersImportJobIdStatusGet200ResponseDataQueueNameEnum];
-- V1BcCustomersImportJobIdStatusGet200ResponseDataStateEnum · type · L87-L87 — type V1BcCustomersImportJobIdStatusGet200ResponseDataStateEnum = typeof V1BcCustomersImportJobIdStatusGet200ResponseDataStateEnum[keyof typeof V1BcCustomersImportJobIdStatusGet200ResponseDataStateEnum];

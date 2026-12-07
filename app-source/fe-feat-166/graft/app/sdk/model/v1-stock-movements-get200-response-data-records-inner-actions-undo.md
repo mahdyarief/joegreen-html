@@ -1,4 +1,0 @@
-# app/sdk/model/v1-stock-movements-get200-response-data-records-inner-actions-undo.ts
-
-- V1StockMovementsGet200ResponseDataRecordsInnerActionsUndo · interface · L22-L41 — interface V1StockMovementsGet200ResponseDataRecordsInnerActionsUndo
-- V1StockMovementsGet200ResponseDataRecordsInnerActionsUndoBlockedReasonCodeEnum · type · L56-L56 — type V1StockMovementsGet200ResponseDataRecordsInnerActionsUndoBlockedReasonCodeEnum = typeof V1StockMovementsGet200ResponseDataRecordsInnerActionsUndoBlockedReasonCodeEnum[keyof typeof V1StockMovementsGet200ResponseDataRecordsInnerActionsUndoBlockedReasonCodeEnum];

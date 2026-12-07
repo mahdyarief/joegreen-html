@@ -1,4 +1,0 @@
-# app/sdk/model/v1-orders-order-id-replacement-claims-get200-response-data-records-inner-items-inner.ts
-
-- V1OrdersOrderIdReplacementClaimsGet200ResponseDataRecordsInnerItemsInner · interface · L28-L89 — interface V1OrdersOrderIdReplacementClaimsGet200ResponseDataRecordsInnerItemsInner
-- V1OrdersOrderIdReplacementClaimsGet200ResponseDataRecordsInnerItemsInnerReasonCodeEnum · type · L103-L103 — type V1OrdersOrderIdReplacementClaimsGet200ResponseDataRecordsInnerItemsInnerReasonCodeEnum = typeof V1OrdersOrderIdReplacementClaimsGet200ResponseDataRecordsInnerItemsInnerReasonCodeEnum[keyof typeof V1OrdersOrderIdReplacementClaimsGet200ResponseDataRecordsInnerItemsInnerReasonCodeEnum];

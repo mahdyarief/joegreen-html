@@ -1,4 +1,0 @@
-# app/sdk/model/v1-stock-movements-stock-movement-id-undo-preview-get200-response-data-undo.ts
-
-- V1StockMovementsStockMovementIdUndoPreviewGet200ResponseDataUndo · interface · L22-L47 — interface V1StockMovementsStockMovementIdUndoPreviewGet200ResponseDataUndo
-- V1StockMovementsStockMovementIdUndoPreviewGet200ResponseDataUndoMovementTypeEnum · type · L54-L54 — type V1StockMovementsStockMovementIdUndoPreviewGet200ResponseDataUndoMovementTypeEnum = typeof V1StockMovementsStockMovementIdUndoPreviewGet200ResponseDataUndoMovementTypeEnum[keyof typeof V1StockMovementsStockMovementIdUndoPreviewGet200ResponseDataUndoMovementTypeEnum];

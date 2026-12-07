@@ -1,5 +1,0 @@
-# app/sdk/model/v1-bc-integration-logs-run-id-retry-post202-response-data-retry.ts
-
-- V1BcIntegrationLogsRunIdRetryPost202ResponseDataRetry · interface · L22-L59 — interface V1BcIntegrationLogsRunIdRetryPost202ResponseDataRetry
-- V1BcIntegrationLogsRunIdRetryPost202ResponseDataRetryQueueNameEnum · type · L70-L70 — type V1BcIntegrationLogsRunIdRetryPost202ResponseDataRetryQueueNameEnum = typeof V1BcIntegrationLogsRunIdRetryPost202ResponseDataRetryQueueNameEnum[keyof typeof V1BcIntegrationLogsRunIdRetryPost202ResponseDataRetryQueueNameEnum];
-- V1BcIntegrationLogsRunIdRetryPost202ResponseDataRetryTriggerTypeEnum · type · L76-L76 — type V1BcIntegrationLogsRunIdRetryPost202ResponseDataRetryTriggerTypeEnum = typeof V1BcIntegrationLogsRunIdRetryPost202ResponseDataRetryTriggerTypeEnum[keyof typeof V1BcIntegrationLogsRunIdRetryPost202ResponseDataRetryTriggerTypeEnum];

@@ -1,5 +1,0 @@
-# app/sdk/model/v1-qr-batches-post201-response-data.ts
-
-- V1QrBatchesPost201ResponseData · interface · L22-L119 — interface V1QrBatchesPost201ResponseData
-- V1QrBatchesPost201ResponseDataBcProductionOrderCreateStatusEnum · type · L128-L128 — type V1QrBatchesPost201ResponseDataBcProductionOrderCreateStatusEnum = typeof V1QrBatchesPost201ResponseDataBcProductionOrderCreateStatusEnum[keyof typeof V1QrBatchesPost201ResponseDataBcProductionOrderCreateStatusEnum];
-- V1QrBatchesPost201ResponseDataBcProductionOrderCreateStatusLabelEnum · type · L136-L136 — type V1QrBatchesPost201ResponseDataBcProductionOrderCreateStatusLabelEnum = typeof V1QrBatchesPost201ResponseDataBcProductionOrderCreateStatusLabelEnum[keyof typeof V1QrBatchesPost201ResponseDataBcProductionOrderCreateStatusLabelEnum];

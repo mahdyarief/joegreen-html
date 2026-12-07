@@ -1,4 +1,0 @@
-# app/sdk/model/v1-dropdown-bc-blanket-sales-orders-bso-id-lines-get200-response-data-inner.ts
-
-- V1DropdownBcBlanketSalesOrdersBsoIdLinesGet200ResponseDataInner · interface · L22-L131 — interface V1DropdownBcBlanketSalesOrdersBsoIdLinesGet200ResponseDataInner
-- V1DropdownBcBlanketSalesOrdersBsoIdLinesGet200ResponseDataInnerProductCategoryEnum · type · L138-L138 — type V1DropdownBcBlanketSalesOrdersBsoIdLinesGet200ResponseDataInnerProductCategoryEnum = typeof V1DropdownBcBlanketSalesOrdersBsoIdLinesGet200ResponseDataInnerProductCategoryEnum[keyof typeof V1DropdownBcBlanketSalesOrdersBsoIdLinesGet200ResponseDataInnerProductCategoryEnum];

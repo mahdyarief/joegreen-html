@@ -1,5 +1,0 @@
-# app/sdk/model/v1-bc-projects-import-job-id-status-get200-response-data.ts
-
-- V1BcProjectsImportJobIdStatusGet200ResponseData · interface · L22-L71 — interface V1BcProjectsImportJobIdStatusGet200ResponseData
-- V1BcProjectsImportJobIdStatusGet200ResponseDataQueueNameEnum · type · L77-L77 — type V1BcProjectsImportJobIdStatusGet200ResponseDataQueueNameEnum = typeof V1BcProjectsImportJobIdStatusGet200ResponseDataQueueNameEnum[keyof typeof V1BcProjectsImportJobIdStatusGet200ResponseDataQueueNameEnum];
-- V1BcProjectsImportJobIdStatusGet200ResponseDataStateEnum · type · L87-L87 — type V1BcProjectsImportJobIdStatusGet200ResponseDataStateEnum = typeof V1BcProjectsImportJobIdStatusGet200ResponseDataStateEnum[keyof typeof V1BcProjectsImportJobIdStatusGet200ResponseDataStateEnum];

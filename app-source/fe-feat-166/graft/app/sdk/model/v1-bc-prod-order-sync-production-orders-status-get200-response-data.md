@@ -1,4 +1,0 @@
-# app/sdk/model/v1-bc-prod-order-sync-production-orders-status-get200-response-data.ts
-
-- V1BcProdOrderSyncProductionOrdersStatusGet200ResponseData · interface · L25-L44 — interface V1BcProdOrderSyncProductionOrdersStatusGet200ResponseData
-- V1BcProdOrderSyncProductionOrdersStatusGet200ResponseDataQueueNameEnum · type · L50-L50 — type V1BcProdOrderSyncProductionOrdersStatusGet200ResponseDataQueueNameEnum = typeof V1BcProdOrderSyncProductionOrdersStatusGet200ResponseDataQueueNameEnum[keyof typeof V1BcProdOrderSyncProductionOrdersStatusGet200ResponseDataQueueNameEnum];

@@ -1,4 +1,0 @@
-# app/sdk/model/v1-projects-id-allowed-products-get200-response-data-records-inner-bso-line-summary-inner.ts
-
-- V1ProjectsIdAllowedProductsGet200ResponseDataRecordsInnerBsoLineSummaryInner · interface · L22-L53 — interface V1ProjectsIdAllowedProductsGet200ResponseDataRecordsInnerBsoLineSummaryInner
-- V1ProjectsIdAllowedProductsGet200ResponseDataRecordsInnerBsoLineSummaryInnerStatusEnum · type · L60-L60 — type V1ProjectsIdAllowedProductsGet200ResponseDataRecordsInnerBsoLineSummaryInnerStatusEnum = typeof V1ProjectsIdAllowedProductsGet200ResponseDataRecordsInnerBsoLineSummaryInnerStatusEnum[keyof typeof V1ProjectsIdAllowedProductsGet200ResponseDataRecordsInnerBsoLineSummaryInnerStatusEnum];

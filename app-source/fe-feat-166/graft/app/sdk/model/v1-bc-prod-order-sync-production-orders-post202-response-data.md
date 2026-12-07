@@ -1,5 +1,0 @@
-# app/sdk/model/v1-bc-prod-order-sync-production-orders-post202-response-data.ts
-
-- V1BcProdOrderSyncProductionOrdersPost202ResponseData · interface · L22-L59 — interface V1BcProdOrderSyncProductionOrdersPost202ResponseData
-- V1BcProdOrderSyncProductionOrdersPost202ResponseDataQueueNameEnum · type · L65-L65 — type V1BcProdOrderSyncProductionOrdersPost202ResponseDataQueueNameEnum = typeof V1BcProdOrderSyncProductionOrdersPost202ResponseDataQueueNameEnum[keyof typeof V1BcProdOrderSyncProductionOrdersPost202ResponseDataQueueNameEnum];
-- V1BcProdOrderSyncProductionOrdersPost202ResponseDataTriggerTypeEnum · type · L70-L70 — type V1BcProdOrderSyncProductionOrdersPost202ResponseDataTriggerTypeEnum = typeof V1BcProdOrderSyncProductionOrdersPost202ResponseDataTriggerTypeEnum[keyof typeof V1BcProdOrderSyncProductionOrdersPost202ResponseDataTriggerTypeEnum];

@@ -1,5 +1,0 @@
-# app/sdk/model/v1-replacement-claims-replacement-claim-id-get200-response-data.ts
-
-- V1ReplacementClaimsReplacementClaimIdGet200ResponseData · interface · L31-L122 — interface V1ReplacementClaimsReplacementClaimIdGet200ResponseData
-- V1ReplacementClaimsReplacementClaimIdGet200ResponseDataTypeEnum · type · L129-L129 — type V1ReplacementClaimsReplacementClaimIdGet200ResponseDataTypeEnum = typeof V1ReplacementClaimsReplacementClaimIdGet200ResponseDataTypeEnum[keyof typeof V1ReplacementClaimsReplacementClaimIdGet200ResponseDataTypeEnum];
-- V1ReplacementClaimsReplacementClaimIdGet200ResponseDataStatusEnum · type · L138-L138 — type V1ReplacementClaimsReplacementClaimIdGet200ResponseDataStatusEnum = typeof V1ReplacementClaimsReplacementClaimIdGet200ResponseDataStatusEnum[keyof typeof V1ReplacementClaimsReplacementClaimIdGet200ResponseDataStatusEnum];

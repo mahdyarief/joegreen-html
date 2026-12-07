@@ -1,4 +1,0 @@
-# app/sdk/model/stock-movement-undo-preview-response-data-eligibility.ts
-
-- StockMovementUndoPreviewResponseDataEligibility · interface · L22-L41 — interface StockMovementUndoPreviewResponseDataEligibility
-- StockMovementUndoPreviewResponseDataEligibilityBlockedReasonCodeEnum · type · L56-L56 — type StockMovementUndoPreviewResponseDataEligibilityBlockedReasonCodeEnum = typeof StockMovementUndoPreviewResponseDataEligibilityBlockedReasonCodeEnum[keyof typeof StockMovementUndoPreviewResponseDataEligibilityBlockedReasonCodeEnum];
