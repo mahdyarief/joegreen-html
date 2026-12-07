@@ -75,6 +75,8 @@
 
 Master data grouped by entity (user, customer, product).
 
+*Decided after the meeting (2026-12-06, `requirement.md` MD-04, INV-06): Master Data stays its own group, and QR authorisation stays in Role Management (plus a Warehouse role) instead of a new menu.*
+
 ## 7. Self Collection *(from notes)*
 
 - Panels: split date, limited by the block date (minimum lead time, same as e-order). The collection period for panels is separate from the accessories one *(feedback)*.
@@ -93,7 +95,7 @@ Master data grouped by entity (user, customer, product).
 |---|--------|-------|
 | 1 | Build config-first product setup and BC code mapping, then create missing masters (e.g. 200 solid T45) | Mahdy |
 | 2 | Fix or delete out-of-range max-length items in BC (e.g. 5.2 m limit) | Joe Green team |
-| 3 | Per-project max number of loads with admin unlock; red highlight on bulk duplicates; mandatory Customer PO | Mahdy |
+| 3 | Per-project max number of loads with admin unlock; red + bold highlight on bulk duplicates; mandatory Customer PO | Mahdy |
 | 4 | Run e-order live trial on 1–2 projects (~1 week), then pilot 2–3 customers; onboard customers from 2 Jan | Joe Green team |
 | 5 | Rename "Panel line" → "Order line"; remove SOs closed in BC | Mahdy |
 | 6 | Enforce lane/bundling rules (same Product ID, same length first, longest first, sequential lanes) | Mahdy |
