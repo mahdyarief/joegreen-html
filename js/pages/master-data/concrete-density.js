@@ -52,14 +52,27 @@ export default async function ConcreteDensity(el) {
     <tbody>${Object.entries(current.byPanelType).map(([type, value]) => row(type, value))}</tbody></table></div>
   </form>`;
   if (!manage) return;
-  const form = target.querySelector("form"), tbody = form.querySelector("tbody");
+  const form = target.querySelector("form"), tbody = form.querySelector("tbody"), add = form.querySelector("[data-add-density]");
+  // One row per panel type: a type chosen in one row is hidden from the other rows' options.
+  const syncOptions = () => {
+    const selects = [...tbody.querySelectorAll("[data-panel-type]")];
+    const taken = new Set(selects.map(select => select.value).filter(Boolean));
+    for (const select of selects) {
+      for (const option of select.options) option.hidden = option.disabled = Boolean(option.value) && option.value !== select.value && taken.has(option.value);
+    }
+    add.disabled = types.filter(t => t.active).every(t => taken.has(t.value));
+  };
+  syncOptions();
+  form.onchange = event => { if (event.target.matches("[data-panel-type]")) syncOptions(); };
   form.onclick = event => {
     if (event.target.closest("[data-add-density]")) {
       tbody.insertAdjacentHTML("beforeend", row());
+      syncOptions();
       tbody.lastElementChild.querySelector("select").focus();
       emit("density:row-added");
     }
-    event.target.closest("[data-remove-density]")?.closest("tr").remove();
+    const removed = event.target.closest("[data-remove-density]")?.closest("tr");
+    if (removed) { removed.remove(); syncOptions(); }
   };
   form.onsubmit = async event => {
     event.preventDefault();

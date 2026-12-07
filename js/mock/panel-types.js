@@ -1,6 +1,7 @@
 // Product prefixes: backend-feat-166 src/constants/AppConstants.ts:180-201 (docs/plan/master-data/product.md).
 // Initial labels: formatPanelTypeLabel in js/pages/master-data/product-logic.js before MD-09.
 // Item prefixes: PREFIXES and FIXED in js/pages/inventories/item-code-logic.js before MD-09.
+// G2R1, G8T10: tb_bc_items.panel of the PG lintel/stiffener items in the staging dump (joe-green-staging-2687dump_07-12-2026).
 export const panelTypes = [
   { code: "XS", label: "XS", productPrefix: "PX", standardPrefix: "PS", customPrefix: "PC" },
   { code: "XS_WATERPROOF", label: "XS Waterproof", productPrefix: "PW" },
@@ -22,4 +23,6 @@ export const panelTypes = [
   { code: "UL_WATERPROOF", label: "UL Waterproof", productPrefix: "UW" },
   { code: "UL_L_SHAPE", label: "UL L Shape", productPrefix: "UL" },
   { code: "UL_T_SHAPE", label: "UL T Shape", productPrefix: "UT" },
+  { code: "G2R1", label: "G2R1 Lintel & Stiffener", productPrefix: "PG" },
+  { code: "G8T10", label: "G8T10 Lintel & Stiffener", productPrefix: "PG" },
 ].map(row => ({ ...row, active: true }));

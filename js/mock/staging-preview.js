@@ -1,5 +1,6 @@
 import { staging } from "./staging-snapshot.js";
 import { bundleRange } from "../lib/bundle-rules.js";
+import { bcRunLabels } from "./bc-run-labels.js";
 
 export const read = table => {
   const [fields, records] = staging[table];
@@ -107,26 +108,40 @@ export function stagingMasterData() {
     .map(row => ({ ...numeric(row, "maxLoadTon belowToleranceTon aboveToleranceTon"), ImageUpload: null }));
   const resources = read("tb_bc_resources");
   const resourceById = index(resources);
+  const resourceLabel = resource => resource?.name?.trim() || resource?.name2?.trim() || resource?.no || "";
+  const byLaneNo = (a, b) => a.no.localeCompare(b.no) || a.BcResourceId.localeCompare(b.BcResourceId);
   const resourcesFor = group(resources.filter(row => boolean(row.isActiveFromBc)), "YardCandidateId");
   const candidates = read("tb_yard_candidate").map(row => ({
-    ...row, lanes: resourcesFor(row.id).map(({ id, no, name }) => ({ BcResourceId: id, no, name })),
+    ...numeric(row, "availableLaneCount membershipVersion"),
+    lanes: resourcesFor(row.id).map(({ id, no }) => ({ BcResourceId: id, no, name: resourceLabel(resourceById.get(id)) })).sort(byLaneNo),
   }));
   const candidateById = index(candidates);
   const yardLaneFor = group(read("tb_yard_lane_configuration"), "YardConfigurationId");
   const yards = read("tb_yard_configuration").map(row => {
     const candidate = candidateById.get(row.YardCandidateId);
     const configured = index(yardLaneFor(row.id), "BcResourceId");
-    const ids = new Set([...candidate.lanes.map(lane => lane.BcResourceId), ...configured.keys()]);
+    const present = new Set(candidate.lanes.map(lane => lane.BcResourceId));
+    const missing = [...configured.values()].filter(lane => !present.has(lane.BcResourceId)).sort((a, b) => a.BcResourceId.localeCompare(b.BcResourceId));
     return {
       ...numeric(row, "version"), code: candidate.code, membershipVersion: candidate.membershipVersion,
-      lanes: [...ids].map(BcResourceId => {
-        const resource = resourceById.get(BcResourceId), lane = configured.get(BcResourceId);
-        return {
-          BcResourceId, no: resource.no, name: lane?.resourceNameSnapshot ?? resource.name,
-          capacityMeters: lane?.capacityMeters == null ? null : Number(lane.capacityMeters),
-          laneStatus: !boolean(resource.isActiveFromBc) ? "MISSING_FROM_BC" : lane ? "CONFIGURED" : "NEEDS_CONFIGURATION",
-        };
-      }),
+      lanes: [
+        ...candidate.lanes.map(({ BcResourceId, no }) => {
+          const resource = resourceById.get(BcResourceId), lane = configured.get(BcResourceId);
+          const capacity = lane?.capacityMeters == null ? null : Number(lane.capacityMeters);
+          // A saved capacity only applies to the Resource availability cycle it was saved in (backend buildDetail).
+          const current = lane && capacity !== null && capacity >= 0.001 && capacity <= 9999.999
+            && Number(lane.resourceAvailabilityVersion) === Number(resource.availabilityVersion);
+          return {
+            BcResourceId, no, name: resourceLabel(resource),
+            capacityMeters: current ? capacity : null,
+            laneStatus: current ? "CONFIGURED" : lane ? "NEEDS_CONFIGURATION" : "NEW",
+          };
+        }),
+        ...missing.map(lane => ({
+          BcResourceId: lane.BcResourceId, no: resourceById.get(lane.BcResourceId)?.no ?? lane.BcResourceId,
+          name: lane.resourceNameSnapshot, capacityMeters: null, laneStatus: "MISSING_FROM_BC",
+        })),
+      ],
     };
   });
   return { products, bcItems, customers, bcCustomers, projects, bcProjects, roles, accounts, trucks, yards, candidates };
@@ -152,9 +167,7 @@ export function stagingActivity(projects, orders) {
     };
     return {
       ...numeric(row, "totalCount successCount failedCount skippedCount retryCount"),
-      directionLabel: row.direction === "BC_TO_EORDERING" ? "BC to E-Ordering" : "E-Ordering to BC",
-      domainLabel: title(row.domain), actionLabel: title(row.action), activityLabel: title(row.domain) + " " + row.action.toLowerCase(),
-      triggerTypeLabel: title(row.triggerType), statusLabel: title(row.status), retryable: boolean(row.retryable),
+      ...bcRunLabels(row), statusLabel: title(row.status), retryable: boolean(row.retryable),
       startedAt: iso(row.startedAt), finishedAt: iso(row.finishedAt), createdAt: iso(row.createdAt), updatedAt: iso(row.updatedAt),
       actions: { canRetry: boolean(row.retryable) },
     };

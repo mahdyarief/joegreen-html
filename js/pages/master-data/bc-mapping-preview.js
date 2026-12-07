@@ -1,7 +1,7 @@
 import { api } from "../../api.js";
 import { html } from "../../lib/dom.js";
 import { emit } from "../../tour/events.js";
-import { wireOptions } from "./product-logic.js";
+import { findWireType } from "../../lib/wire-types.js";
 
 // Staging tb_bc_items and tb_bc_sync_logs: a linked Rear panel and three representative skip reasons.
 const examples = [
@@ -56,7 +56,7 @@ export function mountBcMappingPreview(root, getRules) {
     try {
       const result = await api.bcMapping.preview(select.value, getRules());
       if (!root.isConnected) return;
-      const wire = wireOptions.find(option => option.value === result.wireType)?.label ?? result.wireType;
+      const wire = findWireType(result.wireType)?.label ?? result.wireType;
       output.innerHTML = html`<p><strong>${result.status === "SKIPPED" ? "Skipped by these rules" : "Mapping passed"}</strong>
         <span class="ml-2 break-all font-mono">${result.itemNo}</span></p>
         <p class="text-muted-foreground">${result.description}${result.bcPanelCode ? html` · BC panel ${result.bcPanelCode}` : ""}${result.bcWireLabel ? html` · ${result.bcWireLabel}` : ""}</p>

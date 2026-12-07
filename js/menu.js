@@ -4,11 +4,12 @@ import { auth, hasPermission } from "./auth.js";
 const item = (label, path, permission, icon, children) => ({ label, path, permission, icon, children });
 
 const productSettings = item("Product Settings", "/master-data/product-settings", "settings.system_setting.read", "settings");
+// Ordered as the Admin sets up products: panel and wire types, then BC import rules, then production density.
 const productSettingsLinks = [
   { slug: "panel-types", label: "Panel Types", permission: "settings.system_setting.read", description: "Manage panel types and the prefixes used to generate product and item codes." },
-  { slug: "panel-weights", label: "Panel Weight", permission: "settings.system_setting.read", description: "Set dry weight per panel profile for locally managed products." },
-  { slug: "concrete-density", label: "Concrete Density", permission: "settings.system_setting.read", description: "Set panel density, the planning fallback and the concrete volume limit per shift." },
+  { slug: "wire-types", label: "Wire Types", permission: "settings.system_setting.read", description: "Manage wire types and the tail each writes in product codes." },
   { slug: "bc-mapping", label: "BC Mapping", permission: "master_data.product_master.read", description: "Configure how Business Central item codes map to products." },
+  { slug: "concrete-density", label: "Concrete Density", permission: "settings.system_setting.read", description: "Set panel density, the planning fallback and the concrete volume limit per shift." },
 ].map(link => ({ ...link, path: `/master-data/product/${link.slug}` }));
 export const PRODUCT_SETTINGS_PATH = productSettings.path;
 export const PRODUCT_SETTINGS_PERMISSION = productSettings.permission;

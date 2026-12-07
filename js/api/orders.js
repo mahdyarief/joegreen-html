@@ -10,6 +10,7 @@ import { addDays, getInformationDateErrors, getPanelLengthError } from "../pages
 import { systemSettings, deliveryBlackouts } from "../mock/settings.js";
 import { getReplacementClaimReasonOptions } from "../pages/orders/replacement-claim-reasons.js";
 import { registerReleasedSalesOrder } from "./released-sales-orders.js";
+import { bcPushRun, settleBcPushRun } from "./bc-pull.js";
 const internal = () => auth.user?.permissionType === "INTERNAL";
 const error = (message, code, details) => Promise.reject(Object.assign(new Error(message), { code, details }));
 const match = (value, search) => !search || String(value ?? "").toLowerCase().includes(search.toLowerCase());
@@ -93,6 +94,7 @@ export const orders = {
     if (run && ["PENDING", "PROCESSING"].includes(run.status)) {
       run.calls++;
       run.status = run.calls < 3 ? "PROCESSING" : r.bcScenario === "fail" ? "FAILED" : "SUCCESS";
+      settleBcPushRun(run.log, run.status, { error: run.status === "FAILED" ? "Business Central did not accept the sales order." : null, documentNo: run.status === "SUCCESS" ? `SO-${r.orderCode}` : null });
       if (run.status === "SUCCESS") {
         r.bcSalesOrderNo = `SO-${r.orderCode}`;
         log(r, "order_confirmed");
@@ -123,7 +125,7 @@ export const orders = {
               unmappedItems: mapping ? r.Items.length : 0, displayedUnmappedItems: mapping ? items.length : 0, truncated: items.length < r.Items.length } },
         );
       }
-      bcRuns.set(r.id, { status: "PENDING", calls: 0 }); return delay({ id: r.id, orderCode: r.orderCode, status: r.status, bcSoStagingStatus: "PENDING", isBcProcessing: true });
+      bcRuns.set(r.id, { status: "PENDING", calls: 0, log: bcPushRun({ domain: "SO_STAGING", sourceType: "ORDER", sourceId: r.id }) }); return delay({ id: r.id, orderCode: r.orderCode, status: r.status, bcSoStagingStatus: "PENDING", isBcProcessing: true });
     }
     log(r, "order_sent"); return delay({ ...decorate(r), isBcProcessing: false });
   },

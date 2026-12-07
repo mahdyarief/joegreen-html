@@ -13,7 +13,6 @@ import { field } from "../js/pages/master-data/md-ui.js";
 import { formatNumber } from "../js/lib/format.js";
 import { renderTruckForm } from "../js/pages/master-data/truck-form.js";
 import { DEFAULT_PANEL_LENGTH_STEP_MM, isPatternWireType, wireOptions } from "../js/pages/master-data/product-logic.js";
-import { panelWeightControl } from "../js/pages/master-data/product-weight-field.js";
 import { api } from "../js/api.js";
 const panelTypeOptions = await api.panelTypes.options();
 const productSource=readFileSync(new URL("../js/pages/master-data/product-page.js",import.meta.url),"utf8");
@@ -21,13 +20,13 @@ const { thicknessCodes } = await api.bcMapping.get();
 const productTemplate=productSource.slice(productSource.indexOf("  const wireCodes ="),productSource.indexOf('  const form=el.querySelector("form"),uploads='));
 function productMarkup(patch={}) {
   const initial={name:"Panel <safe>",category:"PANEL",status:"PUBLISHED",panelType:"XS",wireType:"WIRED",wiredCode:"30",thicknessMm:100,diameterMm:64,hollowCount:7,widthMm:600,dryWeightPerM2:110,minLengthMm:500,maxLengthMm:3300,unitOfMeasure:"PC",concreteDensityKgPerM3:null};
-  const scope={initial,add:false,readonly:true,bc:false,identity:true,disabled:true,title:"Detail Product",BASE:"/master-data/product",html,pageTitle,breadcrumb,uploadField,field,panelTypeOptions,thicknessCodes,DEFAULT_PANEL_LENGTH_STEP_MM,isPatternWireType,wireOptions,formatNumber,panelWeightControl,el:{innerHTML:""},...patch};
+  const scope={initial,readonly:true,bc:false,identity:true,disabled:true,title:"Detail Product",BASE:"/master-data/product",html,pageTitle,breadcrumb,uploadField,field,panelTypeOptions,thicknessCodes,DEFAULT_PANEL_LENGTH_STEP_MM,isPatternWireType,wireOptions,formatNumber,el:{innerHTML:""},...patch};
   return Function(...Object.keys(scope),`${productTemplate};return el.innerHTML.toString();`)(...Object.values(scope));
 }
-let markup=productMarkup();assert(markup.includes("Panel &lt;safe&gt;"));assert(markup.includes("Core Information")&&markup.includes("Dimension Components")&&markup.includes("Logistics")&&markup.includes("Optional"));assert(markup.includes("Weight, Length &amp; Production"));assert(markup.includes("Planning uses the fallback density until this panel type is configured."));assert(markup.includes("Not configured"));
+let markup=productMarkup();assert(markup.includes("Panel &lt;safe&gt;"));assert(markup.includes("Core Information")&&markup.includes("Dimension Components")&&markup.includes("Logistics")&&markup.includes("Optional"));assert(markup.includes("Weight, Length & Production"));assert(markup.includes("Planning uses the fallback density until this panel type is configured."));assert(markup.includes("Not configured"));
 assert.match(markup,/<input[^>]+name="name"[^>]+disabled/);assert.match(markup,/<select[^>]+name="category"[^>]+disabled/);assert(markup.includes("Select Product’s Category")&&markup.includes("Select Wired Thickness"));
 markup=productMarkup({readonly:false,disabled:true,identity:true});assert.match(markup,/<select[^>]+name="status"(?:(?!<\/select>).)*>/s);assert(!/<select[^>]+name="status"[^>]+disabled/.test(markup));assert(!/<option value="00"/.test(markup));
-markup=productMarkup({add:true,readonly:false,disabled:false,identity:false,initial:{category:"PANEL",status:"DRAFT"}});assert(markup.includes("Weight &amp; Length"));assert(!markup.includes("Concrete Density"));assert(markup.includes("e.g. 100")&&markup.includes("e.g. 500"));
+assert(markup.includes("e.g. 500"));
 assert.match(markup, /<input[^>]+name="minLengthMm"[^>]+step="50"/);
 markup = productMarkup({ thicknessCodes: ["42"] });
 assert.match(markup, /value="42"\s*>4\.2 mm \(42\)/);
@@ -50,4 +49,4 @@ const base={no:"BC-1",description:"<unsafe>",thickness:70,diameter:64,hollow:7,w
 markup=bcMarkup("products",[base,{...base,no:"BC-2",localStatus:{status:"CONFLICT"}}]).markup;{const skipped=bcMarkup("products",[{...base,no:"QX1",localStatus:{status:"SKIPPED",skipReason:"R1: prefix QX not mapped",skipFix:{group:"prefixes",key:"QX"}}}]).markup;assert(skipped.includes("R1: prefix QX not mapped")&&skipped.includes("bc-mapping?group=prefixes&amp;key=QX")&&skipped.includes("Add mapping"));}assert(markup.includes("&lt;unsafe&gt;"));assert(markup.includes("ITEM NO.")&&markup.includes("DIMENSION")&&markup.includes("STATUS ⓘ"));assert.match(markup,/<input[^>]+data-bc-select="BC-2"[^>]+disabled/);
 const cap=bcMarkup("products",Array.from({length:6},(_,i)=>({...base,no:`BC-${i+1}`})),new Set(["BC-1","BC-2","BC-3","BC-4","BC-5"]));assert.equal(cap.count,"5/5 selected");assert.match(cap.markup,/<input[^>]+data-bc-select="BC-6"[^>]+disabled/);assert(cap.markup.includes("Maximum 5 products can be selected."));
 markup=bcMarkup("projects",[{no:"BSO-1",projectCode:"P1",bsoStatus:"IN_PROGRESS",localStatus:{isImported:false,projectId:1}},{no:"BSO-2",bsoStatus:"COMPLETED",localStatus:{}},{no:"BSO-3",bsoStatus:null,localStatus:{}}]).markup;assert(markup.includes("Imported")&&markup.includes("Completed")&&markup.includes("Unknown"));for(const no of ["BSO-1","BSO-2","BSO-3"])assert(new RegExp(`<input[^>]+data-bc-select="${no}"[^>]+disabled`).test(markup));
-console.log("PASS: actual Product form template add/detail/inactive lock states, source labels/placeholders, escaped fields; actual BC candidate table statuses, project restrictions and five-item cap");
+console.log("PASS: actual Product form template detail/edit/inactive lock states, source labels/placeholders, escaped fields; actual BC candidate table statuses, project restrictions and five-item cap");

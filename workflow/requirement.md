@@ -1194,7 +1194,8 @@ products whose item code the system cannot read are **skipped** at sync, so they
 | # | Rule | Hard-coded in | Skip when |
 |---|---|---|---|
 | R1 | Panel type from the first 2 letters of the Item No (PC/PS → XS, PW → XS_WATERPROOF, ZC/ZS → X3, YC/YS → X2, XC/XS → X1, UC/US → UL, … 25 prefixes) | `BC_PANEL_PREFIX_TO_TYPE`, `SearchBcItemsUseCase.ts` | Prefix not in the map |
-| R2 | Wire type from the Item No tail: `N0V`, `N00`, `NV` (non-wire kinds) or letter + 2 digits: W = wired, V = V-shape, T = twelve, F = rear | `resolvePanelWire`, `BC_PANEL_PATTERN_WIRE_PREFIX_TO_TYPE`, same file | Tail matches none |
+| R1a | *(added 2026-12-07, user)* BC panel code (`tb_bc_items.panel`: G2R1, G8T10, U2002, U8003, U8004, U3004) → panel type and groove count; wins over R1 | not in code today: backend ignores the BC panel code | (not a skip; PG lintel items fall back to R1) |
+| R2 | Wire type from the Item No tail: literal tails first, longest match (`N0V`, `N00`, `NV` today, plus the 13 tails seen in staging logs: N0A, N0B, N0C, N45, NW00, W3A, W4A, W3D, W4D, R3B, R4B, R3C, R4C), then letter + 2 digits: W = wired, V = V-shape, T = twelve, F = rear | `resolvePanelWire`, `BC_PANEL_PATTERN_WIRE_PREFIX_TO_TYPE`, same file | Tail matches none |
 | R3 | Wire thickness code (the 2 digits): 30, 45, 54, 60 | `PANEL_WIRE_THICKNESS_CODES`, `src/helpers/ProductWireHelper.ts:23` (copied again in `src/schemas/ProductMasterSchema.ts:28`) | Any other number |
 | R4 | Accessory = Item No `2` + 7 digits | `BC_ACCESSORY_ITEM_NO_PATTERN`, same file | Not a panel (thickness ≤ 0 or empty) and not this pattern |
 | R5 | Panel = BC `thickness` > 0; thickness, diameter, hollow, width, length must be whole mm | `isPanelSearchRow`, `toInteger`, same file | A dimension empty or not whole |
@@ -1215,6 +1216,13 @@ Required:
 - **One mapping setting** (Master Data → Product Settings → BC Mapping), editable by Admin: R1 prefix → panel type, R2 tail
   → wire type, R3 wire thickness codes, R4 accessory Item No pattern, R6 standard lengths. Preview and worker both
   read it; nothing stays in code.
+- **Decided 2026-12-07 (user): add R1a and literal tails with their attributes, so a new panel code, tail or panel type is
+  an Add row, not a deploy.** The staging dump (`tb_bc_sync_logs` UNKNOWN_PANEL_PREFIX 5,376 and UNKNOWN_WIRE_TAIL 8,448
+  rows, `tb_bc_items`) is the evidence for the rows. A literal tail carries wire type and wire code (a tail whose
+  wire type is wired carries 30 or 45); the product keeps the BC tail (`N0B` is not rewritten to `N00`), so
+  `tb_product_master` gets `wireTail varchar(4) null` and `grooveCount tinyint null` (groove comes from the panel code,
+  not the tail: `N0A` is 2 groove under U2002 and none under G8T10). `panelType` stops being a DB enum (varchar or
+  FK to the panel type table). Backend seeder and worker (B20/B21) read every group from the setting.
 - **Decided 2026-12-06 (user): today's hard-coded values become the seeder's initial data.** A backend seeder (B20)
   fills the setting with exactly the values in the table above (`BC_PANEL_PREFIX_TO_TYPE`,
   `BC_PANEL_PATTERN_WIRE_PREFIX_TO_TYPE` + the `N0V` / `N00` / `NV` tails, `PANEL_WIRE_THICKNESS_CODES`,
@@ -1355,7 +1363,30 @@ Mapping and Concrete Density. A new panel uses those prefixes for the Product Ma
 density is available to planning. Deactivate it and verify that new selections exclude it while existing
 records and codes remain valid, then reactivate it. Journey 0 uses the same editor.
 
-### MD-10 Configure dry panel weight by profile — Change
+### MD-11 Manage Wire Types — Change
+
+Source: user decision 2026-12-07 ("jangan di hardcode, perlu ada confignya"). The wire types (Wired, V Shape, Twelve,
+Rear, Non Wire, Non Wire - V Edge, Non Wire - V Groove) were a fixed list in the front end and the backend enum.
+
+- **Master Data → Product Settings → Wire Types** is the catalog for Product Master and BC Mapping (wire letters and
+  literal tails). Seed the 7 existing types.
+- A type has a code, a name and a product tail (one letter followed by the 2-digit wire code, e.g. F → F30, or a fixed
+  tail, e.g. N0V). Code and tail are fixed once saved; name and status stay editable. An inactive type is hidden from new selections; existing products keep it.
+- Backend (B21): `tb_product_master.wireType` stops being an enum (varchar or FK to the wire type table); the code
+  tail, BC preview and worker read the catalog.
+
+Acceptance: add a wire type, see it in BC Mapping and the Product Master form, map a BC wire letter to it and import
+an item; deactivate it and confirm existing products keep it.
+
+### ~~MD-10 Configure dry panel weight by profile — Change~~ (removed 2026-12-07)
+
+**Removed 2026-12-07 (user): "hapus aja karena semua product wajib dari BC".** Staging has no local product (186 of 186
+active Product Masters carry a BC `externalKey`), so every product uses BC's `kgPerM2` and a profile table has nothing
+to apply to. Product creation in E-Ordering is removed too: **Add Product** shows that products come from BC, as
+**Add Project** does, and a product edit changes only its status. `Panel weight for E Order System.xlsx` stays as a
+**reference** only: use it to cross-check BC Mapping and Panel Types (e.g. its standard lengths `Sheet1!D52:D55`
+corroborate R6), not as stored data. The text below is kept for history.
+
 
 Source: user decision 2026-12-07 and `Panel weight for E Order System.xlsx`, Sheet1.
 The workbook supplies the initial profile weights. Administrators manage subsequent values in

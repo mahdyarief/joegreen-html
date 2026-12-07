@@ -16,7 +16,6 @@ export const settingsChapters = [
       ] },
   { id: "panel-types", no: "0.8", title: "Manage the panel type catalog", persona: "Admin", role: "Admin", app: "Web",
       goal: "Find where to add a panel type, then deactivate and reactivate X2.",
-      next: "panel-weights",
       steps: [
         { route: "/master-data/product", target: "nav-master-data-product-settings", text: "Open Product Settings in the Master Data sidebar.", act: ["click"], done: { route: "/master-data/product-settings" } },
         { target: "product-setting-panel-types", text: "Open Panel Types. Product Master, BC Mapping and Concrete Density use this catalog.", act: ["click"], done: { route: "/master-data/product/panel-types" } },
@@ -29,14 +28,4 @@ export const settingsChapters = [
         { target: "panel-type-status", text: "Select Active.", act: ["type", "ACTIVE"], done: { input: "ACTIVE" } },
         { target: "panel-type-save", text: "Save the active status.", act: ["click"], done: { event: "panel-type:saved", match: { code: "X2", active: true } } },
       ] },
-  { id: "panel-weights", no: "0.9", title: "Configure dry weight for a panel profile", persona: "Admin", role: "Admin", app: "Web",
-    goal: "Edit the dry weight local products can use for an exact panel profile.",
-    steps: [
-      { route: "/master-data/product-settings", target: "product-setting-panel-weights", text: "Open Panel Weight in Product Settings. The workbook supplied the starting values.", act: ["click"], done: { route: "/master-data/product/panel-weights" } },
-      { target: "panel-weight-filter", text: "Filter to XS L Shape.", act: ["type", "XS_L_SHAPE"], done: { input: "XS_L_SHAPE" } },
-      { target: "panel-weight-edit-sheet1-37-F", text: "Edit the 150 mm non-wired profile with a 40 mm hollow diameter, 10 hollows and a 300 mm width.", act: ["click"], done: { event: "panel-weight:opened", match: { id: "sheet1-37-F" } } },
-      // Demonstrated value from tb_product_master, PL1504010300XXXXN00 in the staging catalog.
-      { target: "panel-weight-value", text: "Enter 249.21 kg/m², the weight recorded in BC for this profile.", act: ["type", "249.21"], done: { input: "249.21" } },
-      { target: "panel-weight-save", text: "Save the weight here. Local products linked to this profile use it for future orders and planning without a Sales Order.", act: ["click"], done: { event: "panel-weight:saved", match: { id: "sheet1-37-F" } } },
-    ] },
 ];

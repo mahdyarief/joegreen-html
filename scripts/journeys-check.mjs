@@ -80,45 +80,43 @@ const autoWalk = `(async()=>{
 
 // Exercise Next chapter across full Web and Mobile reloads, then inspect the shared records.
 if (args.includes("--chain")) {
-  const { chromium } = await import(process.env.JG_PLAYWRIGHT_MODULE ?? "playwright");
-  const browser = await chromium.launch({ channel: "chrome", headless: true });
+  const { launch, sleep } = await import("./cdp.mjs");
+  const page = await launch({ width: 1440, height: 900 });
+  const run = (fn) => page.evaluate(`(${fn.toString()})()`);
   try {
-    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    await page.addInitScript(() => { window.print = () => { sessionStorage.setItem("jg-test-printed", "true"); }; });
+    await page.addScript(`window.print = () => { sessionStorage.setItem("jg-test-printed", "true"); };`);
     const base = new URL("/", process.env.JG_BASE_URL ?? "http://localhost:5599/");
     const catalog = journeys.find(journey => journey.no === 1).chapters;
     const chapters = [];
     for (let chapter = catalog[0]; chapter; chapter = catalog.find(row => row.id === chapter.next)) chapters.push(chapter);
-    await page.goto(new URL(`?scenario=${chapters[0].id}`, base).href);
+    await page.gotoUrl(new URL(`?scenario=${chapters[0].id}`, base).href);
     if (auto) {
-      const delay = page.locator("[data-tour-delay]");
-      const toggle = page.locator("[data-tour-auto]");
-      const stepNext = page.locator("[data-tour-step-next]");
-      await stepNext.waitFor();
-      assert.equal(await delay.inputValue(), "2");
-      await delay.fill("0.5");
-      await toggle.click();
-      await toggle.click();
-      await page.waitForTimeout(650);
-      assert.match(await page.locator("[data-tour-host]").innerText(), /Step 1 of /);
-      await toggle.click();
+      await page.waitForSelector("[data-tour-step-next]");
+      assert.equal(await page.value("[data-tour-delay]"), "2");
+      await page.fill("[data-tour-delay]", "0.5");
+      await page.click("[data-tour-auto]");
+      await page.click("[data-tour-auto]");
+      await sleep(650);
+      assert.match(await page.text("[data-tour-host]"), /Step 1 of /);
+      await page.click("[data-tour-auto]");
     }
     for (const [index, chapter] of chapters.entries()) {
-      await page.setViewportSize({ width: chapter.app === "Mobile" ? 440 : 1440, height: 900 });
+      await page.setViewport(chapter.app === "Mobile" ? 440 : 1440, 900);
       await page.waitForSelector("[data-tour-step-next]");
       if (auto) {
-        assert.equal(await page.locator("[data-tour-delay]").inputValue(), "0.5");
-        try { await page.locator("[data-tour-journeys]").waitFor({ timeout: 50000 }); }
-        catch (error) { throw new Error(`Auto stopped at ${await page.locator("[data-tour-host]").innerText()}`, { cause: error }); }
+        assert.equal(await page.value("[data-tour-delay]"), "0.5");
+        try { await page.waitForSelector("[data-tour-journeys]", 50000); }
+        catch (error) { throw new Error(`Auto stopped at ${await page.text("[data-tour-host]")}`, { cause: error }); }
       } else assert.equal(await page.evaluate(walk(stepsFor(chapter), useNext)), "complete", `Journey chapter ${chapter.no}`);
       console.log(`PASS chained ${chapter.no} ${chapter.title}`);
       const next = chapters[index + 1];
-      if (next && auto) await page.waitForURL(url => url.searchParams.get("scenario") === next.id);
+      const nextScenario = JSON.stringify(next?.id ?? "");
+      if (next && auto) await page.waitFor(`new URLSearchParams(location.search).get("scenario") === ${nextScenario}`, 15000);
       else if (next) {
-        await Promise.all([page.waitForURL(url => url.searchParams.get("scenario") === next.id), page.locator("[data-tour-next]").click()]);
+        await Promise.all([page.waitFor(`new URLSearchParams(location.search).get("scenario") === ${nextScenario}`, 15000), page.click("[data-tour-next]")]);
       }
     }
-    const state = await page.evaluate(async () => {
+    const state = await run(async () => {
       const { api } = await import("/js/api.js");
       const { STATE_KEY } = await import("/js/mock/persist.js");
       const { delivery } = await import("/js/tour/order-to-delivery-setup.js");
@@ -175,8 +173,8 @@ if (args.includes("--chain")) {
     assert.equal(state.freeUseState, null);
     console.log("PASS one new order, released plan, both lists, shared QR, stock movements and returned SO quantity across Web and Mobile");
     if (auto) {
-      await page.goto(new URL("#/journeys", base).href);
-      const probe = await page.evaluate(async () => {
+      await page.gotoUrl(new URL("#/journeys", base).href);
+      const probe = await run(async () => {
         const { startChapter } = await import("/js/tour/tour.js");
         const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
         const target = document.createElement("button");
@@ -206,7 +204,7 @@ if (args.includes("--chain")) {
       assert.ok(elapsed >= 490, `Auto waited only ${elapsed} ms after the control became available`);
       console.log("PASS Auto waits for an enabled control, honors the delay, and pauses on a missing result without repeating or skipping the step");
     }
-  } finally { await browser.close(); }
+  } finally { await page.close(); }
   process.exit(0);
 }
 

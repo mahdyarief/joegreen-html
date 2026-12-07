@@ -9,6 +9,7 @@ import { html, toast } from "../../lib/dom.js";
 import { PRODUCT_SETTINGS_PATH } from "../../menu.js";
 import { emit } from "../../tour/events.js";
 import { lockedBusy, skeleton } from "./md-ui.js";
+import { panelTypesGuide } from "./panel-types-guide.js";
 
 export default async function PanelTypes(el) {
   document.title = "Panel Types | JOE Green";
@@ -17,7 +18,7 @@ export default async function PanelTypes(el) {
     ? html`<button class="btn" type="button" data-tour="panel-type-add">Add panel type</button>` : "" })}
     <div class="flex flex-col gap-4 p-4 lg:px-6">
       ${breadcrumb([{ label: "Master Data" }, { label: "Product Settings", href: PRODUCT_SETTINGS_PATH }, { label: "Panel Types" }])}
-      ${manage ? html`<p class="max-w-3xl text-sm text-muted-foreground">Choose <strong>Add panel type</strong>, enter a unique type code and the prefixes for new product and item codes, then save. Use <strong>Edit</strong> to rename, deactivate or reactivate a type. Set the incoming BC prefix in <strong>BC Mapping</strong> and the density in <strong>Concrete Density</strong>.</p>` : ""}
+      ${manage ? html`<p class="max-w-3xl text-sm text-muted-foreground">Choose <strong>Add panel type</strong>, enter a unique type code and the prefixes for new product and item codes, then save. Use <strong>Edit</strong> to rename, deactivate or reactivate a type. Set the incoming BC prefix in <strong>BC Mapping</strong> and the density in <strong>Concrete Density</strong>.</p>${panelTypesGuide()}` : ""}
       <section data-panel-types>${skeleton()}</section>
     </div>`;
   const target = el.querySelector("[data-panel-types]");
@@ -61,10 +62,11 @@ export default async function PanelTypes(el) {
 }
 
 function openPanelTypeEditor(row, onSave) {
-  const prefixField = (name, label, value = "", required = false) => html`<label class="field">
+  const prefixField = (name, label, value = "", required = false, example = "", hint = "") => html`<label class="field">
     <span class="label">${label}</span>
-    <input class="input h-9 uppercase" name="${name}" value="${value}" pattern="[A-Za-z]{2}" maxlength="2"
+    <input class="input h-9 uppercase placeholder:normal-case" name="${name}" value="${value}" placeholder="${example}" pattern="[A-Za-z]{2}" maxlength="2"
       autocapitalize="characters" spellcheck="false" ${required ? "required" : ""} ${row ? "readonly" : ""}>
+    ${!row && hint ? html`<span class="text-xs text-muted-foreground">${hint}</span>` : ""}
   </label>`;
   const dialog = openModal({
     title: row ? `Edit ${row.label}` : "Add panel type",
@@ -73,17 +75,18 @@ function openPanelTypeEditor(row, onSave) {
     body: html`<form class="grid gap-4">
       <div class="grid gap-4 sm:grid-cols-2">
         <label class="field"><span class="label">Type code</span>
-          <input class="input h-9 uppercase" name="code" required value="${row?.code}" autocapitalize="characters" spellcheck="false"
-            pattern="[A-Za-z][A-Za-z0-9]*(_[A-Za-z0-9]+)*" ${row ? "readonly" : "autofocus"}>
+          <input class="input h-9 uppercase placeholder:normal-case" name="code" required value="${row?.code}" autocapitalize="characters" spellcheck="false"
+            pattern="[A-Za-z][A-Za-z0-9]*(_[A-Za-z0-9]+)*" placeholder="e.g. G8T10" ${row ? "readonly" : "autofocus"}>
+          ${row ? "" : html`<span class="text-xs text-muted-foreground">BC panel code if BC sends one</span>`}
         </label>
         <label class="field"><span class="label">Panel type name</span>
-          <input class="input h-9" name="label" required value="${row?.label}" ${row ? "autofocus" : ""}>
+          <input class="input h-9" name="label" required value="${row?.label}" placeholder="e.g. G8T10 Lintel & Stiffener" ${row ? "autofocus" : ""}>
         </label>
       </div>
-      ${prefixField("productPrefix", "Product prefix", row?.productPrefix, true)}
+      ${prefixField("productPrefix", "Product prefix", row?.productPrefix, true, "e.g. PX", "Starts the Product Master code, e.g. PX1004004600XXXXN00")}
       <div class="grid gap-4 sm:grid-cols-2">
-        ${prefixField("standardPrefix", "Standard item prefix", row?.standardPrefix)}
-        ${prefixField("customPrefix", "Custom item prefix", row?.customPrefix)}
+        ${prefixField("standardPrefix", "Standard item prefix", row?.standardPrefix, false, "e.g. PS", "BC prefix at 3000/3300/5200/6000 mm")}
+        ${prefixField("customPrefix", "Custom item prefix", row?.customPrefix, false, "e.g. PC", "BC prefix at other lengths")}
       </div>
       ${row ? html`<p class="text-xs text-muted-foreground">The type code and prefixes are fixed after creation.</p>
         <label class="field"><span class="label">Status</span>
@@ -92,7 +95,7 @@ function openPanelTypeEditor(row, onSave) {
             <option value="INACTIVE" ${row.active ? "" : "selected"}>Inactive</option>
           </select>
           <span class="text-xs text-muted-foreground">Inactive types stay on existing records and are hidden from new selections.</span>
-        </label>` : html`<p class="text-xs text-muted-foreground">Enter both item prefixes or leave both blank to use the product prefix for all lengths.</p>`}
+        </label>` : html`<p class="text-xs text-muted-foreground">Enter both item prefixes or leave both blank to use the product prefix for all lengths. Example: XS = PX / PS / PC; G8T10 = PG / blank / blank (BC uses PG at every length).</p>`}
       <p class="text-sm text-destructive" role="alert" data-error hidden></p>
       <div class="flex justify-end gap-2">
         <button class="btn" data-variant="outline" type="button" data-tour="panel-type-cancel">Cancel</button>

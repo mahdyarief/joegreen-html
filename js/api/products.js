@@ -4,14 +4,10 @@ import { concreteDensity } from "../mock/concrete-density.js";
 import { bcItems } from "../mock/bc-items.js";
 import { delay, fail, paginate } from "./_util.js";
 import { checkBcItem, evaluateBcMapping } from "./bc-mapping.js";
-import { DEFAULT_PANEL_LENGTH_STEP_MM, generatePanelCode, isPatternWireType, panelSpecification, mapBcItemToProduct } from "../pages/master-data/product-logic.js";
-import { bcMapping } from "../mock/bc-mapping.js";
+import { mapBcItemToProduct } from "../pages/master-data/product-logic.js";
 import { emit } from "../tour/events.js";
 import { bcPull } from "./bc-pull.js";
-import { canSelectPanelType } from "../lib/panel-types.js";
-import { findPanelWeight } from "./panel-weights.js";
-const identities = ["panelType", "thicknessMm", "diameterMm", "hollowCount", "widthMm", "wireType", "wiredCode"];
-const panelDimensions = ["thicknessMm", "diameterMm", "widthMm", "minLengthMm", "maxLengthMm", "lengthStepMm"];
+const identities = ["panelType", "thicknessMm", "diameterMm", "hollowCount", "widthMm", "wireType", "wiredCode", "grooveCount", "wireTail"];
 // ListProductMastersUseCase.execute orders these types first, then by descending code.
 const panelTypeOrder = new Map(["XS", "X3", "X2", "X1", "UL"].map((type, index) => [type, index]));
 const jobs = new Map();
@@ -95,40 +91,18 @@ function pullItems({ incomplete, itemNos } = {}) {
   return details;
 }
 const pull = bcPull("ITEM", "BC_ITEM_PULL_SYNC", pullItems);
+// Every product comes from Business Central (user decision 2026-12-07); E-Ordering only changes its status.
 function save(id, body) {
   const row = rows.find(r => r.id === id);
-  if (row?.status === "INACTIVE" && Object.keys(body).some(k => k !== "status")) return fail("Inactive product can only have status updated");
-  if (row?.everPublished && identities.some(k => k in body)) return fail("Dimension fields are locked after publish");
-  if (row?.source === "BC" && Object.keys(body).some(key => key !== "status")) return fail("This product master is linked to Business Central. Only status can be updated.");
-  const target = row ? { ...row } : { id: crypto.randomUUID(), source: "E_ORDERING", isImported: false, everPublished: false, createdAt: new Date().toISOString(), ImageUpload: null, deletedAt: null };
-  Object.assign(target, body, { updatedAt: new Date().toISOString() });
-  if (target.category === "PANEL") {
-    const invalidDimension = panelDimensions.find(key => key in body && !Number.isSafeInteger(body[key]));
-    if (invalidDimension) return fail("Enter panel dimensions in whole millimetres (mm).");
-    if (!row) target.lengthStepMm ??= DEFAULT_PANEL_LENGTH_STEP_MM;
+  if (!row) return fail("Product not found");
+  if (Object.keys(body).some(key => key !== "status")) return fail("This product master is linked to Business Central. Only status can be updated.");
+  Object.assign(row, body, { updatedAt: new Date().toISOString() });
+  delete row.statusBeforeBcMissing;
+  if (row.status === "PUBLISHED") {
+    row.everPublished = true;
+    emit("product:published", { itemNo: row.externalKey });
   }
-  if (target.category === "PANEL" && (!row || identities.some(k => k in body))) {
-    if (!canSelectPanelType(target.panelType, row?.panelType)) return fail("Select an active panel type.");
-    const wireChanged = target.wireType !== row?.wireType || target.wiredCode !== row?.wiredCode;
-    if (wireChanged && isPatternWireType(target.wireType) && !bcMapping.thicknessCodes.includes(target.wiredCode)) {
-      return fail("Select a wire thickness code configured in Product Settings → BC Mapping.");
-    }
-    Object.assign(target, { code: generatePanelCode(target), displaySpecification: panelSpecification(target) });
-  }
-  if (target.category === "PANEL" && target.panelWeightProfileId) {
-    const profile = findPanelWeight(target);
-    if (profile?.id !== target.panelWeightProfileId) return fail("Select a panel weight profile that matches the product.");
-    target.dryWeightPerM2 = profile.dryWeightPerM2;
-  }
-  if (target.category === "ACCESSORY" && !target.code) target.code = `2${String(rows.length+1).padStart(7,"0")}`;
-  if (target.status === "PUBLISHED") target.everPublished = true;
-  if (body.ImageUploadId === null) target.ImageUpload = null;
-  if (row) {
-    Object.assign(row, target);
-    if ("status" in body) delete row.statusBeforeBcMissing;
-  } else rows.push(target);
-  if (target.status === "PUBLISHED") emit("product:published", { itemNo: target.externalKey });
-  return delay(row ?? target);
+  return delay(row);
 }
 export const products = {
   list(f = {}) {
@@ -141,8 +115,7 @@ export const products = {
     return delay(paginate(matches, f));
   },
   get(id) { const r = rows.find(r => r.id === id); return r ? delay({ ...r, ...bundleRange(r.thicknessMm), concreteDensityKgPerM3: r.panelType ? concreteDensity.byPanelType[r.panelType] ?? null : null }) : fail("Product not found"); },
-  create: body => save(null, body), update: (id, body) => rows.some(r => r.id === id) ? save(id, body) : fail("Product not found"),
-  panelWeight: profile => delay(findPanelWeight(profile)),
+  update: save,
   dropdown: async (f = {}) => (await products.list({ ...f, page: 1, pageSize: f.pageSize ?? 100 })).data,
   bcSyncStatus: pull.status,
   bcSync: pull.enqueue,

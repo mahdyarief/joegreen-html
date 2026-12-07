@@ -99,6 +99,15 @@ const draft2=await productionPlannings.create(inputPlan);await productionPlannin
 const draft=await productionPlannings.create(inputPlan);assert.equal(planLine.qtyRemainingToPlan,initialRemaining);assert.equal((await productionPlannings.editData(draft.id)).draft.status,"DRAFT");
 await assert.rejects(productionPlannings.update(draft.id,{...inputPlan,status:"PROCESSED",version:99}),/changed/);
 await productionPlannings.update(draft.id,{...inputPlan,status:"PROCESSED",version:draft.version});assert.equal(planLine.qtyRemainingToPlan,initialRemaining-planned);
+{ // SYNC-10 mock: each Production Order of a processed plan is logged as an E-Ordering → BC push, then settles.
+  const { bcIntegrationLogs } = await import("../js/mock/settings.js");
+  const pos = (await productionPlannings.get(draft.id)).pos, runs = bcIntegrationLogs.filter(r => r.domain === "PRODUCTION_ORDER" && r.sourceId === String(draft.id));
+  assert.ok(pos.length > 0); assert.equal(runs.length, pos.length);
+  assert.ok(runs.every(r => r.direction === "EORDERING_TO_BC" && r.activityLabel === "Create Production Order"));
+  await new Promise(done => setTimeout(done, 1000));
+  assert.ok(runs.every(r => r.status === "SUCCESS"), "runs settle");
+  assert.ok((await productionPlannings.get(draft.id)).pos.every(po => po.bcProductionOrderCreateStatus === 3), "plan POs settle");
+}
 await assert.rejects(async () => productionPlannings.create({...inputPlan,status:"PROCESSED"}), /Sales Order quantities are unavailable/);
 const processed = await productionPlannings.get(draft.id);
 assert.equal(processed.sources[0].densityUsedKgPerM3, concreteDensity.byPanelType.XS);
