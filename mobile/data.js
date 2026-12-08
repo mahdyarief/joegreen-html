@@ -7,6 +7,7 @@ import { yards } from "../js/mock/yards.js";
 import { adjustments as webAdjustments } from "../js/mock/adjustments.js";
 import { users } from "../js/mock/users.js";
 import { stock } from "../js/api/stock.js";
+import { adjustments as adjustmentApi } from "../js/api/adjustments.js";
 import { scheduleSave, isJourneyMode } from "../js/mock/persist.js";
 import { emit } from "../js/tour/events.js";
 
@@ -25,6 +26,8 @@ export function rebuildMobileData() {
   stockBundleById.clear();
   batches.length = 0;
   const plans = new Map(plannings.map(plan => [plan.id, plan]));
+  const adjustmentByBundle = new Map(webAdjustments.flatMap(adjustment =>
+    (adjustment.generatedBundles ?? []).map(bundle => [bundle.id, adjustment.id])));
   for (const b of stockBundles) {
     stockBundleById.set(b.id, b);
     const plan = plans.get(b.ProductionPlanning?.id);
@@ -37,7 +40,8 @@ export function rebuildMobileData() {
       // BC prod. line "10000": inventory-scanner src/dev/stockInFixtures.ts (bcProdOrderLineNo).
       batchId: b.Batch?.id ?? b.QrBatchId, batchCode: b.Batch?.batchCode ?? b.batchCode, bcPo: b.bcProdOrderNo ?? null, bcLine: b.bcProdOrderLineNo ?? null,
       planId: plan?.id, laneCode: b.Lane?.laneCode, customer: source?.Customer?.company, validationLocked: b.validationLocked,
-      stockedIn: b.hasBeenStockedIn, createdAt: b.createdAt ?? plan?.createdAt ?? today(),
+      stockedIn: b.hasBeenStockedIn, adjustmentId: b.AdjustmentId ?? adjustmentByBundle.get(b.id),
+      createdAt: b.createdAt ?? plan?.createdAt ?? today(),
     };
     bundles.push(row);
     byCode.set(row.bundleCode.toUpperCase(), row);
@@ -119,7 +123,7 @@ export async function submitStock(flow, codes, edits) {
   const actor = session.user;
   if (!actor?.permissions?.includes(`inventory.stock_movement.stock_${direction.toLowerCase()}`)) throw new Error("Stock movement permission required.");
   const attempted = codes.map(bundleCode => ({ bundleCode, bundle: byCode.get(bundleCode.toUpperCase()) }));
-  const eligible = attempted.filter(({ bundle }) => bundle && (direction === "OUT" || bundle.bcPo));
+  const eligible = attempted.filter(({ bundle }) => bundle && (direction === "OUT" || bundle.bcPo || bundle.adjustmentId));
   const result = eligible.length ? await stock.submitMovement(direction, eligible.map(({ bundle }) => bundle.id), actor, edits) : { results: [] };
   const byId = new Map(result.results.map(row => [row.bundleId, row]));
   const results = attempted.map(({ bundleCode, bundle }) => ({
@@ -184,34 +188,17 @@ export async function listAdjustments({ newItem = "", sourceItem = "" } = {}) {
 }
 export const getAdjustment = async id => { await wait(); return adjustments.find(a => a.id === id) ?? null; };
 export async function createAdjustment(groups, user) {
-  await wait(900);
-  const n = adjustments.length + 1, id = `mobile-adj-${Date.now()}`, code = `RPK-${new Date().toISOString().slice(2, 7).replace("-", "")}-${String(n).padStart(4, "0")}`, createdAt = today();
-  const generated = [];
-  const out = groups.map((g, gi) => {
-    g.sources.forEach(s => {
-      const b = byCode.get(s.bundleCode.toUpperCase()); if (b) b.status = "INVALID";
-      const sb = stockBundleById.get(s.id); if (sb) sb.status = "INVALID";
-    });
-    const configs = g.results.map((r, ri) => {
-      const itemCode = generateItemCode(g.itemCode, r.lengthMm);
-      const made = Array.from({ length: r.qty }, (_, k) => ({ id: `${id}-${gi}-${ri}-${k}`, bundleCode: `${code}-B${String(generated.length + k + 1).padStart(3, "0")}`, piecesCount: r.pcs, status: "QR_GENERATED", batchCode: code, createdAt }));
-      generated.push(...made);
-      const product = planProducts.find(p => p.name === g.productName) ?? { id: "product-1", name: g.productName, displaySpecification: g.spec };
-      made.forEach(b => {
-        const nb = { ...b, itemCode, lengthMm: r.lengthMm, productName: g.productName, spec: g.spec, batchId: id, bcPo: null, bcLine: null };
-        bundles.push(nb); byCode.set(nb.bundleCode.toUpperCase(), nb);
-        const sb = { id: b.id, bundleCode: b.bundleCode, QrBatchId: id, Batch: { id, batchCode: code }, batchCode: code, Item: { id: product.id, itemCode, lengthMm: r.lengthMm }, ProductMaster: product, ProductionPlanning: null, Lane: null, piecesCount: b.piecesCount, status: "QR_GENERATED", createdAt, File: null };
-        stockBundles.push(sb); stockBundleById.set(sb.id, sb);
-      });
-      return { batchCode: code, itemCode, lengthMm: r.lengthMm, classification: r.lengthMm === g.lengthMm ? "REPACKING" : "RECUTTING", qty: r.qty, piecesCount: r.pcs, totalPieces: r.qty * r.pcs, totalLengthMm: r.qty * r.pcs * r.lengthMm, bundles: made };
-    });
-    const srcPcs = g.sources.reduce((s, b) => s + b.piecesCount, 0);
-    return { id: `${id}-g${gi}`, groupNo: gi + 1, sourceItem: { itemCode: g.itemCode, lengthMm: g.lengthMm, name: g.productName, displaySpecification: g.spec },
-      summary: { sourceBundleCount: g.sources.length, resultBundleCount: configs.reduce((s, c) => s + c.qty, 0), sourceTotalPieces: srcPcs, resultTotalPieces: configs.reduce((s, c) => s + c.totalPieces, 0) },
-      sourceBundles: g.sources.map(s => ({ bundleCode: s.bundleCode, piecesCount: s.piecesCount, totalLengthMm: s.piecesCount * g.lengthMm })), resultConfigs: configs };
-  });
-  adjustments.unshift({ id, code, CreatedByAccount: { fullName: user?.fullName ?? "Operator" }, createdAt,
-    summary: { sourceBundleCount: out.reduce((s, g) => s + g.summary.sourceBundleCount, 0), resultBundleCount: generated.length }, groups: out, generatedBundles: generated });
+  const input = groups.map(group => ({
+    ProductMasterId: stockBundleById.get(group.sources[0].id)?.ProductMaster.id,
+    sourceLengthMm: group.lengthMm,
+    sourceBundleIds: group.sources.map(source => source.id),
+    reason: group.reason,
+    results: group.results.map(row => ({
+      lengthMm: row.lengthMm, bundles: [{ qty: row.qty, piecesCount: row.pcs }],
+    })),
+  }));
+  const { id, code } = await adjustmentApi.create({ groups: input }, user);
+  rebuildMobileData();
   scheduleSave();
   emit("adjustment:created", { id, code });
   return id;

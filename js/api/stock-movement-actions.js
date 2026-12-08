@@ -61,6 +61,7 @@ function undoCandidate(id) {
   const returned = movement.quantityChange?.returnedPcs ?? 0;
   const blockedReasonMessage = !auth.has("inventory.stock_movement.undo") ? "Undo permission required."
     : !bundle || movement.undoOf || movement.undoneBy || first !== movement ? "Only the latest eligible scan for a bundle can be undone."
+    : bundle.adjustedBy || movement.adjustmentDeduction ? "This movement belongs to an adjustment."
     : bundle.validationLocked ? "This lane has already been validated."
     : quantityAfter < 0 ? "There are insufficient pieces to undo this Stock In."
     : returned && (!line || line.qtyRemainingToPlan < returned) ? "The Sales Order shortfall has already been planned."

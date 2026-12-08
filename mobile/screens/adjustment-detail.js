@@ -11,7 +11,10 @@ function group(g, open) {
     <button type="button" class="flex w-full items-center gap-3 p-3 text-left" data-group="${g.groupNo}" aria-expanded="${open}">${icon("cube-outline", "text-[26px] text-neutral-60")}
       <span class="min-w-0 flex-1"><span class="block font-bold">${g.sourceItem.itemCode}</span><span class="block text-sm text-neutral-50">${g.sourceItem.name}</span><span class="block text-xs text-neutral-40">${g.sourceItem.displaySpecification ?? ""}</span>
         <span class="mt-1 block text-sm">BEFORE <b>${fmt(s.sourceTotalPieces)} pcs</b> → AFTER <b>${fmt(s.resultTotalPieces)} pcs</b></span></span>${icon(open ? "chevron-up" : "chevron-down", "text-xl text-neutral-50")}</button>
-    ${open ? html`<div class="space-y-3 border-t border-neutral-20 p-3">${bar("Source Bundle (QR Code)")}
+    ${open ? html`<div class="space-y-3 border-t border-neutral-20 p-3">
+      ${g.reason ? html`<p class="text-sm"><b>Reason</b> ${g.reason}</p>` : ""}
+      ${g.returnedPcs ? html`<p class="text-sm font-medium">${fmt(g.returnedPcs)} pcs returned to Sales Order planning</p>` : ""}
+      ${bar("Source Bundle (QR Code)")}
       ${g.sourceBundles.map(b => html`<div class="border-b border-neutral-20 pb-2 last:border-0"><div class="flex justify-between"><b>${b.bundleCode}</b><span>${fmt(b.piecesCount)} pcs</span></div><p class="text-sm text-neutral-50">Length ${fmt(g.sourceItem.lengthMm)} mm  •  ${fmt(b.totalLengthMm)} mm</p></div>`)}
       <div class="flex justify-center">${icon("arrow-down-circle", "text-[28px] text-green-600")}</div>${bar("New Bundle Configuration")}
       ${g.resultConfigs.length ? g.resultConfigs.map(c => html`<div class="space-y-1.5 rounded-lg border border-neutral-20 p-3"><div class="flex justify-between gap-2"><b>${c.itemCode}</b><span class="text-sm font-medium text-neutral-60">${c.qty}x${c.piecesCount}=${fmt(c.totalPieces)} pcs</span></div>

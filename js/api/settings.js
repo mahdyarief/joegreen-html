@@ -84,16 +84,18 @@ export const settings = {
     return delay({ originalRunId: id, retry: { runId: id, queueName: row.queueName, jobId: row.queueJobId, triggerType: "RETRY", deduplicationId: null, reusedActiveRun: false } });
   },
   userGuides({ page = 1, pageSize = 10, search = "", format } = {}) {
+    if (!auth.has("settings.user_guide.read")) return fail("User Guide permission required.");
     const manager = auth.has(["settings.user_guide.create", "settings.user_guide.update", "settings.user_guide.delete"]);
-    const rows = userGuides.filter(r => (manager || r.VisibleToRoles.some(role => role.name === auth.user?.roleName)) && r.title.toLowerCase().includes(search.toLowerCase()) && (!format || format === "ALL" || (format === "pdf" && r.PdfUpload) || (format === "video" && r.VideoUpload) || (format === "both" && r.PdfUpload && r.VideoUpload)))
+    const viewerRoleId = auth.user?.RoleId ?? auth.user?.roleId;
+    const rows = userGuides.filter(r => (manager || r.VisibleToRoles.some(role => viewerRoleId ? role.id === viewerRoleId : role.name === auth.user?.roleName)) && r.title.toLowerCase().includes(search.toLowerCase()) && (!format || format === "ALL" || (format === "pdf" && r.PdfUpload) || (format === "video" && r.VideoUpload) || (format === "both" && r.PdfUpload && r.VideoUpload)))
       .sort((a, b) => (b.updatedAt ?? b.createdAt).localeCompare(a.updatedAt ?? a.createdAt))
       .map(r => manager ? r : { ...r, VisibleToRoles: [] });
     return delay(paginate(rows, { page, pageSize }));
   },
   userGuideRoles: async (search = "") => (await roles.dropdown({ permissionCode: "settings.user_guide.read", search })).map(({ id, name, roleType }) => ({ id, name, roleType })),
-  createUserGuide(body) { const row = { ...guideBody(body), id: crypto.randomUUID(), createdAt: now(), updatedAt: null }; userGuides.unshift(row); return delay(row); },
-  patchUserGuide(id, body) { const row = get(userGuides, id); return row ? patch(userGuides, id, guideBody(body, row)) : fail("Guide not found"); },
-  removeUserGuide: id => remove(userGuides, id),
+  createUserGuide(body) { if (!auth.has("settings.user_guide.create")) return fail("User Guide create permission required."); const row = { ...guideBody(body), id: crypto.randomUUID(), createdAt: now(), updatedAt: null }; userGuides.unshift(row); return delay(row); },
+  patchUserGuide(id, body) { if (!auth.has("settings.user_guide.update")) return fail("User Guide update permission required."); const row = get(userGuides, id); return row ? patch(userGuides, id, guideBody(body, row)) : fail("Guide not found"); },
+  removeUserGuide: id => auth.has("settings.user_guide.delete") ? remove(userGuides, id) : fail("User Guide delete permission required."),
   uploadGuideFile(file, kind, onProgress, { signal } = {}) {
     return new Promise((resolve, reject) => {
       if (signal?.aborted) return reject(new DOMException("Upload cancelled", "AbortError"));

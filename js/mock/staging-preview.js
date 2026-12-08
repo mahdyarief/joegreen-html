@@ -105,9 +105,23 @@ export function stagingMasterData() {
 
   const permissionById = index(read("tb_permission"));
   const permissionsFor = group(read("tb_role_permission"), "RoleId");
-  const roles = read("tb_role").filter(row => !row.deletedAt).map(row => ({
-    ...row, PermissionIds: permissionsFor(row.id).map(link => permissionById.get(link.PermissionId).code),
-  }));
+  // Source: backend-feat-166/tests/fixtures/rbac.ts SEEDED_ROLE_PERMISSION_CODE_MAP.
+  const customerDefaults = {
+    "Customer Creator": ["order.order.create", "order.order.read_active_project", "order.order.update_own",
+      "order.order.update_shipping", "order.order.print_detail", "order.replacement_claim.create",
+      "order.replacement_claim.read_active_project"],
+    "Customer Approver": ["order.order.read_active_project", "order.order.approve_customer",
+      "order.order.print_detail", "order.replacement_claim.read_active_project"],
+  };
+  const roles = read("tb_role").filter(row => !row.deletedAt).map(row => {
+    const codes = permissionsFor(row.id).map(link => permissionById.get(link.PermissionId).code);
+    // Mock only: workflow/requirement.md MD-07 grants read access to the two customer roles.
+    if (row.roleType === "EXTERNAL" && Object.hasOwn(customerDefaults, row.name)) {
+      if (!codes.length) codes.push(...customerDefaults[row.name]);
+      codes.push("settings.user_guide.read");
+    }
+    return { ...row, PermissionIds: [...new Set(codes)] };
+  });
   const accounts = read("tb_account").filter(row => !row.deletedAt).map(row => ({
     ...row, email: "", CustomerId: customerByKey.get(row.CustomerId)?.id ?? null,
     ProjectIds: projectsFor(row.id).map(member => projectByKey.get(member.ProjectId)?.id).filter(id => id != null),

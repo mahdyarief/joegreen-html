@@ -103,8 +103,8 @@ Check: `scripts/inventory-check.mjs`, `scripts/inventory-render-check.mjs`.
   to alongside any Standard pieces.
 - [x] **PRD-08.26** (2026-12-07) Show concrete m³ by recorded panel type in the Cutting List summary. Totals use the
   processed plan's volume inputs and saved density.
-- [ ] **PRD-08.27** Confirm which concrete mix each product uses and any extra floor fields with Farzana. Use the
-  agreed data to label the actual mix subtotals. Source: [WhatsApp feedback](../../../workflow/feedback/wa-feedback.md).
+- [ ] ~~**PRD-08.27** Use an optional mix code to group volume subtotals.~~ Struck 2026-12-08 after the user
+  clarified that the feedback refers to the different product types covered by PRD-08.26.
 
 ### Requirement changes — 2026-12-08 Cutting List review
 
@@ -113,6 +113,8 @@ Check: `scripts/inventory-check.mjs`, `scripts/inventory-render-check.mjs`.
 - [x] **PRD-08.29** (2026-12-08) Format the Cutting List as an A4 landscape worksheet with a print timestamp,
   a shaded table header, page numbers and writing lines for Machine No., Actual Cut and Short. Repeat the header
   when the rows span multiple pages. Source: [WhatsApp feedback](../../../workflow/feedback/wa-feedback.md).
+- [x] **PRD-08.30** (2026-12-08, mock) Compact the floor sheet for 11 or more rows. Verified one A4 PDF with 20 sample
+  lanes, including long customer names and shared lanes, with write-in columns retained.
 - [x] Show Standard and Special Instruction in both lists for `PP-20261230-010`, M2 Night on 31 December.
   The simulated double-packing note applies to the 4,600 mm T45 line across lanes 01 and 02.
   Each lane has three bundles of three pieces for that line. The 5,500 mm T45 line uses Standard.

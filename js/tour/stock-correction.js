@@ -4,6 +4,21 @@ const recutBundle = "PP-20261218-008-B1";
 const webRecutBundle = "PP-20261218-008-B3";
 const brokenBundle = "PP-20261218-008-B2";
 
+const useMobileSource = (bundle, operation) => [
+  { target: "mobile-tab-adjustment", text: "Open the Adjustment tab.",
+    act: ["click"], done: { route: "/adjustment" } },
+  { target: "mobile-adjustment-add", text: `Open the scanner for ${operation}.`,
+    act: ["click"], done: { route: "/adjustment/scan" } },
+  { target: "mobile-scan-code", text: `Enter stocked bundle ${bundle} (6 pcs × 3,000 mm).`,
+    act: ["type", bundle], done: { input: bundle } },
+  { target: "mobile-scan-add", text: "Add the bundle to the source list.",
+    act: ["click", "button"], done: { appear: "mobile-alert-0" } },
+  { target: "mobile-alert-0", text: "Acknowledge the scan confirmation.",
+    act: ["click"], done: { event: "mobile:alert-closed", match: { title: "Success" } } },
+  { target: "mobile-scan-review", text: "Open the result configuration.",
+    act: ["click", "button"], done: { route: "/adjustment/create" } },
+];
+
 export const stockCorrection = [
   {
     id: "recut", no: "2.1", title: "Recut bundles on Mobile", persona: "Repacking Team", role: "Repacking Team", app: "Mobile",
@@ -11,18 +26,7 @@ export const stockCorrection = [
     next: "recut-web",
     start: () => "/home",
     steps: [
-      { target: "mobile-tab-adjustment", text: "Open the Adjustment tab.",
-        act: ["click"], done: { route: "/adjustment" } },
-      { target: "mobile-adjustment-add", text: "Tap + Add Adjustment to scan source bundles for recutting.",
-        act: ["click"], done: { route: "/adjustment/scan" } },
-      { target: "mobile-scan-code", text: `Enter IN_STOCK bundle ${recutBundle} (6 pcs × 3,000 mm).`,
-        act: ["type", recutBundle], done: { input: recutBundle } },
-      { target: "mobile-scan-add", text: "Add the bundle to the source list.",
-        act: ["click", "button"], done: { appear: "mobile-alert-0" } },
-      { target: "mobile-alert-0", text: "Acknowledge the scan confirmation.",
-        act: ["click"], done: { event: "mobile:alert-closed", match: { title: "Success" } } },
-      { target: "mobile-scan-review", text: "Tap Save to configure the new recut bundles.",
-        act: ["click", "button"], done: { route: "/adjustment/create" } },
+      ...useMobileSource(recutBundle, "recutting"),
       { target: "mobile-adjustment-add-row-0", text: "Tap Add New Bundle to define the recut output (leaving empty would mean crushing only).",
         act: ["click"], done: { event: "adjustment:row-added", match: { group: 0 } } },
       { target: "mobile-adjustment-field-0-0-lengthMm", text: "Enter 1500 mm as the new recut length.",
@@ -84,6 +88,24 @@ export const stockCorrection = [
         act: ["type", "Corner crack found during warehouse inspection"], done: { input: "Corner crack found during warehouse inspection" } },
       { target: "broken-confirm", text: "Click CONFIRM to save the broken product report.",
         act: ["click"], done: { event: "broken:saved", match: { bundleCode: brokenBundle } } },
+    ],
+  },
+  {
+    id: "repack-short", no: "2.4", title: "Repack a short Sales Order bundle", persona: "Repacking Team", role: "Repacking Team", app: "Mobile",
+    goal: "Void the original six-piece QR, issue a new five-piece QR, and return one piece to the original Sales Order.",
+    start: () => "/home",
+    steps: [
+      ...useMobileSource(recutBundle, "repacking"),
+      { target: "mobile-adjustment-add-row-0", text: "Add a result bundle and keep the source length.",
+        act: ["click"], done: { event: "adjustment:row-added", match: { group: 0 } } },
+      { target: "mobile-adjustment-field-0-0-pcs", text: "Enter five pieces for the new bundle.",
+        act: ["type", "5"], done: { input: "5" } },
+      { target: "mobile-adjustment-reason-0", text: "Record why the repack has one piece fewer.",
+        act: ["type", "One panel cracked during handling."], done: { input: "One panel cracked during handling." } },
+      { target: "mobile-adjustment-save", text: "Review the adjustment before issuing the replacement QR.",
+        act: ["click", "button"], done: { appear: "mobile-alert-1" } },
+      { target: "mobile-alert-1", text: "Confirm the adjustment. Stock In is available for the replacement QR.",
+        act: ["click"], done: { route: "/adjustment" } },
     ],
   },
 ];

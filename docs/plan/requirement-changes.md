@@ -13,6 +13,14 @@ How to record a change:
 
 ## Log
 
+### 2026-12-08 — Concrete volume by panel type
+
+- The user clarified that the PDF feedback refers to different product types. Use the existing panel-type
+  subtotals in PRD-08.26. Struck PRD-08.27 and MD-06.7 and removed the proposed mix code setting.
+- PRD-08.30 adds the compact floor printout.
+- Completed customer User Guide visibility in the mock (MD-07.1–2) and the mock repack shortfall in Journey 2.4
+  (SYNC-04). Backend B12 and staging verification remain open.
+
 ### 2026-12-08 — Standard and Special packing sample
 
 - Exercise the existing PRD-08 distinction in the M2 Night sample. Use a planner's double-packing note for the
@@ -143,8 +151,8 @@ How to record a change:
 
 ### 2026-12-07 — Cutting List PDF feedback
 
-- The WhatsApp PDF review asks for packing instructions, a blank Machine No. field, and concrete volume by mix.
-  The Cutting List labels the item code and shows volume by recorded panel type pending the mix mapping.
+- The WhatsApp PDF review asks for packing instructions, a blank Machine No. field, and concrete volume by product
+  type as clarified on 2026-12-08. The Cutting List labels the item code and shows volume by recorded panel type.
   See [PRD-08.25–27](inventory-planning/cutting-list.md#requirement-changes--2026-12-07-whatsapp-pdf-review).
 
 ### 2026-12-07 — Self Collection dates control item selection

@@ -826,9 +826,9 @@ Problems in the Excel that the web version removes:
   with the yard, date, planned pieces, concrete volume against the shift limit, and concrete volume by panel type.
   Print the Cutting List in A4 landscape with space for handwritten Machine No., Actual Cut and Short.
   Repeat the table headers and show page numbers if a shift needs a continuation page.
-- Show the concrete volume breakdown using the recorded panel types and the plan's density snapshots. The client
-  asked for concrete volume per mix. Confirm the panel-to-mix mapping with Farzana before labelling any subtotal as
-  a concrete mix. Source: [WhatsApp feedback](feedback/wa-feedback.md).
+- The user clarified on 2026-12-08 that the [WhatsApp feedback](feedback/wa-feedback.md) refers to the different types
+  of panel products. Show one concrete volume subtotal per recorded panel type for the selected shift. Use the plan's
+  saved density for each allocation.
 - Who uses it: supervisor (m³, which product on which lane → deploys machines, decides overtime; ~80 m³/shift is the
   normal limit) and cutting operator (lane, length, pieces).
 - **Decided 2026-12-07 (user):** Master Data → Product Settings → Concrete Density holds the editable concrete
@@ -866,6 +866,8 @@ Acceptance:
 
 - From a processed plan the planner opens Cutting List, picks date + yard + shift, and sees all lanes on one page.
 - It prints on one A4 page (print stylesheet) with the columns above, including the blank actual/shortfall columns.
+  The compact floor layout uses A4 landscape with room for 20 typical lanes and repeats the table header if the
+  content needs a continuation page.
 - The m³ total equals the plan's volume (reuse the existing `concreteVolumeCell` / `planningVolumeLine`
   calculation, `pages/inventories`). **Decided 2026-12-05 (user):** formula (open question 7): weight (kg) = dry weight per m² ×
   width (m) × length (m) × pieces; **volume (m³) = weight ÷ density (kg/m³)** of the panel type. Density comes from

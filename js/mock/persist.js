@@ -144,6 +144,8 @@ export function restoreMockSnapshot(snapshot) {
       Object.assign(target, objects[key]);
     }
   }
+  // Earlier previews could save the withdrawn mix setting alongside valid densities.
+  delete concreteDensity.mixByPanelType;
   concreteDensity.shiftVolumeLimitM3 ??= initialShiftVolumeLimitM3;
   for (const [key, target] of Object.entries(MAPS)) {
     if (Array.isArray(maps[key])) {

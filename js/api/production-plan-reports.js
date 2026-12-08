@@ -49,9 +49,11 @@ export function deriveReport(p) {
       const bundles = bundlesByLine.get(line.id) ?? [];
       const stocked = bundles.filter(stockedOnce);
       const stockInPcs = stocked.reduce((sum, bundle) => sum + bundle.piecesCount, 0);
-      const covered = stocked.reduce((sum, bundle) => sum + Math.min(bundle.piecesCount, plannedBundlePieces(bundle)), 0);
+      const covered = stocked.reduce((sum, bundle) => sum + Math.max(0,
+        Math.min(bundle.piecesCount, plannedBundlePieces(bundle)) - (bundle.adjustmentReturnedPcs ?? 0)), 0);
       const gapPcs = Math.max(0, line.allocatedQty - covered);
-      const unscannedPcs = Math.max(0, line.allocatedQty - stocked.reduce((sum, bundle) => sum + plannedBundlePieces(bundle), 0));
+      const accounted = bundles.filter(bundle => stockedOnce(bundle) || bundle.adjustedBy);
+      const unscannedPcs = Math.max(0, line.allocatedQty - accounted.reduce((sum, bundle) => sum + plannedBundlePieces(bundle), 0));
       return {
         ...source, itemCode: source.itemCodeSnapshot, productName: source.productNameSnapshot,
         plannedBundles: line.bundleCount, plannedPcs: line.allocatedQty,

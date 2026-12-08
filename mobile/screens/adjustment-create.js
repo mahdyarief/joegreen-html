@@ -63,7 +63,12 @@ export default function AdjustmentCreate(ctx) {
   const groups = groupSources(ctx.drafts.get("adjustment"));
   let touched = false, busy = false;
   if (!groups.length) return { title: "Create Adjustment", back: "/adjustment/scan", body: emptyState("alert-circle-outline", "No source bundles found. Please go back and scan bundles first.") };
-  const body = () => html`<div class="space-y-6 p-4">${groups.map(groupHtml)}</div>`;
+  const body = () => html`<div class="space-y-6 p-4">${groups.map((group, index) => html`
+    ${groupHtml(group, index)}
+    <label class="block"><span class="text-sm font-semibold">Reason</span>
+      <input class="w-full rounded border px-3 py-2" data-reason="${index}" data-tour="mobile-adjustment-reason-${index}"
+        placeholder="Required for a short repack or crushing" value="${group.reason ?? ""}">
+    </label>`)}</div>`;
   return {
     title: "Create Adjustment", back: "/adjustment/scan",
     body: html`<div data-groups>${body()}</div>`,
@@ -83,10 +88,17 @@ export default function AdjustmentCreate(ctx) {
           if (!(await dialog("Confirm Adjustment", `${lines}\n\n${tail}${warn ? "\n\n⚠️ Some pieces may not fit in available panels." : ""}`, [{ label: "Cancel", value: false }, crushing ? { label: "Continue", value: true, destructive: true } : { label: "Submit", value: true }]))) return;
           busy = true; paintSave();
           try { await createAdjustment(groups, ctx.user); ctx.drafts.clear("adjustment"); emit("adjustment:saved"); toast("success", "Adjustment created successfully"); ctx.leave("/adjustment"); }
-          catch { busy = false; paintSave(); toast("error", "Failed to create adjustment"); }
+          catch (error) { busy = false; paintSave(); toast("error", error.message || "Failed to create adjustment"); }
         }
       });
-      root.addEventListener("input", e => { const f = e.target.dataset.f; if (!f) return; const [gi, i, key] = f.split(":"); groups[gi].results[i][key] = Number(e.target.value) || 0; touched = true; paintSave(); });
+      root.addEventListener("input", e => {
+        const reasonIndex = e.target.dataset.reason;
+        if (reasonIndex != null) {
+          groups[Number(reasonIndex)].reason = e.target.value;
+          touched = true;
+          return;
+        }
+        const f = e.target.dataset.f; if (!f) return; const [gi, i, key] = f.split(":"); groups[gi].results[i][key] = Number(e.target.value) || 0; touched = true; paintSave(); });
       root.addEventListener("change", e => { if (e.target.dataset.f) paint(); });
     },
   };

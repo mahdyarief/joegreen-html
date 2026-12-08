@@ -7,10 +7,6 @@ const account = name => master.accounts.find(row => row.RoleId === role(name)?.i
 const companyProject = orderData.orders[0]?.Project;
 const customer = companyProject?.Customer;
 const internalPermissions = permissions.filter(permission => permission.audience !== "EXTERNAL").map(permission => permission.id);
-const externalPermissions = {
-  "Customer Creator": ["order.order.create", "order.order.read_active_project", "order.order.update_own", "order.order.update_shipping", "order.order.print_detail", "order.replacement_claim.create", "order.replacement_claim.read_active_project"],
-  "Customer Approver": ["order.order.read_active_project", "order.order.approve_customer", "order.order.print_detail", "order.replacement_claim.read_active_project"],
-};
 
 export function profileFor(roleData) {
   if (!roleData) return null;
@@ -25,8 +21,7 @@ export function profileFor(roleData) {
     company: external ? base.company : null,
     postalCode: external ? base.postalCode : null,
     avatar: "assets/default-avatar.png", roleName: roleData.name, RoleId: roleData.id, permissionType: roleData.roleType,
-    permissions: roleData.name === "Admin" ? internalPermissions
-      : external && !roleData.PermissionIds.length ? externalPermissions[roleData.name] ?? [] : roleData.PermissionIds,
+    permissions: roleData.name === "Admin" ? internalPermissions : roleData.PermissionIds,
     ...(external && { CustomerId: base.id, projectIds: [companyProject.id] }),
   };
 }

@@ -22,7 +22,7 @@
 @media (prefers-reduced-motion: reduce) { .page-spinner { animation-duration: 2s; } }
 
 @media screen {
-  .cutting-masthead, .cutting-print-cell, .cutting-write-in { display: none; }
+  .cutting-masthead, .cutting-print-cell, .cutting-write-in, .cutting-compact-product { display: none; }
   .cutting-sheet table { min-width: 48rem; }
   .cutting-header { container-type: inline-size; margin-bottom: 0.75rem; }
   .cutting-summary {

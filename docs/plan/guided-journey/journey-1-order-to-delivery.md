@@ -251,7 +251,9 @@ Chapter 1.27 uses the simulated plan `PP-20261230-010` for M2 Night on 31 Decemb
 
 Run `node scripts/journeys-check.mjs --chain --auto` for 1.1–1.7 and 1.18 → 1.23, `node scripts/journeys-check.mjs --auto <scenario-id>` for individual browser flows, and `node scripts/journey-1-acceptance-check.mjs` for their shared mock records. `scripts/orders-check.mjs`, `scripts/orders-parity-check.mjs` and `scripts/inventory-check.mjs` cover additional form and planner variants.
 
-BC confirmation, close sync and production output use the local mock. Live integration and UAT stay with B13, B14 and B17.
+**Prototype scope, confirmed 2026-12-08.** BC confirmation, close sync, production output and retry use the local
+mock. The walkthrough uses BC records as references for representative products and transactions. A live BC
+connection and staging BC acceptance are outside the prototype acceptance criteria.
 
 ## Tasks
 

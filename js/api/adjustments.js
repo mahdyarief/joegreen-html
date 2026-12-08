@@ -1,27 +1,136 @@
 import { adjustments as records } from "../mock/adjustments.js";
-import { items, bundles } from "../mock/stock.js";
-import { auth } from "../auth.js";
+import { items, bundles, persistStock } from "../mock/stock.js";
+import { auth, hasPermission } from "../auth.js";
 import { delay, fail, paginate } from "./_util.js";
 import { normalizeResultRows, calculateAdjustmentGroupPreview, canAllocateResultLengthsToSourcePanels, ADJUSTMENT_ALLOCATION_ERROR } from "../pages/inventories/adjustment-logic.js";
 import { generateItemCode } from "../pages/inventories/item-code-logic.js";
+import { adjustmentShortfall, allocateAdjustmentPieces, applyAdjustmentShortfall } from "./adjustment-shortfall.js";
+import { writeStockMovement } from "./stock-movement-actions.js";
+
+function prepareAdjustment(groups) {
+  if (!groups?.length) throw new Error("Please scan at least one source bundle");
+  const seen = new Set();
+  const deductions = new Map();
+  const returns = new Map();
+  return groups.map(group => {
+    const sourceBundles = group.sourceBundleIds.map(id => bundles.find(bundle => bundle.id === id));
+    if (!sourceBundles.length || sourceBundles.some(bundle => !bundle || !["QR_GENERATED", "IN_STOCK"].includes(bundle.status))) {
+      throw new Error("Source bundle must be QR Generated or In Stock");
+    }
+    for (const bundle of sourceBundles) {
+      if (seen.has(bundle.id)) throw new Error("This bundle has already been scanned");
+      seen.add(bundle.id);
+      if (bundle.ProductMaster.id !== group.ProductMasterId || bundle.Item.lengthMm !== group.sourceLengthMm) {
+        throw new Error("Scanned bundle data is incomplete");
+      }
+      const item = items.find(row => row.id === bundle.Item.id);
+      if (!item) throw new Error("This bundle has no stock item.");
+      if (bundle.status === "IN_STOCK") {
+        const quantity = (deductions.get(item.id) ?? 0) + bundle.piecesCount;
+        if (quantity > item.stockPcs) throw new Error("Insufficient stock for the selected source bundles.");
+        deductions.set(item.id, quantity);
+      }
+    }
+    const input = group.results ?? [];
+    if (input.some(row => !Number.isSafeInteger(row.lengthMm) || row.lengthMm < 1 || row.lengthMm > group.sourceLengthMm
+      || !row.bundles?.length || row.bundles.some(bundle => !Number.isSafeInteger(bundle.qty) || bundle.qty < 1
+        || !Number.isSafeInteger(bundle.piecesCount) || bundle.piecesCount < 1))) {
+      throw new Error("Please complete New Item Configuration");
+    }
+    const results = normalizeResultRows(input);
+    const summary = calculateAdjustmentGroupPreview(group.sourceLengthMm, sourceBundles, results);
+    if (summary.offcutLengthMm < 0 || !canAllocateResultLengthsToSourcePanels(group.sourceLengthMm, summary.sourceTotalPieces, results)) {
+      throw new Error(ADJUSTMENT_ALLOCATION_ERROR);
+    }
+    const shortfall = adjustmentShortfall(sourceBundles, group.sourceLengthMm, results, summary);
+    const reason = String(group.reason ?? "").trim();
+    if (shortfall?.needsReason && !reason) throw new Error("Enter a reason for a short repack or crushing.");
+    const outputs = results.flatMap(result => result.bundles.map(config => ({
+      lengthMm: result.lengthMm,
+      config,
+      allocations: Array.from({ length: config.qty }, () => allocateAdjustmentPieces(shortfall, config.piecesCount)),
+    })));
+    for (const { line, pieces } of shortfall?.allocations ?? []) {
+      const quantity = (returns.get(line.id) ?? 0) + pieces;
+      if (quantity > line.qtyProductionPlanned) throw new Error("Sales Order quantities changed. Refresh the source bundles.");
+      returns.set(line.id, quantity);
+    }
+    return { ...group, sourceBundles, outputs, summary, reason, shortfall };
+  });
+}
+
 export const adjustments = {
   list({ searchNewItemCode = "", searchSourceItemCode = "", ...paging } = {}) { const rows = records.map(r => ({ ...r, newItemCodes: [...new Set(r.groups.flatMap(g => g.resultConfigs.map(c => c.itemCode)))], newBatchCodes: [...new Set(r.groups.flatMap(g => g.resultConfigs.map(c => c.batchCode)))], sourceItemCodes: [...new Set(r.groups.map(g => g.sourceItem.itemCode))] })).filter(r => (!searchNewItemCode || r.newItemCodes.some(c => c.toLowerCase().startsWith(searchNewItemCode.toLowerCase()))) && (!searchSourceItemCode || r.sourceItemCodes.some(c => c.toLowerCase().startsWith(searchSourceItemCode.toLowerCase())))); return delay(paginate(rows, paging)); },
   get: id => { const row = records.find(r => r.id === id); return row ? delay(row) : fail("Adjustment not found"); },
-  async create({ groups }) {
-    if (!groups?.length) throw new Error("Please scan at least one source bundle");
-    const seen = new Set();
-    const checked = groups.map(g => { const sourceBundles = g.sourceBundleIds.map(id => bundles.find(b => b.id === id)); if (sourceBundles.some(b => !b || !["QR_GENERATED", "IN_STOCK"].includes(b.status))) throw new Error("Source bundle must be QR Generated or In Stock"); for(const bundle of sourceBundles){if(seen.has(bundle.id))throw new Error("This bundle has already been scanned");seen.add(bundle.id);} if (sourceBundles.some(b => b.ProductMaster.id !== g.ProductMasterId || b.Item.lengthMm !== g.sourceLengthMm)) throw new Error("Scanned bundle data is incomplete"); if((g.results??[]).some(r=>!Number.isSafeInteger(r.lengthMm)||r.lengthMm<1||r.lengthMm>g.sourceLengthMm||!r.bundles?.length||r.bundles.some(b=>!Number.isSafeInteger(b.qty)||b.qty<1||!Number.isSafeInteger(b.piecesCount)||b.piecesCount<1)))throw new Error("Please complete New Item Configuration");if (!canAllocateResultLengthsToSourcePanels(g.sourceLengthMm, sourceBundles.reduce((n,b) => n+b.piecesCount,0), g.results)) throw new Error(ADJUSTMENT_ALLOCATION_ERROR); return { ...g, sourceBundles, results: normalizeResultRows(g.results) }; });
-    const id = crypto.randomUUID(), createdAt = new Date().toISOString(), code = `RPK-${createdAt.slice(2,7).replace("-", "")}-${String(records.length+1).padStart(4,"0")}`, generatedBundles = [];
-    const detailGroups = checked.map((g, i) => {
-      const source = g.sourceBundles[0], summary = calculateAdjustmentGroupPreview(g.sourceLengthMm, g.sourceBundles, g.results);
-      const resultConfigs = g.results.flatMap(r => r.bundles.map(config => { const batchId = crypto.randomUUID(), batchCode = `${code}-${i + 1}-${r.lengthMm}`, itemCode = generateItemCode(source.Item.itemCode, r.lengthMm); let item = items.find(i => i.itemCode === itemCode); if (!item) { item = { ...items.find(i => i.id === source.Item.id), id: crypto.randomUUID(), lengthMm: r.lengthMm, itemCode, stockPcs: 0 }; items.push(item); }
-        const rows = Array.from({ length: config.qty }, (_, k) => ({ id: crypto.randomUUID(), bundleCode: `${batchCode}-B${k+1}`, QrBatchId: batchId, Batch: { id: batchId, batchCode }, batchCode, Item: { id: item.id, itemCode, lengthMm: r.lengthMm }, ProductMaster: source.ProductMaster, ProductionPlanning: source.ProductionPlanning, Lane: source.Lane, piecesCount: config.piecesCount, status: "QR_GENERATED", createdAt, File: null })); bundles.push(...rows); generatedBundles.push(...rows);
-        return { resultBatchId: batchId, QrBatchId: batchId, batchCode, ItemId: item.id, itemCode, lengthMm: r.lengthMm, classification: r.lengthMm === g.sourceLengthMm ? "REPACKING" : "RECUTTING", ...config, totalPieces: config.qty * config.piecesCount, totalLengthMm: r.lengthMm * config.qty * config.piecesCount, bundles: rows.map(b => ({ id: b.id, bundleCode: b.bundleCode })) };
-      }));
-      const sourceRows = g.sourceBundles.map(b => { const previousStatus = b.status; if (b.status === "IN_STOCK") { b.hasBeenStockedIn = true; const item = items.find(i => i.id === b.Item.id); item.stockPcs = Math.max(0, item.stockPcs - b.piecesCount); if (item.ProductMaster.category === "PANEL") item.totalAreaM2 = Number((item.stockPcs * item.lengthMm / 1000 * item.ProductMaster.widthMm / 1000).toFixed(4)); } b.status = "INVALID"; return { rowId: crypto.randomUUID(), QrBundleId: b.id, bundleCode: b.bundleCode, batchCode: b.Batch.batchCode, piecesCount: b.piecesCount, totalLengthMm: b.piecesCount * g.sourceLengthMm, previousStatus, isStockDeducted: previousStatus === "IN_STOCK" }; });
-      return { id: crypto.randomUUID(), groupNo: i+1, ProductMasterId: g.ProductMasterId, sourceItem: { ...source.Item, name: source.ProductMaster.name, displaySpecification: source.ProductMaster.displaySpecification }, summary: { ...summary, sourceBundleCount: sourceRows.length, resultBundleCount: resultConfigs.reduce((n,c)=>n+c.qty,0) }, sourceBundles: sourceRows, resultConfigs };
+  async create({ groups }, actor = auth.user) {
+    if (!hasPermission(actor, "inventory.repacking.create")) throw new Error("Adjustment permission required.");
+    const checked = prepareAdjustment(groups);
+    const id = crypto.randomUUID();
+    const createdAt = new Date().toISOString();
+    const code = `RPK-${createdAt.slice(2, 7).replace("-", "")}-${String(records.length + 1).padStart(4, "0")}`;
+    const generatedBundles = [];
+    const detailGroups = checked.map((group, index) => {
+      const source = group.sourceBundles[0];
+      const resultConfigs = group.outputs.map(({ config, lengthMm, allocations }) => {
+        const batchId = crypto.randomUUID();
+        const batchCode = `${code}-${index + 1}-${lengthMm}`;
+        const itemCode = generateItemCode(source.Item.itemCode, lengthMm);
+        let item = items.find(row => row.itemCode === itemCode);
+        if (!item) {
+          item = { ...items.find(row => row.id === source.Item.id), id: crypto.randomUUID(), lengthMm, itemCode, stockPcs: 0, totalAreaM2: 0 };
+          items.push(item);
+        }
+        const rows = allocations.map(adjustmentAllocations => {
+          const row = {
+            id: crypto.randomUUID(),
+            bundleCode: `${batchCode}-B${generatedBundles.length + 1}`,
+            QrBatchId: batchId, Batch: { id: batchId, batchCode }, batchCode,
+            AdjustmentId: id, adjustmentAllocations, Item: { id: item.id, itemCode, lengthMm },
+            ProductMaster: source.ProductMaster, ProductionPlanning: source.ProductionPlanning,
+            Lane: source.Lane, piecesCount: config.piecesCount, status: "QR_GENERATED", createdAt, File: null,
+          };
+          bundles.push(row);
+          generatedBundles.push(row);
+          return { id: row.id, bundleCode: row.bundleCode };
+        });
+        return {
+          resultBatchId: batchId, QrBatchId: batchId, batchCode, ItemId: item.id, itemCode, lengthMm,
+          classification: lengthMm === group.sourceLengthMm ? "REPACKING" : "RECUTTING", ...config,
+          totalPieces: config.qty * config.piecesCount,
+          totalLengthMm: lengthMm * config.qty * config.piecesCount, bundles: rows,
+        };
+      });
+      const sourceRows = group.sourceBundles.map(bundle => {
+        const previousStatus = bundle.status;
+        if (previousStatus === "IN_STOCK") {
+          bundle.hasBeenStockedIn = true;
+          writeStockMovement(bundle, items.find(row => row.id === bundle.Item.id), "OUT", actor, {
+            refId: id, refCode: code, refType: "ADJUSTMENT", adjustmentDeduction: true, adjustmentReason: group.reason || null,
+          });
+        }
+        bundle.status = "INVALID";
+        bundle.adjustedBy = id;
+        return {
+          rowId: crypto.randomUUID(), QrBundleId: bundle.id, bundleCode: bundle.bundleCode,
+          batchCode: bundle.Batch?.batchCode, piecesCount: bundle.piecesCount,
+          totalLengthMm: bundle.piecesCount * group.sourceLengthMm, previousStatus, isStockDeducted: previousStatus === "IN_STOCK",
+        };
+      });
+      applyAdjustmentShortfall(group.shortfall);
+      return {
+        id: crypto.randomUUID(), groupNo: index + 1, ProductMasterId: group.ProductMasterId,
+        sourceItem: { ...source.Item, name: source.ProductMaster.name, displaySpecification: source.ProductMaster.displaySpecification },
+        summary: { ...group.summary, sourceBundleCount: sourceRows.length, resultBundleCount: resultConfigs.reduce((sum, config) => sum + config.qty, 0) },
+        reason: group.reason || null, returnedPcs: group.shortfall?.returned ?? 0,
+        sourceBundles: sourceRows, resultConfigs,
+      };
     });
-    records.unshift({ id, code, CreatedByAccountId: auth.user?.id ?? null, CreatedByAccount: auth.user ? { id: auth.user.id, fullName: auth.user.fullName } : null, createdAt, summary: { sourceBundleCount: seen.size, resultBundleCount: generatedBundles.length }, groups: detailGroups, generatedBundles });
+    records.unshift({
+      id, code, CreatedByAccountId: actor.id, CreatedByAccount: { id: actor.id, fullName: actor.fullName }, createdAt,
+      summary: { sourceBundleCount: detailGroups.reduce((sum, group) => sum + group.sourceBundles.length, 0), resultBundleCount: generatedBundles.length },
+      groups: detailGroups, generatedBundles,
+    });
+    persistStock();
     return delay({ id, code });
   },
 };

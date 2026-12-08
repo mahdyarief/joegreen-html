@@ -207,6 +207,10 @@ never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
 
 ### SYNC-04 Adjustment works on plan bundles — Gap
 
+The HTML prototype shares the Adjustment API between Web and Mobile. Journey 2.4 verifies repacking 6 → 5 with a
+required reason, the original QR becoming invalid, the replacement QR stocking 5 pcs, and 1 pc returning to the
+original SO. The production backend and native Adjustment integration remain open under B12.
+
 - [ ] **SYNC-04.1** Mobile Adjustment uses the web adjustments API and bundles (`js/api/adjustments.js`,
   `js/mock/stock.js`) instead of its copies, so a repack in the app shows on the web Adjustment list.
   Where: `mobile/data.js` (`adjustments`, `createAdjustment`, `listAdjustments`). Needs SYNC-08.1.

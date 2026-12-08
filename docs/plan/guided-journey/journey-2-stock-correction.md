@@ -7,6 +7,7 @@ Part of [Guided journeys](README.md). Chapter data goes in `js/tour/journeys.js`
 | 2.1 | Recut bundles on Mobile | Repacking Team · Repacking Team | Mobile | Adjustment created for `PP-20261218-008-B1` (3000 mm → 2 × 1500 mm, 0 mm waste) | J6, INV-04 |
 | 2.2 | Recut and crush bundles on Web | Repacking Team · Admin | Web | Adjustment created for `PP-20261218-008-B3` (3000 mm → 1 × 6 pcs × 2000 mm + 6000 mm crushing warning confirmed) | J6, INV-04 |
 | 2.3 | Record a broken product | Logistics · Admin | Web | Broken product report saved for `PP-20261218-008-B2` (2 pcs, `CRACK_BROKEN_PANEL`) | INV-04 |
+| 2.4 | Repack a short Sales Order bundle | Repacking Team · Repacking Team | Mobile | Adjustment saved for 6 → 5 pcs with a reason and a replacement QR | SYNC-04, INV-04 |
 
 - Source: §3 step 6, J6, INV-04.
 - Implemented in `js/tour/stock-correction.js` using existing staging `IN_STOCK` bundles (`PP-20261218-008-B1`, `PP-20261218-008-B3`, and `PP-20261218-008-B2`).
@@ -16,10 +17,11 @@ Part of [Guided journeys](README.md). Chapter data goes in `js/tour/journeys.js`
 Source Mermaid terpisah: [`journey-2-workflow.mmd`](journey-2-workflow.mmd).
 
 - **Titik koneksi dari Journey 1:**
-  - **Journey `1.5` Stock In** (`IN_STOCK` bundle) → menjadi input untuk **`2.1` Mobile Adjustment**, **`2.2` Web Adjustment**, dan **`2.3` Broken Product**.
+  - **Journey `1.5` Stock In** (`IN_STOCK` bundle) → menjadi input untuk **`2.1` Mobile Adjustment**, **`2.2` Web Adjustment**, **`2.3` Broken Product**, dan **`2.4` Repack a short Sales Order bundle**.
   - **Journey `1.4` Print QR** (`QR_GENERATED` bundle) → juga diterima khusus di **`2.2` Web Adjustment**.
 - **Output kembali ke stok / Journey 1:**
   - Bundle hasil recut (`2.1` / `2.2`) masuk stok dan siap dipakai untuk **Journey `1.7` Stock Out** atau order berikutnya.
+  - Pada 2.4, scan QR pengganti untuk 5 pcs dan cek 1 pc kembali ke SO asal di Monitor.
   - Off-cut crushing (`2.1` / `2.2`) dan barang rusak (`2.3`) tercatat di riwayat Adjustment & Broken Product Report.
 
 ```mermaid
@@ -37,6 +39,8 @@ flowchart TD
     START -->|"Recut / Crush di Lapangan\n(Repacking Team · Mobile)"| M_OPEN["2.1 Mobile Adjustment\n(Tab Adjustment -> + Add Adjustment)"]
     START -->|"Recut / Crush di Back Office\n(Admin · Web)"| W_OPEN["2.2 Web Adjustment\n(/inventories/adjustment -> + Add Adjustment)"]
     START -->|"Barang Rusak / Pecah\n(Logistics / Admin · Web)"| B_OPEN["2.3 Broken Product\n(/inventories/broken-product -> + Add Broken Product)"]
+
+    START -->|"Repack dengan jumlah lebih sedikit"| P_OPEN["2.4 Repack bundle Sales Order"]
 
     %% 2.1 Mobile Recut Flow
     subgraph S21["2.1 Recut Bundles on Mobile (Repacking Team)"]
@@ -69,6 +73,15 @@ flowchart TD
         B_FORM --> B_DONE["CONFIRM -> Broken Product Report Saved\n(Status: Reported / Approved / Replacement Issued / Closed)"]
     end
 
+    subgraph S24["2.4 Repack a short Sales Order bundle"]
+        P_OPEN --> P_COUNT["Scan QR lama 6 pcs dan isi hasil repack 5 pcs"]
+        P_COUNT --> P_REASON{"Alasan diisi?"}
+        P_REASON -->|Tidak| P_COUNT
+        P_REASON -->|Ya| P_DONE["QR lama INVALID dan QR pengganti diterbitkan"]
+        P_DONE --> P_SCAN["Stock In QR pengganti · 5 pcs"]
+        P_DONE --> P_PLAN["1 pc kembali ke Sales Order Planning Monitor"]
+    end
+
     %% Output / Handoff back to Stock & Journey 1
     subgraph OUT["Output ke Inventory & Journey 1"]
         OUT_STOCK(["New Recut Bundles tersedia di Stok\n(Siap untuk Journey 1.7: Stock Out / Order berikutnya)"])
@@ -80,9 +93,14 @@ flowchart TD
     M_DONE --> OUT_LOG
     W_DONE --> OUT_LOG
     B_DONE --> OUT_LOG
+
+    P_SCAN --> OUT_STOCK
+    P_DONE --> OUT_LOG
 ```
 
 ## Tasks
 
 - [x] **2-1** (2026-12-08) Write the steps of 2.1–2.3 (`js/tour/stock-correction.js`); add `data-tour` attributes and events on `mobile/screens/adjustments.js`, `mobile/screens/adjustment-create.js`, `js/pages/inventories/adjustment-list.js`, `js/pages/inventories/adjustment-add-modal.js`, `js/pages/inventories/scan-input.js`, and `js/pages/inventories/broken-product-list.js`.
 - [x] **2-2** (2026-12-08) Verified staging seed (`js/mock/stock.js`) already includes 16 `IN_STOCK` bundles; wired `PP-20261218-008-B1` (2.1 Mobile), `PP-20261218-008-B3` (2.2 Web with crushing confirmation), and `PP-20261218-008-B2` (2.3 Broken Product).
+
+- [x] **2-3** (2026-12-08, mock) Verify the reason, old and replacement QR, and one piece returned to the SO in Journey 2.4.

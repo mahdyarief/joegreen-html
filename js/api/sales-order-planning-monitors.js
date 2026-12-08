@@ -16,7 +16,9 @@ function allocations(line) {
       const po = plan.pos.find(po => po.id === row.ProductionPlanningPoId);
       const shortfall = plan.bundles.filter(bundle => bundle.ProductionPlanningPoLineId === row.id && (bundle.hasBeenStockedIn || ["IN_STOCK", "STOCK_OUT"].includes(bundle.status)))
         .reduce((sum, bundle) => sum + Math.max(0, plannedBundlePieces(bundle) - bundle.piecesCount), 0);
-      const returnedPcs = shortfall + (lane?.sources.find(entry => entry.id === source.id)?.returnedPcs ?? 0);
+      const adjustmentReturns = plan.bundles.filter(bundle => bundle.ProductionPlanningPoLineId === row.id)
+        .reduce((sum, bundle) => sum + (bundle.adjustmentReturnedPcs ?? 0), 0);
+      const returnedPcs = shortfall + adjustmentReturns + (lane?.sources.find(entry => entry.id === source.id)?.returnedPcs ?? 0);
       return { id: row.id, planningId: plan.id, planningCode: plan.code, bcProdOrderNo: po?.bcProdOrderNo,
         yardCode: plan.yardCode, laneCode: lane?.laneCode, allocatedQty: row.allocatedQty,
         returnedPcs, currentPlannedPcs: row.allocatedQty - returnedPcs };

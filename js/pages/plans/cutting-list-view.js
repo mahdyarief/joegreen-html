@@ -19,6 +19,13 @@ function packing(row) {
   </ul>`;
 }
 
+function productLabel(row) {
+  const name = row.productName ?? row.itemCode;
+  const label = name.replace(/^JOE Green Wall Panel\s*(?:[-–]\s*)?/i, "") || name;
+  return html`<strong class="cutting-full-product">${name}</strong>${label !== name
+    ? html`<strong class="cutting-compact-product">${label}</strong>` : ""}`;
+}
+
 function cuttingSummary(data, date, shiftLabel) {
   const parsedDate = new Date(date);
   return html`<header class="cutting-header">
@@ -54,14 +61,14 @@ function cuttingSummary(data, date, shiftLabel) {
 
 export function renderCuttingSheet(data, { date, shift }) {
   const shiftLabel = shift === "NIGHT" ? "Night" : "Day";
-  return html`<div class="cutting-sheet">
+  return html`<div class="cutting-sheet" data-dense-print="${data.rows.length > 10}">
     ${cuttingSummary(data, date, shiftLabel)}
     ${data.rows.length ? html`${table({ rows: data.rows, columns: [
       { title: "LANE", className: "cutting-lane font-bold whitespace-nowrap", render: row => formatLaneLabel(row.laneCode, data.yard.code) },
       { title: "MACHINE NO.", className: "cutting-machine whitespace-nowrap", render: () => html`
         <span class="cutting-on-screen text-muted-foreground" aria-label="Recorded on printout">—</span>${writeIn()}` },
-      { title: "PRODUCT", className: "cutting-product whitespace-normal! wrap-anywhere", render: row => html`<strong>${row.productName ?? row.itemCode}</strong>
-        <p class="text-xs text-muted-foreground">Item<span class="print:hidden"> code</span> ${row.itemCode}</p>
+      { title: "PRODUCT", className: "cutting-product whitespace-normal! wrap-anywhere", render: row => html`${productLabel(row)}
+        <p class="cutting-item-code text-xs text-muted-foreground">Item<span class="print:hidden"> code</span> ${row.itemCode}</p>
         ${row.productCode ? html`<p class="text-xs text-muted-foreground print:hidden">Product ID ${row.productCode}</p>` : ""}` },
       { title: "LENGTH (mm)", className: "cutting-length text-right tabular-nums", render: row => count(row.lengthMm) },
       { title: "PCS", className: "cutting-pieces text-right font-bold tabular-nums", render: row => count(row.pcs) },

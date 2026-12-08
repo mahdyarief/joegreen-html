@@ -80,4 +80,21 @@
   .cutting-sheet td:is(.cutting-machine, .cutting-actual, .cutting-short) { background: #fff; }
   .cutting-write-in { display: block; height: 4.5mm; border-bottom: 1px solid var(--border); }
   .cutting-column-unit { display: block; white-space: nowrap; font-size: 8pt; font-weight: 400; }
+
+  .cutting-compact-product { display: none; }
+  .cutting-sheet[data-dense-print="true"] .cutting-product:has(.cutting-compact-product) .cutting-full-product { display: none; }
+  .cutting-sheet[data-dense-print="true"] .cutting-compact-product { display: inline; }
+  .cutting-sheet[data-dense-print="true"] .cutting-header { margin-bottom: 2mm; }
+  .cutting-sheet[data-dense-print="true"] .cutting-masthead { padding-block: 1mm; }
+  .cutting-sheet[data-dense-print="true"] .cutting-masthead img { width: 13mm; }
+  .cutting-sheet[data-dense-print="true"] .cutting-masthead h1 { font-size: 16pt; }
+  .cutting-sheet[data-dense-print="true"] .cutting-summary > div { padding-block: 1mm; line-height: 1.12; }
+  .cutting-sheet[data-dense-print="true"] .cutting-slot h2,
+  .cutting-sheet[data-dense-print="true"] .cutting-summary strong { font-size: 11pt; }
+  .cutting-sheet[data-dense-print="true"] .cutting-slot time { font-size: 8pt; }
+  .cutting-sheet[data-dense-print="true"] th,
+  .cutting-sheet[data-dense-print="true"] td { padding: 0.45mm 1.5mm; font-size: 8pt; line-height: 1.1; }
+  .cutting-sheet[data-dense-print="true"] td p { font-size: 7.5pt; line-height: 1.1; }
+  .cutting-sheet[data-dense-print="true"] .cutting-item-code { display: inline-block; margin-inline-start: 1.5mm; }
+  .cutting-sheet[data-dense-print="true"] .cutting-write-in { height: 4.5mm; }
 }

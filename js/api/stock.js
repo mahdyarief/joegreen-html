@@ -36,8 +36,9 @@ export const stock = {
       }
       const previousBundleStatus = b.status;
       const previouslyStockedIn = Boolean(b.hasBeenStockedIn || b.status === "STOCK_OUT" || b.status === "IN_STOCK");
+      const adjustmentRef = b.AdjustmentId ? { refType: "ADJUSTMENT", refId: b.AdjustmentId, refCode: b.batchCode } : {};
       const movement = writeStockMovement(b, item, direction, actor, {
-        previousBundleStatus, previouslyStockedIn, ...(quantityChange ? { quantityChange } : {}),
+        previousBundleStatus, previouslyStockedIn, ...adjustmentRef, ...(quantityChange ? { quantityChange } : {}),
       });
       b.status = direction === "IN" ? "IN_STOCK" : "STOCK_OUT";
       b.hasBeenStockedIn = true;

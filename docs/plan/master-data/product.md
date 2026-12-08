@@ -325,6 +325,8 @@ above still hold, read "mapping table" as the full table below.
 - [x] **MD-06.5** (2026-12-06) Put **Concrete Density** beside **BC Mapping** on Product and give it a dedicated
   Product subpage. The existing settings read and manage permissions apply. The entry point later moved to Product Settings (MD-04).
 - [x] **MD-06.6** (2026-12-07) Add **Concrete volume limit per shift (m³)** beside **Fallback density**. Save a positive value with the density form. Existing mock snapshots without the limit get the initial 80 m³. Cutting List uses the saved limit (PRD-08.21).
+- [ ] ~~**MD-06.7** Save an optional mix code per density row for Cutting List subtotals.~~ Struck 2026-12-08 after
+  the user confirmed subtotals use the existing panel types in PRD-08.26.
 - Product Master, BC Mapping and Concrete Density share the catalog in MD-09. The
   [original MD-06 tasks](../settings/setting-calendar.md#md-06-concrete-density-per-panel-type-decided-2026-12-05-open-question-7)
   cover seeding, validation and processed-plan snapshots.
@@ -433,9 +435,8 @@ The 2026-12-07 decision uses Excel for the initial data and the application for 
   SO use the order item's saved weight. Saved reports and Cutting List use the processed plan snapshot.
   Journey 0.9 uses the same editor.~~ Removed 2026-12-07 (MD-10.4); orders and plans use BC's `kgPerM2`.
 
-The workbook's dry weights cannot identify the concrete mix used by each product. Mix assignment and
-concrete density in kg/m³ remain distinct from dry weight in kg/m². See
-[PRD-08.27](../inventory-planning/cutting-list.md#requirement-changes--2026-12-07-whatsapp-pdf-review).
+The workbook gives dry weight in kg/m². Concrete Density supplies the kg/m³ value used to calculate each panel type's
+volume in [PRD-08.26](../inventory-planning/cutting-list.md#requirement-changes--2026-12-07-whatsapp-pdf-review).
 
 ### MD-02 BC master data clean-up — Data
 

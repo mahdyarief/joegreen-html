@@ -232,3 +232,29 @@ assert.equal((await api.orders.get(short.orderId)).permissions.canEdit, false);
 assert.equal((await api.orders.list({ status: "order_closed" })).data[0].id, short.orderId);
 assert.equal((await api.orders.listLogs(short.orderId)).data.filter(row => row.toStatus === "order_closed").length, 1);
 console.log("PASS Journey 1 extra count, Undo, restricted scan history, lane exclusivity and closed SO audit");
+
+const repack = await preparePlan();
+const sourceBundle = repack.bundle;
+const openingStock = repack.item.stockPcs;
+await api.stock.submitMovement("IN", [sourceBundle.id], warehouse);
+const group = {
+  ProductMasterId: sourceBundle.ProductMaster.id, sourceLengthMm: sourceBundle.Item.lengthMm,
+  sourceBundleIds: [sourceBundle.id],
+  results: [{ lengthMm: sourceBundle.Item.lengthMm, bundles: [{ qty: 1, piecesCount: 5 }] }],
+};
+await assert.rejects(api.adjustments.create({ groups: [group] }, warehouse), /reason/);
+assert.equal((await api.stock.lookupBundle(sourceBundle.bundleCode)).status, "IN_STOCK");
+const reason = "One panel cracked during handling.";
+const adjustment = await api.adjustments.create({ groups: [{ ...group, reason }] }, warehouse);
+const saved = await api.adjustments.get(adjustment.id);
+const [replacement] = saved.generatedBundles;
+assert.deepEqual([saved.groups[0].reason, saved.groups[0].returnedPcs], [reason, 1]);
+assert.equal((await api.stock.lookupBundle(sourceBundle.bundleCode)).status, "INVALID");
+assert.equal((await api.stock.item(repack.item.id)).stockPcs, openingStock);
+assert.equal(await remaining(repack.orderId), 1);
+const [repackLine] = (await api.salesOrderPlanningMonitors.lines(repack.orderId)).data;
+assert.equal(repackLine.allocations.reduce((sum, row) => sum + row.returnedPcs, 0), 1);
+assert.equal((await api.stock.submitMovement("IN", [replacement.id], warehouse)).successCount, 1);
+assert.equal((await api.stock.item(repack.item.id)).stockPcs, openingStock + 5);
+assert.equal(await remaining(repack.orderId), 1);
+console.log("PASS short repack requires a reason, returns one piece once, and stocks the replacement QR");
