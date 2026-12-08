@@ -43,6 +43,11 @@ const [bcs, searched] = await Promise.all([
 assert.equal(bcs.meta.total, master.products.filter(row => row.category === "ACCESSORY").length);
 assert.equal(searched.meta.total, 0);
 assert.equal(products.data[0].panelType, "XS");
+const productPrefixMatches = (await api.products.bcSearch({ no: " px " })).items;
+assert.deepEqual(new Set(productPrefixMatches.slice(0, 10).map(row => row.no.slice(0, 2))), new Set(["PS", "PC"]));
+assert(productPrefixMatches.every(row => /^(PS|PC)/.test(row.no)));
+const rawPrefixMatches = (await api.products.bcSearch({ no: "PS" })).items;
+assert(rawPrefixMatches.length && rawPrefixMatches.every(row => row.no.startsWith("PS")));
 assert.deepEqual(bcs.data.map(row => row.code), bcs.data.map(row => row.code).sort().reverse());
 const [accessory] = (await api.products.bcSearch({ no: "20000001" })).items;
 const accessoryMaster = await api.products.get(accessory.localStatus.productMasterId);
@@ -128,8 +133,8 @@ if(candidates.length){
  await assert.rejects(api.yards.update(seeded.id,{...payload,version:0}),e=>e.status===409);await api.yards.update(seeded.id,payload);
  assert.equal((await api.yards.get(seeded.id)).yardCapacityMeters,Math.round(payload.lanes.length*12345)/1000);
 }
-// MD-01 BC mapping: each rule names itself; adding the mapping unblocks the item; bad input is refused.
-{const {checkBcItem}=await import("../js/api/bc-mapping.js");
+// MD-01 BC mapping: the two catalogs resolve incoming codes and errors retain their rule.
+{const {checkBcItem,evaluateBcMapping}=await import("../js/api/bc-mapping.js");
  const panel={no:"PC07064076003000W30",thickness:70,diameter:64,hollow:7,width:600,length:3000,localStatus:{status:"NEW"}};
  assert.deepEqual(checkBcItem(panel),{status:"NEW",category:"PANEL",panelType:"XS",wireType:"WIRED",wiredCode:"30",grooveCount:0,wireTail:"W30"});
  const t45Nos = ["PC20000006000550T45", "PC20000006002500T45", "PS20000006003000T45", "PS20000006003300T45"];
@@ -138,7 +143,7 @@ if(candidates.length){
  assert.deepEqual(t45Items.map(row => [row.length, row.uoms.find(uom => uom.code === "PC").qtyPerUOM]),
    [[550, 0.33], [2500, 1.5], [3000, 1.8], [3300, 1.98]]);
  for (const item of t45Items) {
-   const preview = await api.bcMapping.preview(item.no);
+   const preview = evaluateBcMapping(item);
    assert.deepEqual([preview.status, preview.panelType, preview.wireType, preview.wiredCode, preview.normalizedProductCode, preview.normalizedItemCode],
      ["NEW", "XS", "TWELVE", "45", t45Code, item.no]);
  }
@@ -151,27 +156,19 @@ if(candidates.length){
  assert.deepEqual([t45.status, t45.thicknessMm, t45.widthMm, t45.dryWeightPerM2, t45.minLengthMm, t45.maxLengthMm],
    ["PUBLISHED", 200, 600, 470.4924, 4600, 5500]);
  for (const no of t45Nos) {
-   assert.equal((await api.bcMapping.preview(no)).linkedProductCode, t45Code);
    assert.equal((await api.products.bcSearch({ no })).items[0].localStatus.productMasterId, t45.id);
  }
  assert.equal(checkBcItem({...panel,no:"PC07064076003000N0V"}).wireType,"NON_WIRE_V_GROOVE");
- const r1=checkBcItem({...panel,no:"QX07064076003000W30"});assert.equal(r1.reason,"R1: prefix QX not mapped");assert.deepEqual(r1.fix,{group:"prefixes",key:"QX"});
+ const r1=checkBcItem({...panel,no:"QX07064076003000W30"});assert.equal(r1.reason,"R1: prefix QX is missing from Panel Types");assert.deepEqual(r1.fix,{group:"prefixes",key:"QX"});
  assert.equal(checkBcItem({...panel,no:"PC07064076003000K30"}).rule,"R2");assert.equal(checkBcItem({...panel,no:"PC07064076003000W99"}).rule,"R3");
  assert.equal(checkBcItem({...panel,thickness:0,no:"20000012"}).category,"ACCESSORY");assert.equal(checkBcItem({...panel,thickness:0,no:"XYZ"}).rule,"R4");
  assert.equal(checkBcItem({...panel,width:600.5}).rule,"R5");assert.equal(checkBcItem({...panel,localStatus:{deletedAt:"x"}}).rule,"R7");
- const m=await api.bcMapping.get();const bare=structuredClone(m);delete bare.panelCodes.G2R1;delete bare.prefixes.PG;
- await api.bcMapping.save(bare);assert.equal((await api.products.bcSearch({no:"PG10064076003000N00"})).items[0].localStatus.skipRule,"R1");
- await assert.rejects(api.bcMapping.save({...bare,prefixes:{...bare.prefixes,PG:"NOPE"}}),/Panel type "NOPE"/);
- await assert.rejects(api.bcMapping.save({...bare,panelCodes:{...bare.panelCodes,U2002:{grooveCount:12}}}),/Groove count for U2002/);
- await api.bcMapping.save({...bare,prefixes:{...bare.prefixes,PG:"XS"}});assert.equal((await api.products.bcSearch({no:"PG10064076003000N00"})).items[0].localStatus.status,"NEW");
- await api.products.bcImport({itemNos:["PG10064076003000N00"]});assert.equal((await api.products.bcSearch({no:"PG10064076003000N00"})).items[0].localStatus.status,"IMPORTED");
- // A plain "tail → wire type" string (the older form) still works, and a panel code beats the prefix.
- assert.equal(checkBcItem({...panel,no:"PC07064076003000N0Z"},{...m,wireTails:{...m.wireTails,N0Z:"NON_WIRE"}}).wireTail,"N0Z");
- // BC Production SG returns this PG Item No with its raw G8T10 panel code.
- const pgVariant = checkBcItem({no:"PG20064146002800N0A",panel:"G8T10",thickness:200,diameter:64,hollow:14,width:600,length:2800}, m);
+ const [pgItem] = (await api.products.bcSearch({no:"PG10064076003000N00"})).items;
+ assert.equal(pgItem.panelType, "G2R1");
+ const pgVariant = checkBcItem({no:"PG20064146002800N0A",panel:"G8T10",thickness:200,diameter:64,hollow:14,width:600,length:2800});
  assert.deepEqual([pgVariant.status, pgVariant.panelType], ["NEW", "G2R1"]);
  assert.ok(!(await api.panelTypes.list()).some(row => row.code === "G8T10"));
- await api.bcMapping.save(m);}
+}
 const { routes } = await import("../js/routes.js");
 const masterDataRoutes = routes.filter(route => route.path.startsWith("/master-data/"));
 for (const route of masterDataRoutes) assert.equal(typeof (await route.page()).default, "function", route.path);
@@ -183,7 +180,7 @@ const productReader = { permissionType: "INTERNAL", permissions: ["master_data.p
 const settingsItems = user => menus(null, user).flatMap(item => item.children ?? []).map(item => item.path);
 assert.ok(settingsItems(settingsReader).includes(PRODUCT_SETTINGS_PATH));
 assert.ok(!settingsItems(productReader).includes(PRODUCT_SETTINGS_PATH));
-assert.deepEqual(visibleProductSettingsLinks(settingsReader).map(link => link.slug), ["panel-types", "wire-types", "concrete-density"]);
+assert.deepEqual(visibleProductSettingsLinks(settingsReader).map(link => link.slug), ["panel-types", "wire-types"]);
 assert.equal(activeMenuPath("/master-data/product/panel-types", settingsReader), PRODUCT_SETTINGS_PATH);
-assert.equal(activeMenuPath("/master-data/product/bc-mapping", productReader), "/master-data/product/bc-mapping");
+assert.deepEqual(visibleProductSettingsLinks(productReader), []);
 console.log("PASS master data: permissions, roles, accounts, Product Settings navigation, BC mapping and import, customer/project assignments, yards and 36 route imports.");

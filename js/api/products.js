@@ -1,4 +1,5 @@
 import { bundleRange } from "../lib/bundle-rules.js";
+import { findPanelTypeByProductPrefix, panelItemPrefix } from "../lib/panel-types.js";
 import { products as rows } from "../mock/products.js";
 import { concreteDensity } from "../mock/concrete-density.js";
 import { bcItems } from "../mock/bc-items.js";
@@ -12,6 +13,17 @@ const identities = ["panelType", "thicknessMm", "diameterMm", "hollowCount", "wi
 const panelTypeOrder = new Map(["XS", "X3", "X2", "X1", "UL"].map((type, index) => [type, index]));
 const jobs = new Map();
 const linkedVariant = (row, no) => row?.bcVariantNos?.includes(no);
+function bcItemNumberSearch(input = "") {
+  const query = input.trim().toUpperCase();
+  const type = findPanelTypeByProductPrefix(query.slice(0, 2));
+  const expanded = type ? ["standardPrefix", "customPrefix"].map(field => panelItemPrefix(type, field) + query.slice(2)) : [];
+  const prefixes = [query, ...expanded];
+  const startsWith = (row, prefix) => row.no.toUpperCase().startsWith(prefix);
+  return {
+    matches: row => prefixes.some(prefix => startsWith(row, prefix)),
+    firstForEachPrefix: rows => expanded.map(prefix => rows.find(row => startsWith(row, prefix))).filter(Boolean),
+  };
+}
 const linked = no => rows.find(row => isBcItemLinkedToProduct(row, no));
 const stagedMaster = item => item.localStatus.status === "IMPORTED"
   ? rows.find(row => row.id === item.localStatus.productMasterId)
@@ -76,7 +88,7 @@ function pullItems({ incomplete, itemNos, omitItemNo } = {}) {
       return { externalNo: item.no, localEntityId: staged.id, status: "MERGED", message };
     }
     if (existing) {
-      const mapped = checkBcItem(item, undefined, existing.panelType);
+      const mapped = checkBcItem(item, existing);
       if (mapped.status === "SKIPPED") return { externalNo: item.no, status: "SKIPPED", skipFix: mapped.fix, message: mapped.reason };
       const { code, name, bcProductName, displaySpecification, minLengthMm, maxLengthMm, category, dryWeightPerM2, unitOfMeasure,
         unitWeightKg, ...dimensions } = mapBcItemToProduct({ ...item, ...mapped });
@@ -135,7 +147,17 @@ export const products = {
   dropdown: async (f = {}) => (await products.list({ ...f, page: 1, pageSize: f.pageSize ?? 100 })).data,
   bcSyncStatus: pull.status,
   bcSync: pull.enqueue,
-  bcSearch(f) { return delay({ items: bcItems.map(withRules).filter(r => (!f.no || r.no.toLowerCase().startsWith(f.no.toLowerCase())) && (!f.description || r.description.toLowerCase().includes(f.description.toLowerCase())) && ["thickness", "hollow", "diameter", "width", "length", "wiredNonWired"].every(k => !f[k] || String(r[k]) === String(f[k]))).slice(0,50) }); },
+  bcSearch(f = {}) {
+    const numberSearch = bcItemNumberSearch(f.no);
+    const description = f.description?.trim().toLowerCase();
+    const dimensions = ["thickness", "hollow", "diameter", "width", "length", "wiredNonWired"];
+    const matches = bcItems.filter(row => numberSearch.matches(row)
+      && (!description || row.description?.toLowerCase().includes(description))
+      && dimensions.every(key => !f[key] || String(row[key]) === String(f[key])));
+    // Expose both standard and custom matches on the first page of an expanded search.
+    const ordered = [...new Set([...numberSearch.firstForEachPrefix(matches), ...matches])];
+    return delay({ items: ordered.slice(0, 50).map(withRules) });
+  },
   bcImport({ itemNos }) {
     const selected = bcItems.filter(r => itemNos.includes(r.no) && withRules(r).localStatus.status === "NEW");
     const merged = selected.map(item => importItem(withRules(item))).filter(result => result.merged).length;

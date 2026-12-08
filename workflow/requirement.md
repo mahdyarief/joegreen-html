@@ -101,7 +101,7 @@ trial, pilot and customer rollout from 2027-01-02 (§10).
 | Planning | Plan Management | SO Planning Monitor, Production Planning, Production Plan Report | The planner plans one yard and shift from open SO lines with producible lanes; work is never lost; confirming closes those SO lines in BC and generates QR labels (PRD-01 to PRD-07, PRD-09, PRD-10) | Change: PRD-01, 03, 04, 06, 09, 10 · Verify: PRD-02, 05, 07 |
 | Operation | Plan Management | Cutting List (new), packing list / QR print | The planner prints one A4 cutting list per yard and shift, plus the packing list and QR labels (PRD-08) | Gap: PRD-08 |
 | Inventory | Inventory Management (web) + mobile app | Stock Management, Adjustment; Role Management (Warehouse role); app Stock In / Out, Adjustment | The app scans QR from web plans; scans and adjustments show as one live stock on web and app; short bundles and unused QR go back to the planner (INV-01 to INV-06, §7.0, §7.1, §3.2) | Gap: INV-02, 03, SYNC-04, 05, 07 · Change: INV-06, SYNC-01, 02, 08 · Verify: INV-01, 04, 05, SYNC-03, 06, 09, 10 |
-| Supporting | Master Data, Settings | Product Settings (panel types, code mapping, concrete density), Customer → Project (load cap), Settings (auto-save), sidebar | New BC codes sync; caps and auto-save are configurable; menus regrouped (MD-01 to MD-09) | Gap: MD-01, 05, 06, 08 · Change: MD-03, 04, 07, 09 · Data: MD-02 |
+| Supporting | Master Data, Settings | Product Settings (panel types with dry weight and density, code mapping), Customer → Project (load cap), Settings (auto-save), sidebar | New BC codes sync; caps and auto-save are configurable; menus regrouped (MD-01 to MD-09) | Gap: MD-01, 05, 06, 08 · Change: MD-03, 04, 07, 09 · Data: MD-02 |
 
 **Milestone acceptance: one end-to-end run** *(proposed; run on the BC UAT environment and in the demo)*:
 
@@ -834,8 +834,8 @@ Problems in the Excel that the web version removes:
   saved density for each allocation.
 - Who uses it: supervisor (m³, which product on which lane → deploys machines, decides overtime; ~80 m³/shift is the
   normal limit) and cutting operator (lane, length, pieces).
-- **Decided 2026-12-07 (user):** Master Data → Product Settings → Concrete Density holds the editable concrete
-  volume limit per shift, beside Fallback density. Seed 80 m³ from the meeting. Cutting List displays the saved
+- **Decided 2026-12-07 (user):** Keep the editable concrete volume limit per shift beside Fallback density. Both are under
+  **Panel Types → Planning defaults** as of 2026-12-08. Seed 80 m³ from the meeting. Cutting List displays the saved
   limit and flags overtime when the planned volume exceeds it.
 - The **packing list** is the QR side: how many bundles/QR per lane, with customer name, and the **packing
   instruction** per line: **Standard** (pieces per bundle from the bundle rule) or **Special** (a note entered by the
@@ -1209,7 +1209,7 @@ products whose item code the system cannot read are **skipped** at sync, so they
   Import From BC, link accessories directly by their Product Master external key. Link a new panel length
   to the existing Product Master when its normalized code matches and preserve the master's length range.
 - **BC Production reference (2026-12-08).** Add selected verified production items and their UOMs to the prototype
-  BC catalog. The T45 examples exercise Product Master import and BC Mapping using the current rules. Use active
+  BC catalog. The T45 examples exercise Product Master import using the catalog and BC compatibility rules. Use active
   items on open Production BSO lines for the linked mock orders. Include other verified panel and wire combinations.
 - **Journey 1 staging walkthrough (2026-12-07).** Use a staging project, its BSO items, shipping details, truck,
   and configured yard to create a local sample order in 1.1. Carry that order through approval, planning,
@@ -1235,39 +1235,19 @@ Notes from the code check:
 - The rules above are the **import preview** (Product → Import from BC). The worker that pulls items and writes
   products (`BC_MASTER_PULL_SYNC` queue, daily `BC_MASTER_ITEM_SYNC_CRON` 01:00, `src/jobs/BcPullSyncJob.ts`) is
   **not in `backend-feat-166`**; the preview comment says it mirrors the worker's rules. Verify the worker uses the
-  same rules and move both to the setting below.
+  same catalog and compatibility rules described below.
 - The letter **T is already mapped** (T = twelve, R2), so "T45" is no longer skipped for its letter; confirm on BC UAT
   that "twelve" is the right meaning for T and that 45 is the thickness code.
 - `fe-feat-166` only explains a skip with one generic tooltip (`bc-item-import-modal.tsx:72`); the row does not say
   which rule failed.
 
-Required:
-- **One mapping setting** (Master Data → Product Settings → BC Mapping), editable by Admin: R1 prefix → panel type, R2 tail
-  → wire type, R3 wire thickness codes, R4 accessory Item No pattern, R6 standard lengths. Preview and worker both
-  read it; nothing stays in code.
-- **Decided 2026-12-07 (user): add R1a and literal tails with their attributes, so a new panel code, tail or panel type is
-  an Add row, not a deploy.** The staging dump (`tb_bc_sync_logs` UNKNOWN_PANEL_PREFIX 5,376 and UNKNOWN_WIRE_TAIL 8,448
-  rows, `tb_bc_items`) is the evidence for the rows. A literal tail carries wire type and wire code (a tail whose
-  wire type is wired carries 30 or 45); the product keeps the BC tail (`N0B` is not rewritten to `N00`), so
-  `tb_product_master` gets `wireTail varchar(4) null` and `grooveCount tinyint null` (groove comes from the panel code,
-  not the tail: `N0A` is 2 groove under U2002 and none under G8T10). `panelType` stops being a DB enum (varchar or
-  FK to the panel type table). Backend seeder and worker (B20/B21) read every group from the setting.
-- **Decided 2026-12-06 (user): today's hard-coded values become the seeder's initial data.** A backend seeder (B20)
-  fills the setting with exactly the values in the table above (`BC_PANEL_PREFIX_TO_TYPE`,
-  `BC_PANEL_PATTERN_WIRE_PREFIX_TO_TYPE` + the `N0V` / `N00` / `NV` tails, `PANEL_WIRE_THICKNESS_CODES`,
-  `BC_ACCESSORY_ITEM_NO_PATTERN`, `ITEM.PX_STANDARD_LENGTHS`), so a fresh install syncs the same as today; the
-  constants are then removed from code (both copies of the thickness codes). The seeder only inserts missing rows,
-  never overwrites what Admin changed.
-- A BC item that still fails is **not dropped silently**: it is listed with the **rule that failed** and the value
-  (e.g. "R1: prefix QX not mapped") in the import preview and in BC Integration Logs (MD-02), and the Admin can add
-  the mapping from there.
-- After a mapping is saved, the next sync imports the items it unblocks.
-- R5 and R7 stay rules (bad BC data is fixed in BC, MD-02; a deleted product is restored, not re-imported).
-- Synced product fields stay read-only; the only editable field remains publish / unpublish.
+Required (revised 2026-12-08 by the user):
+- Panel catalog Standard Prefix and Custom Prefix identify BC panel types (R1). The Wire Types catalog supplies wire letters and fixed tails (R2). Import preview and sync use the same interpretation.
+- Keep known BC panel codes and groove counts (R1a) and known literal tail aliases as compatibility rules. Preserve BC tails such as `N0B` and groove counts such as U8004 → 4. Keep validation for wire codes, accessory patterns, dimensions and deleted products (R3–R5, R7) in the import flow.
+- **Panel Types → Standard lengths (mm)** is the editable R6 setting. Seed 3000, 3300, 5200 and 6000 from `ITEM.PX_STANDARD_LENGTHS`. Listed lengths use the Standard Prefix when generating item codes. Other lengths use the Custom Prefix. Keep saved lengths when upgrading from the former BC Mapping page.
+- The failed rule and value remain visible in Import From BC and BC Integration Logs. R1 and R2 can direct Admin to the relevant catalog. Fix dimensions in BC and restore deleted products before retrying. Synced product fields remain read-only except for status.
 
-Acceptance: a BC item with an unknown prefix shows "R1: prefix … not mapped"; Admin maps the prefix; re-sync imports
-it and it is orderable; the BC Integration Log of that run shows 0 skipped for mapping reasons. Every value in the
-table above can be changed without a code change.
+Acceptance: register a type with its BC prefixes and verify matching items are recognized. Verify F30 and T45 use the wire catalog and `N0B` retains its original tail. Add 4300 to standard lengths and verify new codes at that length use the Standard Prefix. An unknown or inactive type shows the reason in the import results or sync log.
 
 ### MD-02 BC master data clean-up — Data
 
@@ -1301,7 +1281,7 @@ sidebar is in §0; this table is the full target.
 | Order Management | Order List & Tracking, Create Order, Order Replacement |
 | Plan Management | Sales Order Planning Monitor, Production Planning, Production Plan Report, Cutting List (new) |
 | Inventory Management | Stock Management (QR scan in/out), Adjustment (repack, recut, broken). QR access is set in Role Management (open question 10) |
-| Master Data | Customer (with its Projects inside), Project Management, User, Role, Product, Product Settings (Panel Types, Concrete Density and BC Mapping), Truck, Yard Configuration |
+| Master Data | Customer (with its Projects inside), Project Management, User, Role, Product, Product Settings (Panel Types and Wire Types), Truck, Yard Configuration |
 | Reports | Order Volume & Trend, Product Contribution, Customer Activity, Customer Complaint / Panel Replacement (all kept) |
 | Settings | Delivery Calendar, BC Integration Logs, User Guide (admin: upload / manage), auto-save interval |
 | Customer sidebar | Projects (Order History, Create Order, Order Replacement), **User Guide** (own item, not under Settings; MD-07) |
@@ -1323,8 +1303,8 @@ weight ÷ density (PRD-08). Today the density is **hard-coded** in the backend
 (`PRODUCTION_PLANNING.CONCRETE_DENSITY_KG_PER_M3_BY_PANEL_TYPE`, `AppConstants.ts`): XS 2370, X1 900, X2 1300,
 X3 1600 (and their L / T shapes); waterproof and UL have none, so volume falls back to an estimated 1,000 kg/m³.
 
-- **Master Data → Product Settings → Concrete Density** holds the density table (panel type → kg/m³), beside BC Mapping.
-  Admin can add, edit or remove a density row. Register new types in **Panel Types** first (MD-09).
+- **Master Data → Product Settings → Panel Types** holds **Density (kg/m³)** on the same editor as the type and its prefixes (MD-09).
+  Admin can set or clear density when adding or editing a type. **Planning defaults** on the same page holds the fallback and shift limit.
 - The backend reads density from this setting. A panel type with no row keeps the current "estimated, confirm
   density" warning.
 - **Decided 2026-12-06 (user), same as MD-01: today's hard-coded values become the seeder's initial data.** A backend
@@ -1336,7 +1316,7 @@ X3 1600 (and their L / T shapes); waterproof and UL have none, so volume falls b
 - A changed density applies to new and edited plans; processed plans keep the density they were saved with
   (`densityUsedKgPerM3`).
 
-Acceptance: add `XS_WATERPROOF = 2370` in Product Settings → Concrete Density → a new plan with that product shows m³ without the estimate
+Acceptance: set `XS_WATERPROOF = 2370` in Product Settings → Panel Types → a new plan with that product shows m³ without the estimate
 warning; change X2 to 1350 → the next plan uses 1350, an existing processed plan still shows its old m³. Change the fallback density to 1100 → a
 plan with a UL product (no row) uses 1100 and still shows the estimate warning.
 
@@ -1379,25 +1359,27 @@ its old status.
 
 Source is the user's 2026-12-06 request to manage the Panel Type list in Master Data.
 
-- **Master Data → Product Settings → Panel Types** is the shared catalog for the Product Master form, BC Mapping R1 and
-  Concrete Density. Seed the 20 existing type codes, labels and prefixes from the Product Master and item code rules.
+- **Master Data → Product Settings → Panel Types** is the shared catalog for Product Master, BC item prefix detection and planning density.
+  Seed the existing type codes, labels and prefixes from the Product Master and item code rules.
 - Admins use System Setting Manage to register types and edit names, descriptions and status. The management page uses System
   Setting Read. A new entry has a unique type code and two-letter Product Master prefix. If standard and custom
   items require different prefixes, supply both. Otherwise both item codes use the Product Master prefix, which
-  appears in both the Standard Prefix and Custom Prefix columns. Keep BC input prefixes in BC Mapping.
+  appears in both the Standard Prefix and Custom Prefix columns. BC import reads these prefixes from the catalog.
   Every explicitly configured Product, Standard and Custom prefix is
   unique across all three fields and across active and inactive types. On 2026-12-08 the user removed G8T10
   from the catalogue. The `PG` prefix resolves to G2R1 for items carrying either BC panel code.
 - The type code and output prefixes are fixed once saved so references and issued codes stay valid. An inactive
-  type is excluded from new selections and imports. Existing products, mappings and density rows retain it, and
+  type is excluded from new selections and imports. Existing products and density rows retain it, and
   linked BC products with the same type can still refresh. Reactivation makes the type available again.
 - A configured Panel Type Description supplies the Product Master name for all products of that type. Saving a
   change updates existing names. A blank Description uses the original BC name.
-- Admins can delete a type that has no products or production plans using it. Delete removes its BC mapping
-  and density settings after confirmation.
+- **Import Product From BC** accepts a Product Prefix and searches the configured Standard and Custom Prefixes.
+  For example, `PX` searches `PS` and `PC` Item Nos. Direct BC Item No. search also remains available.
+- The editor has an optional **Dry Weight (kg/m²)** reference per panel type. Order weight and concrete volume
+  continue to use the product-level dry weight from BC. The configured **Density (kg/m³)** is used for planning (MD-06).
+- Admins can delete user-added types that have no products or production plans using them. Delete removes the type's weight and density settings after confirmation. Built-in types can be set to Inactive.
 
-Acceptance starts by registering a type using available prefixes. The new type appears in Product Master, BC
-Mapping and Concrete Density. A new panel uses those prefixes for the Product Master and item codes, and its
+Acceptance starts by registering a type using available prefixes. The new type appears in Product Master and is available to BC import. A new panel uses those prefixes for the Product Master and item codes, and its
 density is available to planning. Deactivate it and verify that new selections exclude it while existing
 records and codes remain valid, then reactivate it. Journey 0 uses the same editor.
 
@@ -1406,15 +1388,16 @@ records and codes remain valid, then reactivate it. Journey 0 uses the same edit
 Source: user decision 2026-12-07 ("jangan di hardcode, perlu ada confignya"). The wire types (Wired, V Shape, Twelve,
 Rear, Non Wire, Non Wire - V Edge, Non Wire - V Groove) were a fixed list in the front end and the backend enum.
 
-- **Master Data → Product Settings → Wire Types** is the catalog for Product Master and BC Mapping (wire letters and
-  literal tails). Seed the 7 existing types.
+- **Master Data → Product Settings → Wire Types** is the catalog for Product Master and BC import (wire letters and fixed tails). Seed the 7 existing types.
 - A type has a code, a name and a product tail (one letter followed by the 2-digit wire code, e.g. F → F30, or a fixed
-  tail, e.g. N0V). Code and tail are fixed once saved; name and status stay editable. An inactive type is hidden from new selections; existing products keep it.
+  tail, e.g. N0V). Code and tail are fixed once saved; name and status stay editable. An inactive type is hidden from new selections and imports. Existing products keep it.
+- The editor presents the two product tail formats as **Wired, Wire Code** (`F30`, `F45`) and
+  **Non Wire, Fixed Tail** (`N00`, `N0V`).
+- Admins can delete user-added wire types that have no products using them. Built-in wire types can be set to Inactive.
 - Backend (B21): `tb_product_master.wireType` stops being an enum (varchar or FK to the wire type table); the code
   tail, BC preview and worker read the catalog.
 
-Acceptance: add a wire type, see it in BC Mapping and the Product Master form, map a BC wire letter to it and import
-an item; deactivate it and confirm existing products keep it.
+Acceptance: add a wire type with its tail and import a BC item that uses it. Deactivate the type and confirm existing products keep it while new matching items show R2.
 
 ### ~~MD-10 Configure dry panel weight by profile — Change~~ (removed 2026-12-07)
 

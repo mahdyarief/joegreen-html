@@ -464,11 +464,12 @@ const savedPgName = current.arrays.panelTypes.find(row => row.code === "G2R1").l
 storage.set(STATE_KEY, JSON.stringify({ seed: 18, changes: { arrays: {
   panelTypes: legacyTypes,
   products: [...current.arrays.products.map((_, index) => index), savedPgProduct],
-} } }));
+}, objects: { bcMapping: { standardLengths: [3000, 3300, 4300, 5200, 6000], prefixes: { PG: "G8T10" } } } } }));
 assert(restoreState());
 assert.equal((await api.panelTypes.list()).length, catalogueCount);
 assert.ok(!(await api.panelTypes.list()).some(row => row.code === "G8T10"));
-assert.equal((await api.bcMapping.get()).panelCodes.G8T10, undefined);
+assert.deepEqual(await api.settings.itemLengths(), { standardLengths: [3000, 3300, 4300, 5200, 6000] });
+assert.deepEqual(mockSnapshot().objects.bcMapping, await api.settings.itemLengths());
 const migratedPg = await api.products.get(savedPgProduct.id);
 assert.deepEqual([migratedPg.panelType, migratedPg.code, migratedPg.externalKey],
   ["G2R1", savedPgProduct.code, savedPgProduct.externalKey]);

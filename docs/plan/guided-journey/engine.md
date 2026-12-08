@@ -53,7 +53,7 @@ sent to the client.
    or the first step's route and start the overlay.
 4. The last step opens the end card with **Next chapter** (opens the other app when `next` is on it) or **Back to journeys**.
    With Auto running, the next linked chapter starts after the configured delay, with Auto still running. A chapter with
-   `handoff()` passes its context and a one-time snapshot in session storage. Auto ends at the last linked chapter.
+   `handoff()` passes its context and a one-time snapshot in session storage. Use `carryState: true` when only the snapshot is needed, as in Journey 0. Auto ends at the last linked chapter.
    **Exit** during a chapter and **Close guide** (×) on the end card close the overlay and leave the current Web or Mobile screen available for Free Use. The `scenario`
    parameter is removed from the URL so reloading the current screen does not restart the chapter. The end card's
    **Back to journeys** opens `#/journeys` without `scenario` and loads the seed data.

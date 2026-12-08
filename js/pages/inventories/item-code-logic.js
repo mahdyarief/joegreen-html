@@ -1,7 +1,7 @@
-import { bcMapping } from "../../mock/bc-mapping.js";
+import { itemLengthSettings } from "../../mock/bc-mapping.js";
 import { findPanelTypeByPrefix, panelItemPrefix } from "../../lib/panel-types.js";
 
-export function generateItemCode(baseCode, length, standardLengths = bcMapping.standardLengths) {
+export function generateItemCode(baseCode, length, standardLengths = itemLengthSettings.standardLengths) {
   if (!length || !Number.isInteger(Number(length))) return baseCode;
   const type = findPanelTypeByPrefix(baseCode.slice(0, 2));
   if (!type || !/^(XXXX|\d{4})$/.test(baseCode.slice(12, 16))) return baseCode;

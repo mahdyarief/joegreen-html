@@ -7,47 +7,58 @@ import { openModal } from "../../components/modal.js";
 import { pageTitle } from "../../components/page-title.js";
 import { statusBadge } from "../../components/status-badge.js";
 import { html, toast } from "../../lib/dom.js";
+import { formatNumber } from "../../lib/format.js";
 import { icon } from "../../lib/icons.js";
 import { panelItemPrefix } from "../../lib/panel-types.js";
 import { PRODUCT_SETTINGS_PATH } from "../../menu.js";
 import { emit } from "../../tour/events.js";
 import { lockedBusy, skeleton } from "./md-ui.js";
-import { panelTypesGuide } from "./panel-types-guide.js";
+import { renderPanelPlanningSettings, renderStandardLengths } from "./panel-planning-settings.js";
 
-export default async function PanelTypes(el) {
+export default async function PanelTypes(el, { path, navigate } = {}) {
+  if (path === "/master-data/product/concrete-density" || path === "/master-data/product/bc-mapping") {
+    return navigate("/master-data/product/panel-types", { replace: true });
+  }
   document.title = "Panel Types | JOE Green";
   const manage = auth.has("settings.system_setting.manage");
   el.innerHTML = html`${pageTitle({ title: "Panel Types", backUrl: PRODUCT_SETTINGS_PATH, action: manage
     ? html`<button class="btn" type="button" data-tour="panel-type-add">Add panel type</button>` : "" })}
     <div class="flex flex-col gap-4 p-4 lg:px-6">
       ${breadcrumb([{ label: "Master Data" }, { label: "Product Settings", href: PRODUCT_SETTINGS_PATH }, { label: "Panel Types" }])}
-      ${manage ? html`<p class="max-w-3xl text-sm text-muted-foreground">Register a type to reserve its output prefixes. Its Description sets the Product Master name. Set incoming BC prefixes in <strong>BC Mapping</strong> and density in <strong>Concrete Density</strong>.</p>${panelTypesGuide()}` : ""}
+      <div class="grid items-start gap-3 xl:grid-cols-2">
+        <section class="min-w-0" data-standard-length-settings></section>
+        <section class="min-w-0" data-panel-planning-settings></section>
+      </div>
       <section data-panel-types>${skeleton()}</section>
     </div>`;
   const target = el.querySelector("[data-panel-types]");
-  let rows, dialog;
-  try { rows = await api.panelTypes.list(); }
+  let rows, settings, lengths, dialog;
+  try { [rows, settings, lengths] = await Promise.all([api.panelTypes.list(), api.settings.concreteDensity(), api.settings.itemLengths()]); }
   catch (error) {
     target.innerHTML = html`<p role="alert" class="text-destructive">${error.message}</p>`;
     return;
   }
   if (!target.isConnected) return;
+  renderStandardLengths(el.querySelector("[data-standard-length-settings]"), lengths, manage);
+  renderPanelPlanningSettings(el.querySelector("[data-panel-planning-settings]"), settings, manage);
 
+  const weight = value => value == null ? "—" : formatNumber(value, { maximumFractionDigits: 3 });
   const columns = [
-    { title: "TYPE CODE", render: row => row.code },
-    { title: "PANEL TYPE", render: row => row.label },
+    { title: "PANEL TYPE", render: row => html`<div>${row.label}</div>${row.label === row.code ? "" : html`<div class="text-xs text-muted-foreground">${row.code}</div>`}` },
     { title: "DESCRIPTION", render: row => row.description
       ? html`<div class="max-w-56 truncate xl:max-w-96" title="${row.description}">${row.description}</div>`
       : html`<span class="text-muted-foreground">—</span>` },
     { title: "PRODUCT PREFIX", className: "w-22 whitespace-normal", render: row => row.productPrefix },
     { title: "STANDARD PREFIX", className: "w-22 whitespace-normal", render: row => panelItemPrefix(row, "standardPrefix") },
     { title: "CUSTOM PREFIX", className: "w-22 whitespace-normal", render: row => panelItemPrefix(row, "customPrefix") },
+    { title: "DRY WEIGHT (kg/m²)", className: "w-24 text-right whitespace-normal", render: row => weight(row.dryWeightPerM2) },
+    { title: "DENSITY (kg/m³)", className: "w-24 text-right whitespace-normal", render: row => weight(row.densityKgPerM3) },
     { title: "STATUS", render: row => statusBadge(row.active ? "ACTIVE" : "INACTIVE") },
     ...(manage ? [{ title: "ACTIONS", render: row => html`<div class="flex gap-2">
       <button class="btn h-6" data-variant="outline" data-size="sm" type="button"
         data-edit-panel-type="${row.code}" data-tour="panel-type-edit-${row.code}" aria-label="Edit ${row.label}">Edit</button>
-      <button class="btn size-6 p-0" data-variant="outline" data-size="icon-sm" type="button"
-        data-delete-panel-type="${row.code}" aria-label="Delete ${row.label}" title="Delete ${row.label}">${icon("trash", 'class="size-3.5"')}</button>
+      ${row.seeded ? "" : html`<button class="btn size-6 p-0" data-variant="outline" data-size="icon-sm" type="button"
+        data-delete-panel-type="${row.code}" aria-label="Delete ${row.label}" title="Delete ${row.label}">${icon("trash", 'class="size-3.5"')}</button>`}
     </div>` }] : []),
   ];
   const render = () => { target.innerHTML = dataTable({ rows, columns, empty: "No panel types configured." }); };
@@ -66,7 +77,7 @@ export default async function PanelTypes(el) {
   async function remove(row) {
     const confirmed = await confirm({
       title: `Delete ${row.label}?`,
-      description: "Deleting also removes this type's BC mappings and density setting. A type used by a product or production plan must be kept in the catalog.",
+      description: "Deleting also removes this type's dry weight and density. A type used by a product or production plan must be kept in the catalog.",
       action: "Delete panel type",
     });
     if (!confirmed || !target.isConnected) return;
@@ -119,8 +130,18 @@ function openPanelTypeEditor(row, onSave) {
       </label>
       ${prefixField("productPrefix", "Product prefix", row?.productPrefix, true, "e.g. PX", "Starts the Product Master code, e.g. PX1004004600XXXXN00")}
       <div class="grid gap-4 sm:grid-cols-2">
-        ${prefixField("standardPrefix", "Standard Prefix", row ? panelItemPrefix(row, "standardPrefix") : "", false, "e.g. PS", "BC prefix at 3000/3300/5200/6000 mm")}
+        ${prefixField("standardPrefix", "Standard Prefix", row ? panelItemPrefix(row, "standardPrefix") : "", false, "e.g. PS", "BC prefix for lengths listed in Standard lengths")}
         ${prefixField("customPrefix", "Custom Prefix", row ? panelItemPrefix(row, "customPrefix") : "", false, "e.g. PC", "BC prefix at other lengths")}
+      </div>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <label class="field"><span class="label">Dry Weight (kg/m²)</span>
+          <input class="input h-9" name="dryWeightPerM2" data-tour="panel-type-dry-weight" type="number" min="0" step="any" value="${row?.dryWeightPerM2}">
+          <span class="text-xs text-muted-foreground">Optional panel type reference. Product weights come from BC.</span>
+        </label>
+        <label class="field"><span class="label">Density (kg/m³)</span>
+          <input class="input h-9" name="densityKgPerM3" data-tour="panel-type-density" type="number" min="0" step="any" value="${row?.densityKgPerM3}">
+          <span class="text-xs text-muted-foreground">Leave blank to estimate with the fallback density.</span>
+        </label>
       </div>
       ${row ? html`<p class="text-xs text-muted-foreground">The type code and prefixes are fixed after creation.</p>
         <label class="field"><span class="label">Status</span>
@@ -147,14 +168,18 @@ function openPanelTypeEditor(row, onSave) {
   form.onsubmit = async event => {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(form));
+    const weights = {
+      dryWeightPerM2: data.dryWeightPerM2 ? Number(data.dryWeightPerM2) : null,
+      densityKgPerM3: data.densityKgPerM3 ? Number(data.densityKgPerM3) : null,
+    };
     const error = form.querySelector("[data-error]");
     error.hidden = true;
     await lockedBusy(form, async () => {
       try {
         const saved = row ? await api.panelTypes.update(row.code, {
-          label: data.label, description: data.description, active: data.status === "ACTIVE",
+          label: data.label, description: data.description, active: data.status === "ACTIVE", ...weights,
         })
-          : await api.panelTypes.create(data);
+          : await api.panelTypes.create({ ...data, ...weights });
         if (!form.isConnected) return;
         dialog.close();
         toast("success", "Panel type saved");

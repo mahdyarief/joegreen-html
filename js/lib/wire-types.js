@@ -15,8 +15,8 @@ export function wireTypeTail(code, wiredCode) {
 export function wireTypeFromTail(encoded) {
   const fixed = wireTypes.filter(row => !row.usesWireCode).sort((a, b) => b.tail.length - a.tail.length)
     .find(row => encoded.endsWith(row.tail));
-  if (fixed) return { code: fixed.code, wiredCode: "00" };
+  if (fixed) return { code: fixed.code, wiredCode: "00", tail: fixed.tail };
   const match = encoded.match(/([A-Z])(\d{2})$/);
   const row = match && wireTypes.find(r => r.usesWireCode && r.tail === match[1]);
-  return row ? { code: row.code, wiredCode: match[2] } : null;
+  return row ? { code: row.code, wiredCode: match[2], tail: match[0] } : null;
 }

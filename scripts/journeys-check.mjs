@@ -2,11 +2,11 @@
 // 1. filterChapters (the /journeys search) on the real chapter list.
 // 2. Every chapter with steps is walked in headless Chrome through scripts/smoke.mjs, doing each step's real action
 //    with manual clicks, Next, or Auto. Fails if a chapter does not reach its end card.
-// Usage: node scripts/journeys-check.mjs [--next | --auto] [--chain | --repack-chain | chapterId ...]
+// Usage: node scripts/journeys-check.mjs [--next | --auto] [--master-data-chain | --chain | --repack-chain | chapterId ...]
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { journeys } from "../js/tour/journeys.js";
-import { orderData } from "../js/mock/staging-data.js";
+import { master, orderData } from "../js/mock/staging-data.js";
 import { deliveryExample, deliveryPanelLines } from "../js/tour/order-to-delivery-setup.js";
 import { filterChapters } from "../js/tour/filter-chapters.js";
 
@@ -77,6 +77,44 @@ const autoWalk = `(async()=>{
   }
   return document.querySelector("[data-tour-host]")?.innerText ?? "no card";
 })()`;
+
+if (args.includes("--master-data-chain")) {
+  const { launch } = await import("./cdp.mjs");
+  const page = await launch({ width: 1440, height: 900 });
+  const chapters = journeys.find(journey => journey.no === 0).chapters;
+  const originalRear = master.products.find(row => row.code === "PX1004002200XXXXF30");
+  const path = id => `new URLSearchParams(location.search).get("scenario") === ${JSON.stringify(id)}`;
+  try {
+    await page.gotoUrl(new URL(`?scenario=${chapters[0].id}`, page.base).href);
+    for (const [index, chapter] of chapters.entries()) {
+      assert.equal(chapter.next, chapters[index + 1]?.id ?? "order-create");
+      assert.equal(await page.evaluate(walk(stepsFor(chapter), useNext)), "complete", `Journey chapter ${chapter.no}`);
+      await page.click("[data-tour-next]");
+      await page.waitFor(path(chapter.next));
+      console.log(`PASS chained ${chapter.no} ${chapter.title}`);
+    }
+    await page.waitForSelector("[data-tour-step-next]");
+    const state = await page.evaluate(async () => {
+      const { api } = await import("/js/api.js");
+      const [lengths, density, panels, wires, variants, rearF30, rearF45] = await Promise.all([
+        api.settings.itemLengths(), api.settings.concreteDensity(), api.panelTypes.list(), api.wireTypes.list(),
+        api.products.bcSearch({ no: "PS20000006003000T45" }),
+        api.products.list({ search: "PX1004002200XXXXF30" }), api.products.list({ search: "PX2004004200XXXXF45" }),
+      ]);
+      const panel = panels.find(row => row.code === "XS_WATERPROOF");
+      const rear = wires.find(row => row.code === "REAR");
+      return { lengths: lengths.standardLengths, fallback: density.fallback, x2: density.byPanelType.X2,
+        waterproof: [panel.seeded, panel.densityKgPerM3], rear: [rear.seeded, rear.active], t45: variants.items[0]?.localStatus.status,
+        rearF30: [rearF30.data[0]?.id, rearF30.data[0]?.status], rearF45: rearF45.data[0]?.status };
+    });
+    assert.deepEqual(state, { lengths: [3000, 3300, 4300, 5200, 6000], fallback: 1100, x2: 1350,
+      waterproof: [true, 2370], rear: [true, true], t45: "IMPORTED",
+      rearF30: [originalRear.id, originalRear.status], rearF45: "PUBLISHED" });
+    assert.deepEqual(page.errors, []);
+    console.log("PASS Journey 0 → 1.1 preserves settings, the linked T45 variant, and both Rear Product Masters");
+  } finally { await page.close(); }
+  process.exit(0);
+}
 
 if (args.includes("--repack-chain")) {
   const { launch } = await import("./cdp.mjs");

@@ -1,4 +1,4 @@
-import { bcMappingFixLink } from "../master-data/bc-import.js";
+import { bcCatalogLink } from "../master-data/bc-import.js";
 import { emit } from "../../tour/events.js";
 import { html, toast } from "../../lib/dom.js";
 import { icon } from "../../lib/icons.js";
@@ -81,7 +81,7 @@ export default async function Logs(el, ctx) {
   function detailGroups(details, row) {
     const groups = groupDetailRows(mapDetailRows(details), row);
     if (!groups.length) return html`<p class="text-muted-foreground text-center">No details available for this activity</p>`;
-    const columns = [{ title: "Item", render: r => html`<span data-tour="bc-log-item-${r.label}">${r.label}</span>` }, { title: "Message", render: r => html`${r.message} ${bcMappingFixLink(r.skipFix, r.label, `bc-log-add-mapping-${r.label}`)}` }, { title: "Reference", render: r => r.reference || "-" }];
+    const columns = [{ title: "Item", render: r => html`<span data-tour="bc-log-item-${r.label}">${r.label}</span>` }, { title: "Message", render: r => html`${r.message} ${bcCatalogLink(r.skipFix, `bc-log-open-catalog-${r.label}`)}` }, { title: "Reference", render: r => r.reference || "-" }];
     return html`<div class="flex flex-col gap-3">${groups.map(g => html`<details class="rounded-lg border" data-detail-group="${g.status}" ${g.open ? "open" : ""}>
       <summary class="flex cursor-pointer flex-wrap items-center gap-2 px-3 py-2">${badge({ status: g.status, statusLabel: statusLabels[g.status] })}
         <strong>${g.total.toLocaleString()} ${g.total === 1 ? "item" : "items"}</strong>${g.total > g.rows.length ? html`<span class="text-xs text-muted-foreground">${g.rows.length} sample rows shown</span>` : ""}

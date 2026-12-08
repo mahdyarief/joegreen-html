@@ -4,6 +4,7 @@ import { roles } from "./roles.js";
 import { roles as roleRegistry } from "../mock/roles.js";
 import { delay, fail, paginate, nextId } from "./_util.js";
 import { concreteDensity } from "../mock/concrete-density.js";
+import { itemLengthSettings } from "../mock/bc-mapping.js";
 import { canSelectPanelType } from "../lib/panel-types.js";
 
 const now = () => new Date().toISOString();
@@ -11,6 +12,7 @@ const get = (rows, id) => rows.find(r => String(r.id) === String(id));
 const patch = (rows, id, body) => { const row = get(rows, id); if (!row) return fail("Record not found"); Object.assign(row, body, { updatedAt: now() }); return delay(row); };
 const remove = (rows, id) => { const i = rows.findIndex(r => String(r.id) === String(id)); if (i < 0) return fail("Record not found"); rows.splice(i, 1); return delay({ ok: true }); };
 const uploads = new Map();
+const positive = value => Number.isFinite(value) && value > 0;
 // MD-05 default applies until the local admin saves a setting.
 const autoSaveDefault = { id: null, key: "planning.autoSaveMinutes", value: "1", valueType: "INT", status: "ACTIVE" };
 const displayStatus = r => r.lastErrorCode === "RESOURCE_SYNC_SUPERSEDED" ? "SKIPPED" : r.displayStatus ?? r.status;
@@ -38,19 +40,29 @@ function guideBody(body, current = {}) {
   return result;
 }
 export const settings = {
+  itemLengths: () => delay(itemLengthSettings),
+  updateItemLengths({ standardLengths }) {
+    if (!auth.has("settings.system_setting.manage")) return fail("You do not have permission to change standard lengths.");
+    if (!Array.isArray(standardLengths) || standardLengths.some(length => !Number.isInteger(length) || length < 1 || length > 9999)) {
+      return fail("Enter standard lengths in whole millimetres from 1 to 9999.");
+    }
+    itemLengthSettings.standardLengths = [...new Set(standardLengths)].sort((a, b) => a - b);
+    return delay(itemLengthSettings);
+  },
   concreteDensity: () => delay(concreteDensity),
   updateConcreteDensity({ fallback, rows, shiftVolumeLimitM3 = concreteDensity.shiftVolumeLimitM3 }) {
     if (!auth.has("settings.system_setting.manage")) return fail("You do not have permission to change concrete settings.");
-    const positive = value => Number.isFinite(value) && value > 0;
     if (!positive(shiftVolumeLimitM3)) return fail("Enter a concrete volume limit greater than 0 m³.");
-    if (!positive(fallback) || rows.some(({ panelType, density }) => {
+    if (!positive(fallback)) return fail("Enter a fallback density greater than 0 kg/m³.");
+    if (rows?.some(({ panelType, density }) => {
       const current = Object.hasOwn(concreteDensity.byPanelType, panelType) ? panelType : undefined;
       return !canSelectPanelType(panelType, current) || !positive(density);
     })) {
-      return fail("Choose an active panel type or keep an existing type, and enter a positive density for each row and the fallback.");
+      return fail("Choose an active panel type or keep an existing type, and enter a positive density for each row.");
     }
-    if (new Set(rows.map(row => row.panelType)).size !== rows.length) return fail("Each panel type can appear once.");
-    Object.assign(concreteDensity, { fallback, shiftVolumeLimitM3, byPanelType: Object.fromEntries(rows.map(row => [row.panelType, row.density])) });
+    if (rows && new Set(rows.map(row => row.panelType)).size !== rows.length) return fail("Each panel type can appear once.");
+    Object.assign(concreteDensity, { fallback, shiftVolumeLimitM3 });
+    if (rows) concreteDensity.byPanelType = Object.fromEntries(rows.map(row => [row.panelType, row.density]));
     return delay(concreteDensity);
   },
   leadTimes() {

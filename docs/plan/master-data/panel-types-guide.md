@@ -1,7 +1,7 @@
-# Panduan: Panel Types dan BC Mapping
+# Panduan Panel Types dan Impor BC
 
-Panduan untuk Admin yang mengisi **Master Data → Product Settings → Panel Types** dan **BC Mapping**. Requirement:
-MD-09 (Panel Types) dan MD-01 (BC Mapping) di [`workflow/requirement.md`](../../../workflow/requirement.md). Contoh di sini
+Panduan untuk Admin yang mengisi **Master Data → Product Settings → Panel Types** dan **Wire Types**. Requirement:
+MD-09 (Panel Types) dan MD-01 (impor BC) di [`workflow/requirement.md`](../../../workflow/requirement.md). Contoh di sini
 diambil dari dump staging 2026-12-07 (`tb_bc_items`, `tb_bc_sync_logs`); bukti lengkapnya di
 [product.md, MD-01.9](product.md).
 
@@ -9,14 +9,13 @@ diambil dari dump staging 2026-12-07 (`tb_bc_items`, `tb_bc_sync_logs`); bukti l
 
 Product Settings mengikuti urutan ini:
 
-1. **Panel Types**: daftarkan jenis panel dan prefix kodenya. BC Mapping hanya bisa memilih panel type yang aktif.
+1. **Panel Types**: daftarkan jenis panel dan prefix kodenya. Atur **Standard lengths (mm)** untuk memilih prefix kode yang baru dibuat.
 2. **Wire Types**: jenis wire dan tail yang ditulisnya di kode produk (huruf + kode wire seperti `F30`, atau tail tetap
-   seperti `N0V`). Tail groove BC (`N0B`, `R3B`) bukan wire type baru; petakan di BC Mapping.
-3. **BC Mapping**: atur cara Item No BC dibaca (panel code, prefix, tail), lalu import atau Sync From BC.
-4. **Concrete Density**: density per panel type dan batas volume per shift, untuk perencanaan produksi.
+   seperti `N0V`). Impor mengenali tail groove BC yang sudah diketahui, termasuk `N0B` dan `R3B`.
+3. **Product**: cari item dan tinjau hasil lewat Import From BC atau Sync From BC.
 
 Semua produk wajib dari BC (keputusan 2026-12-07); berat produk selalu `kgPerM2` dari BC. Workbook
-`Panel weight for E Order System.xlsx` hanya acuan untuk mengecek isian BC Mapping dan Panel Types (mis. panjang standar
+`Panel weight for E Order System.xlsx` hanya acuan untuk mengecek kode dan panjang panel (mis. panjang standar
 di `Sheet1!D52:D55`), bukan data yang disimpan.
 
 ## 1. Bentuk data di BC
@@ -65,7 +64,8 @@ Cara membaca tail:
 
 ## 2. Mengisi Panel Types
 
-Panel Types adalah katalog jenis panel. Dipakai oleh form Product Master, BC Mapping, dan Concrete Density.
+Panel Types adalah katalog jenis panel untuk Product Master, impor BC, dan perencanaan produksi. Di Import Product From BC,
+Product Prefix `PX` mencari item dengan Standard Prefix `PS` dan Custom Prefix `PC`.
 
 | Kolom | Isi | Aturan |
 |---|---|---|
@@ -85,7 +85,7 @@ G2R1 memakai Product Prefix `PG`. G8T10 dikeluarkan dari katalog pada 8 Desember
 `PG` dengan kedua kode panel tetap bisa diimpor sebagai G2R1. Form **Add** menolak penggunaan ulang `PG`.
 
 Tambahkan Panel Type untuk keluarga produk yang memerlukan prefix baru. Untuk varian groove 2/3/4 pada XS,
-isi panel code di BC Mapping.
+lalu cek hasilnya di Import From BC.
 
 ### Prefix Item No di BC Production
 
@@ -164,8 +164,10 @@ label tipe di katalog dan workbook *Panel weight for E Order System*, agar nama 
    - **Standard Prefix dan Custom Prefix**: lihat prefix Item No BC di panjang standar (3000, 3300, 5200, 6000) dan panjang lain.
      Beda → isi keduanya. Sama → kosongkan keduanya.
 4. **Save**. Type code dan prefix terkunci setelah ini. Nama, Description, dan status bisa diubah lewat **Edit**.
-5. Lanjut ke **BC Mapping**: arahkan prefix atau panel code BC ke panel type baru.
-6. Gunakan **Delete** untuk tipe yang belum dipakai oleh produk atau production plan. Aksi ini juga menghapus mapping BC dan pengaturan density tipe tersebut.
+5. Cek Item No yang cocok di **Import From BC** setelah tipe disimpan.
+6. Isi **Dry Weight (kg/m²)** bila ada nilai rujukan untuk tipe tersebut. Berat produk tetap berasal dari BC. Isi **Density (kg/m³)**
+   untuk perhitungan volume planning. **Planning defaults** menyimpan fallback density dan batas volume per shift.
+7. Gunakan **Delete** untuk tipe yang ditambahkan pengguna dan belum dipakai oleh produk atau production plan. Aksi ini juga menghapus dry weight dan density tipe tersebut. Tipe bawaan dapat diubah ke **Inactive**.
 
 ### Contoh dari data BC
 
@@ -184,7 +186,7 @@ Prefix BC berbeda: `PS` di panjang standar, `PC` di panjang lain. Product Master
 |---|---|---|---|---|
 | `XS` | XS | `PX` | `PS` | `PC` |
 
-BC Mapping: prefix `PS` → XS dan `PC` → XS.
+Impor memakai prefix `PS` dan `PC` dari Panel Types untuk mengenali XS.
 
 **Contoh 2: G2R1 (satu prefix PG untuk semua panjang).**
 
@@ -200,7 +202,7 @@ Semua item lintel ini memakai `PG`, termasuk panjang standar. Gunakan G2R1 dan k
 |---|---|---|---|---|
 | `G2R1` | G2R1 Lintel & Stiffener | `PG` | `PG` (dari Product Prefix) | `PG` (dari Product Prefix) |
 
-BC Mapping memakai prefix `PG` untuk G2R1. Item `PG20064146002800N0A` menghasilkan Product Master
+Impor membaca prefix `PG` dari katalog G2R1. Item `PG20064146002800N0A` menghasilkan Product Master
 `PG2006414600XXXXN0A`. Isi Description dengan **Joe Green Wall Panel - Lintel and Stiffener** jika nama itu
 ingin ditampilkan di Product Master untuk tipe G2R1.
 
@@ -211,7 +213,7 @@ ingin ditampilkan di Product Master untuk tipe G2R1.
 | `PC10064046002600N0B` | U8004 | 4 Groove Hollow (N) |
 | `PC10064046005800R4B` | U8004 | 4 Groove Hollow (W) |
 
-Prefix-nya `PC`, sama dengan XS. Ini XS dengan 4 groove, jadi **jangan** buat panel type. Isi di BC Mapping saja:
+Prefix `PC` menentukan tipe XS. Kode panel U8004 menentukan empat groove dan impor mempertahankan tail N0B:
 panel code `U8004` → panel type kosong (ikut prefix = XS), groove 4; tail `N0B` → Non Wire, tail `R4B` → Wired, 45.
 Hasil: Product Master `PX1006404600XXXXN0B`, Groove Count 4.
 
@@ -223,21 +225,19 @@ Hasil: Product Master `PX1006404600XXXXN0B`, Groove Count 4.
 | `PW10040076001330W30` | 1330 | Water Proofing Hollow (W) |
 
 Satu prefix `PW` untuk semua panjang. Isian: type code `XS_WATERPROOF`, panel type `XS Waterproof`, product prefix `PW`,
-item prefix kosong. BC Mapping: prefix `PW` → XS_WATERPROOF.
+item prefix kosong. Impor mengenali `PW` sebagai XS_WATERPROOF.
 
-## 3. Mengisi BC Mapping
+## 3. Cara impor membaca kode BC
 
 Urutan sistem membaca satu item BC:
 
 1. **R4** Item No cocok pola aksesori → aksesori, selesai.
 2. **R5** dimensi BC harus bilangan bulat dan lebar/panjang > 0. Kalau gagal, perbaiki di BC (tidak bisa lewat mapping).
 3. **R1a** panel code BC ada di tabel panel code → pakai panel type (kalau diisi) dan groove-nya.
-4. **R1** kalau panel code tidak memberi panel type → panel type dari prefix.
-5. **R2** tail literal (cocok terpanjang) → wire type dan wire code. Kalau tidak ada, pola huruf + 2 digit (**R3** kode
-   tebal harus terdaftar).
+4. **R1** jika panel code tidak menentukan tipe, Standard Prefix atau Custom Prefix di katalog mengidentifikasi Panel Type.
+5. **R2** baca tail dari Wire Types atau aturan kompatibilitas BC. Wire code untuk Wired diperiksa dengan R3.
 
-Bagian **How it works** menunjukkan item `PG` dengan kode panel BC G2R1 dan G8T10. Keduanya masuk
-ke tipe G2R1 di katalog. Description G2R1 menjadi nama Product Master jika diisi.
+Item `PG` dengan kode panel BC G2R1 dan G8T10 sama-sama masuk ke tipe G2R1 di katalog. Description G2R1 menjadi nama Product Master jika diisi.
 
 Ketiga Item No di bawah diambil dari BC Production SG dan lolos simulasi impor Product Master di mock.
 
@@ -260,19 +260,11 @@ Ketiga Item No di bawah diambil dari BC Production SG dan lolos simulasi impor P
 Produk hasil import menyimpan tail BC apa adanya: `PC10040046000100N0B` menjadi Product Master
 `PX1004004600XXXXN0B` dengan Groove Count 4. Groove Count tampil read-only di Product Master.
 
-## 4. Langkah saat ada item BC yang di-skip
+## 4. Langkah saat ada item BC yang dilewati
 
-1. Buka **Product → Import From BC** atau **BC Integration Logs**, lihat aturan yang gagal (R1, R2, R3, R5).
-2. Klik **Add mapping**. Editor membuka tabel yang tepat dengan kunci sudah terisi (panel code, prefix, atau tail).
-3. Cek item itu di BC: `panel`, `description`, `description2`, `wiredNonWired`.
-4. Tentukan isinya:
-   - **Panel code baru** → dari description: "N Groove Hollow" = groove N; "Lintel and Stiffener" = panel type
-     sendiri, groove 0. Kalau perlu panel type baru, buat dulu di Panel Types.
-   - **Prefix baru** → panel type yang memang memakai prefix itu.
-   - **Tail baru** → `N…` / "(N)" / `Non-Wired` = Non Wire. `W…` atau `R…` dengan description2 "W-…" = Wired, dengan
-     wire code dari digit (3 → 30, 4 → 45).
-5. **Check BC Item** di atas editor untuk menguji item yang sama sebelum menyimpan.
-6. **Save mapping**, lalu import lagi atau **Sync From BC**, dan cek log terbaru.
+1. Buka **Product → Import From BC** atau **BC Integration Logs** untuk membaca alasannya.
+2. Untuk R1, cek prefix dan status di **Panel Types**. Untuk R2, cek letter atau fixed tail dan status di **Wire Types**.
+3. Periksa wire code atau dimensi yang tidak didukung di sumber BC. Setelah dikoreksi, jalankan impor atau **Sync From BC** lagi.
 
 ## 5. Yang masih perlu konfirmasi BC
 

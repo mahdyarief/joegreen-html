@@ -10,7 +10,7 @@ import { bsoStatusBadge } from "./project-bso-status.js";
 import { auth } from "../../auth.js";
 import { emit } from "../../tour/events.js";
 const configs = {
-  products: { title: "Import Product From BC", singular: "Items", plural: "Products", key: "itemNos", fields: [["no","Item No.","PC070..."],["description","Description","Description"],["wiredNonWired","Wire","Wired / Non-Wired"],["thickness","Thickness (mm)","0"],["hollow","Hollow","0"],["diameter","Diameter (mm)","0"],["width","Width (mm)","0"],["length","Length (mm)","0"]], hint: "* Item No. uses prefix search. Description uses case-insensitive partial search in Business Central." },
+  products: { title: "Import Product From BC", singular: "Items", plural: "Products", key: "itemNos", fields: [["no","Item No. / Product Prefix","e.g. PX or PC070"],["description","Description","Description"],["wiredNonWired","Wire","Wired / Non-Wired"],["thickness","Thickness (mm)","0"],["hollow","Hollow","0"],["diameter","Diameter (mm)","0"],["width","Width (mm)","0"],["length","Length (mm)","0"]], hint: "Search by a BC Item No. prefix or a Product Prefix. PX looks up the configured PS and PC prefixes in BC." },
   customers: { title: "Import Customer From BC", singular: "Customers", plural: "Customers", key: "customerNos", fields: [["customerNo","Customer No.","C-00001"],["customerName","Customer Name","Customer name"],["businessRegistrationNumber","Business Reg. No.","Business reg. no."]], hint: "* Customer No. uses prefix search. Customer Name and Business Reg. No. use case-insensitive partial search in Business Central." },
   projects: { title: "Import Projects From BC", singular: "Projects", plural: "Projects", key: "bsoNos", fields: [["codePrefix","Project Code","Project code"],["bsoNoPrefix","BSO No","BSO no"],["projectName","Project Name","Project name"],["customerNoPrefix","Customer No.","Customer no."]], hint: "* Project Code, BSO No, and Customer No. use prefix search. Project Name uses case-insensitive partial search in Business Central." },
 };
@@ -30,19 +30,18 @@ export function getImportResultSummary(result, domain) {
   const parts = domain === "projects" ? [`Selected ${summary.selectedBsoNos?.length??0}`,`found ${found}`,`imported ${count(summary.imported??summary.synced)}`,`already imported ${count(summary.alreadyImported??summary.merged)}`,`missing ${missing}`,`conflict ${conflicted}`,`skipped ${skipped}`,`completed skipped ${count(summary.skippedCompletedBsos)}`,`unsupported status skipped ${count(summary.skippedUnsupportedStatusBsos)}`,`failed ${failed}`] : [`Found ${found}`,`synced ${count(summary.synced)}`,`merged ${count(summary.merged)}`,`missing ${missing}`,`conflict ${conflicted}`,`skipped ${skipped}`,`failed ${failed}`];
   return { hasWarning,description:parts.join(", ") };
 }
-// MD-01: a skipped BC item names the rule that failed; R1–R3 link to the BC mapping with the value filled in.
-const canMap = () => auth.has("settings.system_setting.manage");
-export function bcMappingFixLink(fix, itemNo, tour = "bc-import-add-mapping") {
-  if (!fix || !canMap()) return "";
-  const query = new URLSearchParams({ group: fix.group, key: fix.key });
-  if (itemNo) query.set("itemNo", itemNo);
-  const href = `#/master-data/product/bc-mapping?${query}`;
-  return html`<a class="text-xs text-primary underline" href="${href}" data-add-mapping data-tour="${tour}">Add mapping</a>`;
+// MD-01: link a skipped item to the catalog relevant to its BC code.
+export function bcCatalogLink(fix, tour = "bc-import-open-catalog") {
+  if (!fix || !auth.has("settings.system_setting.manage")) return "";
+  const panel = ["prefixes", "panelCodes"].includes(fix.group);
+  if (!panel && !["wireLetters", "wireTails"].includes(fix.group)) return "";
+  const href = `#/master-data/product/${panel ? "panel-types" : "wire-types"}`;
+  return html`<a class="text-xs text-primary underline" href="${href}" data-bc-catalog data-tour="${tour}">${panel ? "Panel Types" : "Wire Types"}</a>`;
 }
 function skipNote(r, badge) {
   const s = r.localStatus ?? {};
   if (!s.skipReason) return badge;
-  return html`${badge}<p class="mt-1 max-w-64 text-xs text-muted-foreground">${s.skipReason}</p>${bcMappingFixLink(s.skipFix, r.no)}`;
+  return html`${badge}<p class="mt-1 max-w-64 text-xs text-muted-foreground">${s.skipReason}</p>${bcCatalogLink(s.skipFix)}`;
 }
 export function openBcImport(domain, onImported, options = {}) {
   const config = configs[domain], selected = new Set(); let rows = [], busy = false, searching = false, timer, disposed = false, page = 1, resolvePoll;
@@ -64,13 +63,13 @@ export function openBcImport(domain, onImported, options = {}) {
   function disableReason(r) { if(!r.no)return domain==="projects"?"Missing BSO No.":"Missing BC reference."; if (domain === "products") return r.localStatus.status !== "NEW" ? statusHelp.products : ""; if (r.localStatus.isImported || domain==="projects"&&r.localStatus.projectId) return domain==="projects"?"This BC project already exists in E-Ordering and cannot be selected for import.":"This BC customer already exists in E-Ordering and cannot be selected for import."; if (domain === "projects" && r.localStatus.customerMissing) return "Import the BC customer first."; if (domain === "projects" && r.bsoStatus !== "IN_PROGRESS") return r.bsoStatus === "COMPLETED" ? "This BSO is completed in BC and cannot be selected for new Project import." : "This BSO status is not supported for new Project import. Please sync/check BC status before importing."; return ""; }
   function render() {
     if (disposed) return;
-    const selectColumn = { title: "", render: r => html`<input type="checkbox" data-bc-select="${r.no}" aria-label="Select ${r.no}" title="${disableReason(r) || (selected.size >= 5 && !selected.has(r.no) ? `Maximum 5 ${domain} can be selected.` : "")}" ${selected.has(r.no) ? "checked" : ""} ${busy || searching || disableReason(r) || selected.size >= 5 && !selected.has(r.no) ? "disabled" : ""}>` };
-    const columns = domain === "products" ? [{ title: "ITEM NO.",render:r=>r.no },{title:"DESCRIPTION",render:r=>r.description||"-"},{title:"DIMENSION",render:r=>html`${[r.thickness,r.diameter,r.hollow,r.width,r.length].filter(v=>v!=null).join(" x ")}${r.hasDimensionMismatch ? html`<p class="mt-1 text-xs text-muted-foreground">Uses BC dimensions · <span class="break-all">${r.normalizedItemCode}</span></p>`:""}`},{title:"UOM",render:r=>html`${r.baseUOM||"-"}${r.pieceUom ? html`<p class="text-xs text-muted-foreground">Pieces: ${r.pieceUom}</p>` : ""}`},{title:"WIRE",render:r=>r.wiredNonWired||"-"}] : domain === "customers" ? [{title:"CUSTOMER NO.",render:r=>r.no},{title:"CUSTOMER NAME",render:r=>r.name||"-"},{title:"BUSINESS REGISTRATION NO.",render:r=>r.businessRegistrationNumber||"-"},{title:"EMAIL",render:r=>r.email||"-"},{title:"PHONE",render:r=>r.phoneNo||"-"}] : [{title:"PROJECT CODE",render:r=>r.projectCode||"-"},{title:"BSO NO",render:r=>r.no},{title:"PROJECT NAME",render:r=>r.displayName||r.projectName||r.projectCode||r.no},{title:"CUSTOMER NO.",render:r=>r.sellToCustomerNo},{title:"BSO STATUS",render:r=>r.bsoStatus ? bsoStatusBadge(r.bsoStatus) : statusBadge("FAILED",{label:"Unknown"})}];
+    const selectColumn = { title: "", render: r => html`<input type="checkbox" data-bc-select="${r.no}" data-tour="bc-import-select-${r.no}" aria-label="Select ${r.no}" title="${disableReason(r) || (selected.size >= 5 && !selected.has(r.no) ? `Maximum 5 ${domain} can be selected.` : "")}" ${selected.has(r.no) ? "checked" : ""} ${busy || searching || disableReason(r) || selected.size >= 5 && !selected.has(r.no) ? "disabled" : ""}>` };
+    const columns = domain === "products" ? [{ title: "ITEM NO.",render:r=>html`<span data-tour="bc-import-item-${r.no}-${r.localStatus.status}">${r.no}</span>` },{title:"DESCRIPTION",render:r=>r.description||"-"},{title:"DIMENSION",render:r=>html`${[r.thickness,r.diameter,r.hollow,r.width,r.length].filter(v=>v!=null).join(" x ")}${r.hasDimensionMismatch ? html`<p class="mt-1 text-xs text-muted-foreground">Uses BC dimensions · <span class="break-all">${r.normalizedItemCode}</span></p>`:""}`},{title:"UOM",render:r=>html`${r.baseUOM||"-"}${r.pieceUom ? html`<p class="text-xs text-muted-foreground">Pieces: ${r.pieceUom}</p>` : ""}`},{title:"WIRE",render:r=>r.wiredNonWired||"-"}] : domain === "customers" ? [{title:"CUSTOMER NO.",render:r=>r.no},{title:"CUSTOMER NAME",render:r=>r.name||"-"},{title:"BUSINESS REGISTRATION NO.",render:r=>r.businessRegistrationNumber||"-"},{title:"EMAIL",render:r=>r.email||"-"},{title:"PHONE",render:r=>r.phoneNo||"-"}] : [{title:"PROJECT CODE",render:r=>r.projectCode||"-"},{title:"BSO NO",render:r=>r.no},{title:"PROJECT NAME",render:r=>r.displayName||r.projectName||r.projectCode||r.no},{title:"CUSTOMER NO.",render:r=>r.sellToCustomerNo},{title:"BSO STATUS",render:r=>r.bsoStatus ? bsoStatusBadge(r.bsoStatus) : statusBadge("FAILED",{label:"Unknown"})}];
     columns.push({ title: html`<span title="${statusHelp[domain]}">STATUS ⓘ</span>`, render: r => { const label = domain === "products" ? ({NEW:"New",IMPORTED:"Imported",CONFLICT:"Conflict",SKIPPED:"Skipped"}[r.localStatus.status]) : (r.localStatus.isImported || domain==="projects" && r.localStatus.projectId) ? "Imported" : domain === "projects" && r.bsoStatus !== "IN_PROGRESS" ? r.bsoStatus === "COMPLETED" ? "Completed" : "Unknown" : "New"; const badge = statusBadge(label==="Imported"?"PROCESSING":["Conflict","Unknown"].includes(label)?"FAILED":label==="Completed"?"STALE":"BC_PENDING",{label}); return skipNote(r, badge); } });
     target.innerHTML = dataTable({ rows: rows.slice((page-1)*10,page*10), meta: { page,pageSize:10,total:rows.length }, columns: [selectColumn,...columns] }); modal.body.querySelector("#bc-selected").textContent = `${selected.size}/5 selected`; submit.disabled = busy || searching || !selected.size; close.disabled = busy;
   }
   target.onchange = e => { const no = e.target.dataset.bcSelect; if (!no || busy || searching) return; if (e.target.checked && selected.size < 5) selected.add(no); else selected.delete(no); render(); };
-  target.onclick = e => { if (e.target.closest("[data-add-mapping]") && !busy) { cleanup(); modal.close(); return; } const pg = e.target.closest("[data-page]"); if (pg) { page = Number(pg.dataset.page); render(); } };
+  target.onclick = e => { if (e.target.closest("[data-bc-catalog]") && !busy) { cleanup(); modal.close(); return; } const pg = e.target.closest("[data-page]"); if (pg) { page = Number(pg.dataset.page); render(); } };
   form.onsubmit = async e => {
     e.preventDefault(); if (busy || searching) return;
     const filters = Object.fromEntries(Object.entries(values(form)).map(([k,v])=>[k,v.trim()]));

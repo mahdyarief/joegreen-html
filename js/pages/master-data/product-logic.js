@@ -1,5 +1,4 @@
 import { findPanelType, findPanelTypeByPrefix, panelProductName } from "../../lib/panel-types.js";
-import { bcMapping } from "../../mock/bc-mapping.js";
 import { usesWireCode, wireTypeFromTail, wireTypeTail } from "../../lib/wire-types.js";
 
 export const DEFAULT_PANEL_LENGTH_STEP_MM = 50;
@@ -27,7 +26,7 @@ export function mapBcItemToProduct(item) {
   if (category === "ACCESSORY") return { ...base, code: item.normalizedProductCode || item.no, displaySpecification: item.displaySpecification || item.description2 || "", unitWeightKg: number(item.unitWeightKg ?? item.kgPerUnit), panelType: null, grooveCount: null, wireTail: null, thicknessMm: null, diameterMm: null, hollowCount: null, widthMm: null, wireType: null, wiredCode: null, dryWeightPerM2: null, lengthStepMm: null, minLengthMm: null, maxLengthMm: null };
   const encoded = item.normalizedProductCode || item.normalizedItemCode || item.no;
   const prefix = encoded.slice(0, 2);
-  const panelType = item.panelType || findPanelType(item.panel)?.code || findPanelTypeByPrefix(prefix)?.code || bcMapping.prefixes[prefix];
+  const panelType = item.panelType || findPanelType(item.panel)?.code || findPanelTypeByPrefix(prefix)?.code;
   const fromTail = wireTypeFromTail(encoded);
   const wireType = item.wireType || fromTail?.code || (/non[- ]?wired?/i.test(item.wiredNonWired || "") ? "NON_WIRE" : "WIRED");
   const p = { ...base, panelType, grooveCount: number(item.grooveCount), wireTail: item.wireTail ?? null, thicknessMm: number(item.thickness ?? item.thicknessMm), diameterMm: number(item.diameter ?? item.diameterMm), hollowCount: number(item.hollow ?? item.hollowCount), widthMm: number(item.width ?? item.widthMm), wireType, wiredCode: isPatternWireType(wireType) ? String(item.wiredCode ?? fromTail?.wiredCode ?? "30") : "00", dryWeightPerM2: number(item.kgPerM2 ?? item.dryWeightPerM2), lengthStepMm: number(item.lengthStepMm) ?? DEFAULT_PANEL_LENGTH_STEP_MM, minLengthMm: number(item.minLengthMm) ?? number(item.length), maxLengthMm: number(item.maxLengthMm) ?? number(item.length), unitWeightKg: null };

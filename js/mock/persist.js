@@ -15,7 +15,7 @@ import { panelTypes } from "./panel-types.js";
 import { wireTypes } from "./wire-types.js";
 import { trucks } from "./trucks.js";
 import { yards } from "./yards.js";
-import { bcMapping } from "./bc-mapping.js";
+import { itemLengthSettings } from "./bc-mapping.js";
 import { concreteDensity, initialShiftVolumeLimitM3 } from "./concrete-density.js";
 import { systemSettings, deliveryBlackouts, userGuides, bcIntegrationLogs, bcDetails } from "./settings.js";
 import { notifications } from "./notifications.js";
@@ -43,31 +43,29 @@ const ARRAYS = {
   trucks, yards, systemSettings, deliveryBlackouts, userGuides,
   bcIntegrationLogs, notifications,
 };
-const OBJECTS = { bcMapping, bcDetails, concreteDensity };
+// Keep the existing key to recover standard lengths from older browser snapshots.
+const OBJECTS = { bcMapping: itemLengthSettings, bcDetails, concreteDensity };
 const MAPS = { validations };
 const changes = snapshotChanges(mockSnapshot());
 const defaultPanelDescriptions = new Map(panelTypes.filter(row => row.description).map(row => [row.code, row.description]));
 // Mock only: older compact saves encode unchanged rows by their position in the original seed.
 const retiredType = { code: "G8T10", label: "G8T10 Lintel & Stiffener", productPrefix: "PG", active: true };
 const legacyPanelTypes = [...panelTypes, retiredType];
-const legacyMapping = { ...bcMapping, panelCodes: { ...bcMapping.panelCodes, G8T10: { panelType: "G8T10", grooveCount: 0 } } };
-const legacyObjects = { ...OBJECTS, bcMapping: legacyMapping };
 const beforeBc = { ...ARRAYS, ...beforeBcProductionSeed.arrays, panelTypes: legacyPanelTypes };
 const earlierFormat = seed => snapshotChanges({
   ...mockSnapshot(), arrays: { ...beforeBc, ...seed, orderLogs: previousProductionSeed.arrays.orderLogs,
     inventoryMovements: stockHistorySeed.inventoryMovements },
-  objects: legacyObjects,
   maps: { validations: stockHistorySeed.validations },
 });
 const earlierChanges = earlierFormat(earlierPlanningSeed);
 const unscannedChanges = earlierFormat(unscannedPlanningSeed);
 const previousChanges = snapshotChanges({ ...mockSnapshot(), ...previousProductionSeed,
-  arrays: { ...beforeBc, ...previousProductionSeed.arrays }, objects: legacyObjects });
+  arrays: { ...beforeBc, ...previousProductionSeed.arrays } });
 const formats = new Map([
   [11, earlierChanges], [12, earlierChanges], [13, earlierFormat(singleOrderPlanningSeed)],
   [14, earlierFormat(ungroupedPlanningSeed)], [15, unscannedChanges], [16, previousChanges],
-  [17, snapshotChanges({ ...mockSnapshot(), arrays: beforeBc, objects: legacyObjects })],
-  [18, snapshotChanges({ ...mockSnapshot(), arrays: { ...ARRAYS, panelTypes: legacyPanelTypes }, objects: legacyObjects })],
+  [17, snapshotChanges({ ...mockSnapshot(), arrays: beforeBc })],
+  [18, snapshotChanges({ ...mockSnapshot(), arrays: { ...ARRAYS, panelTypes: legacyPanelTypes } })],
   [SEED_VERSION, changes],
 ]);
 
@@ -148,7 +146,10 @@ export function restoreMockSnapshot(snapshot) {
   }
   if (upgradePlanning) restoreSamplePo();
   reconcileConfirmedOrders({ orders, salesOrders });
+  const savedLengths = objects.bcMapping?.standardLengths;
+  if (Array.isArray(savedLengths)) itemLengthSettings.standardLengths = [...savedLengths];
   for (const [key, target] of Object.entries(OBJECTS)) {
+    if (key === "bcMapping") continue;
     if (objects[key] && typeof objects[key] === "object" && !Array.isArray(objects[key])) {
       for (const k of Object.keys(target)) delete target[k];
       Object.assign(target, objects[key]);
@@ -202,14 +203,6 @@ function upgradeLegacyPanelTypes() {
   if (index >= 0) panelTypes.splice(index, 1);
   for (const product of products) {
     if (product.panelType === "G8T10") product.panelType = "G2R1";
-  }
-  for (const [prefix, type] of Object.entries(bcMapping.prefixes)) {
-    if (type === "G8T10") bcMapping.prefixes[prefix] = "G2R1";
-  }
-  for (const [panelCode, rule] of Object.entries(bcMapping.panelCodes ?? {})) {
-    if (rule.panelType !== "G8T10") continue;
-    if (panelCode === "G8T10" && rule.grooveCount === 0) delete bcMapping.panelCodes[panelCode];
-    else rule.panelType = "G2R1";
   }
   delete concreteDensity.byPanelType.G8T10;
 }

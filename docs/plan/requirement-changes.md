@@ -13,6 +13,25 @@ How to record a change:
 
 ## Log
 
+### 2026-12-08 — Deletion in Panel Types and Wire Types
+
+- MD-09.8 and MD-11.5 show Delete only for user-added types. The API protects seeded types and keeps the reference checks before deleting a custom type.
+
+### 2026-12-08 — Standard lengths in Panel Types
+
+- MD-01.11 retires the BC Mapping editor. Panel Types and Wire Types provide input codes for BC import and sync. Standard lengths are editable in Panel Types and retain the previous saved value. Known BC compatibility rules remain automatic. Journey 0 verifies new lookups and catalog recovery.
+- Panel Types shows the active standard lengths and planning defaults side by side above the catalog. The user removed the on-page guide.
+
+### 2026-12-08 — Wire Type labels
+
+- Renamed the tail format choices to **Wired, Wire Code** (`F30`, `F45`) and **Non Wire, Fixed Tail** (`N00`, `N0V`) in MD-11.4.
+
+### 2026-12-08 — Panel Types search, dry weight and density
+
+- Internal feedback merged density and planning defaults into **Panel Types**. The user confirmed Dry Weight uses
+  kg/m², as in Product Master. Type-level dry weight is a reference. Planning uses the saved density to calculate m³.
+  Import Product From BC accepts Product Prefix and searches the configured item prefixes. [Product plan](master-data/product.md#md-09-panel-types)
+
 ### 2026-12-08 — Effective prefix labels in Panel Types
 
 - Rename the columns to **Standard Prefix** and **Custom Prefix**. Each column displays the Product Prefix when
@@ -542,7 +561,7 @@ How to record a change:
 | SYNC-08 One stock and history | Main Web/Mobile chain verified 2026-12-06 | inventory-management.md (SYNC) |
 | SYNC-09 Same users / permissions | Done (verify) | [inventory-stock/qr-authorization.md](inventory-stock/qr-authorization.md#requirement-changes--2026-12-05-sync-web--mobile) |
 | SYNC-10 BC from one path | Mock posting and retry verified 2026-12-06 (live posting B14) | production-plan-report.md (SYNC) |
-| MD-01 BC mapping rules configurable | Mock complete 2026-12-06, including per-row skip logs and re-pull | [master-data/product.md](master-data/product.md#requirement-changes--2026-12-05) |
+| MD-01 BC item recognition and standard lengths | Mock complete 2026-12-08, including catalog detection, per-row skip logs and re-pull | [master-data/product.md](master-data/product.md#requirement-changes--2026-12-05) |
 | MD-02 BC clean-up | Data | same |
 | MD-03 Project under Customer + cap | Mock complete 2026-12-06, including customer-scoped import and both navigation paths | [master-data/project-management.md](master-data/project-management.md#requirement-changes--2026-12-05), [master-data/customer-management.md](master-data/customer-management.md#requirement-changes--2026-12-05) |
 | MD-08 Product gone from BC → INACTIVE | Mock complete 2026-12-06 | [master-data/product.md](master-data/product.md) |
@@ -643,12 +662,12 @@ live. One line per item; the task that depends on it is in brackets.
 | B12 | `/adjustments` accepts plan bundles as sources; results are plan-path bundles | SYNC-04 | SYNC-04.2 |
 | B13 | One bundle quantity change action for app and web (down or up with reason, capped by Product Master) with shortfall back to the SO | SYNC-05, INV-02 | SYNC-05.1 |
 | B19 | Seed `settings.user_guide.read` for Customer Creator and Customer Approver | MD-07 | MD-07.1 |
-| B20 | Seeder fills the BC item mapping setting with today's hard-coded values (insert missing rows only), constants removed; preview and worker read the setting; each skip logged with its rule; product gone from BC after a full successful pull → INACTIVE, previous status kept and restored when back (hand-set INACTIVE untouched) | MD-01, MD-08 | MD-01.6–01.8, MD-08.5 |
+| B20 | Preview and worker use Panel Types, Wire Types and the standard-length setting. Preserve known BC compatibility rules and log each skip. A complete pull inactivates products missing from BC and restores their previous status when they return | MD-01, MD-08 | MD-01.11, MD-08.5 |
 | B15 | Concrete density per panel type stored as a setting; seeder inserts today's `CONCRETE_DENSITY_KG_PER_M3_BY_PANEL_TYPE` values + default 1000 (`ESTIMATED_DENSITY_KG_PER_M3`) as initial data, missing rows only; constants removed; read by planning volume | MD-06, PRD-08 | MD-06.1 |
 | B16 | Seed the Warehouse role (`ROLE_ID.WAREHOUSE`) with the app permissions | INV-06 | INV-06.3 |
 | B17 | BC sync sets SOs closed in BC (and their orders) to Closed; kept for audit | PRD-02 | PRD-02.3 |
 | B18 | ~~NIIMBOT label print from the web (Web Bluetooth, port of the app's protocol)~~ dropped 2026-12-06: NIIMBOT app only | PRD-07, SYNC-03 | ~~SYNC-03.3~~ |
-| B20 | BC item mapping rules from a setting (prefix, wire tail, thickness codes, accessory pattern, standard lengths) in preview and worker; each skip logged with its rule; product gone from BC after a full successful pull → INACTIVE, restored when back | MD-01, MD-08 | MD-01.6–01.8, MD-08.5 |
+| B20 | Recognize BC items from the panel and wire catalogs and preserve standard lengths. Log skips and retain the inactive and reactivation lifecycle | MD-01, MD-08 | MD-01.11, MD-08.5 |
 | B14 | Stock in of a plan bundle posts BC production output against the lane's Production Order, with retry | SYNC-10 | SYNC-10.1 |
 | B21 | Seed the Panel Types catalog, migrate existing references and use its codes and prefixes in Product Master, BC item preview and worker, item generation and density settings | MD-09 | MD-09.4 |
 

@@ -265,7 +265,9 @@ export function startChapter(chapter) {
   }
 
   function continueChapter() {
-    const context = chapter.handoff ? { snapshot: compactSnapshot(), context: chapter.handoff() } : {};
+    const context = chapter.handoff || chapter.carryState
+      ? { snapshot: compactSnapshot(), context: chapter.handoff?.() }
+      : {};
     sessionStorage.setItem(HANDOFF_KEY, JSON.stringify({ chapter: nextChapter.id, autoplay: playback.auto, ...context }));
     location.href = scenarioUrl(nextChapter.id);
   }

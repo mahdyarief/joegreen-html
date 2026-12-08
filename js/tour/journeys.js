@@ -18,7 +18,7 @@ const unavailable = (id, no, title, role = "Admin", app = "Web") => ({
 
 export const journeys = [
   {
-    no: 0, title: "Master data setup", goal: "Set up Product Settings (Panel Types, Wire Types, BC Mapping, Concrete Density), sync BC products, then review customers, projects, and yards.", chapters: [
+    no: 0, title: "Master data setup", goal: "Configure Panel Types, Wire Types and standard lengths, sync BC products, then review customers, projects, and yards.", chapters: [
       panelTypesChapter,
       wireTypesChapter,
       bcMappingChapter,
@@ -79,7 +79,7 @@ export const journeys = [
             act: ["click"], done: { route: "/master-data/yard-configuration" } },
         ] : [],
       },
-    ],
+    ].map(chapter => ({ ...chapter, carryState: true })),
   },
   {
     no: 1, title: "Order to delivery", goal: "Follow an order through Stock Out and customer replacement claims.",

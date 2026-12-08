@@ -134,7 +134,7 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 
 ### MD-06 Concrete density per panel type (decided 2026-12-05, open question 7)
 
-The current entry point is [Master Data → Product Settings → Concrete Density](../master-data/product.md#md-06-concrete-density).
+The current entry point is [Master Data → Product Settings → Panel Types](../master-data/product.md#md-06-concrete-density).
 The original tasks record the implementation history.
 
 - [x] **MD-06.1** (2026-12-06, mock) Settings section **Concrete Density**: table panel type → kg/m³, add / edit / remove, seeded with

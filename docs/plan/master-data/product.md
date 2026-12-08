@@ -221,6 +221,8 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 
 ### MD-01 Product code mapping for new BC products — Gap
 
+As of 2026-12-08, Panel Types and Wire Types supply the BC input codes. The separate mapping editor and its Add mapping actions were retired. The old tasks and evidence below document the earlier implementation.
+
 - [x] **MD-01.1** (2026-12-06) Mock the BC mapping table and a skipped BC item. ~~Use "200 solid T45" as a skipped
   item.~~ (2026-12-07: T is already mapped and the staging catalog has no T45 item. Use the staging skip examples
   and retain the requirement's QX recovery fixture.) Where: `js/mock/bc-items.js`, `js/api/products.js`.
@@ -235,7 +237,7 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 ### Requirement changes — 2026-12-06 (MD-01 widened, MD-08 new)
 
 MD-01 now covers every hard-coded mapping rule (R1–R7 in the requirement), not only the wire letter. MD-01.1–01.4
-above still hold, read "mapping table" as the full table below.
+record the earlier mapping editor, superseded by MD-01.11.
 
 - [x] **MD-01 staging catalog example** (2026-12-07). Product Master and Import From BC use a curated sample from the
   dump described in `app-source/data/brief.md`. `PW1006407600XXXXW30` links to its 3,000, 3,300 and 5,200 mm Items.
@@ -308,6 +310,8 @@ above still hold, read "mapping table" as the full table below.
   key without an Item ID. Manual import and sync attach a new panel length to the matching normalized Product
   Master. The published master, dry weight, and allowed length range stay intact.
 
+- [x] **MD-01.11** (2026-12-08, mock) Remove the BC Mapping editor. Resolve Item No prefixes and wire tails from the catalogs, retain BC compatibility rules, and move Standard lengths (mm) to Panel Types. Preserve saved lengths and link skipped items to the relevant catalog.
+
 ### MD-08 Product no longer in BC becomes inactive — Gap
 
 - [x] **MD-08.1** (2026-12-06, mock) Mock: one BC-sourced product whose BC item is missing from the mock BC list. Mock item sync sets it
@@ -328,7 +332,9 @@ above still hold, read "mapping table" as the full table below.
 - [x] **MD-06.6** (2026-12-07) Add **Concrete volume limit per shift (m³)** beside **Fallback density**. Save a positive value with the density form. Existing mock snapshots without the limit get the initial 80 m³. Cutting List uses the saved limit (PRD-08.21).
 - [ ] ~~**MD-06.7** Save an optional mix code per density row for Cutting List subtotals.~~ Struck 2026-12-08 after
   the user confirmed subtotals use the existing panel types in PRD-08.26.
-- Product Master, BC Mapping and Concrete Density share the catalog in MD-09. The
+- [x] **MD-06.8** (2026-12-08, mock) Move density into the Panel Type editor. Keep fallback and shift limit under
+  Planning defaults, and route the old Concrete Density URL to Panel Types.
+- Product Master, BC import and planning use the catalog in MD-09. The
   [original MD-06 tasks](../settings/setting-calendar.md#md-06-concrete-density-per-panel-type-decided-2026-12-05-open-question-7)
   cover seeding, validation and processed-plan snapshots.
 
@@ -350,6 +356,9 @@ above still hold, read "mapping table" as the full table below.
 - [x] **MD-09.6** (2026-12-08, mock) Use Description as the Product Master name on import and for existing
   products. Allow deletion of unused types. Remove G8T10 and migrate saved PG Product Master references to G2R1
   while retaining their codes.
+- [x] **MD-09.7** (2026-12-08, mock) Accept Product Prefix in Import Product From BC (`PX` → `PS` and `PC`).
+  Add optional Dry Weight (kg/m²) per type as a reference alongside Density (kg/m³).
+- [x] **MD-09.8** (2026-12-08, mock) Show Delete for user-added Panel Types and protect seeded types in the API.
 
 ### MD-11 Wire Types
 
@@ -360,36 +369,25 @@ above still hold, read "mapping table" as the full table below.
   Weight read the catalog (`js/lib/wire-types.js`) instead of `wireOptions` / `isPatternWireType` / `isFixedWireType`.
 - [ ] **MD-11.3** Implement the catalog in the production API and client (B21): `wireType` no longer an enum, seeder
   with the 7 types, preview and worker read it.
+- [x] **MD-11.4** (2026-12-08, mock) Label the two product tail formats **Wired, Wire Code** and
+  **Non Wire, Fixed Tail** in the editor, guide and Journey 0.
+- [x] **MD-11.5** (2026-12-08, mock) Show Delete for user-added Wire Types. Protect seeded types and types in use by a product.
 
 ### MD-04 Product Settings navigation
 
 - [x] **MD-04.1** (2026-12-06, mock) Add a **Product Settings** entry beside Product in Master Data. Its index lists
-  Panel Types, Wire Types, BC Mapping and Concrete Density. Show the relevant sidebar selection and breadcrumbs
+  Panel Types and Wire Types. Show the relevant sidebar selection and breadcrumbs
   on each page. Keep the settings URLs and their existing permission guards.
 - [x] **MD-04.2** (2026-12-06, mock) Keep Import From BC, Sync From BC and integration logs in the Product header.
-  Start chapters 0.1, 0.7 and 0.8 through Product Settings. Chapter 0.3 still opens BC Mapping from the failed import row.
+  Chapter 0.3 edits Standard lengths in Panel Types. Chapter 0.6 verifies search and variant linking. Chapters 0.7 and 0.8 link into the catalogs from skipped BC items.
 
 ### Configuration review (2026-12-07)
 
-- **Panel Types (MD-09)**. Add the type and its output prefixes, then save. Edit its name, Description or status from the
-  same list. Assign its incoming prefix in **BC Mapping** and its density in **Concrete Density**.
-- **BC Mapping (MD-01)**. Confirm skipped values in Business Central, use **Add mapping** in Import From BC or
-  BC Integration Logs, then save and retry the import or sync. Edit the comma-separated wire thickness codes
-  (R3) and standard lengths (R6) directly. R3 also controls new wire thickness selections in Product Master.
-  Existing Product Masters display their saved wire code even after an Admin removes it from R3. R4 uses the
-  configured accessory pattern. Correct dimensions in Business Central (R5) or restore deleted products (R7).
-  The setup instructions link to Journey 0.10 for the complete mapping and sync workflow.
-- **Staging verification (2026-12-07)**. **Check BC Item** evaluates the values in the BC Mapping
-  editor, including unsaved edits. The staging links confirm thirteen existing BC prefixes and eleven
-  existing wire tails. For example, `PC10040022000100F30` resolves to XS, Rear and code 30. The Product
-  Master link is shown separately for historical items. The main standard-length list at `Sheet1!D52:D55`
-  corroborates 3000/3300/5200/6000 mm. The staging item `XS10040054504300W30` converts to the custom
-  code `XC10040054504300W30`. Keep the current R6 seed while the workbook header's mention of 2700 mm
-  remains unconfirmed. Staging records PG lintel/stiffener (`G2R1`) as `UNKNOWN_PANEL_PREFIX`,
-  N0B 4 Groove Hollow (`U8004`) as `UNKNOWN_WIRE_TAIL`, and the 150 mm solid item with length zero as
-  `DIMENSION_OUT_OF_RANGE`. Show each issue for review and leave the default rules based on confirmed mappings.
-- **Concrete Density (MD-06, PRD-08)**. Add or edit a density in kg/m³ by panel type. Edit the fallback and the
-  shift volume limit in m³ in the same form, then save. New and edited plans use the latest density and
+- **Panel Types (MD-09)**. Edit descriptions, dry weight, density and status per type. BC import reads the Standard Prefix and Custom Prefix directly from this catalog. Use the **Standard lengths (mm)** section to choose when a generated Item No uses each prefix.
+- **Wire Types (MD-11)**. Import reads the wire letter or fixed tail from this catalog and preserves known BC tail variants. The failed rule is visible in Import From BC and BC Integration Logs.
+- **Staging verification (2026-12-07)**. `PC10040022000100F30` resolves to XS, Rear and wire code 30. The standard-length list at `Sheet1!D52:D55` corroborates 3000/3300/5200/6000 mm. `XS10040054504300W30` generates custom code `XC10040054504300W30` until 4300 is included in the Standard lengths setting.
+- **Planning (MD-06, PRD-08)**. Set density in the Panel Type editor. Save the fallback density and shift volume limit
+  under **Planning defaults**. New and edited plans use the latest density and
   processed plans retain their saved volume inputs. Cutting List reads the current shift limit.
 - **Related settings**. Edit the net casting length in metres in **Yard Configuration** (PRD-08). Use
   **Project Management** or **Customer Management → customer → Projects** for the project's order load cap

@@ -9,6 +9,8 @@ import { mockSnapshot, restoreMockSnapshot, restoreState, saveNow } from "../js/
 import { generateItemCode } from "../js/pages/inventories/item-code-logic.js";
 import { generatePanelCode } from "../js/pages/master-data/product-logic.js";
 import { calculateLineVolume } from "../js/pages/inventories/production-planning-volume.js";
+import { bcItems } from "../js/mock/bc-items.js";
+import { evaluateBcMapping } from "../js/api/bc-mapping.js";
 import { firstAvailableCollectionDate } from "../js/pages/projects/order-logic.js";
 
 const storage = new Map();
@@ -32,37 +34,30 @@ async function pull(domain, enqueue, options) {
 
 const itemNo = "PG10064076003000N00";
 const readItem = async () => (await api.products.bcSearch({ no: itemNo })).items[0];
-const mapping = await api.bcMapping.get();
-// Journeys 0.3 and 0.10 start without the PG lintel rows (mock only), so check the skip against those rules.
-const withoutLintel = structuredClone(mapping);
-delete withoutLintel.panelCodes.G2R1;
-delete withoutLintel.prefixes.PG;
-const skipped = await api.bcMapping.preview(itemNo, withoutLintel);
-assert.equal(skipped.reason, "R1: panel code G2R1 and prefix PG not mapped");
-assert.deepEqual(skipped.fix, { group: "panelCodes", key: "G2R1" });
+const preview = no => evaluateBcMapping(bcItems.find(item => item.no === no));
+const lintel = bcItems.find(item => item.no === itemNo);
+const pg = (await api.panelTypes.list()).find(row => row.code === "G2R1");
+await api.panelTypes.update(pg.code, { ...pg, active: false });
+assert.match((await readItem()).localStatus.skipReason, /requires an active panel type/);
+await api.panelTypes.update(pg.code, pg);
 assert.deepEqual([(await readItem()).localStatus.status, (await readItem()).panelType], ["NEW", "G2R1"]);
 const rearItem = "PC10040022000100F30";
-const withoutRear = structuredClone(mapping);
-delete withoutRear.wireLetters.F;
-const [blockedRear, mappedRear, lintel, groove, zeroLength, custom] = await Promise.all([
-  api.bcMapping.preview(rearItem, withoutRear),
-  api.bcMapping.preview(rearItem),
-  api.bcMapping.preview(itemNo, withoutLintel),
-  api.bcMapping.preview("PC10040046000100N0B"),
-  api.bcMapping.preview("PC15000006000100W30"),
-  api.bcMapping.preview("XS10040054504300W30"),
-]);
-assert.deepEqual([blockedRear.status, blockedRear.rule, blockedRear.fix.key], ["SKIPPED", "R2", "F"]);
-assert.equal(blockedRear.linkedProductCode, "PX1004002200XXXXF30");
-assert.deepEqual([mappedRear.panelType, mappedRear.wireType, mappedRear.wiredCode], ["XS", "REAR", "30"]);
-assert.deepEqual([lintel.rule, lintel.bcPanelCode, groove.status, groove.bcPanelCode, groove.grooveCount, zeroLength.rule, zeroLength.fix],
-  ["R1", "G2R1", "NEW", "U8004", 4, "R5", undefined]);
-assert.equal(custom.normalizedItemCode, "XC10040054504300W30");
-assert.equal((await api.bcMapping.preview("XS10040054504300W30", {
-  ...mapping, standardLengths: [...mapping.standardLengths, 4300],
-})).normalizedItemCode, "XS10040054504300W30");
-assert.deepEqual(await api.bcMapping.get(), mapping);
+await api.wireTypes.update("REAR", { label: "Rear", active: false });
+const blockedRear = preview(rearItem);
+assert.deepEqual([blockedRear.status, blockedRear.rule, blockedRear.fix.key], ["SKIPPED", "R2", "F30"]);
 assert.equal((await api.products.bcSearch({ no: rearItem })).items[0].localStatus.status, "IMPORTED");
+await api.wireTypes.update("REAR", { label: "Rear", active: true });
+const mappedRear = preview(rearItem), groove = preview("PC10040046000100N0B");
+assert.deepEqual([mappedRear.panelType, mappedRear.wireType, mappedRear.wiredCode], ["XS", "REAR", "30"]);
+assert.deepEqual([groove.status, groove.grooveCount, preview("PC15000006000100W30").rule], ["NEW", 4, "R5"]);
+const customItem = "XS10040054504300W30";
+assert.equal(preview(customItem).normalizedItemCode, "XC10040054504300W30");
+const { standardLengths } = await api.settings.itemLengths();
+await assert.rejects(api.settings.updateItemLengths({ standardLengths: [3300.5] }), /whole millimetres/);
+await api.settings.updateItemLengths({ standardLengths: [...standardLengths, 4300] });
+assert.equal(preview(customItem).normalizedItemCode, "XS10040054504300W30");
+await api.settings.updateItemLengths({ standardLengths });
+const grooveName = bcItems.find(item => item.no === "PC10040046000100N0B").description;
 const draftType = {
   code: "test_panel", label: "Test panel", description: `  ${lintel.description}  `,
   productPrefix: "qa", standardPrefix: "qb", customPrefix: "qd",
@@ -78,24 +73,23 @@ assert.equal(type.code, "TEST_PANEL");
 assert.equal(type.productPrefix, "QA");
 assert.equal(type.description, lintel.description);
 await assert.rejects(api.panelTypes.create(draftType), /already exists/);
-await api.bcMapping.save({ ...withoutLintel, prefixes: { ...withoutLintel.prefixes, PG: type.code } });
-assert.equal((await readItem()).panelType, type.code);
-assert.equal((await readItem()).normalizedProductCode.slice(0, 2), "QA");
-const pausedType = await api.panelTypes.update(type.code, { label: "Test panel renamed", description: groove.description, active: false });
-assert.equal(pausedType.description, groove.description);
+const newPrefixItem = { ...lintel, no: itemNo.replace(/^PG/, "QB"), panel: null };
+assert.equal(evaluateBcMapping(newPrefixItem).normalizedProductCode.slice(0, 2), "QA");
+const pausedType = await api.panelTypes.update(type.code, { label: "Test panel renamed", description: grooveName, active: false });
+assert.equal(pausedType.description, grooveName);
 await assert.rejects(api.panelTypes.create({ ...draftType, code: "test_panel_duplicate", productPrefix: "qz" }), /Prefix QB already belongs to TEST_PANEL/);
-assert.match((await readItem()).localStatus.skipReason, /requires an active panel type/);
-assert.equal((await api.panelTypes.update(type.code, { label: "Test panel renamed", active: true })).description, groove.description);
+assert.match(evaluateBcMapping(newPrefixItem).reason, /requires an active panel type/);
+assert.equal((await api.panelTypes.update(type.code, { label: "Test panel renamed", active: true })).description, grooveName);
 const { jobId: namedImport } = await api.products.bcImport({ itemNos: [itemNo] });
 assert.equal((await api.products.bcImportStatus(namedImport)).result.summary.synced, 1);
 const namedProductId = (await readItem()).localStatus.productMasterId;
-assert.equal((await api.products.get(namedProductId)).name, groove.description);
-await api.panelTypes.update(type.code, { label: type.label, description: "", active: true });
+await api.panelTypes.update(pg.code, { ...pg, description: grooveName });
+assert.equal((await api.products.get(namedProductId)).name, grooveName);
+await api.panelTypes.update(pg.code, { ...pg, description: "" });
 assert.equal((await api.products.get(namedProductId)).name, lintel.description);
-await api.panelTypes.update(type.code, { label: type.label, description: groove.description, active: true });
-assert.equal((await api.products.get(namedProductId)).name, groove.description);
-await assert.rejects(api.panelTypes.remove(type.code), /used by a product or production plan/);
-await api.bcMapping.save(mapping);
+await api.panelTypes.update(pg.code, pg);
+assert.equal((await api.panelTypes.list()).find(row => row.code === pg.code).seeded, true);
+await assert.rejects(api.panelTypes.remove(pg.code), /Built-in panel types/);
 
 const stagedOrder = orderData.orders[0];
 const project = await api.projects.get(stagedOrder.ProjectId);
@@ -177,13 +171,24 @@ assert.ok(cuttingBefore.totalM3 > 0);
 const shiftVolumeLimitM3 = cuttingBefore.totalM3 / 2;
 await assert.rejects(api.settings.updateConcreteDensity({ fallback: 1100, rows, shiftVolumeLimitM3: 0 }), /greater than 0/);
 await assert.rejects(api.settings.updateConcreteDensity({ fallback: 1100, rows: [...rows, rows[0]] }), /once/);
-await api.settings.updateConcreteDensity({ fallback: 1100, rows, shiftVolumeLimitM3 });
-await api.settings.updateConcreteDensity({ fallback: 1100, rows });
+const catalog = await api.panelTypes.list();
+const waterproof = catalog.find(row => row.code === "XS_WATERPROOF");
+const x2 = catalog.find(row => row.code === "X2");
+const originalX2 = (await api.productionPlannings.products()).find(product => product.panelType === x2.code);
+await assert.rejects(api.panelTypes.update(x2.code, { ...x2, dryWeightPerM2: 0 }), /positive Dry Weight/);
+await api.panelTypes.update(waterproof.code, { ...waterproof, densityKgPerM3: 2370 });
+const dryWeightReference = originalX2.dryWeightPerM2;
+await api.panelTypes.update(x2.code, { ...x2, dryWeightPerM2: dryWeightReference, densityKgPerM3: 1350 });
+await api.settings.updateConcreteDensity({ fallback: 1100, shiftVolumeLimitM3 });
+await api.settings.updateConcreteDensity({ fallback: 1100 });
 const cuttingAfter = await listForSnapshot();
 assert.equal(cuttingAfter.totalM3, cuttingBefore.totalM3);
 assert.equal(cuttingAfter.shiftVolumeLimitM3, shiftVolumeLimitM3);
 assert.equal(cuttingAfter.overShiftVolumeLimit, true);
-assert.equal((await api.productionPlannings.products()).find(product => product.panelType === "X2").concreteDensityKgPerM3, 1350);
+const planningX2 = (await api.productionPlannings.products()).find(product => product.id === originalX2.id);
+assert.equal(planningX2.concreteDensityKgPerM3, 1350);
+assert.equal(planningX2.dryWeightPerM2, originalX2.dryWeightPerM2);
+assert.equal((await api.panelTypes.list()).find(row => row.code === x2.code).dryWeightPerM2, dryWeightReference);
 assert.equal((await api.productionPlannings.get(snapshot.id)).sources[0].densityUsedKgPerM3, initial);
 const estimated = calculateLineVolume({ quantity: 1, lengthMm: 3000, widthMm: 600, dryWeightPerM2: 100, concreteDensityKgPerM3: null }, true);
 assert.equal(estimated.isDensityEstimated, true);
@@ -202,7 +207,6 @@ await api.panelTypes.update(type.code, { label: "Test panel renamed", active: fa
 assert.ok(!(await api.panelTypes.options()).some(option => option.value === type.code));
 assert.deepEqual((await api.panelTypes.options({ include: [type.code] })).find(option => option.value === type.code),
   { value: type.code, label: "Test panel renamed (Inactive)", active: false });
-await assert.rejects(api.bcMapping.save({ ...mapping, prefixes: { ...mapping.prefixes, QZ: type.code } }), /Panel type/);
 await api.settings.updateConcreteDensity({ fallback: 1100, rows: newDensity });
 assert.equal((await api.settings.concreteDensity()).byPanelType[type.code], 2370);
 await api.panelTypes.update(type.code, { label: type.label, active: true });
@@ -215,28 +219,35 @@ await assert.rejects(api.wireTypes.create({ ...wireDraft, tail: "F" }), /already
 const wireType = await api.wireTypes.create(wireDraft);
 assert.equal(wireType.code, "QA_WIRE");
 assert.equal(wireType.tail, "K");
+assert.equal(wireType.seeded, false);
+assert.equal((await api.wireTypes.list()).find(row => row.code === "REAR").seeded, true);
+await assert.rejects(api.wireTypes.remove("REAR"), /Built-in wire types/);
 await api.wireTypes.update(wireType.code, { label: "QA Wire renamed", active: false });
 assert.ok(!(await api.wireTypes.options()).some(option => option.value === wireType.code));
 assert.deepEqual((await api.wireTypes.options({ include: [wireType.code] })).find(option => option.value === wireType.code),
   { value: wireType.code, label: "QA Wire renamed (Inactive)", active: false });
 await api.wireTypes.update(wireType.code, { label: wireType.label, active: true });
 assert.ok((await api.wireTypes.options()).some(option => option.value === wireType.code));
-const literalTail = await api.bcMapping.preview("PC10040046000100N0B");
+const literalTail = preview("PC10040046000100N0B");
 assert.deepEqual([literalTail.panelType, literalTail.wireType, literalTail.wiredCode, literalTail.grooveCount, literalTail.wireTail],
   ["XS", "NON_WIRE", "00", 4, "N0B"]);
 
 const unused = await api.panelTypes.create({ code: "test_panel_delete", label: "Test unused panel", productPrefix: "qz" });
-await api.bcMapping.save({ ...mapping, prefixes: { ...mapping.prefixes, QZ: unused.code } });
+assert.equal(unused.seeded, false);
 await api.settings.updateConcreteDensity({ fallback: 1100, rows: [...newDensity, { panelType: unused.code, density: 2370 }] });
 assert.deepEqual(await api.panelTypes.remove(unused.code), { code: unused.code });
 assert.ok(!(await api.panelTypes.list()).some(row => row.code === unused.code));
-assert.equal((await api.bcMapping.get()).prefixes.QZ, undefined);
 assert.equal((await api.settings.concreteDensity()).byPanelType[unused.code], undefined);
+const unusedWire = await api.wireTypes.create({ code: "test_wire_delete", label: "Test unused wire", tail: "Z", usesWireCode: true });
+assert.deepEqual(await api.wireTypes.remove(unusedWire.code), { code: unusedWire.code });
+assert.ok(!(await api.wireTypes.list()).some(row => row.code === unusedWire.code));
 
 assert.equal(saveNow(), true);
 assert(restoreState());
 const saved = mockSnapshot();
 assert.equal(saved.objects.concreteDensity.shiftVolumeLimitM3, shiftVolumeLimitM3);
-assert.ok(saved.arrays.panelTypes.some(row => row.code === type.code && row.description === groove.description && row.active));
+assert.equal(saved.arrays.panelTypes.find(row => row.code === x2.code).dryWeightPerM2, dryWeightReference);
+assert.ok(saved.arrays.panelTypes.some(row => row.code === type.code && row.description === grooveName && row.active));
 assert.ok(saved.arrays.wireTypes.some(row => row.code === wireType.code && row.active));
+assert.equal((await api.wireTypes.list()).find(row => row.code === wireType.code).seeded, false);
 console.log("PASS Journey 0: pull audit, mappings, BSO onboarding, staged catalog, planning, density snapshots, Panel Types and Wire Types catalogs");

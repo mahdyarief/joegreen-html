@@ -11,3 +11,5 @@ export const wireTypes = [
   { code: "NON_WIRE_V", label: "Non Wire - V Edge", usesWireCode: false, tail: "NV" },
   { code: "NON_WIRE_V_GROOVE", label: "Non Wire - V Groove", usesWireCode: false, tail: "N0V" },
 ].map(row => ({ ...row, active: true }));
+
+export const seededWireTypeCodes = new Set(wireTypes.map(row => row.code));
