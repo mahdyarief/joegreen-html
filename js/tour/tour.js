@@ -50,7 +50,7 @@ export async function bootScenario(id, { signIn, clear } = {}) {
   const continuation = saved ? JSON.parse(saved) : null;
   const handoff = continuation?.chapter === id ? continuation : null;
   if (handoff?.snapshot) restoreMockSnapshot(handoff.snapshot);
-  await chapter.setup?.({ api, user, handoff: handoff?.context ?? null });
+  await chapter.setup?.({ api, user, handoff: handoff?.context ?? null, signIn });
   location.hash = `#${chapter.start?.() ?? chapter.steps[0].route}`;
   return { ...chapter, autoplay: handoff?.autoplay };
 }

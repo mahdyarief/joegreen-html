@@ -2,6 +2,8 @@ import { master, orderData, production } from "../mock/staging-data.js";
 import { panelTypesChapter, wireTypesChapter, concreteDensityChapter, productSettingsEndToEndChapter } from "./staging-settings-chapters.js";
 import { orderToDelivery } from "./order-to-delivery.js";
 import { orderToDeliveryScenarios } from "./order-to-delivery-scenarios.js";
+import { stockCorrection } from "./stock-correction.js";
+import { accessJourney } from "./access.js";
 import { bcMappingChapter, bcMappingGrooveTailChapter, bcMappingRecoveryChapter, bcMappingSkipChapter, productLifecycleChapter } from "./bc-mapping-chapters.js";
 
 const order = orderData.orders[0];
@@ -82,15 +84,9 @@ export const journeys = [
     chapters: [...orderToDelivery, ...orderToDeliveryScenarios],
   },
   {
-    no: 2, title: "Stock correction", goal: "Fix stock when bundles are recut or broken.", chapters: [
-      unavailable("recut", "2.1", "Recut bundles to a new length", "Repacking Team", "Mobile"),
-      unavailable("broken", "2.2", "Record a broken product"),
-    ],
+    no: 2, title: "Stock correction", goal: "Fix stock when bundles are recut or broken.", chapters: stockCorrection,
   },
   {
-    no: 3, title: "Access", goal: "Inspect the roles used by the web and scanner previews.", chapters: [
-      unavailable("role-access", "3.1", "Give a role scanner access"),
-      unavailable("role-mobile", "3.2", "Open the scanner as that role", "Admin", "Web → Mobile"),
-    ],
+    no: 3, title: "Access", goal: "Inspect the roles used by the web and scanner previews.", chapters: accessJourney,
   },
 ];

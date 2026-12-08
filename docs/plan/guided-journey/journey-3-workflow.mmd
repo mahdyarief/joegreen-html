@@ -1,0 +1,24 @@
+flowchart TD
+    %% Pointing Input from Journey 0 (Master Data / Roles & Access)
+    J0(["Input dari Journey 0: Master Data / Local Settings\n(Roles & Permissions)"]) --> R_LIST["3.1 Role Management (Admin · Web)\n(/master-data/role-management)"]
+
+    subgraph S31["3.1 Give a Role Scanner Access (Web)"]
+        R_LIST --> R_ADD["Click + Add New Role"]
+        R_ADD --> R_NAME["Isi Role Name\n(e.g. Stock In Scanner)"]
+        R_NAME --> R_TYPE{"Pilih Role Type"}
+        R_TYPE -->|"EXTERNAL"| R_EXT["Hanya Web Customer Menu\n(Tanpa akses Mobile Scanner)"]
+        R_TYPE -->|"INTERNAL"| R_TREE["Load Internal Permission Tree"]
+        R_TREE --> R_PERM["Centang inventory.stock_movement.stock_in\n(Implies inventory.item.read)"]
+        R_PERM --> R_SAVE["Save Role -> Tersimpan di Role Management"]
+    end
+
+    R_SAVE -->|"Handoff Role ke Mobile Scanner\n(atau via Login Role Switcher)"| M_HOME
+
+    subgraph S32["3.2 Open the Scanner as That Role (Mobile)"]
+        M_HOME["Sign in sebagai Stock In Scanner\n(Mobile Home: /home)"] --> M_CHK{"Menu yang tampil\nsesuai permission?"}
+        M_CHK -->|"Ada stock_in"| M_IN["Stock In Card aktif\n(Tap -> /stock-in Scanner)"]
+        M_CHK -->|"Tanpa stock_out / qr_batch / repacking"| M_HIDE["Stock Out, Planning tab,\ndan Adjustment tab disembunyikan"]
+        M_IN --> M_BACK["Back ke Home -> Tap Tab Profile\n(Verifikasi akun & role aktif)"]
+    end
+
+    M_BACK --> READY(["Role siap digunakan di\nJourney 1 (Stock In) / Operasional Gudang"])

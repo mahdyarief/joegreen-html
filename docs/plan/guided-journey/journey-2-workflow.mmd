@@ -1,0 +1,57 @@
+flowchart TD
+    %% Pointing Input: Connection from Journey 1 (Order to Delivery)
+    subgraph J1["Input dari Journey 1: Order to Delivery"]
+        J1_QR(["Journey 1.4: Print QR\n(Bundle Status: QR_GENERATED)"])
+        J1_IN(["Journey 1.5: Stock In\n(Bundle Status: IN_STOCK)"])
+    end
+
+    J1_QR -->|"Hanya Web Adjustment"| W_SCAN
+    J1_IN --> START{"Kebutuhan Koreksi Stok\n(Journey 2: Stock Correction)"}
+
+    %% Branch A: Adjustment (Recutting / Crushing)
+    START -->|"Recut / Crush di Lapangan\n(Repacking Team · Mobile)"| M_OPEN["2.1 Mobile Adjustment\n(Tab Adjustment -> + Add Adjustment)"]
+    START -->|"Recut / Crush di Back Office\n(Admin · Web)"| W_OPEN["2.2 Web Adjustment\n(/inventories/adjustment -> + Add Adjustment)"]
+    START -->|"Barang Rusak / Pecah\n(Logistics / Admin · Web)"| B_OPEN["2.3 Broken Product\n(/inventories/broken-product -> + Add Broken Product)"]
+
+    %% 2.1 Mobile Recut Flow
+    subgraph S21["2.1 Recut Bundles on Mobile (Repacking Team)"]
+        M_OPEN --> M_SCAN["Scan / Input Bundle IN_STOCK\n(e.g. PP-20261218-008-B1: 6 pcs x 3000 mm)"]
+        M_SCAN --> M_CFG{"Tambah New Bundle\natau Crushing Only?"}
+        M_CFG -->|"Add New Bundle"| M_DIM["Isi Length (mm), # Bundles, Pcs/Bundle\n(e.g. 1500 mm x 2 x 6 pcs = 0 mm off-cut)"]
+        M_CFG -->|"Kosongkan"| M_CRUSH["Crushing Only\n(Source bundle dimusnahkan)"]
+        M_DIM --> M_CHK{"Total length <= source\n& lolos fit check?"}
+        M_CHK -->|Tidak| M_DIM
+        M_CHK -->|Ya| M_CONF["Save -> Confirm Adjustment (Submit)"]
+        M_CRUSH --> M_CONF
+        M_CONF --> M_DONE["Adjustment Created\n(Source bundle dikonsumsi, New bundle terbentuk)"]
+    end
+
+    %% 2.2 Web Recut / Crush Flow
+    subgraph S22["2.2 Recut & Crush Bundles on Web (Admin)"]
+        W_OPEN --> W_SCAN["Scan / Input Bundle IN_STOCK / QR_GENERATED\n(e.g. PP-20261218-008-B3: 6 pcs x 3000 mm)"]
+        W_SCAN --> W_CFG["CONFIRM -> + Add New Bundle\n(e.g. 2000 mm x 1 x 6 pcs = 12,000 / 18,000 mm)"]
+        W_CFG --> W_OFF{"Ada sisa off-cut\n(offcutLengthMm > 0)?"}
+        W_OFF -->|"Ya (e.g. 6,000 mm)"| W_WARN["Warning Modal:\nRemaining material recorded as Crushing"]
+        W_WARN -->|"REVIEW AGAIN"| W_CFG
+        W_WARN -->|"PROCEED"| W_DONE["Adjustment Created\n(New bundle + Crushing tercatat)"]
+        W_OFF -->|"Tidak (0 mm)"| W_DONE
+    end
+
+    %% 2.3 Broken Product Flow
+    subgraph S23["2.3 Record a Broken Product (Logistics / Admin)"]
+        B_OPEN --> B_SCAN["Scan / Input Bundle IN_STOCK\n(e.g. PP-20261218-008-B2: 6 pcs)"]
+        B_SCAN --> B_FORM["CONFIRM -> Isi Broken Quantity (1..max),\nReason (Panel / Accessory), Remarks & Attachment"]
+        B_FORM --> B_DONE["CONFIRM -> Broken Product Report Saved\n(Status: Reported / Approved / Replacement Issued / Closed)"]
+    end
+
+    %% Output / Handoff back to Stock & Journey 1
+    subgraph OUT["Output ke Inventory & Journey 1"]
+        OUT_STOCK(["New Recut Bundles tersedia di Stok\n(Siap untuk Journey 1.7: Stock Out / Order berikutnya)"])
+        OUT_LOG(["Riwayat Adjustment & Broken Product\n(Tercatat untuk audit stok & laporan)"])
+    end
+
+    M_DONE --> OUT_STOCK
+    W_DONE --> OUT_STOCK
+    M_DONE --> OUT_LOG
+    W_DONE --> OUT_LOG
+    B_DONE --> OUT_LOG

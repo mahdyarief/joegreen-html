@@ -16,7 +16,7 @@ export default function Adjustments(ctx) {
     body: html`<div class="space-y-4 px-6 pb-6 pt-4">
       <div class="space-y-2">${searchBar("Search by new item code", newItem, "newItem")}${searchBar("Search by source item code", sourceItem, "sourceItem")}</div>
       <div class="space-y-3" data-list>${loadingScreen()}</div></div>`,
-    bottom: ctx.can("inventory.repacking.create") ? bottomBar(html`<a href="#/adjustment/scan" class="block">${button("+ Add Adjustment", { attrs: 'tabindex="-1"' })}</a>`) : "",
+    bottom: ctx.can("inventory.repacking.create") ? bottomBar(html`<a href="#/adjustment/scan" class="block" data-tour="mobile-adjustment-add">${button("+ Add Adjustment", { attrs: 'tabindex="-1"' })}</a>`) : "",
     mount(root) {
       let alive = true, timer;
       listAdjustments({ newItem, sourceItem }).then(list => { if (alive) root.querySelector("[data-list]").innerHTML = list.length ? html`${list.map(card)}` : emptyState("cube-outline", "No adjustments found.\nTry adjusting your search."); });
