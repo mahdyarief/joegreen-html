@@ -18,6 +18,7 @@ import { planningVolumeLine, summarizeConcreteVolume } from "./production-planni
 import { planningBadge,formatPlanningVolume,formatPlanningMeters,sourceColorIndex } from "./planning-shared.js";
 export default async function PlanningForm(el,ctx){
   let draftId=ctx.params.id,lastSaved=null,draftStatus="",autoSaveTimer,step=0,sources=[],selectedOrders=[],bundleResult=null,allocation=null,yardId="",laneAssignments=new Map(),laneOptions=[],dueDate=planningToday(),shift="DAY",version,code="",requiresReset=false,busy=false,modal,disposed=false,editSeed,issues=[];
+  let saveRequest, confirmingLeave = false;
   const sourcePagination = new Map();
   const products=await api.productionPlannings.products(),yards=await api.productionPlannings.yards();
   if(ctx.params.id){if(!isUuid(ctx.params.id)){el.innerHTML=html`<div class="p-8">Invalid Draft link.</div>`;return;}el.innerHTML=loading();try{const data=await api.productionPlannings.editData(ctx.params.id),p=data.draft;editSeed=p;issues=data.validation.issues??[];code=p.code;version=p.version;dueDate=p.productionDueDate;shift=p.shift??"DAY";yardId=p.YardConfigurationId??"";sources=p.sources.map(currentPlanDensity).map(s=>({...s,remaining:data.current.salesOrders.flatMap(o=>o.lines).find(l=>l.id===s.OrderItemId)?.qtyRemainingToPlan,orderedQuantity:data.current.salesOrders.flatMap(o=>o.lines).find(l=>l.id===s.OrderItemId)?.quantity,minPcsPerBundle:products.find(p=>p.id===s.ProductMasterId)?.minPcsPerBundle??4,maxPcsPerBundle:products.find(p=>p.id===s.ProductMasterId)?.maxPcsPerBundle??6}));requiresReset=data.validation.requiresReset;selectedOrders=[...new Set(sources.filter(s=>s.sourceType==="SO").map(s=>s.OrderId))];}catch(err){el.innerHTML=html`<div class="alert" data-variant="destructive">${err.message}<button class="btn" data-retry-draft>Retry</button><a class="btn" href="#/inventories/production-planning">Back to list</a></div>`;el.querySelector("[data-retry-draft]").onclick=async()=>{const {refresh}=await import("../../router.js");refresh();};return;}}
@@ -161,7 +162,9 @@ export default async function PlanningForm(el,ctx){
           if (button && !button.disabled) changeSourcePage(container.dataset.sourceOrder, { page: Number(button.dataset.page) });
         };
         container.onchange = event => {
-          if (event.target.matches("[data-table-page-size]")) changeSourcePage(container.dataset.sourceOrder, { page: 1, pageSize: Number(event.target.value) });
+          if (!event.target.matches("[data-table-page-size]")) return;
+          event.stopPropagation();
+          changeSourcePage(container.dataset.sourceOrder, { page: 1, pageSize: Number(event.target.value) });
         };
       });
       body.querySelector("#planning-shift").onchange = async event => {
@@ -227,36 +230,67 @@ export default async function PlanningForm(el,ctx){
     await load();
   }
   function addProduct(lane){const eligible=products.filter(p=>!lane||p.id===lane.productKey&&p.minLengthMm<=lane.balanceMm);modal=openModal({title:lane?`Add Extra - ${laneLabel(lane.laneCode)}`:"Add Product",body:html`<form class="flex flex-col gap-4"><div class="field"><label>Product<input class="input w-full mb-2" name="productSearch" placeholder="Search product" aria-label="Search product"><select class="select w-full" name="product"><option value="">Select a product</option>${eligible.map(p=>html`<option value="${p.id}">${p.name} (${p.code})</option>`)}</select></label></div><div class="field"><label>Length (mm)<input class="input" type="number" name="length" placeholder="Enter panel length"></label><p class="text-xs text-muted-foreground" data-length-help></p></div><div class="field"><label>Item Code<input class="input" name="itemCode" readonly placeholder="-"></label></div><div class="field"><label>Product Dimension<input class="input" name="dimension" readonly></label></div><div class="field"><label>Qty to Plan (PCS)<input class="input" type="number" name="qty" min="1" value="1" placeholder="Enter quantity"></label></div><p role="alert" class="text-destructive"></p>${lane?html`<p class="text-sm" data-extra-preview></p>`:""}</form>`,footer:html`<button class="btn" data-variant="outline" data-cancel>Cancel</button><button class="btn" data-add disabled>Add</button>`});const form=modal.body.querySelector("form");form.oninput=form.onchange=()=>{const term=form.elements.productSearch.value.toLowerCase();for(const option of form.elements.product.options)option.hidden=!!option.value&&!option.textContent.toLowerCase().includes(term);const p=eligible.find(p=>p.id===form.elements.product.value);form.elements.itemCode.value=p?generateItemCode(p.code,form.elements.namedItem("length").value):"";form.elements.dimension.value=p?.displaySpecification??"";form.querySelector("[data-length-help]").textContent=p?`(${p.minLengthMm} - ${p.maxLengthMm}, +${p.lengthStepMm})`:"";const length=form.elements.namedItem("length").value?Number(form.elements.namedItem("length").value):null,qty=Number(form.elements.qty.value);if(lane){const used=(length??0)*qty,existing=sources.find(s=>s.sourceType==="EXTRA"&&s.laneId===lane.id&&s.ProductMasterId===p?.id&&s.lengthMm===length);form.querySelector("[data-extra-preview]").textContent=`Used: ${formatPlanningMeters(used)} m / Remaining after Add: ${formatPlanningMeters(lane.balanceMm-used)} m${existing?` · Adds PCS to the existing extra bundle (${existing.plannedQty} PCS).`:""}`;}modal.footer.querySelector("[data-add]").disabled=!p||!!getPanelLengthError(p,length)||!Number.isInteger(qty)||qty<1||!!lane&&length*qty>lane.balanceMm;};modal.footer.querySelector("[data-cancel]").onclick=()=>modal.close();modal.footer.querySelector("[data-add]").onclick=()=>{const p=eligible.find(p=>p.id===form.elements.product.value),length=form.elements.namedItem("length").value?Number(form.elements.namedItem("length").value):null,qty=Number(form.elements.qty.value);let error=!p?"Select a product":getPanelLengthError(p,length)||(!Number.isInteger(qty)||qty<1?"Enter a positive whole quantity.":"");if(!error&&sources.length>=100)error="Select up to 100 sources, including Extra.";if(!error&&qty>65535)error="An Extra bundle supports up to 65,535 PCS.";if(!error&&sources.some(s=>s.sourceType==="WITHOUT_SO"&&s.ProductMasterId===p.id&&s.lengthMm===length)&&!lane)error="This product and length are already in Product Without Sales Order.";if(!error&&lane&&length*qty>lane.balanceMm)error="Bundle exceeds lane capacity";if(error){form.querySelector('[role="alert"]').textContent=error;return;}const source={id:crypto.randomUUID(),sourceType:lane?"EXTRA":"WITHOUT_SO",laneId:lane?.id,ProductMasterId:p.id,itemCodeSnapshot:generateItemCode(p.code,length),productNameSnapshot:p.name,displaySpecification:p.displaySpecification,lengthMm:length,plannedQty:qty,thicknessMm:p.thicknessMm,diameterMm:p.diameterMm,widthMm:p.widthMm,dryWeightPerM2:p.dryWeightPerM2,densityUsedKgPerM3:p.concreteDensityKgPerM3,minPcsPerBundle:p.minPcsPerBundle,maxPcsPerBundle:p.maxPcsPerBundle};const existingExtra=lane?sources.find(s=>s.sourceType==="EXTRA"&&s.laneId===lane.id&&s.ProductMasterId===p.id&&s.lengthMm===length):null;if(existingExtra){if(existingExtra.plannedQty+qty>65535){form.querySelector('[role="alert"]').textContent="An Extra bundle supports up to 65,535 PCS.";return;}existingExtra.plannedQty+=qty;const existingBundle=lane.bundles.find(b=>b.line.id===existingExtra.id);existingBundle.pcsPerBundle+=qty;existingBundle.usedMm+=length*qty;existingBundle.line.quantity+=qty;lane.usedMm+=length*qty;lane.balanceMm-=length*qty;bundleResult.totalPcs+=qty;modal.close();render();return;}sources.push(source);if(lane){const b={id:crypto.randomUUID(),line:sourceLine(source),pcsPerBundle:qty,bundleCount:1,usedMm:length*qty};lane.bundles.push(b);lane.usedMm+=b.usedMm;lane.balanceMm-=b.usedMm;bundleResult.totalBundles++;bundleResult.totalPcs+=qty;}else invalidate();modal.close();render();};}
-  async function save(status){if(busy||requiresReset)return;busy=true;el.querySelector("#planning-body").inert=true;el.querySelector("#planning-error").textContent="Saving production planning…";modal?.footer.querySelectorAll("button").forEach(b=>b.disabled=true);window.addEventListener("beforeunload",beforeUnload);el.querySelectorAll("button").forEach(b=>b.disabled=true);try{const input={...draftInput(),status,version};const response=draftId?await api.productionPlannings.update(draftId,input):await api.productionPlannings.create(input);toast("success",status==="DRAFT"?"Production planning draft saved":"Production planning processed",response.code);modal?.close(); if(status==="PROCESSED")emit("planning:processed", response);ctx.navigate(back);}catch(err){modal?.close();el.querySelector("#planning-error").textContent=err.message;toast("error","Unable to save production planning",err.message);if(err.code==="LANE_CAPACITY_CHANGED"){
-      resetLaneAllocation();step=2;await loadLaneOptions();
-    }busy=false;render();el.querySelector("#planning-error").textContent=err.message;}finally{busy=false;window.removeEventListener("beforeunload",beforeUnload);}}
+  function runSave(work) {
+    if (busy || requiresReset || disposed) return;
+    busy = true;
+    saveRequest = work().finally(() => { busy = false; saveRequest = null; });
+  }
+  function save(status) {
+    runSave(async () => {
+      el.querySelector("#planning-body").inert = true;
+      el.querySelector("#planning-error").textContent = "Saving production planning…";
+      modal?.footer.querySelectorAll("button").forEach(button => { button.disabled = true; });
+      el.querySelectorAll("button").forEach(button => { button.disabled = true; });
+      const draft = structuredClone(draftInput()), input = { ...draft, status, version };
+      try {
+        const response = draftId ? await api.productionPlannings.update(draftId, input) : await api.productionPlannings.create(input);
+        lastSaved = JSON.stringify(draft);
+        toast("success", status === "DRAFT" ? "Production planning draft saved" : "Production planning processed", response.code);
+        modal?.close();
+        if (status === "PROCESSED") emit("planning:processed", response);
+        ctx.navigate(back);
+      } catch (error) {
+        modal?.close();
+        toast("error", "Unable to save production planning", error.message);
+        if (error.code === "LANE_CAPACITY_CHANGED") {
+          resetLaneAllocation();
+          step = 2;
+          await loadLaneOptions();
+        }
+        render();
+        el.querySelector("#planning-error").textContent = error.message;
+      }
+    });
+  }
   // PRD-06: Save Draft on any step and auto-save keep the planner on the page. The first save creates the draft and
   // moves the URL to its edit link, later saves update it. Auto-save skips when nothing changed since the last save.
   function draftInput(){return{productionDueDate:dueDate,shift,status:"DRAFT",YardConfigurationId:yardId,sources:sources.filter(s=>s.checked!==false),lanes:allocation?.lanes??selectedLanes(),unallocated:allocation?.unallocated.length??0};}
-  const changed=()=>sources.length>0&&JSON.stringify(draftInput())!==lastSaved;
+  const changed=()=>JSON.stringify(draftInput())!==lastSaved;
   function setDraftStatus(text){draftStatus=text;const status=el.querySelector("#draft-status");if(status)status.textContent=text;}
-  async function saveDraftInPlace(auto){
-    if(busy||requiresReset||disposed||(auto&&!changed()))return;
-    if(!sources.length){if(!auto)toast("error","Unable to save draft","Select at least one planning source.");return;}
-    busy=true;setDraftStatus("Saving draft…");
-    try{
-      const snapshot=JSON.stringify(draftInput()),input={...draftInput(),version};
-      const response=draftId?await api.productionPlannings.update(draftId,input):await api.productionPlannings.create(input);
-      draftId=response.id;version=response.version;code=response.code;lastSaved=snapshot;
-      if (disposed || !el.isConnected) return;
-      history.replaceState(history.state,"",`#/inventories/production-planning/${draftId}/edit`);
-      const title = planningTitle();
-      el.querySelector("h1").textContent = title;
-      document.title = `${title} | JOE Green`;
-      setDraftStatus(`${auto?"Auto-saved":"Draft saved"} ${new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})}`);
-      if(!auto){toast("success","Production planning draft saved",response.code);emit("planning:draft-saved", response);}
-    }catch(err){setDraftStatus(auto?`Auto-save failed: ${err.message}`:"");if(!auto)toast("error","Unable to save draft",err.message);}
-    finally{busy=false;}
+  function saveDraftInPlace(auto){
+    if(busy||requiresReset||disposed||(auto&&(confirmingLeave||!changed())))return;
+    const draft = structuredClone(draftInput());
+    if(!draft.sources.length){if(!auto)toast("error","Unable to save draft","Select at least one planning source.");return;}
+    runSave(async () => {
+      setDraftStatus("Saving draft…");
+      try {
+        const input = { ...draft, version };
+        const response = draftId ? await api.productionPlannings.update(draftId, input) : await api.productionPlannings.create(input);
+        draftId = response.id; version = response.version; code = response.code; lastSaved = JSON.stringify(draft);
+        if (disposed || !el.isConnected) return;
+        ctx.replaceCurrentUrl(`/inventories/production-planning/${draftId}/edit`);
+        const title = planningTitle();
+        el.querySelector("h1").textContent = title;
+        document.title = `${title} | JOE Green`;
+        setDraftStatus(`${auto ? "Auto-saved" : "Draft saved"} ${new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`);
+        if (!auto) { toast("success", "Production planning draft saved", response.code); emit("planning:draft-saved", response); }
+      } catch (error) {
+        setDraftStatus(auto ? `Auto-save failed: ${error.message}` : "");
+        if (!auto) toast("error", "Unable to save draft", error.message);
+      }
+    });
   }
-  const unsavedGuard=e=>{if(!busy&&changed())beforeUnload(e);};
-  window.addEventListener("beforeunload",unsavedGuard);
   const autoSaveMinutes=Number((await api.settings.leadTimes()).find(r=>r.key==="planning.autoSaveMinutes")?.value)||1;
-  autoSaveTimer=setInterval(()=>saveDraftInPlace(true),autoSaveMinutes*60000);
   const savedYardUnavailable = Boolean(yardId) && !yards.some(yard => yard.id === yardId);
   if (savedYardUnavailable) {
     yardId = "";
@@ -285,13 +319,30 @@ export default async function PlanningForm(el,ctx){
       issues.push({ message: error.message });
     }
   }
-  if (editSeed) lastSaved = JSON.stringify(draftInput());
+  lastSaved = JSON.stringify(draftInput());
   render();
+  if (!el.isConnected) return;
+  const stopGuard = ctx.beforeLeave(async () => {
+    await saveRequest;
+    if (!changed()) return true;
+    confirmingLeave = true;
+    try {
+      return await confirm({
+        title: "Leave Production Planning?",
+        description: "Any changes since the last save will be lost.",
+        cancel: "Keep Editing",
+        action: "Leave Page",
+      });
+    } finally { confirmingLeave = false; }
+  });
+  const unsavedGuard = event => { if (busy || changed()) beforeUnload(event); };
+  window.addEventListener("beforeunload", unsavedGuard);
+  autoSaveTimer=setInterval(()=>saveDraftInPlace(true),autoSaveMinutes*60000);
   return () => {
     disposed = true;
     clearInterval(autoSaveTimer);
+    stopGuard();
     modal?.close();
-    window.removeEventListener("beforeunload", beforeUnload);
     window.removeEventListener("beforeunload", unsavedGuard);
   };
 }

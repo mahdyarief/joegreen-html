@@ -371,8 +371,10 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
   Where: `production-planning-form.js:20` (draft load). Done when: fill steps 1–3, leave, reopen → same state.
 - [x] **PRD-06.4** (2026-12-05) Auto-save the wizard as a draft every N minutes (N from MD-05), only when something changed.
   Done when: after N minutes a draft exists without pressing Save; the timer stops on leaving the page.
-- [ ] **PRD-06.5** *(partly done 2026-12-05: closing or reloading the tab with unsaved changes shows the browser prompt; moving to another page inside the app does not warn yet, auto-save covers it)* Warn before leaving with unsaved changes (back button / close tab).
-  Done when: the browser prompt or an in-app confirm shows.
+- [x] **PRD-06.5** (2026-12-08) Warn before leaving with unsaved changes. The page Back link, browser Back and
+  other app links show **Keep Editing** and **Leave Page**. Reloading or closing the tab uses the browser warning.
+  **Keep Editing** preserves the current step, selections and allocations. Leaving restores the last saved draft
+  when reopened. After Save Draft or auto-save, navigation proceeds for a clean form.
 
 - Result 2026-12-05 (PRD-06): footer has **Save Draft** on every step plus a "Draft saved / Auto-saved hh:mm" status.
   The first save creates the draft and switches the URL to its edit link; later saves (button or auto) update the
@@ -385,7 +387,8 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
   Set the interval to 2 minutes in Delivery Calendar, select an SO with two panel lines, adjust one quantity and
   allocate the bundles to a lane. Auto-save creates the draft on the new interval and shows the edit title. Closing the
   tab and opening the draft from the list restores the due date, Night shift, selected lines, quantities, yard, and
-  lane allocation. The in-app unsaved-change warning remains tracked under PRD-06.5.
+  lane allocation. The same test covers keeping and discarding changes, Back and Forward, and Back during the
+  first Save Draft request.
 
 ### PRD-10 Debug tools hidden — Verify
 

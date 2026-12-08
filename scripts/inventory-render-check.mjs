@@ -82,7 +82,10 @@ globalThis.document={title:"",createElement:()=>new OutletNode(),getElementById:
 globalThis.localStorage={getItem:()=>JSON.stringify({user:{id:1,fullName:"Renderer QA",permissions:["*"],permissionType:"INTERNAL"}})};
 try {
   const {default:PlanningForm}=await import("../js/pages/inventories/production-planning-form.js");
-  const root=new OutletNode(),cleanup=await PlanningForm(root,{params:{id:draft.id},path:`/inventories/production-planning/${draft.id}/edit`,query:new URLSearchParams(),navigate(){}});
+  const root=new OutletNode(),cleanup=await PlanningForm(root,{
+    params:{id:draft.id},path:`/inventories/production-planning/${draft.id}/edit`,query:new URLSearchParams(),
+    navigate(){}, beforeLeave(){ return () => {}; },
+  });
   assert.match(root.querySelector("#planning-body").innerHTML,/Planning Information/);
   await root.querySelector("#next").click();assert.match(root.querySelector("#planning-body").innerHTML,/Auto Bundle/);
   await root.querySelector("#planning-body").querySelector("#auto-bundle").click();assert.match(root.querySelector("#planning-body").innerHTML,new RegExp(draft.totalPcs + " PCS"));

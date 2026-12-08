@@ -13,6 +13,12 @@ How to record a change:
 
 ## Log
 
+### 2026-12-08 — Production Planning unsaved changes
+
+- Completed PRD-06.5. Back and in-app navigation warn before leaving a modified wizard. Keeping the wizard open
+  preserves its step and inputs. The browser navigation test covers leaving after a completed save and Back
+  while the first Save Draft request is in flight. [Production Planning](inventory-planning/production-planning.md#prd-06-save-draft-and-auto-save--change)
+
 ### 2026-12-08 — Deletion in Panel Types and Wire Types
 
 - MD-09.8 and MD-11.5 show Delete only for user-added types. The API protects seeded types and keeps the reference checks before deleting a custom type.

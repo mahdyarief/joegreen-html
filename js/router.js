@@ -3,6 +3,7 @@ import { routes } from "./routes.js";
 import { auth } from "./auth.js";
 import { homePath } from "./menu.js";
 import { html } from "./lib/dom.js";
+import { createHashNavigation } from "./lib/hash-navigation.js";
 import { pageLoading } from "./components/page-loading.js";
 
 const layouts = {
@@ -11,11 +12,8 @@ const layouts = {
   plain: () => import("./layouts/plain-layout.js"),
 };
 
-export const navigate = (path, { replace = false } = {}) => {
-  const url = "#" + path;
-  if (replace) location.replace(url);
-  else location.hash = path;
-};
+const hashNavigation = createHashNavigation(render);
+export const navigate = hashNavigation.navigate;
 
 function match(pathname) {
   const parts = pathname.split("/").filter(Boolean);
@@ -106,7 +104,11 @@ async function render() {
     host.dataset.pageHost = "";
     outlet.replaceChildren(host);
     current.pathname = pathname;
-    const ctx = { params: m.params, query: new URLSearchParams(search), path: pathname, navigate };
+    const ctx = {
+      params: m.params, query: new URLSearchParams(search), path: pathname, navigate,
+      beforeLeave: hashNavigation.beforeLeave,
+      replaceCurrentUrl: hashNavigation.replaceCurrentUrl,
+    };
     // Shared source-style pagination widgets use the route's existing query
     // contract. Modal-local pagers remain owned by their modal controllers.
     const updatePagination = patch => {
@@ -147,6 +149,5 @@ export function resetLayout() {
 export const refresh = () => render();
 
 export function start() {
-  addEventListener("hashchange", render);
-  render();
+  hashNavigation.start();
 }
