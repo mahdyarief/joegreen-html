@@ -32,14 +32,17 @@ export default async function StockDetail(el, ctx) {
     { title: "MOVEMENT CODE", render: row => html`${row.movementCode}<p class="text-xs text-muted-foreground">${formatter.format(new Date(row.createdAt))}</p>` },
     { title: "CREATED BY", render: row => row.CreatedByAccount?.fullName || "—" },
     { title: "TYPE", render: row => html`${typeBadge(row.movementType)}
+      ${row.adjustment ? html`<p class="text-xs text-muted-foreground" data-tour="stock-adjustment-${row.movementType.toLowerCase()}-${row.id}">${row.adjustment.types.join(" · ")}</p>` : ""}
       ${row.undoOf ? html`<p class="text-xs text-muted-foreground">Undo of ${row.undoOf.movementCode}</p>` : ""}
       ${row.undoneBy ? html`<p class="text-xs text-muted-foreground">Undone by ${row.undoneBy.movementCode}</p>` : ""}` },
     { title: "QUANTITY", render: row => html`${row.movementType === "IN" ? "+" : "−"}${row.qty} pcs
       ${row.quantityChange ? html`<p class="text-xs text-muted-foreground">${row.quantityChange.previous} → ${row.quantityChange.actual} pcs · ${row.quantityChange.reason}</p>` : ""}` },
     { title: "STOCK BEFORE → AFTER", render: row => `${row.qtyBefore} → ${row.qtyAfter}` },
     { title: "REFERENCE", render: row => html`${row.refType === "PRODUCTION_PLANNING" && auth.has("inventory.production_planning.read")
-      ? html`<a class="text-primary underline" href="#/inventories/production-planning/${row.refId}">${row.refCode}</a>` : row.refCode}
-      <p class="text-xs text-muted-foreground">${row.refType === "PRODUCTION_PLANNING" ? "Production plan" : row.refType === "QR_BATCH" ? "QR batch" : row.refType}</p>` },
+      ? html`<a class="text-primary underline" href="#/inventories/production-planning/${row.refId}">${row.refCode}</a>`
+      : row.adjustment && auth.has("inventory.repacking.read") ? html`<a class="text-primary underline" data-tour="stock-adjustment-link-${row.id}" href="#/inventories/adjustment/${row.refId}">${row.adjustment.code}</a>` : row.adjustment?.code ?? row.refCode}
+      <p class="text-xs text-muted-foreground">${row.refType === "PRODUCTION_PLANNING" ? "Production plan" : row.refType === "QR_BATCH" ? "QR batch" : row.refType === "ADJUSTMENT" ? "Adjustment" : row.refType}</p>
+      ${row.adjustment?.reason ? html`<p class="text-xs text-muted-foreground">${row.adjustment.reason}</p>` : ""}` },
     { title: "BC OUTPUT", render: row => {
       const output = row.bcProductionEntryOutbox;
       return output ? html`<span data-tour="stock-bc-${output.status.toLowerCase()}">${statusBadge(output.status)}</span>

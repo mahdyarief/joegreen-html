@@ -12,6 +12,7 @@ import { replacementActions, mountReplacementActions } from "./replacement-actio
 import { formatReplacementClaimReason } from "./replacement-claim-reasons.js";
 import { calculateOrderItemsTotalWeight } from "./order-logic.js";
 import { typeLabel, orderDate, orderDateTime } from "./order-ui.js";
+import { sampleDeliveryProof } from "./sample-delivery-note.js";
 
 // Compact metadata (DESIGN.md "Metadata block"): label over value in a dense grid, no per-row icons or dividers.
 // `wide` labels span two columns; `aside` sits on the header's right.
@@ -50,7 +51,7 @@ export async function renderOrderDetail(el, order, { onChanged, isBcProcessing =
     target.addEventListener("click", e => {
       const b = e.target.closest("[data-proof]"); if (!b) return;
       const item = claims.data.flatMap(r => r.items).find(i => i.id === b.dataset.proof);
-      modal = openModal({ title: "PROOF OF REPLACEMENT", size: "lg", body: html`<div class="border rounded-lg p-3 mb-4">${item.OrderItem?.snapProductName}<p class="text-primary">${item.OrderItem?.itemCode}</p></div><h3>Proof of Replacement (${item.Photos?.length ?? 0})</h3><p class="text-xs text-muted-foreground">Click for preview</p><div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">${(item.Photos ?? []).map(file => /\.pdf(?:[?#]|$)/i.test(file.originalName || file.url) ? html`<a class="btn h-auto break-all p-4" data-variant="outline" href="${file.url}" target="_blank" rel="noopener noreferrer">${file.originalName}</a>` : imageZoom({ src: file.url, alt: file.originalName, className: "aspect-square w-full object-cover rounded border" }))}</div>`, footer: html`<button class="btn w-full" data-close>Close</button>` });
+      modal = openModal({ title: "PROOF OF REPLACEMENT", size: "lg", body: html`<div class="border rounded-lg p-3 mb-4">${item.OrderItem?.snapProductName}<p class="text-primary">${item.OrderItem?.itemCode}</p></div>${item.DeliveryNote ? sampleDeliveryProof(item.DeliveryNote) : ""}<h3>Proof of Replacement (${(item.Photos?.length ?? 0) + Number(Boolean(item.DeliveryNote))})</h3>${item.Photos?.length ? html`<p class="text-xs text-muted-foreground">Click for preview</p>` : ""}<div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">${(item.Photos ?? []).map(file => /\.pdf(?:[?#]|$)/i.test(file.originalName || file.url) ? html`<a class="btn h-auto break-all p-4" data-variant="outline" href="${file.url}" target="_blank" rel="noopener noreferrer">${file.originalName}</a>` : imageZoom({ src: file.url, alt: file.originalName, className: "aspect-square w-full object-cover rounded border" }))}</div>`, footer: html`<button class="btn w-full" data-close>Close</button>` });
       const currentProof = modal, cleanProofImages = initImageZooms(currentProof.body); currentProof.closed.then(() => cleanProofImages?.()); currentProof.footer.querySelector("[data-close]").onclick = () => currentProof.close();
     });
   }

@@ -42,7 +42,7 @@ flowchart TD
     %% 2.3 Broken Product Flow
     subgraph S23["2.3 Record a Broken Product (Logistics / Admin)"]
         B_OPEN --> B_SCAN["Scan / Input Bundle IN_STOCK\n(e.g. PP-20261218-008-B2: 6 pcs)"]
-        B_SCAN --> B_FORM["CONFIRM -> Isi Broken Quantity (1..max),\nReason (Panel / Accessory), Remarks & Attachment"]
+        B_SCAN --> B_FORM["CONFIRM -> Isi Broken Quantity (contoh 3 pcs),\nReason (Panel / Accessory), Remarks & Attachment"]
         B_FORM --> B_DONE["CONFIRM -> Broken Product Report Saved\n(Status: Reported / Approved / Replacement Issued / Closed)"]
     end
 
@@ -51,9 +51,16 @@ flowchart TD
         P_COUNT --> P_REASON{"Alasan diisi?"}
         P_REASON -->|Tidak| P_COUNT
         P_REASON -->|Ya| P_DONE["QR lama INVALID dan QR pengganti diterbitkan"]
-        P_DONE --> P_SCAN["Stock In QR pengganti · 5 pcs"]
-        P_DONE --> P_PLAN["1 pc kembali ke Sales Order Planning Monitor"]
+        P_DONE --> P_OLD["Coba scan QR lama · ditolak"]
+        P_OLD --> P_SCAN["Stock In QR pengganti · 5 pcs"]
     end
+
+    subgraph S25["2.5 Trace a repack in stock and Sales Order planning"]
+        P_AUDIT["Buka adjustment yang sama di Web"]
+        P_AUDIT --> P_HISTORY["Stock Management · Repacking −6 pcs dan +5 pcs"]
+        P_HISTORY --> P_PLAN["Planning Monitor · 1 pc kembali ke SO asal"]
+    end
+    P_SCAN --> P_AUDIT
 
     %% Output / Handoff back to Stock & Journey 1
     subgraph OUT["Output ke Inventory & Journey 1"]

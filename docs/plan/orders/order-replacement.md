@@ -8,9 +8,11 @@
 | Work package | WP-3 |
 | Depends on | WP-0 `modal.js`, `filter-bar.js`, `lib/format.js`, `status-badge.js` replacement statuses. `api.orders` replacement-claim functions (contract in `order-list-and-tracking.md`) |
 | Size | 851 source LOC (list 226, filter 114, approval actions 399, hook 83, route 29). Complexity Medium (3 modals, editable quantity table) |
-| Status | Implemented; review API checks PASS; browser NOT RUN |
+| Status | Customer submission, admin review and report verified on the shared Journey 1 order |
 
-Implementation evidence (2026-11-30): admin/customer shared list with distinct columns/filters, review/approve/reject dialogs, quantity guards and grouped detail claims are implemented. `node scripts/orders-check.mjs` verifies review state transitions and approval quantity limits. Browser acceptance below remains NOT RUN (environment denies Chrome launch).
+Use [Journey 1.28–1.31](../guided-journey/journey-1-order-to-delivery.md#acceptance-coverage) to verify linked claims
+in the browser. `node scripts/replacement-acceptance-check.mjs` checks the dispatch quantities, claim limits, admin
+actions, and report records.
 
 There is no detail page. The eye button opens the **order** detail (`/orders/order-list-and-tracking/:id`), whose "Replacement Order" table shows the claim and reuses the same review actions.
 
@@ -138,10 +140,10 @@ There is no detail page. The eye button opens the **order** detail (`/orders/ord
 From [workflow/requirement.md ORD-09 and §4 floor terms](../../../workflow/requirement.md). "Replacement" and
 "Repacking" come up often in the meeting, so each is covered under its own name.
 
-- [ ] **ORD-09.1** Menu, page title and claim status say **Replacement** (customer and admin). Where:
+- [x] **ORD-09.1** (2026-12-08) Menu, page title and claim status say **Replacement** (customer and admin). Where:
   `js/menu.js`, `js/pages/orders/order-replacement*.js`, `js/pages/projects/order-replacement*.js`. Done when: no
   screen calls it something else.
-- [ ] **ORD-09.2** A delivered order with a short-shipped piece (INV-04 S8) can get a replacement claim for it.
+- [x] **ORD-09.2** (2026-12-08) A delivered order with a short-shipped piece (INV-04 S8) can get a replacement claim for it.
   Where: `js/api/replacementClaims.js`. Done when: the claim is created and shows in the Customer Complaint / Panel
   Replacement report.
-- [ ] **ORD-09.3** Verify the flow: customer creates → admin approves / rejects → report counts it.
+- [x] **ORD-09.3** (2026-12-08) Verify customer creation, admin approval or rejection, and the report's claim count.

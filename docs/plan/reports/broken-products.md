@@ -8,7 +8,7 @@
 | Work package | WP-7 |
 | Depends on | WP-0 `components/charts.js` (`line` multi-series, `doughnut`), `lib/format.js`; `lib/replacement-claim-reasons` port (shared with WP-3/WP-4) |
 | Size | 666 LOC, complexity Med-High (validation, 4 independent query states) |
-| Status | Implemented; logic/API checks PASS; browser NOT RUN — see [verification](../../testing/wp7-wp8-checks.md) |
+| Status | Linked claim records verified in Journey 1.31 and the replacement acceptance test |
 
 Source root: `fe-feat-166/app/routes/_dashboard.reports.broken-products._index/`. Backend rules: `backend-feat-166/docs/reports/customer_complaint.md` (read it — counting, defaults, empty/zero rules). QA list: `fe-feat-166/docs/testing/customerComplaint/PL-300-browser-checklist.md`. Unrelated to `/inventories/broken-product`.
 
@@ -104,7 +104,9 @@ Source calls (`hooks/useCustomerComplaintReport.ts:81-103`), all with `{ dateFro
 - `reports.customerComplaintDetails({ ...filters, reasonCode, page })` → `{ count, records, page, pageSize: 10, pageNum }`; record fields per `sdk/model/v1-reports-customer-complaint-details-get200-response-data-records-inner.ts` (`id, replacementClaimId, OrderId, orderCode, replacementCode, createdAt, CustomerId, customerCompany, ProjectId, projectName, ProductMasterId, ItemId, category, productName, productCode, uom, reasonCode, reasonLabel, quantity, status`).
 
 `js/api/reports.js` add `complaintSummary`, `complaintTrend`, `complaintTopProducts`, `complaintDetails` (details returns the backend shape above, not `meta`, since the page uses `count`). Rules from backend doc: percentage = count/total*100 rounded 2dp, all category reasons listed even with 0, newest first, ranking by sum(quantity) desc.
-`js/mock/reports.js` add `complaints` (~30 rows in the current month + ~10 in previous months; ≥12 PANEL in current month for 2 detail pages; all 4 statuses; every reason code; ≥3 ACCESSORY with uoms `BAG`/`PC`/null; some `replacementCode: null`). Support an `?mockError=503` style toggle only if cheap (optional).
+The prototype derives report rows from Order Replacement claim items in `js/api/complaint-records.js`. Submitted
+claims appear in the report after they move to Under Review, Approved, Rejected, or Cancelled. Affected quantity uses
+the original claim quantity. The Short Delivery reason is specific to the ORD-09 prototype scenario.
 
 ## Business logic to port
 `js/pages/reports/broken-products-logic.js`:

@@ -2,7 +2,7 @@
 // 1. filterChapters (the /journeys search) on the real chapter list.
 // 2. Every chapter with steps is walked in headless Chrome through scripts/smoke.mjs, doing each step's real action
 //    with manual clicks, Next, or Auto. Fails if a chapter does not reach its end card.
-// Usage: node scripts/journeys-check.mjs [--next | --auto] [--chain | chapterId ...]
+// Usage: node scripts/journeys-check.mjs [--next | --auto] [--chain | --repack-chain | chapterId ...]
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { journeys } from "../js/tour/journeys.js";
@@ -16,7 +16,7 @@ assert.deepEqual(ids(filterChapters(journeys)), all, "no filter keeps every chap
 const [stagingOrder] = orderData.orders;
 assert(ids(filterChapters(journeys, { search: stagingOrder.Project.code.toLowerCase() })).includes("order-create"));
 assert(ids(filterChapters(journeys, { search: deliveryExample.productCode.toLowerCase() })).includes("order-create"));
-assert.deepEqual(ids(filterChapters(journeys, { search: "packing expand" })), ["print", "production-reference-t45"]);
+assert.deepEqual(ids(filterChapters(journeys, { search: "packing expand" })), ["print", "production-reference-t45", "repack-short", "repack-review"]);
 assert.deepEqual(ids(filterChapters(journeys, { journey: "0" })), journeys[0].chapters.map((c) => c.id), "journey filter");
 assert.ok(ids(filterChapters(journeys, { app: "Mobile" })).every((id) => /mobile/i.test(journeys.flatMap((j) => j.chapters).find((c) => c.id === id).app)), "app filter");
 const ready = ids(filterChapters(journeys, { status: "READY" })), planned = ids(filterChapters(journeys, { status: "PLANNED" }));
@@ -70,13 +70,61 @@ const autoWalk = `(async()=>{
   document.querySelector("[data-tour-auto]").click();
   for(let n=0;n<1000;n++){
     const card=document.querySelector("[data-tour-host]");
-    if(card.querySelector("[data-tour-journeys]"))return "complete";
-    const status=card.querySelector("[data-tour-status]")?.textContent;
+    if(card?.querySelector("[data-tour-journeys]"))return "complete";
+    const status=card?.querySelector("[data-tour-status]")?.textContent;
     if(status?.startsWith("This step"))return card.innerText;
     await sleep(100);
   }
   return document.querySelector("[data-tour-host]")?.innerText ?? "no card";
 })()`;
+
+if (args.includes("--repack-chain")) {
+  const { launch } = await import("./cdp.mjs");
+  const page = await launch({ width: 440, height: 900 });
+  try {
+    const base = new URL("/", process.env.JG_BASE_URL ?? "http://localhost:5599/");
+    await page.gotoUrl(new URL("mobile/?scenario=repack-short", base).href);
+    await page.waitForSelector("[data-tour-delay]");
+    await page.fill("[data-tour-delay]", "0.5");
+    await page.click("[data-tour-auto]");
+    await page.waitForSelector('[data-tour="mobile-adjustment-qr-results"]', 35000);
+    const mobile = await page.evaluate(async () => (await import("/js/tour/short-repack-journey.js")).saveRepack());
+
+    await page.waitFor(`new URLSearchParams(location.search).get("scenario") === "repack-review"`, 35000);
+    await page.setViewport(1440, 900);
+    await page.waitForSelector("[data-tour-journeys]", 35000);
+    const result = await page.evaluate(async () => {
+      const { api } = await import("/js/api.js");
+      const { saveRepack, repackSourceCode } = await import("/js/tour/short-repack-journey.js");
+      const state = saveRepack();
+      const record = await api.adjustments.get(state.id);
+      const [group] = record.groups;
+      const [returned] = group.returnedTo;
+      const source = await api.stock.lookupBundle(repackSourceCode);
+      const replacement = await api.stock.lookupBundle(state.newBundleCode);
+      const moves = (await api.stock.inventoryMovements({ itemId: source.Item.id, search: record.code })).records;
+      const stock = await api.stock.item(source.Item.id);
+      const lines = (await api.salesOrderPlanningMonitors.lines(returned.orderId, { itemCode: returned.itemCode })).data;
+      return { state, orderId: returned.orderId, returnedPcs: returned.pieces, sourceStatus: source.status,
+        replacementStatus: replacement.status, moves, stockPcs: stock.stockPcs, line: lines[0],
+        shown: document.querySelector('[data-tour="monitor-allocation"]')?.innerText };
+    });
+    assert.equal(result.state.id, mobile.id);
+    assert.equal(result.state.newBundleCode, mobile.newBundleCode);
+    assert.equal(result.sourceStatus, "INVALID");
+    assert.equal(result.replacementStatus, "IN_STOCK");
+    assert.deepEqual(result.moves.map(move => [move.movementType, move.qty, move.refId, move.adjustment.types]), [
+      ["IN", 5, mobile.id, ["Repacking"]], ["OUT", 6, mobile.id, ["Repacking"]],
+    ]);
+    assert.equal(result.stockPcs, result.moves[1].qtyBefore - 1);
+    assert.equal(result.orderId, result.line.orderId);
+    assert.equal(result.returnedPcs, 1);
+    assert.equal(result.line.allocations.reduce((total, allocation) => total + allocation.returnedPcs, 0), 1);
+    assert.match(result.shown, /Returned to SO \(pcs\)/i);
+    console.log("PASS linked Journey 2.4 → 2.5 carries the same adjustment and QR across Mobile and Web, updates stock, and returns one piece to the original SO");
+  } finally { await page.close(); }
+  process.exit(0);
+}
 
 // Exercise Next chapter across full Web and Mobile reloads, then inspect the shared records.
 if (args.includes("--chain")) {
@@ -130,6 +178,8 @@ if (args.includes("--chain")) {
       const slot = { date: plan.productionDueDate, shift: plan.shift, yardId: plan.YardConfigurationId };
       const [cutting, packing] = await Promise.all([api.productionPlannings.cuttingList(slot), api.productionPlannings.packingList(slot)]);
       const lines = await api.productionPlannings.salesOrderLines(order.id);
+      const claims = await api.orders.listOrderReplacementClaims(order.id);
+      const complaints = await api.reports.complaintDetails();
       return {
         order: { code: order.orderCode, project: order.Project?.code, status: order.status, bcNumber: order.bcSalesOrderNo,
           postalCode: order.postalCode, address: order.shippingAddress, contact: order.shippingName, po: order.customerPoBase,
@@ -140,6 +190,8 @@ if (args.includes("--chain")) {
         scanned: scanned.status, unused: unused.status, returned: report.lanes[0].returnedPcs,
         remaining: lines.reduce((sum, row) => sum + row.qtyRemainingToPlan, 0),
         movements: records.map(row => [row.movementType, row.qty]),
+        claims: claims.data.map(claim => [claim.id, claim.status, claim.items[0].reasonCode, claim.items[0].claimQty]),
+        complaints: complaints.records.map(row => [row.replacementClaimId, row.OrderId, row.status]),
         freeUseState: localStorage.getItem(STATE_KEY),
       };
     });
@@ -170,8 +222,13 @@ if (args.includes("--chain")) {
     assert.equal(state.returned, deliveryPanelLines[0].quantity);
     assert.equal(state.remaining, state.returned);
     assert.deepEqual(state.movements, [["OUT", deliveryPanelLines[1].quantity], ["IN", deliveryPanelLines[1].quantity]]);
+    assert.deepEqual(state.claims.map(([, ...fields]) => fields), [
+      ["REJECTED", "CRACK_BROKEN_PANEL", 3], ["APPROVED", "SHORT_DELIVERY", deliveryPanelLines[0].quantity],
+    ]);
+    assert.deepEqual(state.complaints.sort(), state.claims.map(([id, status]) => [id, state.orderId, status]).sort());
     assert.equal(state.freeUseState, null);
     console.log("PASS one new order, released plan, both lists, shared QR, stock movements and returned SO quantity across Web and Mobile");
+    console.log("PASS linked damage and short delivery claims reached the complaint report for the dispatched order");
 
     const short = catalog.find(chapter => chapter.id === "stock-short-quantity");
     const monitor = catalog.find(chapter => chapter.id === short.next);

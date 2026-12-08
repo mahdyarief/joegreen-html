@@ -644,6 +644,9 @@ Replacement report (`fe-html` `js/api/replacementClaims.js`, `orders/order-repla
 
 - The screens use the word **Replacement** (menu, page title, claim status), as the floor does.
 - A short delivery noted on the DO (INV-04 S8) can be claimed for its missing pieces.
+- The prototype demonstrates both cases using the order and Stock Out from Journey 1.7. A simulated delivery note
+  shows the ordered, shipped, and missing panel quantities. The Customer Complaint / Panel Replacement report reads
+  the same claim records reviewed by Admin.
 
 Acceptance: a customer creates a replacement claim on a delivered order; admin approves or rejects it; the claim
 shows in the Customer Complaint / Panel Replacement report; a claim for a short-shipped piece is possible.

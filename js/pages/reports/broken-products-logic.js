@@ -1,6 +1,6 @@
 import { replacementClaimReasonOptions } from "../orders/replacement-claim-reasons.js";
 import { todayInput, formatDate } from "../../lib/format.js";
-export const REASON_COLORS = ["--chart-4", "--chart-1", "--chart-3", "--chart-5", "--chart-6"];
+export const REASON_COLORS = ["--chart-4", "--chart-1", "--chart-3", "--chart-5", "--chart-6", "--muted-foreground"];
 export const STATUS_META = [{ key: "underReview", label: "Under Review", color: "--chart-3" }, { key: "approved", label: "Approved", color: "--chart-1" }, { key: "rejected", label: "Rejected", color: "--destructive" }, { key: "cancelled", label: "Cancelled", color: "--muted-foreground" }];
 export function isDateOnly(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;

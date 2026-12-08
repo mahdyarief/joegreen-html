@@ -16,9 +16,10 @@ export function adjustmentShortfall(sourceBundles, sourceLengthMm, results, summ
   const allocations = sourceBundles.flatMap(allocationsFor).flatMap(({ origin, pieces }) => {
     const source = origin && planSourceForBundle(origin);
     if (source?.sourceType !== "SO") return [];
-    const line = salesOrders.find(order => order.id === source.OrderId)?.lines.find(row => row.id === source.OrderItemId);
+    const order = salesOrders.find(order => order.id === source.OrderId);
+    const line = order?.lines.find(row => row.id === source.OrderItemId);
     if (!line) throw new Error("Sales Order allocation is unavailable.");
-    return [{ origin, line, pieces }];
+    return [{ origin, order, line, pieces }];
   });
   const allocated = allocations.reduce((total, entry) => total + entry.pieces, 0);
   const returned = Math.max(0, allocated - summary.resultTotalPieces);
@@ -41,10 +42,15 @@ export function allocateAdjustmentPieces(shortfall, quantity) {
 }
 
 export function applyAdjustmentShortfall(shortfall) {
-  for (const { origin, line, pieces } of shortfall?.allocations ?? []) {
+  const returned = new Map();
+  for (const { origin, order, line, pieces } of shortfall?.allocations ?? []) {
     if (!pieces) continue;
     origin.adjustmentReturnedPcs = (origin.adjustmentReturnedPcs ?? 0) + pieces;
     line.qtyProductionPlanned -= pieces;
     line.qtyRemainingToPlan += pieces;
+    const detail = returned.get(line.id) ?? { orderId: order.id, orderCode: order.orderCode, itemCode: line.itemCode, pieces: 0 };
+    detail.pieces += pieces;
+    returned.set(line.id, detail);
   }
+  return [...returned.values()];
 }

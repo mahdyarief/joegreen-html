@@ -8,9 +8,12 @@
 | Work package | WP-4 |
 | Depends on | WP-0: `upload.js`, `lib/format.js`, `status-badge.js` replacement statuses. WP-3: `api.orders` (dropdown, dropdownItems), `api.replacementClaims` (see open question 1) |
 | Size | 1183 LOC source (list 440, create 743); list Low, create Med (dynamic item list + uploads) |
-| Status | Implemented; scoped/create/review API checks PASS; browser NOT RUN |
+| Status | Claim form verified in Journey 1.28–1.29 for damage and short delivery |
 
-Implementation evidence (2026-11-30): scoped list, URL filters/sort, completed-project guard, preselected order, category reasons, dynamic unique item selection, ordered-quantity limit, proof validation and create submit are implemented. `api.replacementClaims` delegates to the same orders-owned claim store. Shared reasons are in `orders/replacement-claim-reasons.js`. Order/Type/Item use a single Basecoat popover combobox; server search is debounced and preserves the selected item, rich PO badge, duplicate exclusion, disabled prefill, clear and error/retry states. `node scripts/orders-check.mjs` verifies create and review; `node scripts/orders-combobox-check.mjs` executes actual combobox controller events and stale-response/cleanup transitions using an EventTarget adapter. Browser acceptance below remains NOT RUN; those checks do not establish visual parity.
+The claim form uses the shared Order Replacement records with scoped order selection, category reasons, ordered
+quantities, and proof validation. The [Journey 1](../guided-journey/journey-1-order-to-delivery.md#acceptance-coverage)
+sample shows ordered, shipped, and missing pieces from its simulated delivery note. Customers can attach that note as
+proof. Short Delivery uses the missing quantity as its limit. Customers can still attach their own DO or photos.
 
 ## Routes
 

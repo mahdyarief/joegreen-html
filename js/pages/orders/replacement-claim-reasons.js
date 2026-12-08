@@ -1,3 +1,5 @@
+import { shortDeliveryReason } from "../../lib/replacement-claim-quantity.js";
+
 export const replacementClaimReasonOptions = {
   PANEL: [
     { value: "CRACK_BROKEN_PANEL", label: "Crack / Broken Panel" },
@@ -5,6 +7,7 @@ export const replacementClaimReasonOptions = {
     { value: "CHIPPED_EDGES", label: "Chipped Edges" },
     { value: "POROUS_SURFACE", label: "Porous Surface" },
     { value: "STAINED_SURFACE", label: "Stained Surface" },
+    { value: shortDeliveryReason, label: "Short Delivery" },
   ],
   ACCESSORY: [
     { value: "TOO_COARSE", label: "Too Coarse" }, { value: "NOT_STICKY", label: "Not Sticky" },

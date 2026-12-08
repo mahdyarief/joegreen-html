@@ -21,12 +21,12 @@ export async function launch({ width = 1440, height = 900, base = process.env.JG
     try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch {}
   });
 
-  async function endpoint() {
+  async function endpoint(targetId) {
     for (let i = 0; i < 50; i++) {
       try {
         const port = Number(readFileSync(join(profile, "DevToolsActivePort"), "utf8").split("\n")[0]);
         const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-        const page = list.find((target) => target.type === "page");
+        const page = list.find((target) => target.type === "page" && (!targetId || target.id === targetId));
         if (page) return page.webSocketDebuggerUrl;
       } catch {}
       await sleep(200);
@@ -34,12 +34,10 @@ export async function launch({ width = 1440, height = 900, base = process.env.JG
     throw new Error("Chrome did not start");
   }
 
-  const ws = new WebSocket(await endpoint());
-  await new Promise((resolve, reject) => ((ws.onopen = resolve), (ws.onerror = reject)));
-
+  let ws;
   let seq = 0;
   const pending = new Map(), logs = [], errors = [];
-  ws.onmessage = (message) => {
+  const onMessage = (message) => {
     const msg = JSON.parse(message.data);
     if (msg.id && pending.has(msg.id)) {
       const { resolve, reject } = pending.get(msg.id);
@@ -92,9 +90,16 @@ export async function launch({ width = 1440, height = 900, base = process.env.JG
     await sleep(1200);
   };
 
-  await send("Page.enable");
-  await send("Runtime.enable");
-  await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 600 });
+  const setViewport = () => send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: width < 600 });
+  async function attach(targetId) {
+    ws = new WebSocket(await endpoint(targetId));
+    ws.onmessage = onMessage;
+    await new Promise((resolve, reject) => ((ws.onopen = resolve), (ws.onerror = reject)));
+    await send("Page.enable");
+    await send("Runtime.enable");
+    await setViewport();
+  }
+  await attach();
 
   const page = {
     logs, errors, send, evaluate, waitFor,
@@ -102,6 +107,14 @@ export async function launch({ width = 1440, height = 900, base = process.env.JG
     url: () => evaluate("location.href"),
     goto: (path) => gotoUrl(`${base}#${path}`),
     gotoUrl,
+    reopenTab: async (path) => {
+      const { targetInfo } = await send("Target.getTargetInfo");
+      const { targetId } = await send("Target.createTarget", { url: "about:blank" });
+      await send("Target.closeTarget", { targetId: targetInfo.targetId });
+      ws.close();
+      await attach(targetId);
+      await gotoUrl(`${base}#${path}`);
+    },
     reload: async () => { await send("Page.reload"); await sleep(1200); },
     waitForSelector: (selector, timeout) => waitFor(`!!document.querySelector(${q(selector)})`, timeout),
     exists: (selector) => evaluate(`!!document.querySelector(${q(selector)})`),
@@ -144,7 +157,9 @@ export async function launch({ width = 1440, height = 900, base = process.env.JG
       return true;
     })()`)),
     setViewport: async (nextWidth, nextHeight) => {
-      await send("Emulation.setDeviceMetricsOverride", { width: nextWidth, height: nextHeight, deviceScaleFactor: 1, mobile: nextWidth < 600 });
+      width = nextWidth;
+      height = nextHeight;
+      await setViewport();
       await sleep(200);
     },
     screenshot: async (file, { fullPage = true } = {}) => {

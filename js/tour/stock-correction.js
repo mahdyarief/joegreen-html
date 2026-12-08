@@ -1,6 +1,6 @@
 // Journey 2 · Stock correction: recutting an IN_STOCK bundle on Mobile and recording a broken product on Web.
 // Uses existing staging IN_STOCK bundles from js/mock/stock.js (PP-20261218-008-B1 and PP-20261218-008-B2).
-const recutBundle = "PP-20261218-008-B1";
+import { repackSourceCode as recutBundle, repackReason, captureOnSave, saveRepack, repackStockInSteps, repackAuditChapter } from "./short-repack-journey.js";
 const webRecutBundle = "PP-20261218-008-B3";
 const brokenBundle = "PP-20261218-008-B2";
 
@@ -69,8 +69,9 @@ export const stockCorrection = [
     ],
   },
   {
+    // Mock only: the walkthrough demonstrates 3 damaged pieces from the existing six-piece bundle.
     id: "broken", no: "2.3", title: "Record a broken product", persona: "Logistics", role: "Admin", app: "Web",
-    goal: "Scan an IN_STOCK bundle on Broken Product, record 2 damaged pieces with a reason, and save the report.",
+    goal: "Scan an IN_STOCK bundle on Broken Product, record 3 damaged pieces with a reason, and save the report.",
     steps: [
       { route: "/inventories/broken-product", target: "broken-add", text: "Click + Add Broken Product to report damaged stock.",
         act: ["click"], done: { event: "broken:opened" } },
@@ -80,19 +81,22 @@ export const stockCorrection = [
         act: ["click"], done: { event: "broken:scanned", match: { bundleCode: brokenBundle } } },
       { target: "broken-confirm", text: "Click CONFIRM to enter the broken quantity and damage reason.",
         act: ["click"], done: { event: "broken:form-opened", match: { bundleCode: brokenBundle } } },
-      { target: "broken-qty-plus", text: "Click + to report 2 broken pieces from this bundle.",
+      { target: "broken-qty-plus", text: "Click + to increase the broken quantity to 2.",
         act: ["click"], done: { event: "broken:qty-changed", match: { qty: 2 } } },
+      { target: "broken-qty-plus", text: "Click + again to report 3 broken pieces from this bundle.",
+        act: ["click"], done: { event: "broken:qty-changed", match: { qty: 3 } } },
       { target: "broken-reason", text: "Select Crack / Broken Panel as the reason.",
         act: ["type", "CRACK_BROKEN_PANEL"], done: { input: "CRACK_BROKEN_PANEL" } },
       { target: "broken-remarks", text: "Add inspection remarks.",
         act: ["type", "Corner crack found during warehouse inspection"], done: { input: "Corner crack found during warehouse inspection" } },
       { target: "broken-confirm", text: "Click CONFIRM to save the broken product report.",
-        act: ["click"], done: { event: "broken:saved", match: { bundleCode: brokenBundle } } },
+        act: ["click"], done: { event: "broken:saved", match: { bundleCode: brokenBundle, qty: 3 } } },
     ],
   },
   {
     id: "repack-short", no: "2.4", title: "Repack a short Sales Order bundle", persona: "Repacking Team", role: "Repacking Team", app: "Mobile",
-    goal: "Void the original six-piece QR, issue a new five-piece QR, and return one piece to the original Sales Order.",
+    goal: "Repack six pieces into five, invalidate the old QR, and stock in the new QR.",
+    next: "repack-review", handoff: saveRepack,
     start: () => "/home",
     steps: [
       ...useMobileSource(recutBundle, "repacking"),
@@ -101,11 +105,13 @@ export const stockCorrection = [
       { target: "mobile-adjustment-field-0-0-pcs", text: "Enter five pieces for the new bundle.",
         act: ["type", "5"], done: { input: "5" } },
       { target: "mobile-adjustment-reason-0", text: "Record why the repack has one piece fewer.",
-        act: ["type", "One panel cracked during handling."], done: { input: "One panel cracked during handling." } },
+        act: ["type", repackReason], done: { input: repackReason } },
       { target: "mobile-adjustment-save", text: "Review the adjustment before issuing the replacement QR.",
         act: ["click", "button"], done: { appear: "mobile-alert-1" } },
-      { target: "mobile-alert-1", text: "Confirm the adjustment. Stock In is available for the replacement QR.",
-        act: ["click"], done: { route: "/adjustment" } },
+      { target: "mobile-alert-1", text: "Confirm the adjustment to issue a replacement QR.",
+        act: ["click"], done: { route: "/adjustment" }, prepare: captureOnSave },
+      ...repackStockInSteps,
     ],
   },
+  repackAuditChapter,
 ];

@@ -3,6 +3,7 @@ import { panelTypesChapter, wireTypesChapter, concreteDensityChapter, productSet
 import { orderToDelivery } from "./order-to-delivery.js";
 import { orderToDeliveryScenarios } from "./order-to-delivery-scenarios.js";
 import { productionReferenceReview } from "./production-reference-review.js";
+import { replacementJourney } from "./replacement-journey.js";
 import { stockCorrection } from "./stock-correction.js";
 import { accessJourney } from "./access.js";
 import { bcMappingChapter, bcMappingGrooveTailChapter, bcMappingRecoveryChapter, bcMappingSkipChapter, productLifecycleChapter } from "./bc-mapping-chapters.js";
@@ -81,8 +82,8 @@ export const journeys = [
     ],
   },
   {
-    no: 1, title: "Order to delivery", goal: "Follow an order through Stock Out and review order, planning and inventory exceptions.",
-    chapters: [...orderToDelivery, ...orderToDeliveryScenarios, productionReferenceReview],
+    no: 1, title: "Order to delivery", goal: "Follow an order through Stock Out and customer replacement claims.",
+    chapters: [...orderToDelivery, ...orderToDeliveryScenarios, productionReferenceReview, ...replacementJourney],
   },
   {
     no: 2, title: "Stock correction", goal: "Fix stock when bundles are recut or broken.", chapters: stockCorrection,

@@ -1,7 +1,8 @@
-import { reportOrders, reportCustomers, reportProducts, complaints } from "../mock/reports.js";
+import { reportOrders, reportCustomers, reportProducts } from "../mock/reports.js";
 import { replacementClaimReasonOptions } from "../pages/orders/replacement-claim-reasons.js";
 import { delay, paginate } from "./_util.js";
 import { todayInput } from "../lib/format.js";
+import { complaintRecords, complaintStatusKeys } from "./complaint-records.js";
 
 export function bucket(value, granularity = "daily") {
   const d = new Date(typeof value === "string" && value.length === 10 ? `${value}T00:00:00` : value);
@@ -49,7 +50,7 @@ function customers(f) {
   return [...grouped.values()].map(c => ({ ...c, totalM2: round(c.totalM2), activityStatus: Date.now() - new Date(c.lastOrderDate).getTime() > 30 * 86400000 ? "AT_RISK" : "ACTIVE" }));
 }
 function complaintRows(f, reason = false) {
-  return complaints.filter(r => inDates(r.createdAt, f) && r.category === (f.category ?? "PANEL") && (!reason || !f.reasonCode || r.reasonCode === f.reasonCode));
+  return complaintRecords().filter(r => inDates(r.createdAt, f) && r.category === (f.category ?? "PANEL") && (!reason || !f.reasonCode || r.reasonCode === f.reasonCode));
 }
 export const reports = {
   customerOptions: ({ search = "" } = {}) => delay(reportCustomers.filter(c => `${c.name} ${c.company}`.toLowerCase().includes(search.toLowerCase()))),
@@ -66,8 +67,8 @@ export const reports = {
   customerActivityTop: (f = {}) => delay(customers(f).sort((a,b) => b[f.metric === "pieces" ? "totalPieces" : "totalM2"] - a[f.metric === "pieces" ? "totalPieces" : "totalM2"]).slice(0, f.limit ?? 10).map(c => ({ ...c, value: c[f.metric === "pieces" ? "totalPieces" : "totalM2"] }))),
   customerActivityTrend: (f = {}) => delay(series({ ...f, granularity: "monthly" }, () => 1).map(r => ({ year: Number(r.period.slice(0, 4)), month: Number(r.period.slice(5, 7)), value: r.value }))),
   complaintSummary(f = {}) {
-    const rows = complaintRows(f), statusCounts = { underReview: 0, approved: 0, rejected: 0, cancelled: 0 }, statusKeys = { UNDER_REVIEW: "underReview", APPROVED: "approved", REJECTED: "rejected", CANCELLED: "cancelled" };
-    rows.forEach(r => statusCounts[statusKeys[r.status]]++);
+    const rows = complaintRows(f), statusCounts = { underReview: 0, approved: 0, rejected: 0, cancelled: 0 };
+    rows.forEach(r => statusCounts[complaintStatusKeys[r.status]]++);
     return delay({ totalComplaints: rows.length, statusCounts, reasonDistribution: replacementClaimReasonOptions[f.category ?? "PANEL"].map(o => { const count = rows.filter(r => r.reasonCode === o.value).length; return { reasonCode: o.value, label: o.label, count, percentage: rows.length ? round(count / rows.length * 100) : 0 }; }) });
   },
   complaintTrend(f = {}) {
@@ -81,5 +82,5 @@ export const reports = {
     complaintRows(f, true).forEach(r => { const p = grouped.get(r.productKey) ?? { productKey: r.productKey, ProductMasterId: r.ProductMasterId, ItemId: r.ItemId, category: r.category, productName: r.productName, productCode: r.productCode, uom: r.uom, totalQuantity: 0, complaintCount: 0 }; p.totalQuantity += r.quantity; p.complaintCount++; grouped.set(r.productKey, p); });
     return delay([...grouped.values()].sort((a,b) => b.totalQuantity - a.totalQuantity || (a.productCode ?? "~").localeCompare(b.productCode ?? "~") || a.productKey.localeCompare(b.productKey)).slice(0, 10).map((r, i) => ({ ...r, rank: i + 1 })));
   },
-  complaintDetails(f = {}) { const rows = complaintRows(f, true).sort((a,b) => b.createdAt.localeCompare(a.createdAt) || Number(b.id) - Number(a.id)), page = f.page ?? 1; return delay({ count: rows.length, records: rows.slice((page - 1) * 10, page * 10), page, pageSize: 10, pageNum: Math.ceil(rows.length / 10) }); },
+  complaintDetails(f = {}) { const rows = complaintRows(f, true).sort((a,b) => b.createdAt.localeCompare(a.createdAt) || String(b.id).localeCompare(String(a.id), undefined, { numeric: true })), page = f.page ?? 1; return delay({ count: rows.length, records: rows.slice((page - 1) * 10, page * 10), page, pageSize: 10, pageNum: Math.ceil(rows.length / 10) }); },
 };

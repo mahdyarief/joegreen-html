@@ -211,20 +211,20 @@ The HTML prototype shares the Adjustment API between Web and Mobile. Journey 2.4
 required reason, the original QR becoming invalid, the replacement QR stocking 5 pcs, and 1 pc returning to the
 original SO. The production backend and native Adjustment integration remain open under B12.
 
-- [ ] **SYNC-04.1** Mobile Adjustment uses the web adjustments API and bundles (`js/api/adjustments.js`,
+- [x] **SYNC-04.1** (2026-12-08, prototype) Mobile Adjustment uses the web adjustments API and bundles (`js/api/adjustments.js`,
   `js/mock/stock.js`) instead of its copies, so a repack in the app shows on the web Adjustment list.
   Where: `mobile/data.js` (`adjustments`, `createAdjustment`, `listAdjustments`). Needs SYNC-08.1.
 - [ ] **SYNC-04.2** Plan bundles are accepted as sources (`QR_GENERATED`, `IN_STOCK`); sources become `INVALID`,
   results get new QR that scan in through SYNC-02. Backend B12. Done when: repack a stocked plan bundle 6 → 5 in the
   app, scan the new QR in, web stock equals 5.
-- [ ] **SYNC-04.3** Reason on repack-to-fewer and crush, and missing pieces back to the SO (**Decided 2026-12-05:** Q26). Where: `mobile/screens/adjustment-create.js`,
+- [x] **SYNC-04.3** (2026-12-08, prototype) Reason on repack-to-fewer and crush, and missing pieces back to the SO (**Decided 2026-12-05:** Q26). Where: `mobile/screens/adjustment-create.js`,
   `adjustment-add-modal.js`.
 
 ### Decision 2026-12-06 (open question 1): Repacking / Recutting by name
 
-- [ ] **INV-04.5** Show the adjustment type by name, **Repacking**, **Recutting** (or Crushing), in the Adjustment
-  list, detail and stock history on the web, as the app does. Today it is only in the API data
-  (`js/api/adjustments.js:19`). Where: `adjustment-list.js`, adjustment detail, `inventory-management-detail.js`.
-  Done when: each row shows its type; *(proposed)* the list filters by type.
+- [x] **INV-04.5** (2026-12-08, prototype) Show **Repacking**, **Recutting**, or **Crushing** in Web and Mobile
+  Adjustment list and detail, and in Web stock movement history. A movement links back to its adjustment when the
+  viewer has access. [Journey 2.5](../guided-journey/journey-2-stock-correction.md#end-to-end-workflow-connecting-from-journey-1)
+  *(Proposed)* Filter the list by type.
 - [ ] **INV-04.6** A replacement at loading (S7) is recorded as a Repacking of the source bundle with a reason
   (SYNC-04.3), so it can be found by "Replacement". Done when: searching the reason finds it.

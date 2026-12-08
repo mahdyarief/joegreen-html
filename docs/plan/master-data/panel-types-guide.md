@@ -82,6 +82,11 @@ dikosongkan, semua item memakai product prefix (contoh: G2R1 dan G8T10 memakai `
 > Seed G2R1 dan G8T10 sama-sama memakai `PG` karena begitu data BC-nya. Form **Add** menolak prefix yang sudah dipakai,
 > jadi panel type baru harus memakai prefix sendiri.
 
+Verifikasi 8 Desember 2026 memakai connector `bc-access` dan endpoint `actJGPItems` di BC Production, company
+JOE Green Marketing Pte Ltd dan JOE Green Precast Sdn Bhd. Dari 22 Panel Type aktif di mock, hanya `PG` yang
+dipakai dua type. BC juga mengirim beberapa panel code dengan Item No berawalan `PC` atau `PS`, termasuk `U2002`,
+`U8003`, dan `U8004`. Dengan mapping sekarang keduanya tetap masuk ke type `XS` dan menghasilkan Product Prefix `PX`.
+
 Kapan menambah panel type baru: saat BC punya panel code atau prefix untuk produk yang **bukan** varian dari type yang
 sudah ada (mis. lintel G8T10 yang dimensinya beda dari G2R1). Groove 2/3/4 pada XS **tidak** perlu panel type baru;
 cukup panel code di BC Mapping.
@@ -168,6 +173,18 @@ Urutan sistem membaca satu item BC:
 4. **R1** kalau panel code tidak memberi panel type → panel type dari prefix.
 5. **R2** tail literal (cocok terpanjang) → wire type dan wire code. Kalau tidak ada, pola huruf + 2 digit (**R3** kode
    tebal harus terdaftar).
+
+Bagian **How it works** di bawah **How to fill Panel Types** menunjukkan contoh Item No `PG` dari kedua tipe.
+Kode `panel` membedakan G2R1 dan G8T10. Pada mapping bawaan, item dengan prefix `PG` jatuh ke G2R1 jika R1a
+tidak menghasilkan tipe.
+
+Ketiga Item No di bawah diambil dari BC Production SG dan lolos simulasi impor Product Master di mock.
+
+| BC Item No | BC `panel` | Product Master hasil impor mock |
+|---|---|---|
+| `PG10064076003000N00` | `G2R1` | `PG1006407600XXXXN00` |
+| `PG20064146002800N0A` | `G8T10` | `PG2006414600XXXXN0A` |
+| `PG20064146004650W4A` | `G8T10` | `PG2006414600XXXXW4A` |
 
 | Tabel | Kunci | Isi | Contoh |
 |---|---|---|---|

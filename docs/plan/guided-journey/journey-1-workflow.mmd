@@ -158,8 +158,14 @@ flowchart TD
         BC_DO["DO dan picking list berasal dari BC"]
         PICK{"1.7 · Scan Stock Out<br/>bundle masih IN_STOCK?"}
         INVALID["Tolak QR INVALID, belum masuk, atau sudah keluar"]
-        END(["Receipt Stock Out · stok berkurang<br/>akhir alur di prototipe"])
-        CLAIM(["Replacement Claim → Order Replacement"])
+        END(["Receipt Stock Out · stok berkurang"])
+        DO["Catatan pengiriman simulasi<br/>pesanan, qty dikirim, dan short"]
+        DAMAGE["1.28 · Customer klaim panel rusak"]
+        SHORT["1.29 · Customer klaim kekurangan kirim"]
+        REVIEW_CLAIM{"1.30 · Admin review klaim"}
+        APPROVE_CLAIM["Approve · kuantitas disetujui tercatat"]
+        REJECT_CLAIM["Reject · alasan tercatat"]
+        COMPLAINT(["1.31 · Customer Complaint / Panel Replacement Report"])
         AUDIT -->|Nol atau produksi masih berjalan| WAIT --> AUDIT
         AUDIT -->|Sebagian, tutup lane| VALIDATE --> READY
         VALIDATE --> REBALANCE
@@ -168,5 +174,9 @@ flowchart TD
         READY --> PICK
         PICK -->|Tidak| INVALID --> PICK
         PICK -->|Ya| END
-        END -.-> CLAIM
+        END --> DO
+        DO --> DAMAGE --> REVIEW_CLAIM
+        DO --> SHORT --> REVIEW_CLAIM
+        REVIEW_CLAIM -->|Approve| APPROVE_CLAIM --> COMPLAINT
+        REVIEW_CLAIM -->|Reject| REJECT_CLAIM --> COMPLAINT
     end

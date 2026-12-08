@@ -9,6 +9,7 @@ import { delay, fail, paginate, nextId } from "./_util.js";
 import { addDays, getInformationDateErrors, getPanelLengthError } from "../pages/projects/order-logic.js";
 import { systemSettings, deliveryBlackouts } from "../mock/settings.js";
 import { getReplacementClaimReasonOptions } from "../pages/orders/replacement-claim-reasons.js";
+import { replacementClaimLimit, shortDeliveryReason } from "../lib/replacement-claim-quantity.js";
 import { registerReleasedSalesOrder, salesOrderFor, isOpenSalesOrder } from "./released-sales-orders.js";
 import { mockBcSalesOrderNo } from "../lib/sales-order-source.js";
 import { bcPushRun, settleBcPushRun } from "./bc-pull.js";
@@ -202,8 +203,15 @@ export const orders = {
   getReplacementClaim(id) { const r = replacementClaims.find(r => r.id === id && find(r.OrderId)); return r ? delay(claim(r)) : fail("Replacement claim not found"); },
   reviewReplacementClaim(id, body) {
     const r = replacementClaims.find(r => r.id === id && find(r.OrderId)); if (!r) return fail("Replacement claim not found");
-    if (!auth.has("order.replacement_claim.approve") || !["SUBMITTED", "UNDER_REVIEW"].includes(r.status) || body.action === "under_review" && r.status !== "SUBMITTED") return error("Replacement claim status does not allow this action");
-    if (body.action === "approve") { if (!body.items?.length || body.items.some(i => { const item = r.items.find(row => row.id === i.id); return !item || !Number.isFinite(i.approvedQty) || i.approvedQty < 0 || i.approvedQty > item.claimQty; })) return error("Approved quantity cannot exceed claimed quantity"); r.items.forEach(i => i.approvedQty = body.items.find(row => row.id === i.id)?.approvedQty ?? 0); }
+    if (!auth.has("order.replacement_claim.approve") || !["approve", "reject", "under_review"].includes(body.action)
+      || !["SUBMITTED", "UNDER_REVIEW"].includes(r.status) || body.action === "under_review" && r.status !== "SUBMITTED") return error("Replacement claim status does not allow this action");
+    if (body.action === "approve") {
+      const approved = new Map(body.items?.map(item => [item.id, item.approvedQty]));
+      if (body.items?.length !== r.items.length || approved.size !== r.items.length || r.items.some(item => !approved.has(item.id))) return error("Enter an approved quantity for every claim item.");
+      if (r.items.some(item => !Number.isInteger(approved.get(item.id)) || approved.get(item.id) < 0 || approved.get(item.id) > item.claimQty)) return error("Approved quantity cannot exceed claimed quantity");
+      if (![...approved.values()].some(quantity => quantity > 0)) return error("Approve at least one piece to complete the claim.");
+      r.items.forEach(item => item.approvedQty = approved.get(item.id));
+    }
     if (body.action === "reject" && !body.note?.trim()) return error("Please provide reasons for rejection");
     r.status = body.action === "approve" ? "APPROVED" : body.action === "reject" ? "REJECTED" : "UNDER_REVIEW"; r.reviewedAt = body.action === "under_review" ? null : now(); r.rejectReason = body.action === "reject" ? body.note : null;
     const o = find(r.OrderId); log(o, o.status, body.note ?? `Replacement claim ${r.code}: ${r.status}`, `REPLACEMENT_CLAIM_${r.status}`); return delay(claim(r));
@@ -212,8 +220,25 @@ export const orders = {
     const order = find(body.OrderId); if (!order) return fail("Order not found"); if (order.status !== "order_confirmed") return error("Order status does not allow this action");
     if (!auth.has("order.replacement_claim.create") || projects.find(p => Number(p.id) === Number(order.ProjectId))?.bsoStatus !== "IN_PROGRESS") return error("This project cannot be used to submit a replacement claim.");
     if (!["PHYSICAL_REPLACEMENT", "CREDIT"].includes(body.type)) return error("Please select replacement type");
-    if (!body.items?.length || new Set(body.items.map(i => i.OrderItemId)).size !== body.items.length || body.items.some(i => { const row = order.Items.find(r => r.id === i.OrderItemId); return !row || !Number.isInteger(i.claimQty) || i.claimQty < 1 || i.claimQty > row.quantity || !getReplacementClaimReasonOptions(row.category).some(r => r.value === i.reasonCode) || (i.Photos?.length ?? i.photoUploadIds?.length ?? 0) > 5; })) return error("Invalid replacement claim items");
-    const n = replacementClaims.length + 1, row = { id: crypto.randomUUID(), OrderId: order.id, code: `RPLC${String(n).padStart(6, "0")}`, type: body.type, status: "SUBMITTED", createdAt: now(), reviewedAt: null, rejectReason: null, items: body.items.map((r, i) => ({ ...r, id: crypto.randomUUID(), approvedQty: 0, displayOrder: i + 1, Photos: r.Photos ?? [] })) };
+    if (!body.items?.length || new Set(body.items.map(item => item.OrderItemId)).size !== body.items.length) return error("Invalid replacement claim items");
+    const items = [];
+    for (const [index, item] of body.items.entries()) {
+      const ordered = order.Items.find(row => row.id === item.OrderItemId);
+      const deliveryLine = order.sampleDelivery?.lines.find(line => line.OrderItemId === item.OrderItemId);
+      if (!ordered || !Number.isInteger(item.claimQty) || item.claimQty < 1
+        || !getReplacementClaimReasonOptions(ordered.category).some(reason => reason.value === item.reasonCode)
+        || (item.Photos?.length ?? item.photoUploadIds?.length ?? 0) > 5) return error("Invalid replacement claim items");
+      const limit = replacementClaimLimit(ordered, item.reasonCode, deliveryLine);
+      if (item.claimQty > limit) return error(`Claim quantity cannot exceed ${limit} ${ordered.category === "PANEL" ? "pcs" : "units"} for the selected reason.`);
+      if (item.useDeliveryNote && !deliveryLine) return error("Delivery note not found for this item.");
+      if (item.reasonCode === shortDeliveryReason && !item.useDeliveryNote && !item.Photos?.length && !item.photoUploadIds?.length) {
+        return error("Attach the Delivery Note or photo as proof of the shortage.");
+      }
+      const { useDeliveryNote, ...fields } = item;
+      items.push({ ...fields, id: crypto.randomUUID(), approvedQty: 0, displayOrder: index + 1, Photos: item.Photos ?? [],
+        DeliveryNote: useDeliveryNote ? { ...deliveryLine, salesOrderNo: order.sampleDelivery.salesOrderNo, planCode: order.sampleDelivery.planCode } : null });
+    }
+    const n = replacementClaims.length + 1, row = { id: crypto.randomUUID(), OrderId: order.id, code: `RPLC${String(n).padStart(6, "0")}`, type: body.type, status: "SUBMITTED", createdAt: now(), reviewedAt: null, rejectReason: null, items };
     replacementClaims.push(row); return delay(claim(row));
   },
 };

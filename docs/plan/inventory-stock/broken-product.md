@@ -131,3 +131,9 @@ Broken Quantity uses minus/read-only quantity/plus controls bounded to 1..bundle
 
 - [x] **MENU.5** (2026-12-05) Add Broken Product to **Inventory Management** in `js/menu.js` with a permission (reuse `inventory.repacking.read` until a dedicated code exists) and add it to the route in `js/routes.js` (no `permission` today). Done when: visible to admin; 403 without the permission.
 - Broken flow tasks: INV-04.2 in [adjustment.md](adjustment.md#requirement-changes--2026-12-05).
+
+## Desktop verification — 2026-12-08
+
+Journey 2.3 scans a six-piece stock bundle and saves a report for three broken pieces. The list groups bundle
+and batch identifiers in one cell and product details in another. Both **Total Pieces** and **Broken** are visible
+at 1440 × 900 when the report appears with status **Reported**.

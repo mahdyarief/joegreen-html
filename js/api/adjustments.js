@@ -6,6 +6,7 @@ import { normalizeResultRows, calculateAdjustmentGroupPreview, canAllocateResult
 import { generateItemCode } from "../pages/inventories/item-code-logic.js";
 import { adjustmentShortfall, allocateAdjustmentPieces, applyAdjustmentShortfall } from "./adjustment-shortfall.js";
 import { writeStockMovement } from "./stock-movement-actions.js";
+import { salesOrderFor, isOpenSalesOrder } from "./released-sales-orders.js";
 
 function prepareAdjustment(groups) {
   if (!groups?.length) throw new Error("Please scan at least one source bundle");
@@ -61,7 +62,18 @@ function prepareAdjustment(groups) {
 
 export const adjustments = {
   list({ searchNewItemCode = "", searchSourceItemCode = "", ...paging } = {}) { const rows = records.map(r => ({ ...r, newItemCodes: [...new Set(r.groups.flatMap(g => g.resultConfigs.map(c => c.itemCode)))], newBatchCodes: [...new Set(r.groups.flatMap(g => g.resultConfigs.map(c => c.batchCode)))], sourceItemCodes: [...new Set(r.groups.map(g => g.sourceItem.itemCode))] })).filter(r => (!searchNewItemCode || r.newItemCodes.some(c => c.toLowerCase().startsWith(searchNewItemCode.toLowerCase()))) && (!searchSourceItemCode || r.sourceItemCodes.some(c => c.toLowerCase().startsWith(searchSourceItemCode.toLowerCase())))); return delay(paginate(rows, paging)); },
-  get: id => { const row = records.find(r => r.id === id); return row ? delay(row) : fail("Adjustment not found"); },
+  get(id) {
+    const row = records.find(record => record.id === id);
+    if (!row) return fail("Adjustment not found");
+    const current = new Map(bundles.map(bundle => [bundle.id, bundle]));
+    return delay({ ...row,
+      groups: row.groups.map(group => ({ ...group,
+        sourceBundles: group.sourceBundles.map(bundle => ({ ...bundle, status: current.get(bundle.QrBundleId)?.status })),
+        returnedTo: (group.returnedTo ?? []).map(entry => ({ ...entry, open: isOpenSalesOrder(salesOrderFor(entry.orderId)) })),
+      })),
+      generatedBundles: (row.generatedBundles ?? []).map(bundle => current.get(bundle.id) ?? bundle),
+    });
+  },
   async create({ groups }, actor = auth.user) {
     if (!hasPermission(actor, "inventory.repacking.create")) throw new Error("Adjustment permission required.");
     const checked = prepareAdjustment(groups);
@@ -116,12 +128,12 @@ export const adjustments = {
           totalLengthMm: bundle.piecesCount * group.sourceLengthMm, previousStatus, isStockDeducted: previousStatus === "IN_STOCK",
         };
       });
-      applyAdjustmentShortfall(group.shortfall);
+      const returnedTo = applyAdjustmentShortfall(group.shortfall);
       return {
         id: crypto.randomUUID(), groupNo: index + 1, ProductMasterId: group.ProductMasterId,
         sourceItem: { ...source.Item, name: source.ProductMaster.name, displaySpecification: source.ProductMaster.displaySpecification },
         summary: { ...group.summary, sourceBundleCount: sourceRows.length, resultBundleCount: resultConfigs.reduce((sum, config) => sum + config.qty, 0) },
-        reason: group.reason || null, returnedPcs: group.shortfall?.returned ?? 0,
+        reason: group.reason || null, returnedPcs: group.shortfall?.returned ?? 0, returnedTo,
         sourceBundles: sourceRows, resultConfigs,
       };
     });
@@ -131,6 +143,6 @@ export const adjustments = {
       groups: detailGroups, generatedBundles,
     });
     persistStock();
-    return delay({ id, code });
+    return delay({ id, code, generatedBundles: generatedBundles.map(bundle => ({ id: bundle.id, bundleCode: bundle.bundleCode })) });
   },
 };

@@ -1,8 +1,63 @@
 import { html } from "../../lib/dom.js";
 import { api } from "../../api.js";
+import { auth } from "../../auth.js";
 import { pageTitle } from "../../components/page-title.js";
 import { statusBadge } from "../../components/status-badge.js";
 import { formatDate } from "../../lib/format.js";
+import { adjustmentTypes, groupAdjustmentTypes, resultAdjustmentType } from "../../lib/adjustment-types.js";
 import { formatAdjustmentDateTime } from "./planning-shared.js";
-import { card,dl,loading } from "./inventory-ui.js";
-export default async function AdjustmentDetail(el,{params}){el.innerHTML=loading();try{const r=await api.adjustments.get(params.id);document.title=`${r.code} | JOE Green`;el.innerHTML=html`${pageTitle({title:r.code,backUrl:"/inventories/adjustment"})}<div class="p-4 lg:px-6 flex flex-col gap-4 min-w-0"><nav aria-label="Breadcrumb"><a href="#/">INVENTORY</a> › <a href="#/inventories/adjustment">ADJUSTMENT</a> › <span aria-current="page">${r.code}</span></nav>${card("Adjustment",dl([["Adjustment Date",formatAdjustmentDateTime(r.createdAt)],["Total Bundle",`${r.summary.sourceBundleCount} → ${r.summary.resultBundleCount} Bundle`],["Created By",r.CreatedByAccount?.fullName||"-"]]))}${card("Item Group",html`${r.groups.length?r.groups.map(g=>html`<section class="border rounded-lg p-4 mb-4"><strong>${g.sourceItem.itemCode}</strong><p>${[g.sourceItem.displaySpecification,g.sourceItem.name].filter(Boolean).join(" ")||"-"}</p><p class="my-3">BEFORE ${g.summary.sourceTotalPieces} pcs → AFTER ${g.summary.resultTotalPieces} pcs | LENGTH ${g.summary.sourceTotalLengthMm} / ${g.summary.resultUsedLengthMm} mm ${g.summary.offcutLengthMm>0?`(${g.summary.offcutLengthMm} mm off-cut)`:""}</p>${g.reason ? html`<p class="my-2 text-sm"><strong>Reason</strong> ${g.reason}</p>` : ""}${g.returnedPcs ? html`<p class="my-2 text-sm">${g.returnedPcs} pcs returned to the Sales Order</p>` : ""}<div class="grid grid-cols-1 lg:grid-cols-2 gap-4"><div><h3 class="font-semibold mb-2">SOURCE BUNDLE (QR CODE)</h3>${g.sourceBundles.map(b=>html`<div class="border p-3 rounded-lg mb-2"><strong>${b.batchCode??b.bundleCode??"-"}</strong><p>Length ${g.sourceItem.lengthMm} mm • ${b.totalLengthMm} mm · ${b.piecesCount} pcs</p></div>`)}</div><div><h3 class="font-semibold mb-2">NEW BUNDLE CONFIGURATION</h3>${g.resultConfigs.length?g.resultConfigs.map(c=>html`<div class="border p-3 rounded-lg mb-2"><strong>${c.itemCode}</strong>${c.lengthMm!==g.sourceItem.lengthMm?html`<span class="badge" data-variant="secondary">New Length</span>`:""}<p>${c.qty}x${c.piecesCount}=${c.totalPieces} pcs · Length ${c.lengthMm} mm • ${c.totalLengthMm} mm</p>${c.bundles.map(b=>html`<span class="badge" data-variant="secondary">${b.bundleCode}</span>`)}</div>`):"No new bundles configured."}</div></div></section>`):"No item groups"}`)}${card("Generate Bundle QR Code",html`<div class="grid grid-cols-1 md:grid-cols-2 gap-4">${r.generatedBundles.length?r.generatedBundles.map(b=>html`<div class="border rounded-lg p-4 flex gap-4">${b.File?.url?html`<img class="size-24 shrink-0 object-contain" src="${b.File.url}" alt="Bundle QR code">`:html`<div class="size-24 shrink-0 flex items-center justify-center bg-muted rounded">Pending</div>`}<div class="min-w-0"><strong class="break-all">${b.bundleCode}</strong>${statusBadge(b.status,{label:({QR_GENERATED:"QR Generated",IN_STOCK:"In stock",STOCK_OUT:"Stock Out",INVALID:"Invalid"})[b.status]})}<p>${formatDate(b.createdAt)}</p><p>PCS: ${b.piecesCount}</p></div></div>`):"No generated QR bundles"}</div>`)}</div>`;}catch{el.innerHTML=html`<div class="empty p-16"><img src="assets/empty.svg" alt="" class="size-32 mx-auto"></div>`;}}
+import { card, dl, loading } from "./inventory-ui.js";
+
+function itemGroup(group, code) {
+  const { sourceItem, summary, sourceBundles, resultConfigs } = group;
+  return html`<section class="rounded-lg border p-4 mb-4" data-tour="adjustment-group-${group.groupNo}">
+    <div class="flex flex-wrap items-center justify-between gap-2"><h3 class="font-semibold">${sourceItem.itemCode}</h3>
+      <span class="text-sm font-medium">${groupAdjustmentTypes(group).join(" · ")}</span>
+    </div>
+    <p class="text-sm text-muted-foreground">${[sourceItem.displaySpecification, sourceItem.name].filter(Boolean).join(" ") || "—"}</p>
+    <p class="my-3 text-sm">Before ${summary.sourceTotalPieces} pcs → After ${summary.resultTotalPieces} pcs ·
+      ${summary.resultUsedLengthMm} / ${summary.sourceTotalLengthMm} mm${summary.offcutLengthMm > 0 ? ` · ${summary.offcutLengthMm} mm off-cut` : ""}</p>
+    ${group.reason ? html`<p class="my-2 text-sm"><strong>Reason</strong> ${group.reason}</p>` : ""}
+    ${group.returnedPcs ? html`<p class="my-2 text-sm">${group.returnedPcs} ${group.returnedPcs === 1 ? "pc" : "pcs"} returned to Sales Order planning</p>` : ""}
+    ${(group.returnedTo ?? []).map(order => html`<p class="my-2 text-sm">
+      ${order.open && auth.has("inventory.sales_order_planning_monitor.read") ? html`<a class="text-primary underline" data-tour="adjustment-so-${order.orderId}" href="#/inventories/sales-order-planning-monitor/${order.orderId}?${new URLSearchParams({ search: order.itemCode })}">${order.orderCode}</a>` : order.orderCode}
+      <span class="text-muted-foreground"> · ${order.itemCode}</span></p>`)}
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-3">
+      <div><h4 class="font-semibold mb-2">Source bundles</h4>${sourceBundles.map(bundle => html`
+        <div class="rounded-lg border p-3 mb-2"><strong>${bundle.bundleCode ?? bundle.batchCode ?? "—"}</strong>
+          ${bundle.status === "INVALID" ? statusBadge(bundle.status) : ""}
+          <p class="text-sm">${bundle.piecesCount} pcs · ${sourceItem.lengthMm} mm</p></div>`)}</div>
+      <div><h4 class="font-semibold mb-2">New bundles</h4>${resultConfigs.length ? resultConfigs.map(result => html`
+        <div class="rounded-lg border p-3 mb-2"><div class="flex flex-wrap items-center justify-between gap-2">
+          <strong>${result.itemCode}</strong><span class="text-sm">${resultAdjustmentType(result, sourceItem.lengthMm)}</span></div>
+          <p class="text-sm">${result.qty} × ${result.piecesCount} pcs · ${result.lengthMm} mm</p>
+          <div class="flex flex-wrap gap-2 mt-2">${result.bundles.map(bundle => html`<span class="badge" data-variant="secondary">${bundle.bundleCode}</span>`)}</div>
+        </div>`) : html`<p class="text-sm text-muted-foreground">No new bundles configured.</p>`}</div>
+    </div>
+    ${auth.has("inventory.item.read") && sourceItem.id ? html`<a class="text-sm text-primary underline" data-tour="adjustment-stock-${group.groupNo}" href="#/inventories/inventory-management/${sourceItem.id}?${new URLSearchParams({ search: code })}">View stock movements</a>` : ""}
+  </section>`;
+}
+
+export default async function AdjustmentDetail(el, { params }) {
+  el.innerHTML = loading();
+  try {
+    const record = await api.adjustments.get(params.id);
+    if (!el.isConnected) return;
+    document.title = `${record.code} | JOE Green`;
+    el.innerHTML = html`${pageTitle({ title: record.code, backUrl: "/inventories/adjustment" })}
+      <div class="p-4 lg:px-6 flex flex-col gap-4 min-w-0">
+        <nav aria-label="Breadcrumb"><a href="#/">INVENTORY</a> › <a href="#/inventories/adjustment">ADJUSTMENT</a> › <span aria-current="page">${record.code}</span></nav>
+        ${card("Adjustment", dl([["Type", adjustmentTypes(record).join(" · ")], ["Adjustment Date", formatAdjustmentDateTime(record.createdAt)],
+          ["Total Bundle", `${record.summary.sourceBundleCount} → ${record.summary.resultBundleCount}`], ["Created By", record.CreatedByAccount?.fullName ?? "—"]]))}
+        ${card("Item Groups", record.groups.length ? html`${record.groups.map(group => itemGroup(group, record.code))}` : "No item groups")}
+        ${card("Bundle QR Codes", html`<div class="grid grid-cols-1 md:grid-cols-2 gap-4">${record.generatedBundles.length ? record.generatedBundles.map(bundle => html`
+          <div class="rounded-lg border p-4 flex gap-4" data-tour="adjustment-qr-${bundle.id}">
+            ${bundle.File?.url ? html`<img class="size-24 shrink-0 object-contain" src="${bundle.File.url}" alt="Bundle QR code">` : ""}
+            <div class="min-w-0 space-y-1 text-sm"><strong class="break-all">${bundle.bundleCode}</strong>
+              <p>${statusBadge(bundle.status)}</p><p>${formatDate(bundle.createdAt)}</p><p>${bundle.piecesCount} pcs</p></div>
+          </div>`) : "No generated QR bundles"}</div>`)}
+      </div>`;
+  } catch (error) {
+    if (el.isConnected) el.innerHTML = html`<div class="alert" data-variant="destructive" role="alert"><p>${error.message}</p><a class="btn" href="#/inventories/adjustment">Back to Adjustment</a></div>`;
+  }
+}

@@ -6,6 +6,8 @@ import { delay } from "./_util.js";
 import { planSourceForBundle } from "./stock-bundle-quantity.js";
 import { bcPushRun, settleBcPushRun } from "./bc-pull.js";
 import { recordStockMovement } from "../lib/stock-movement-record.js";
+import { adjustments } from "../mock/adjustments.js";
+import { groupAdjustmentTypes, resultAdjustmentType } from "../lib/adjustment-types.js";
 
 export const undoReasons = {
   WRONG_ITEM_SCANNED: "Wrong item scanned", WRONG_QUANTITY: "Wrong quantity", DUPLICATE_ENTRY: "Duplicate entry",
@@ -71,9 +73,16 @@ function undoCandidate(id) {
 
 export function stockMovementView(movement) {
   settleOutput(movement.bcProductionEntryOutbox, movement.id);
-  if (!auth.has("inventory.stock_movement.undo") || !movement.BundleId) return movement;
+  const adjustment = movement.refType === "ADJUSTMENT" ? adjustments.find(record => record.id === movement.refId) : null;
+  const group = adjustment?.groups.find(group => group.sourceBundles.some(bundle => bundle.QrBundleId === movement.BundleId)
+    || group.resultConfigs.some(config => config.bundles.some(bundle => bundle.id === movement.BundleId)));
+  const result = group?.resultConfigs.find(config => config.bundles.some(bundle => bundle.id === movement.BundleId));
+  const details = adjustment && group ? { code: adjustment.code, reason: group.reason,
+    types: result ? [resultAdjustmentType(result, group.sourceItem.lengthMm)] : groupAdjustmentTypes(group) } : null;
+  const row = details ? { ...movement, adjustment: details } : movement;
+  if (!auth.has("inventory.stock_movement.undo") || !movement.BundleId) return row;
   const { blockedReasonMessage } = undoCandidate(movement.id);
-  return { ...movement, actions: { undo: { canPreview: !blockedReasonMessage, blockedReasonMessage } } };
+  return { ...row, actions: { undo: { canPreview: !blockedReasonMessage, blockedReasonMessage } } };
 }
 
 export function undoPreview(id) {

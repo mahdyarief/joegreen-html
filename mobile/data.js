@@ -186,7 +186,7 @@ export async function listAdjustments({ newItem = "", sourceItem = "" } = {}) {
     newItemCodes: [...new Set(a.groups.flatMap(g => g.resultConfigs.map(c => c.itemCode)))],
   })).filter(a => has(a.newItemCodes, newItem) && has(a.sourceItemCodes, sourceItem)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
-export const getAdjustment = async id => { await wait(); return adjustments.find(a => a.id === id) ?? null; };
+export const getAdjustment = id => adjustmentApi.get(id).catch(() => null);
 export async function createAdjustment(groups, user) {
   const input = groups.map(group => ({
     ProductMasterId: stockBundleById.get(group.sources[0].id)?.ProductMaster.id,
@@ -197,9 +197,9 @@ export async function createAdjustment(groups, user) {
       lengthMm: row.lengthMm, bundles: [{ qty: row.qty, piecesCount: row.pcs }],
     })),
   }));
-  const { id, code } = await adjustmentApi.create({ groups: input }, user);
+  const result = await adjustmentApi.create({ groups: input }, user);
   rebuildMobileData();
   scheduleSave();
-  emit("adjustment:created", { id, code });
-  return id;
+  emit("adjustment:created", result);
+  return result.id;
 }

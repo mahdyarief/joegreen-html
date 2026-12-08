@@ -13,6 +13,34 @@ How to record a change:
 
 ## Log
 
+### 2026-12-08 — Panel Type detection guide
+
+- Added **How it works** under **How to fill Panel Types** to explain R1a precedence, the default PG fallback,
+  and why G2R1 and G8T10 display the same three prefixes. [Panel Types guide](master-data/panel-types-guide.md#3-mengisi-bc-mapping)
+
+### 2026-12-08 — Production Planning auto-save and draft recovery
+
+- Verified PRD-06.1–06.4 and MD-05 in Free Use with the interval changed from one to two minutes. Reopening the draft
+  from the list after closing the tab restores the due date, shift, SO lines, quantities, yard, and lane allocation.
+  The form displays its draft title as soon as the save succeeds. [Production Planning](inventory-planning/production-planning.md#prd-06-save-draft-and-auto-save--change)
+
+### 2026-12-08 — Repack Stock In and Web audit
+
+- Journey 2.4 now checks the invalid source QR and stocks the replacement. Journey 2.5 follows the same adjustment
+  into Web stock history and the original SO. Verified SYNC-04.1, SYNC-04.3, and INV-04.5 in the prototype.
+  [Journey 2](guided-journey/journey-2-stock-correction.md)
+- The user increased the damage claim sample to three pieces on one of the two panel lines. The two-piece Short
+  Delivery claim continues to use the missing quantity on the sample delivery note. [ORD-09](orders/order-replacement.md)
+- Journey 2.3 reports three damaged pieces on a six-piece bundle. The Broken Product list fits the quantity and
+  its status in the desktop viewport. [Broken Product](inventory-stock/broken-product.md#desktop-verification--2026-12-08)
+
+### 2026-12-08 — Order Replacement after Stock Out
+
+- Verified ORD-09 on one sample order from Journey 1.7. A simulated delivery note records quantities from the
+  plan's dispatch. Chapters 1.28–1.31 cover a damage claim, a short-delivery claim, approval/rejection, and the
+  report. The report reads the same claim item records and follows the backend's reviewed-status counting rules.
+  [Journey 1](guided-journey/journey-1-order-to-delivery.md#acceptance-coverage)
+
 ### 2026-12-08 — Concrete volume by panel type
 
 - The user clarified that the PDF feedback refers to different product types. Use the existing panel-type

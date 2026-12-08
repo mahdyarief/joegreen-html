@@ -62,8 +62,16 @@ const routeMatches = (match) => {
   return full.split("?")[0] === match;
 };
 
-const targetFor = (name) => name ? document.querySelector(`[data-tour="${CSS.escape(name)}"]`) : null;
-const targetName = step => typeof step?.target === "function" ? step.target() : step?.target;
+const resolveTarget = target => typeof target === "function" ? target() : target;
+const targetFor = (target) => {
+  const name = resolveTarget(target);
+  return name ? document.querySelector(`[data-tour="${CSS.escape(name)}"]`) : null;
+};
+const visibleTargetFor = target => {
+  const element = targetFor(target);
+  return element?.getClientRects().length && !element.closest('[hidden], [aria-hidden="true"]') ? element : null;
+};
+const targetName = step => resolveTarget(step?.target);
 
 export function startChapter(chapter) {
   if (!chapter?.steps?.length || document.querySelector("[data-tour-host]")) return () => {};
@@ -145,7 +153,7 @@ export function startChapter(chapter) {
   // A native <dialog> lives in the top layer, above the overlay. When the step's target is inside a modal, the
   // overlay moves into that dialog so the cut-out and card stay visible. On mobile, keep it last inside #frame.
   function ensureMount(target) {
-    const mount = frameEl ?? target?.closest?.("dialog[open]") ?? document.querySelector("dialog[open]") ?? document.body;
+    const mount = frameEl ?? target?.closest?.('[data-popover][aria-hidden="false"]') ?? target?.closest?.("dialog[open]") ?? document.querySelector("dialog[open]") ?? document.body;
     if (host.parentElement !== mount || (frameEl && mount.lastElementChild !== host)) mount.append(host);
   }
 
@@ -220,8 +228,8 @@ export function startChapter(chapter) {
 
     const stops = [];
     if (step.done?.appear) {
-      const nextTarget = new MutationObserver(() => { if (targetFor(step.done.appear)) advance(); });
-      nextTarget.observe(document.body, { childList: true, subtree: true });
+      const nextTarget = new MutationObserver(() => { if (visibleTargetFor(step.done.appear)) advance(); });
+      nextTarget.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "aria-hidden", "open"] });
       stops.push(() => nextTarget.disconnect());
     }
     if (step.done?.event) stops.push(on(step.done.event, (detail) => {

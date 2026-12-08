@@ -379,8 +379,13 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
   same draft. Auto-save runs every `planning.autoSaveMinutes` (MD-05) and skips when nothing changed; the timer stops
   when leaving the page. Browser (:54316): saved on step 1 and on step 3 (Yard 1, lanes L01 / L04 / L07); reopening
   restored sources, quantities, bundles, yard and lanes; with the interval set to 3 s for the test, auto-save created
-  the draft, saved a shift change (version 2) and did not save again when idle. Mock limit: data lives in memory, so a
-  full page reload loses drafts (the real backend keeps them).
+  the draft, saved a shift change (version 2) and did not save again when idle. At the time, the mock only kept data
+  in memory.
+- Verified 2026-12-08 in Free Use with [planning-draft-check.mjs](../../../scripts/planning-draft-check.mjs).
+  Set the interval to 2 minutes in Delivery Calendar, select an SO with two panel lines, adjust one quantity and
+  allocate the bundles to a lane. Auto-save creates the draft on the new interval and shows the edit title. Closing the
+  tab and opening the draft from the list restores the due date, Night shift, selected lines, quantities, yard, and
+  lane allocation. The in-app unsaved-change warning remains tracked under PRD-06.5.
 
 ### PRD-10 Debug tools hidden — Verify
 

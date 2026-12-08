@@ -128,6 +128,9 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
   not in the backend yet, see backend item B6). New card **Production Planning → Draft auto-save (minutes)** on this
   page, edit needs `settings.system_setting.manage`, minimum 1. The lead-time forms now share one renderer with it
   (same labels and messages as before).
+- Verified 2026-12-08 in [planning-draft-check.mjs](../../../scripts/planning-draft-check.mjs). Changing the setting
+  from 1 to 2 minutes changes the timer on the next planning wizard. The draft is absent at the old interval and
+  saved at the configured one.
 
 ### MD-06 Concrete density per panel type (decided 2026-12-05, open question 7)
 

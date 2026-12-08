@@ -31,8 +31,12 @@ Part of [Guided journeys](README.md). The [workflow](#end-to-end-workflow) maps 
 | 1.25 | Trace a bundle in Scan History | Admin | Web | Find the exact bundle, actor, quantity and plan reference. Date and user filters are available | INV-01 |
 | 1.26 | Reject a web Stock In adjustment without a reason | Admin | Web | Confirm two packed pieces without a reason and inspect the failed receipt. Stock and SO quantities are unchanged | INV-02, SYNC-05 |
 | 1.27 | Review a multi-customer production plan with T45 | Planner · Admin | Web | Trace a T45 line split across two lanes, open the report for the same shift, and return to expand the packing bundles | PRD-02, PRD-03, PRD-08, PRD-09 |
+| 1.28 | Submit a claim for damaged delivered panels | Customer Creator | Web | Submit a three-piece damage claim on one of the dispatched order's two panel lines | ORD-09 |
+| 1.29 | Claim the missing panels from a short delivery | Customer Creator | Web | Submit the two missing pieces recorded on the sample delivery note | ORD-09, INV-04 S8 |
+| 1.30 | Approve or reject replacement claims | Admin | Web | Approve the two missing pieces and reject the damage claim with a reason | ORD-09 |
+| 1.31 | Trace the replacement claims in the complaint report | Admin | Web | Find both claim IDs, quantities and statuses under the same order | ORD-09 |
 
-Use **Next chapter** through 1.1–1.7 to carry the same order, plan and stock movements in one browser tab across roles and apps. Continue from 1.18 to 1.23 to trace the actual shortfall from Mobile to Web. **Start** opens each chapter independently and prepares its prerequisites through the mock APIs. The walkthrough uses the Free Use screens and validation.
+Use **Next chapter** through 1.1–1.7 and 1.28–1.31 to carry the same order, plan and stock movements in one browser tab across roles and apps. Continue from 1.18 to 1.23 to trace the actual shortfall from Mobile to Web. **Start** opens each chapter independently and prepares its prerequisites through the mock APIs. The walkthrough uses the Free Use screens and validation.
 
 ## End-to-end workflow
 
@@ -199,8 +203,14 @@ flowchart TD
         BC_DO["DO dan picking list berasal dari BC"]
         PICK{"1.7 · Scan Stock Out<br/>bundle masih IN_STOCK?"}
         INVALID["Tolak QR INVALID, belum masuk, atau sudah keluar"]
-        END(["Receipt Stock Out · stok berkurang<br/>akhir alur di prototipe"])
-        CLAIM(["Replacement Claim → Order Replacement"])
+        END(["Receipt Stock Out · stok berkurang"])
+        DO["Catatan pengiriman simulasi<br/>pesanan, qty dikirim, dan short"]
+        DAMAGE["1.28 · Customer klaim panel rusak"]
+        SHORT["1.29 · Customer klaim kekurangan kirim"]
+        REVIEW_CLAIM{"1.30 · Admin review klaim"}
+        APPROVE_CLAIM["Approve · kuantitas disetujui tercatat"]
+        REJECT_CLAIM["Reject · alasan tercatat"]
+        COMPLAINT(["1.31 · Customer Complaint / Panel Replacement Report"])
         AUDIT -->|Nol atau produksi masih berjalan| WAIT --> AUDIT
         AUDIT -->|Sebagian, tutup lane| VALIDATE --> READY
         VALIDATE --> REBALANCE
@@ -209,7 +219,11 @@ flowchart TD
         READY --> PICK
         PICK -->|Tidak| INVALID --> PICK
         PICK -->|Ya| END
-        END -.-> CLAIM
+        END --> DO
+        DO --> DAMAGE --> REVIEW_CLAIM
+        DO --> SHORT --> REVIEW_CLAIM
+        REVIEW_CLAIM -->|Approve| APPROVE_CLAIM --> COMPLAINT
+        REVIEW_CLAIM -->|Reject| REJECT_CLAIM --> COMPLAINT
     end
 ```
 
@@ -247,9 +261,10 @@ Chapter 1.27 uses the simulated plan `PP-20261230-010` for M2 Night on 31 Decemb
 | Cutting, packing, printing and report | 1.4 expands the current order's two bundles. 1.27 follows a split line across lanes and back from the report | Inventory checks compare list totals. A4 and QR PDFs are available in Free Use. NIIMBOT printing requires the physical printer |
 | Stock In, retry, undo and audit | 1.5 and 1.18–1.23, 1.25–1.26 cover expected, short, excess, unknown and duplicate QR, missing reason, BC output retry, undo, the SO shortfall and scan history | Acceptance checks cover quantity permission, upper limit, failure without stock mutation, a single movement after output retry, and role-scoped history. Cancelling and reissuing the label when quantity adjustment is unavailable is a requirement fallback |
 | Lane completion and Stock Out | 1.6–1.7 validate a partly stocked lane, return unused pieces, reject its invalid QR and stock out an eligible bundle | Free Use shows both the pre-scan and fully stocked lane states. Acceptance checks cover Stock Out of an unstocked bundle and repeat Stock Out |
-| Subsequent and external flows | Stock Out receipt is the last step of 1.7 | Business Central owns the Delivery Order and picking list. Repack, recut and breakage sit in Journey 2. Scanner role setup sits in Journey 3. Replacement Claim has its own order workflow |
+| Order Replacement | 1.28–1.31 cover damage, short delivery, approval, rejection and complaint reporting on the same order from 1.7 | The simulated delivery note reflects the actual mock Stock Out. The 3,300 mm line ships four pcs and the 500 mm line is short by two pcs. |
+| Related flows | Repack, recut and breakage sit in Journey 2. Scanner role setup sits in Journey 3 | Business Central owns the Delivery Order and picking list. The walkthrough displays a simulated delivery note. |
 
-Run `node scripts/journeys-check.mjs --chain --auto` for 1.1–1.7 and 1.18 → 1.23, `node scripts/journeys-check.mjs --auto <scenario-id>` for individual browser flows, and `node scripts/journey-1-acceptance-check.mjs` for their shared mock records. `scripts/orders-check.mjs`, `scripts/orders-parity-check.mjs` and `scripts/inventory-check.mjs` cover additional form and planner variants.
+Run `node scripts/journeys-check.mjs --chain --auto` for 1.1–1.7 → 1.28–1.31 and 1.18 → 1.23, `node scripts/journeys-check.mjs --auto <scenario-id>` for individual browser flows, and `node scripts/journey-1-acceptance-check.mjs` for their shared mock records. `scripts/orders-check.mjs`, `scripts/orders-parity-check.mjs` and `scripts/inventory-check.mjs` cover additional form and planner variants.
 
 **Prototype scope, confirmed 2026-12-08.** BC confirmation, close sync, production output and retry use the local
 mock. The walkthrough uses BC records as references for representative products and transactions. A live BC

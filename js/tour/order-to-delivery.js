@@ -146,7 +146,7 @@ export const orderToDelivery = [
     ] },
   { id: "stock-out", no: "1.7", title: "Scan the plan bundle out for delivery", persona: "Picker", role: "Loading Team", app: "Mobile",
     goal: "Scan out the stocked bundle. The delivery order and picking list are handled in Business Central.",
-    setup: setupDelivery("validated"), start: () => "/home", steps: [
+    next: "replacement-damaged-panel", handoff: saveProgress, setup: setupDelivery("validated"), start: () => "/home", steps: [
       click("mobile-stock-out", "Open Stock Out.", route("/stock-out")),
       type("mobile-scan-code", "Try the unused QR {value} that was cancelled by lane validation.", () => delivery.unusedCode),
       clickButton("mobile-scan-add", "Add the code and read the invalid-status message.", appear("mobile-alert-0")),
