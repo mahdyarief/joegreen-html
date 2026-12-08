@@ -1,9 +1,48 @@
-import { stagingMasterData, stagingActivity, read, numeric } from "./staging-preview.js";
+import { stagingActivity, read, numeric } from "./staging-preview.js";
+import { master } from "./staging-master-data.js";
+import { yards } from "./yards.js";
 import { stagingOrders, stagingProduction } from "./staging-transactions.js";
+import { addPlanningSamples } from "./staging-planning-sample.js";
+import { addMultiOrderPlan } from "./staging-multi-order-plan.js";
+import { groupSingleOrderPlans } from "./staging-grouped-plans.js";
+import { addProductionProgress } from "./staging-production-progress.js";
+import { addVariedOrderPlan } from "./staging-varied-order-plan.js";
+import { addBcProductionOrderSample } from "./bc-production-order-sample.js";
+import { reconcileConfirmedOrders } from "../lib/sales-order-source.js";
 
-export const master = stagingMasterData();
+export { master };
 export const orderData = stagingOrders(master);
-export const production = stagingProduction(master, orderData.orders);
+export const production = stagingProduction(master);
+const capturePlanningSeed = () => structuredClone({ orders: orderData.orders, salesOrders: orderData.salesOrders,
+  plannings: production.plannings, items: production.items, bundles: production.bundles });
+addPlanningSamples(master, orderData, production);
+reconcileConfirmedOrders(orderData);
+// Mock only: the old compact save references these array positions before the extra examples are added.
+export const earlierPlanningSeed = capturePlanningSeed();
+addPlanningSamples(master, orderData, production, { extended: true });
+export const singleOrderPlanningSeed = capturePlanningSeed();
+addMultiOrderPlan(master, orderData, production, yards);
+export const ungroupedPlanningSeed = capturePlanningSeed();
+groupSingleOrderPlans(master, orderData, production, yards);
+// Mock only: open older compact saves against the original stock and plan state before adding demo receipts.
+export const unscannedPlanningSeed = capturePlanningSeed();
+export const stockHistorySeed = structuredClone({ inventoryMovements: production.inventoryMovements, validations: production.validations });
+const validations = new Map(production.validations);
+addProductionProgress(production, orderData, validations);
+production.validations = [...validations];
+// Mock only: older saves refer to the exact order and production rows from before the varied shift was added.
+export const previousProductionSeed = {
+  arrays: { ...capturePlanningSeed(), orderLogs: structuredClone(orderData.orderLogs),
+    inventoryMovements: structuredClone(production.inventoryMovements) },
+  maps: { validations: structuredClone(production.validations) },
+};
+addVariedOrderPlan(master, orderData, production, yards);
+// Mock only: browser saves from seed 17 refer to the catalog and workflow before the Production sample.
+export const beforeBcProductionSeed = {
+  arrays: { ...capturePlanningSeed(), ...structuredClone({ products: master.products, projects: master.projects,
+    customers: master.customers, orderLogs: orderData.orderLogs }) },
+};
+addBcProductionOrderSample(master, orderData, production, yards);
 export const activity = stagingActivity(master.projects, orderData.orders);
 // Source: staging tb_system_setting.
 export const systemSettings = read("tb_system_setting").map(row => numeric(row, "id"));

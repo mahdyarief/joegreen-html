@@ -5,32 +5,16 @@ import { stagedProductionOutputFailures } from "../mock/bc-production-output.js"
 import { delay } from "./_util.js";
 import { planSourceForBundle } from "./stock-bundle-quantity.js";
 import { bcPushRun, settleBcPushRun } from "./bc-pull.js";
+import { recordStockMovement } from "../lib/stock-movement-record.js";
 
 export const undoReasons = {
   WRONG_ITEM_SCANNED: "Wrong item scanned", WRONG_QUANTITY: "Wrong quantity", DUPLICATE_ENTRY: "Duplicate entry",
   DELIVERY_CANCELLED: "Delivery cancelled", OTHER: "Other",
 };
 const movementById = id => inventoryMovements.find(row => String(row.id) === String(id));
-const nextId = () => Math.max(0, ...inventoryMovements.map(row => row.id)) + 1;
 
 export function writeStockMovement(bundle, item, direction, actor, extra = {}) {
-  const qtyBefore = item.stockPcs;
-  item.stockPcs += (direction === "IN" ? 1 : -1) * bundle.piecesCount;
-  if (item.ProductMaster.category === "PANEL") {
-    item.totalAreaM2 = Number((item.stockPcs * item.lengthMm / 1000 * item.ProductMaster.widthMm / 1000).toFixed(4));
-  }
-  const id = nextId();
-  const row = {
-    id, movementCode: `MV-${Date.now()}-${id}`, BundleId: bundle.id, ItemId: item.id,
-    movementType: direction, qty: bundle.piecesCount, qtyBefore, qtyAfter: item.stockPcs,
-    refType: bundle.ProductionPlanning ? "PRODUCTION_PLANNING" : "QR_BATCH",
-    refId: bundle.ProductionPlanning?.id ?? bundle.Batch?.id,
-    refCode: bundle.ProductionPlanning?.code ?? bundle.Batch?.batchCode ?? bundle.bundleCode,
-    createdAt: new Date().toISOString(), CreatedByAccount: actor ? { id: actor.id, fullName: actor.fullName } : null,
-    ...extra,
-  };
-  inventoryMovements.unshift(row);
-  return row;
+  return recordStockMovement(inventoryMovements, bundle, item, direction, actor, extra);
 }
 
 export function queueProductionOutput(bundle, movement) {

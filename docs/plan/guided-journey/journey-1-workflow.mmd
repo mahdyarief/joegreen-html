@@ -1,0 +1,172 @@
+%%{init: {"flowchart": {"nodeSpacing": 26, "rankSpacing": 30}}}%%
+flowchart TD
+    J0(["Journey 0 selesai<br/>Project, BSO aktif, produk Published, user, kalender, truck, density, dan yard"])
+    J0 --> A
+    A -->|Order disubmit| B
+    B -->|SO open berisi panel| C
+    C -->|Bundle diproduksi| D
+    D -->|Stock In tercatat| E
+
+    subgraph A["Tahap 1 · Buat order"]
+        ORDER["1.1 · Create Order · Customer Creator atau Admin"]
+        FULFIL{"Fulfillment method?"}
+        DELIVERY["Delivery · pilih truck dan periode<br/>Day 1.1 · Week 1.8 · Month tersedia di form"]
+        LOADS{"Pembagian load?"}
+        BULK["1.8 · Bulk Order<br/>N order untuk N load"]
+        DUP["1.9 · Duplicate loads<br/>1 order, kuantitas × N"]
+        IND["1.10 · Individual loads<br/>1 order, kuantitas gabungan"]
+        COLLECT{"Izin Self Collection proyek dan produk?"}
+        PANEL["Panel only · isi Collection Period for Panel"]
+        ACCESSORY["Accessory only · isi Collection Period for Accessories"]
+        BOTH["1.11 · Both · isi periode panel, aksesori, atau keduanya<br/>Kategori tanpa tanggal tetap terkunci"]
+        CHECK{"PO, tanggal, produk, panjang dan jumlah valid?"}
+        FIX["Koreksi PO wajib/duplikat, lead time, blackout,<br/>batas load, panjang, atau kategori tanpa tanggal<br/>1.8 memperagakan validasi Bulk Order"]
+        WEIGHT{"Berat delivery per load?"}
+        UNDER["1.1 / 1.8–1.10 · Setujui biaya under-load di Review<br/>lalu Proceed Anyway"]
+        SUBMIT["Submit · simpan order dan riwayat"]
+        ORDER --> FULFIL
+        FULFIL -->|Delivery| DELIVERY --> LOADS
+        LOADS --> BULK --> CHECK
+        LOADS --> DUP --> CHECK
+        LOADS --> IND --> CHECK
+        FULFIL -->|Self Collection| COLLECT
+        COLLECT -->|None| FULFIL
+        COLLECT --> PANEL --> CHECK
+        COLLECT --> ACCESSORY --> CHECK
+        COLLECT --> BOTH --> CHECK
+        CHECK -->|Gagal| FIX --> ORDER
+        CHECK -->|Self Collection valid| SUBMIT
+        CHECK -->|Delivery valid| WEIGHT
+        WEIGHT -->|Overload| FIX
+        WEIGHT -->|Under-load| UNDER --> SUBMIT
+        WEIGHT -->|Dalam toleransi| SUBMIT
+    end
+
+    subgraph B["Tahap 2 · Approval dan konfirmasi Sales Order"]
+        SUBMITTED{"Order dikirim oleh?"}
+        CUSTOMER{"1.2 · Customer Approver"}
+        REVISE["1.12 · Revise dengan alasan<br/>Creator perbaiki dan simpan order yang sama"]
+        SALES{"1.3 · Sales/Admin · review order terkirim"}
+        CANCEL(["Cancelled · audit tersimpan"])
+        PRECHECK{"Hasil cek BSO?"}
+        SHORTAGE["1.13 · Saldo kurang<br/>review requested dan available"]
+        MAPPING["1.14 · Mapping line kurang<br/>perbaiki data Item/BSO lalu sync"]
+        UNAVAILABLE["1.15 · Cek availability gagal<br/>retry saat tersedia"]
+        PENDING["BC confirmation Pending / Processing"]
+        FAILED["1.16 · BC confirmation gagal<br/>order tetap terkirim"]
+        RELEASED["Confirmed · SO Number tersedia"]
+        REOPEN["Edit yang mengubah SO atau cancel setelah Confirmed diblokir<br/>koreksi SO di BC"]
+        OPEN{"Status SO dan order line?"}
+        PLAN_SO(["SO open berisi panel → tahap 3"])
+        CLOSED(["1.24 · BC sync → Closed<br/>audit read-only"])
+        NONPANEL(["Accessory-only · SO tetap tercatat<br/>proses fulfillment di BC"])
+        SUBMITTED -->|Customer| CUSTOMER
+        SUBMITTED -->|Admin| SALES
+        CUSTOMER -->|Approve| SALES
+        CUSTOMER -->|Revise| REVISE --> CUSTOMER
+        SALES -->|Reject dengan alasan| REVISE
+        SALES -->|Cancel sebelum confirmed| CANCEL
+        SALES -->|Confirm| PRECHECK
+        PRECHECK -->|Kuantitas kurang| SHORTAGE --> SALES
+        PRECHECK -->|Line belum dipetakan| MAPPING --> SALES
+        PRECHECK -->|Tidak tersedia| UNAVAILABLE --> SALES
+        PRECHECK -->|Lolos| PENDING
+        PENDING -->|Gagal| FAILED --> SALES
+        PENDING -->|Berhasil| RELEASED --> OPEN
+        RELEASED -.-> REOPEN
+        OPEN -->|Closed oleh BC| CLOSED
+        OPEN -->|Accessory-only| NONPANEL
+        OPEN -->|Open dan berisi panel| PLAN_SO
+    end
+
+    subgraph C["Tahap 3 · Production Planning"]
+        SOURCE["1.3 · Sales Order Planning Monitor"]
+        BALANCE{"Saldo SO yang bisa direncanakan?"}
+        FULL["Full · alokasi dapat ditinjau"]
+        OPTIONS["Select Sources · tanggal + shift<br/>Regular: jatuh tempo s.d. tanggal plan · Urgent: setelahnya"]
+        STOCK_PLAN["Without SO untuk stok<br/>Extra untuk cadangan"]
+        DRAFT["1.17 · Save / auto-save Draft<br/>reopen tanpa reservasi"]
+        RESET["Draft stale · tinjau perubahan<br/>reset kalkulasi lane bila diperlukan"]
+        BUNDLE["Auto Bundle · pieces per bundle<br/>satu Product ID per lane, panjang terbesar dulu"]
+        CAP{"Yard aktif, lane tersedia, kapasitas dan density cukup?"}
+        REPLAN["Pilih lane atau yard lain, lengkapi Concrete Density,<br/>kurangi kuantitas, atau buat plan untuk saldo"]
+        PROCESS["Process plan · alokasi SO tersimpan<br/>satu QR per bundle dan BC PO per lane"]
+        SHEET["1.4 · Cutting List dan Packing List<br/>1.27 · BSO Production T45, split lane, report usage"]
+        PDF["Cutting List A4 / Packing List<br/>untuk cutter dan packer"]
+        PRINT{"Cetak label QR?<br/>PDF atau NIIMBOT di Mobile"}
+        PRINTED["Tandai QR Printed<br/>status terlihat di Web dan Mobile"]
+        FLOOR["Cast, cut, pack · gunakan QR yang sama"]
+        SOURCE --> BALANCE
+        BALANCE -->|Full · saldo nol| FULL
+        BALANCE -->|Partial / Not Planned| OPTIONS
+        OPTIONS --> BUNDLE --> CAP
+        STOCK_PLAN --> BUNDLE
+        OPTIONS -.-> DRAFT -.-> OPTIONS
+        DRAFT -->|Resource berubah| RESET --> BUNDLE
+        CAP -->|Belum cukup| REPLAN --> OPTIONS
+        CAP -->|Valid| PROCESS --> SHEET --> PRINT
+        SHEET -.-> PDF
+        PRINT -->|Batal atau gagal| SHEET
+        PRINT -->|Konfirmasi| PRINTED --> FLOOR
+        SHEET -->|QR digital tersedia| FLOOR
+    end
+
+    subgraph D["Tahap 4 · Stock In dan pemantauan"]
+        SCAN{"1.5 · Scan Stock In · Mobile / Web<br/>QR eligible dan user berizin?"}
+        BAD["1.20 · QR unknown / duplicate / invalid<br/>perbaiki scan tanpa perubahan stok"]
+        PACKED{"Kuantitas aktual?"}
+        LESS["1.18 · Short bundle + alasan<br/>actual masuk stok, selisih kembali ke SO"]
+        MORE["1.19 · Extra bundle + alasan<br/>actual masuk stok, SO tetap"]
+        REJECT["1.26 · Web: perubahan tanpa alasan ditolak<br/>permission / range juga divalidasi"]
+        RELABEL["Fallback requirement · batalkan dan terbitkan QR baru<br/>tinjau validasi lane dan replan di tahap 5"]
+        IN["Stock In sukses · receipt, movement dan saldo"]
+        TRACE["1.18 → 1.23 · Trace Shortfall pada SO yang sama<br/>saldo kembali ke Planning Monitor di tahap 3"]
+        HISTORY["1.25 · Scan History<br/>filter tanggal dan user"]
+        OUTPUT{"BC production output untuk plan bundle?"}
+        RETRY["1.21 · Retry output untuk movement yang sama"]
+        POSTED(["BC production output tercatat"])
+        UNDO{"Koreksi scan terakhir?"}
+        REVERSE["1.22 · Undo yang eligible + alasan<br/>movement kompensasi"]
+        LOCKED["Undo diblok bila lane terkunci, scan tidak terakhir,<br/>stok kurang, atau shortfall sudah direncanakan ulang"]
+        ADJUST(["Repack / recut / broken panel → Journey 2"])
+        ACCESS(["Role / akses scanner → Journey 3"])
+        SCAN -->|QR tidak eligible| BAD --> SCAN
+        SCAN -->|Tidak berizin| ACCESS
+        SCAN -->|Eligible| PACKED
+        PACKED -->|Sesuai| IN
+        PACKED -->|Kurang| LESS --> IN
+        PACKED -->|Lebih| MORE --> IN
+        PACKED -->|Perubahan tidak valid| REJECT --> SCAN
+        REJECT -.->|Koreksi qty tidak tersedia| RELABEL
+        IN -.->|Short bundle| TRACE
+        IN -.-> HISTORY
+        IN --> OUTPUT
+        OUTPUT -->|Gagal| RETRY --> OUTPUT
+        OUTPUT -->|Posted| POSTED
+        IN -.-> UNDO
+        UNDO -->|Bisa| REVERSE --> SCAN
+        UNDO -->|Terkunci| LOCKED
+        IN -.-> ADJUST
+    end
+
+    subgraph E["Tahap 5 · Validasi lane sampai Stock Out"]
+        AUDIT{"1.6 · Stock In per lane?"}
+        WAIT["Tunggu Stock In lalu cek ulang<br/>lanjutkan scan pada tahap 4"]
+        VALIDATE["Sebagian masuk · Validate lane dengan alasan<br/>QR sisa INVALID, pcs kembali ke SO"]
+        REBALANCE["Planning Monitor pada tahap 3<br/>buat plan baru untuk saldo"]
+        READY["Bundle IN_STOCK siap dipilih<br/>lane penuh sudah Completed"]
+        BC_DO["DO dan picking list berasal dari BC"]
+        PICK{"1.7 · Scan Stock Out<br/>bundle masih IN_STOCK?"}
+        INVALID["Tolak QR INVALID, belum masuk, atau sudah keluar"]
+        END(["Receipt Stock Out · stok berkurang<br/>akhir alur di prototipe"])
+        CLAIM(["Replacement Claim → Order Replacement"])
+        AUDIT -->|Nol atau produksi masih berjalan| WAIT --> AUDIT
+        AUDIT -->|Sebagian, tutup lane| VALIDATE --> READY
+        VALIDATE --> REBALANCE
+        AUDIT -->|Semua| READY
+        BC_DO -.-> READY
+        READY --> PICK
+        PICK -->|Tidak| INVALID --> PICK
+        PICK -->|Ya| END
+        END -.-> CLAIM
+    end

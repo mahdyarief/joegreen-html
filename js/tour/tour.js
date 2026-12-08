@@ -6,7 +6,7 @@ import { api } from "../api.js";
 import { auth } from "../auth.js";
 import { icon } from "../lib/icons.js";
 import { resetLayout } from "../router.js";
-import { mockSnapshot, restoreMockSnapshot } from "../mock/persist.js";
+import { compactSnapshot, restoreMockSnapshot } from "../mock/persist.js";
 import { createPlayback, playbackDelays, stepAction } from "./playback.js";
 
 const MODE_KEY = "jg-mode";
@@ -257,7 +257,7 @@ export function startChapter(chapter) {
   }
 
   function continueChapter() {
-    const context = chapter.handoff ? { snapshot: mockSnapshot(), context: chapter.handoff() } : {};
+    const context = chapter.handoff ? { snapshot: compactSnapshot(), context: chapter.handoff() } : {};
     sessionStorage.setItem(HANDOFF_KEY, JSON.stringify({ chapter: nextChapter.id, autoplay: playback.auto, ...context }));
     location.href = scenarioUrl(nextChapter.id);
   }

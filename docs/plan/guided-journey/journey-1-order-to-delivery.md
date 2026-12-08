@@ -1,6 +1,6 @@
 # Journey 1 · Order to delivery
 
-Part of [Guided journeys](README.md). The scenario list reads the main flow from `js/tour/order-to-delivery.js` and the alternatives from `js/tour/order-to-delivery-scenarios.js`. Both use the staging references in `js/tour/order-to-delivery-setup.js`. The [requirements](../../../workflow/requirement.md) define the acceptance criteria.
+Part of [Guided journeys](README.md). The [workflow](#end-to-end-workflow) maps the main path and its decisions to the chapters below. Order and stock chapters use the staged references in `js/tour/order-to-delivery-setup.js`. Chapter 1.27 uses the separate BC Production reference plan. See [requirements](../../../workflow/requirement.md) for the acceptance criteria.
 
 | # | Chapter | Persona · signed in as | App | Ends when | Source |
 |---|---|---|---|---|---|
@@ -21,23 +21,203 @@ Part of [Guided journeys](README.md). The scenario list reads the main flow from
 | 1.15 | BC availability check unavailable | Admin | Web | See the retryable availability error | PRD-01 |
 | 1.16 | BC confirmation fails | Admin | Web | See the failed confirmation status without releasing the order | PRD-01 |
 | 1.17 | Save and reopen a plan draft | Admin | Web | Reopen the draft from the list with the Day shift and released SO lines selected | PRD-06 |
-| 1.18 | Stock in a short bundle | Loading Team | Mobile | Review three planned pieces, enter two packed pieces and give a reason | INV-02, SYNC-05 |
-| 1.19 | Stock in a bundle with extra pieces | Loading Team | Mobile | Review three planned pieces, enter four packed pieces and give a reason | INV-02, SYNC-05 |
-| 1.20 | Reject unknown and duplicate QR codes | Loading Team | Mobile | Reject unknown and duplicate scans, then stock in an eligible QR from the simulated plan | INV-01, SYNC-02 |
+| 1.18 | Stock in a short bundle | Loading Team | Mobile | Complete the receipt for two of three planned pieces with a reason, then continue to 1.23 on the same SO | INV-02, SYNC-05 |
+| 1.19 | Stock in a bundle with extra pieces | Loading Team | Mobile | Complete the receipt for four of three planned pieces with a reason. The original SO allocation is unchanged | INV-02, SYNC-05 |
+| 1.20 | Reject unknown and duplicate QR codes | Loading Team | Mobile | Reject an unknown code and a repeat of an eligible code before submitting a stock movement | INV-01, SYNC-02 |
 | 1.21 | Retry failed BC production output | Admin | Web | Post the existing output entry to its Production Order without a repeat stock movement | INV-01, SYNC-10 |
 | 1.22 | Undo an incorrect scan | Admin | Web | Record a reason and post a compensating movement | INV-01, §7.1 |
-| 1.23 | Trace a shortfall in Planning Monitor | Admin | Web | Expand the allocation and see the returned piece and quantity remaining to plan | INV-02, PRD-02 |
+| 1.23 | Trace a shortfall in Planning Monitor | Admin | Web | Expand the allocation from 1.18 and see one piece returned to the same SO. Direct Start prepares the shortfall | INV-02, PRD-02 |
 | 1.24 | Review a closed SO audit record | Admin | Web | Find the order under Closed and open its audit history | PRD-02 |
-| 1.25 | Trace a scan in Scan History | Admin | Web | Find the bundle, actor, quantity and reference with date and user filters available | INV-01 |
-| 1.26 | Correct packed pieces on the web | Admin | Web | Use the normal Stock In summary to record two of the three planned pieces and a reason | INV-02, SYNC-05 |
+| 1.25 | Trace a bundle in Scan History | Admin | Web | Find the exact bundle, actor, quantity and plan reference. Date and user filters are available | INV-01 |
+| 1.26 | Reject a web Stock In adjustment without a reason | Admin | Web | Confirm two packed pieces without a reason and inspect the failed receipt. Stock and SO quantities are unchanged | INV-02, SYNC-05 |
+| 1.27 | Review a multi-customer production plan with T45 | Planner · Admin | Web | Trace a T45 line split across two lanes, open the report for the same shift, and return to expand the packing bundles | PRD-02, PRD-03, PRD-08, PRD-09 |
 
-Use **Next chapter** through 1.1–1.7 to carry the order, plan and stock movements in the same browser tab while switching roles and apps. Start any alternative independently from the list. Setup stages its prerequisites through the mock APIs. The guide uses the Free Use controls, including the scanner, and both modes apply the same validation and data changes.
+Use **Next chapter** through 1.1–1.7 to carry the same order, plan and stock movements in one browser tab across roles and apps. Continue from 1.18 to 1.23 to trace the actual shortfall from Mobile to Web. **Start** opens each chapter independently and prepares its prerequisites through the mock APIs. The walkthrough uses the Free Use screens and validation.
 
-### Staging references
+## End-to-end workflow
+
+Solid arrows show the decisions and handoffs in each stage. Dotted arrows show related actions, optional reviews and external inputs. Chapter numbers identify walkthroughs. The coverage table maps the other branches to Free Use, automated checks and external handoffs. [Mermaid source](journey-1-workflow.mmd).
+
+```mermaid
+%%{init: {"flowchart": {"nodeSpacing": 26, "rankSpacing": 30}}}%%
+flowchart TD
+    J0(["Journey 0 selesai<br/>Project, BSO aktif, produk Published, user, kalender, truck, density, dan yard"])
+    J0 --> A
+    A -->|Order disubmit| B
+    B -->|SO open berisi panel| C
+    C -->|Bundle diproduksi| D
+    D -->|Stock In tercatat| E
+
+    subgraph A["Tahap 1 · Buat order"]
+        ORDER["1.1 · Create Order · Customer Creator atau Admin"]
+        FULFIL{"Fulfillment method?"}
+        DELIVERY["Delivery · pilih truck dan periode<br/>Day 1.1 · Week 1.8 · Month tersedia di form"]
+        LOADS{"Pembagian load?"}
+        BULK["1.8 · Bulk Order<br/>N order untuk N load"]
+        DUP["1.9 · Duplicate loads<br/>1 order, kuantitas × N"]
+        IND["1.10 · Individual loads<br/>1 order, kuantitas gabungan"]
+        COLLECT{"Izin Self Collection proyek dan produk?"}
+        PANEL["Panel only · isi Collection Period for Panel"]
+        ACCESSORY["Accessory only · isi Collection Period for Accessories"]
+        BOTH["1.11 · Both · isi periode panel, aksesori, atau keduanya<br/>Kategori tanpa tanggal tetap terkunci"]
+        CHECK{"PO, tanggal, produk, panjang dan jumlah valid?"}
+        FIX["Koreksi PO wajib/duplikat, lead time, blackout,<br/>batas load, panjang, atau kategori tanpa tanggal<br/>1.8 memperagakan validasi Bulk Order"]
+        WEIGHT{"Berat delivery per load?"}
+        UNDER["1.1 / 1.8–1.10 · Setujui biaya under-load di Review<br/>lalu Proceed Anyway"]
+        SUBMIT["Submit · simpan order dan riwayat"]
+        ORDER --> FULFIL
+        FULFIL -->|Delivery| DELIVERY --> LOADS
+        LOADS --> BULK --> CHECK
+        LOADS --> DUP --> CHECK
+        LOADS --> IND --> CHECK
+        FULFIL -->|Self Collection| COLLECT
+        COLLECT -->|None| FULFIL
+        COLLECT --> PANEL --> CHECK
+        COLLECT --> ACCESSORY --> CHECK
+        COLLECT --> BOTH --> CHECK
+        CHECK -->|Gagal| FIX --> ORDER
+        CHECK -->|Self Collection valid| SUBMIT
+        CHECK -->|Delivery valid| WEIGHT
+        WEIGHT -->|Overload| FIX
+        WEIGHT -->|Under-load| UNDER --> SUBMIT
+        WEIGHT -->|Dalam toleransi| SUBMIT
+    end
+
+    subgraph B["Tahap 2 · Approval dan konfirmasi Sales Order"]
+        SUBMITTED{"Order dikirim oleh?"}
+        CUSTOMER{"1.2 · Customer Approver"}
+        REVISE["1.12 · Revise dengan alasan<br/>Creator perbaiki dan simpan order yang sama"]
+        SALES{"1.3 · Sales/Admin · review order terkirim"}
+        CANCEL(["Cancelled · audit tersimpan"])
+        PRECHECK{"Hasil cek BSO?"}
+        SHORTAGE["1.13 · Saldo kurang<br/>review requested dan available"]
+        MAPPING["1.14 · Mapping line kurang<br/>perbaiki data Item/BSO lalu sync"]
+        UNAVAILABLE["1.15 · Cek availability gagal<br/>retry saat tersedia"]
+        PENDING["BC confirmation Pending / Processing"]
+        FAILED["1.16 · BC confirmation gagal<br/>order tetap terkirim"]
+        RELEASED["Confirmed · SO Number tersedia"]
+        REOPEN["Edit yang mengubah SO atau cancel setelah Confirmed diblokir<br/>koreksi SO di BC"]
+        OPEN{"Status SO dan order line?"}
+        PLAN_SO(["SO open berisi panel → tahap 3"])
+        CLOSED(["1.24 · BC sync → Closed<br/>audit read-only"])
+        NONPANEL(["Accessory-only · SO tetap tercatat<br/>proses fulfillment di BC"])
+        SUBMITTED -->|Customer| CUSTOMER
+        SUBMITTED -->|Admin| SALES
+        CUSTOMER -->|Approve| SALES
+        CUSTOMER -->|Revise| REVISE --> CUSTOMER
+        SALES -->|Reject dengan alasan| REVISE
+        SALES -->|Cancel sebelum confirmed| CANCEL
+        SALES -->|Confirm| PRECHECK
+        PRECHECK -->|Kuantitas kurang| SHORTAGE --> SALES
+        PRECHECK -->|Line belum dipetakan| MAPPING --> SALES
+        PRECHECK -->|Tidak tersedia| UNAVAILABLE --> SALES
+        PRECHECK -->|Lolos| PENDING
+        PENDING -->|Gagal| FAILED --> SALES
+        PENDING -->|Berhasil| RELEASED --> OPEN
+        RELEASED -.-> REOPEN
+        OPEN -->|Closed oleh BC| CLOSED
+        OPEN -->|Accessory-only| NONPANEL
+        OPEN -->|Open dan berisi panel| PLAN_SO
+    end
+
+    subgraph C["Tahap 3 · Production Planning"]
+        SOURCE["1.3 · Sales Order Planning Monitor"]
+        BALANCE{"Saldo SO yang bisa direncanakan?"}
+        FULL["Full · alokasi dapat ditinjau"]
+        OPTIONS["Select Sources · tanggal + shift<br/>Regular: jatuh tempo s.d. tanggal plan · Urgent: setelahnya"]
+        STOCK_PLAN["Without SO untuk stok<br/>Extra untuk cadangan"]
+        DRAFT["1.17 · Save / auto-save Draft<br/>reopen tanpa reservasi"]
+        RESET["Draft stale · tinjau perubahan<br/>reset kalkulasi lane bila diperlukan"]
+        BUNDLE["Auto Bundle · pieces per bundle<br/>satu Product ID per lane, panjang terbesar dulu"]
+        CAP{"Yard aktif, lane tersedia, kapasitas dan density cukup?"}
+        REPLAN["Pilih lane atau yard lain, lengkapi Concrete Density,<br/>kurangi kuantitas, atau buat plan untuk saldo"]
+        PROCESS["Process plan · alokasi SO tersimpan<br/>satu QR per bundle dan BC PO per lane"]
+        SHEET["1.4 · Cutting List dan Packing List<br/>1.27 · BSO Production T45, split lane, report usage"]
+        PDF["Cutting List A4 / Packing List<br/>untuk cutter dan packer"]
+        PRINT{"Cetak label QR?<br/>PDF atau NIIMBOT di Mobile"}
+        PRINTED["Tandai QR Printed<br/>status terlihat di Web dan Mobile"]
+        FLOOR["Cast, cut, pack · gunakan QR yang sama"]
+        SOURCE --> BALANCE
+        BALANCE -->|Full · saldo nol| FULL
+        BALANCE -->|Partial / Not Planned| OPTIONS
+        OPTIONS --> BUNDLE --> CAP
+        STOCK_PLAN --> BUNDLE
+        OPTIONS -.-> DRAFT -.-> OPTIONS
+        DRAFT -->|Resource berubah| RESET --> BUNDLE
+        CAP -->|Belum cukup| REPLAN --> OPTIONS
+        CAP -->|Valid| PROCESS --> SHEET --> PRINT
+        SHEET -.-> PDF
+        PRINT -->|Batal atau gagal| SHEET
+        PRINT -->|Konfirmasi| PRINTED --> FLOOR
+        SHEET -->|QR digital tersedia| FLOOR
+    end
+
+    subgraph D["Tahap 4 · Stock In dan pemantauan"]
+        SCAN{"1.5 · Scan Stock In · Mobile / Web<br/>QR eligible dan user berizin?"}
+        BAD["1.20 · QR unknown / duplicate / invalid<br/>perbaiki scan tanpa perubahan stok"]
+        PACKED{"Kuantitas aktual?"}
+        LESS["1.18 · Short bundle + alasan<br/>actual masuk stok, selisih kembali ke SO"]
+        MORE["1.19 · Extra bundle + alasan<br/>actual masuk stok, SO tetap"]
+        REJECT["1.26 · Web: perubahan tanpa alasan ditolak<br/>permission / range juga divalidasi"]
+        RELABEL["Fallback requirement · batalkan dan terbitkan QR baru<br/>tinjau validasi lane dan replan di tahap 5"]
+        IN["Stock In sukses · receipt, movement dan saldo"]
+        TRACE["1.18 → 1.23 · Trace Shortfall pada SO yang sama<br/>saldo kembali ke Planning Monitor di tahap 3"]
+        HISTORY["1.25 · Scan History<br/>filter tanggal dan user"]
+        OUTPUT{"BC production output untuk plan bundle?"}
+        RETRY["1.21 · Retry output untuk movement yang sama"]
+        POSTED(["BC production output tercatat"])
+        UNDO{"Koreksi scan terakhir?"}
+        REVERSE["1.22 · Undo yang eligible + alasan<br/>movement kompensasi"]
+        LOCKED["Undo diblok bila lane terkunci, scan tidak terakhir,<br/>stok kurang, atau shortfall sudah direncanakan ulang"]
+        ADJUST(["Repack / recut / broken panel → Journey 2"])
+        ACCESS(["Role / akses scanner → Journey 3"])
+        SCAN -->|QR tidak eligible| BAD --> SCAN
+        SCAN -->|Tidak berizin| ACCESS
+        SCAN -->|Eligible| PACKED
+        PACKED -->|Sesuai| IN
+        PACKED -->|Kurang| LESS --> IN
+        PACKED -->|Lebih| MORE --> IN
+        PACKED -->|Perubahan tidak valid| REJECT --> SCAN
+        REJECT -.->|Koreksi qty tidak tersedia| RELABEL
+        IN -.->|Short bundle| TRACE
+        IN -.-> HISTORY
+        IN --> OUTPUT
+        OUTPUT -->|Gagal| RETRY --> OUTPUT
+        OUTPUT -->|Posted| POSTED
+        IN -.-> UNDO
+        UNDO -->|Bisa| REVERSE --> SCAN
+        UNDO -->|Terkunci| LOCKED
+        IN -.-> ADJUST
+    end
+
+    subgraph E["Tahap 5 · Validasi lane sampai Stock Out"]
+        AUDIT{"1.6 · Stock In per lane?"}
+        WAIT["Tunggu Stock In lalu cek ulang<br/>lanjutkan scan pada tahap 4"]
+        VALIDATE["Sebagian masuk · Validate lane dengan alasan<br/>QR sisa INVALID, pcs kembali ke SO"]
+        REBALANCE["Planning Monitor pada tahap 3<br/>buat plan baru untuk saldo"]
+        READY["Bundle IN_STOCK siap dipilih<br/>lane penuh sudah Completed"]
+        BC_DO["DO dan picking list berasal dari BC"]
+        PICK{"1.7 · Scan Stock Out<br/>bundle masih IN_STOCK?"}
+        INVALID["Tolak QR INVALID, belum masuk, atau sudah keluar"]
+        END(["Receipt Stock Out · stok berkurang<br/>akhir alur di prototipe"])
+        CLAIM(["Replacement Claim → Order Replacement"])
+        AUDIT -->|Nol atau produksi masih berjalan| WAIT --> AUDIT
+        AUDIT -->|Sebagian, tutup lane| VALIDATE --> READY
+        VALIDATE --> REBALANCE
+        AUDIT -->|Semua| READY
+        BC_DO -.-> READY
+        READY --> PICK
+        PICK -->|Tidak| INVALID --> PICK
+        PICK -->|Ya| END
+        END -.-> CLAIM
+    end
+```
+
+## Sample references
 
 | Data | Reference used in the guide |
 |---|---|
-| Project and company | H038/04 and the customer on staging order `H038/04/2026/12/000001` |
+| Project and company | H038/04 and its staging customer, used to compose the sample delivery |
 | Shipping | Ship-to contact, company, address and postal code from the staged project and order |
 | Truck and dates | Standard 30 t, with its saved tolerances; first eligible date from the Delivery Calendar |
 | Customer PO | H038/04 as local walkthrough input. The staging order has no Customer PO. |
@@ -52,20 +232,26 @@ invalidates their QR. Stock Out rejects that QR, then records the four-piece bun
 
 Opening a chapter directly prepares its prerequisites through the mock APIs. Error and inventory variations
 use local orders and plan bundles derived from the same staged master records. The historical plan
-`PP-2612-00001` is a separate staging stock plan. Its four bundles remain available in Free Use.
+`PP-20261202-001` is the separate mock A1 stock plan. Its four bundles use the reference panel and scan scenario.
+
+Chapter 1.27 uses the simulated plan `PP-20261230-010` for M2 Night on 31 December 2026. The plan uses active XS, X1, X2 and X3 items from BC Production and spans five Sales Orders, eight lanes, 76 pieces and 20 bundles. The 4,600 mm T45 line for Cheng Ji Builder is split across lanes 01 and 02. The report shows 224.1 m planned for the shift. [Production sample source](../inventory-planning/production-planning.md#bc-production-order-sample-2026-12-08).
 
 ## Acceptance coverage
 
-| Area | Guided walkthrough | Additional automated checks |
+| Decisions and outcomes | Guided walkthrough | Other coverage |
 |---|---|---|
-| Order dates, allowed items, capacity and fulfillment | 1.1, 1.8–1.11 | Blackout overlap, one/two/max loads per mode, max + 1, project and product eligibility, and collection modes |
-| Approval and BC Sales Order | 1.2–1.3, 1.12–1.16, 1.24 | Confirmed order enters Planning, closed order disappears from Monitor and source selection, and repeated close sync keeps one audit entry |
-| Plan and review cutting and packing lists | 1.3–1.4, 1.17 | Draft versions, lane sequence, one Product ID per lane, lane reuse with a different product in another date or shift, matching list totals, and Free Use QR printing status |
-| Stock, shortfall, cancellation and audit | 1.5–1.7, 1.18–1.23, 1.25–1.26 | Qty permission, reason, upper limit, reporting totals, second scans, stock-out of unstocked bundles, retry without duplicate stock, and history scoped to user permissions |
+| Delivery and load validation | 1.1, 1.8–1.10 cover Day and Week, the three load modes, blocking validation and the under-load confirmation | Acceptance checks cover blackout overlap and one, two, maximum and over-cap loads. Month is available in Free Use |
+| Self Collection | 1.11 uses different dates for panel and accessory and checks the panel date gate | Order checks cover None, Panel only, Accessory only and Both |
+| Approval and Sales Order release | 1.2–1.3, 1.12–1.16 and 1.24 cover approve, revise, release, three pre-check failures, asynchronous failure and Closed audit | Free Use has Admin create, edit and pre-confirmation cancellation. Order checks cover rejection of cancellation after confirmation. Acceptance checks cover Closed SOs leaving planning and audit idempotency |
+| Planning sources and allocation | 1.3, 1.17 and 1.23 cover released SO balance, draft reopen and the returned shortfall | Free Use has Urgent and stale draft recalculation. Inventory and acceptance checks cover Without SO, Extra, lane reuse across slots, capacity, density estimates and exclusion of fully planned SOs from source selection |
+| Cutting, packing, printing and report | 1.4 expands the current order's two bundles. 1.27 follows a split line across lanes and back from the report | Inventory checks compare list totals. A4 and QR PDFs are available in Free Use. NIIMBOT printing requires the physical printer |
+| Stock In, retry, undo and audit | 1.5 and 1.18–1.23, 1.25–1.26 cover expected, short, excess, unknown and duplicate QR, missing reason, BC output retry, undo, the SO shortfall and scan history | Acceptance checks cover quantity permission, upper limit, failure without stock mutation, a single movement after output retry, and role-scoped history. Cancelling and reissuing the label when quantity adjustment is unavailable is a requirement fallback |
+| Lane completion and Stock Out | 1.6–1.7 validate a partly stocked lane, return unused pieces, reject its invalid QR and stock out an eligible bundle | Free Use shows both the pre-scan and fully stocked lane states. Acceptance checks cover Stock Out of an unstocked bundle and repeat Stock Out |
+| Subsequent and external flows | Stock Out receipt is the last step of 1.7 | Business Central owns the Delivery Order and picking list. Repack, recut and breakage sit in Journey 2. Scanner role setup sits in Journey 3. Replacement Claim has its own order workflow |
 
-Run `scripts/journeys-check.mjs --chain` for 1.1–1.7, `scripts/journeys-check.mjs <scenario-id>` for individual browser flows, and `scripts/journey-1-acceptance-check.mjs` for the shared API and its saved records. The order and inventory checks cover additional form and planner variants.
+Run `node scripts/journeys-check.mjs --chain --auto` for 1.1–1.7 and 1.18 → 1.23, `node scripts/journeys-check.mjs --auto <scenario-id>` for individual browser flows, and `node scripts/journey-1-acceptance-check.mjs` for their shared mock records. `scripts/orders-check.mjs`, `scripts/orders-parity-check.mjs` and `scripts/inventory-check.mjs` cover additional form and planner variants.
 
-BC reconciliation and production output use the local mock. Live integration and UAT stay with B13, B14 and B17. Business Central owns Delivery Orders and picking lists. NIIMBOT verification requires the physical printer. Inventory adjustments for repack, recut, and breakage sit in Journey 2.
+BC confirmation, close sync and production output use the local mock. Live integration and UAT stay with B13, B14 and B17.
 
 ## Tasks
 
@@ -82,3 +268,5 @@ BC reconciliation and production output use the local mock. Live integration and
 - [x] 1-9 (2026-12-07) Restore the 1.8–1.26 variants with staging references and simulated outcomes.
 - [x] 1-10 (2026-12-07) Check that the order, two QR codes, stock movements and released pieces survive
   the web and scanner handoff.
+- [x] 1-11 (2026-12-08) Map transaction branches and existing or external coverage, audit 1.1–1.26, link
+  the actual Stock In shortfall from 1.18 to 1.23, and add the BC Production reference review as 1.27.

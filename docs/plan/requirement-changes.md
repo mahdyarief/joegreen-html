@@ -13,6 +13,33 @@ How to record a change:
 
 ## Log
 
+### 2026-12-08 — Standard and Special packing sample
+
+- Exercise the existing PRD-08 distinction in the M2 Night sample. Use a planner's double-packing note for the
+  4,600 mm T45 line and leave the 5,500 mm T45 line on Standard. See [Production Planning](inventory-planning/production-planning.md#bc-production-order-sample-2026-12-08).
+
+### 2026-12-08 — Cutting List summary and floor printout
+
+- Show Machine No. next to Lane. Group the yard and shift, planned pieces, concrete volume and panel-type
+  breakdown in the screen summary. Use an A4 landscape sheet with writing room, a print timestamp and
+  page numbers for the yard. See [PRD-08.28–29](inventory-planning/cutting-list.md#requirement-changes--2026-12-08-cutting-list-review).
+
+### 2026-12-08 — Journey 1 branch and scenario audit
+
+- Map existing decisions from Create Order through Stock Out under ORD-01–08, PRD-01–09, INV-01–03,
+  INV-05 and SYNC-01–10. Link each branch to a chapter, a Free Use control, an automated check or an external
+  handoff. Business rules come from the existing baseline.
+- Link the Mobile short bundle to the same Web SO allocation. Use distinct QR guard and missing reason
+  walkthroughs, and add the multi-customer T45 plan review. See [Journey 1, task 1-11](guided-journey/journey-1-order-to-delivery.md#tasks).
+
+### 2026-12-08 — Verify T45 against BC Production
+
+- Add a curated BC Production item and UOM sample. Use the existing T and 45 mappings in Product import and
+  show the generated Product ID and linked variants in Check BC Item. See
+  [Product](master-data/product.md#bc-production-catalog-review-2026-12-08).
+- Use open BSO references for five simulated orders and a processed shift with active T45, W45, W30 and N00
+  items. See [Production Planning](inventory-planning/production-planning.md#bc-production-order-sample-2026-12-08).
+
 ### 2026-12-08 — Open the lane report from Cutting List
 
 - PRD-08 carries the production date, yard and shift to Production Plan Report. PRD-09 shows the total planned
@@ -441,7 +468,7 @@ How to record a change:
 | PRD-05 One yard per plan | Same-date/shift lane exclusivity verified in the mock 2026-12-06 | same |
 | PRD-06 Save draft + auto-save | Done 2026-12-05 (no warning on in-app navigation) | same |
 | PRD-07 QR from plan | Done (verify) | [inventory-planning/production-plan-report.md](inventory-planning/production-plan-report.md#requirement-changes--2026-12-05) |
-| PRD-08 Cutting / packing list | Done for the meeting scope (2026-12-05); Excel ideas PRD-08.10–15 and re-cut / re-pack lists still proposed | [inventory-planning/cutting-list.md](inventory-planning/cutting-list.md) (new) |
+| PRD-08 Cutting / packing list | Done for the meeting scope (2026-12-05). Updated web summary and A4 floor printout (2026-12-08). Re-cut and re-pack lists remain proposed | [inventory-planning/cutting-list.md](inventory-planning/cutting-list.md) |
 | PRD-09 Plan report summary + m³ | Done (verified 2026-12-05; was already built) | [inventory-planning/production-plan-report.md](inventory-planning/production-plan-report.md#requirement-changes--2026-12-05) |
 | PRD-10 Debug hidden | Done (verified 2026-12-05) | [inventory-planning/production-planning.md](inventory-planning/production-planning.md#requirement-changes--2026-12-05) |
 | PRD-11 Lane utilization | Partial (later) | same |

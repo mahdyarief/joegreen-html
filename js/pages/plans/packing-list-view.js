@@ -16,13 +16,14 @@ function packingPlan(row) {
 
 function bundleQrStatus(bundle) {
   if (bundle.status === "INVALID") return statusBadge("INVALID", { label: "Invalid QR" });
+  if (bundle.bundleCode && bundle.printedAt) return statusBadge("QR_PRINTED", { label: "QR Printed" });
   return statusBadge(bundle.bundleCode ? "GENERATED" : "NOT_GENERATED");
 }
 
 function bundlePreview(row) {
   return table({ rows: row.bundleDetails, wrapperClass: "rounded-md border bg-background [&_td]:py-0.5! [&_tbody_tr]:h-10", columns: [
     { title: "BUNDLE / QR CODE", className: "wrap-anywhere", render: bundle => bundle.bundleCode ?? "—" },
-    { title: "CUSTOMER / SALES ORDER", render: bundle => html`${row.customer}
+    { title: "CUSTOMER / SALES ORDER", className: "whitespace-normal! wrap-anywhere", render: bundle => html`${row.customer}
       ${bundle.orderCode ? html`<p class="text-xs text-muted-foreground">${bundle.orderCode}</p>` : ""}` },
     { title: "PLANNED PCS", className: "text-right whitespace-nowrap", render: bundle => count(bundle.plannedPieces) },
     { title: "QR STATUS", className: "whitespace-nowrap", render: bundleQrStatus },
@@ -52,12 +53,12 @@ export function bindPackingBundlePreview(target, rows) {
 export function renderPackingRows(rows, yardCode, packed) {
   return table({ rows, striped: false, columns: [
     { title: "LANE", className: "font-bold whitespace-nowrap", render: row => formatLaneLabel(row.laneCode, yardCode) },
-    { title: "PRODUCT / ITEM CODE", render: row => html`<span class="font-medium">${row.productName ?? row.productCode ?? row.itemCode} · ${count(row.lengthMm)} mm</span>
+    { title: "PRODUCT / ITEM CODE", className: "whitespace-normal! wrap-anywhere", render: row => html`<span class="font-medium">${row.productName ?? row.productCode ?? row.itemCode} · ${count(row.lengthMm)} mm</span>
       ${row.productCode ? html`<p class="text-xs text-muted-foreground">Product ID ${row.productCode}</p>` : ""}
       <p class="text-xs text-muted-foreground">Item ${row.itemCode}</p>` },
-    { title: "CUSTOMER / SALES ORDER", render: row => html`${row.customer}${row.orderCodes.length ? html`
+    { title: "CUSTOMER / SALES ORDER", className: "whitespace-normal! wrap-anywhere", render: row => html`${row.customer}${row.orderCodes.length ? html`
       <p class="text-xs text-muted-foreground">${row.orderCodes.join(", ")}</p>` : ""}` },
-    { title: "PACKING PLAN", render: packingPlan },
+    { title: "PACKING PLAN", className: "whitespace-normal! wrap-anywhere", render: packingPlan },
     { title: "QR READY", render: row => html`<p class="font-medium tabular-nums">${count(row.qrReady)} / ${count(row.bundles)}</p>
       <button type="button" class="btn group print:hidden" data-variant="ghost" data-size="sm" data-view-bundles="${row._index}" data-tour="packing-view-bundles-${row._index}"
         aria-expanded="false" aria-controls="packing-bundles-${row._index}">

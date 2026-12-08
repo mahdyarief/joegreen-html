@@ -115,8 +115,29 @@ try {
     ["production-planning-detail",`/inventories/production-planning/${plannings[0].id}`,{id:plannings[0].id},"tab=stock-in","#planning-tab #lanes",/STOCK-IN/],
     ["production-planning-detail",`/inventories/production-plan-report/${plannings[0].id}`,{id:plannings[0].id},"tab=po-lane","#planning-tab",/PRODUCTS/],
   ];
-  const sourceListPagers={"inventory-management-list":true,"adjustment-list":false,"broken-product-list":true,"production-planning-list":true,"so-planning-monitor-list":true};
-  for(const [module,path,params,query,selector,expected] of cases){const outlet=new OutletNode(),page=(await import(`../js/pages/inventories/${module}.js`)).default;const destroy=await page(outlet,{params,path,query:new URLSearchParams(query),navigate(destination){throw new Error(`Unexpected navigation to ${destination}`);}});let target=outlet;for(const part of selector.split(" ").filter(Boolean))target=target.querySelector(part);assert.match(target.innerHTML,expected,`${module} ${query}: initial HTML render`);if(Object.hasOwn(sourceListPagers,module)){assert.equal(target.innerHTML.includes("data-table-go-page"),sourceListPagers[module],`${module}: source quick-jumper setting`);assert.match(target.innerHTML,/class="order-3">1 \/ /,`${module}: source simple pager`);assert.equal(target.innerHTML.includes("data-table-page-size"),false,`${module}: no default size changer below AntD's 50-row threshold`);}destroy?.();}
+  const sourceListPagers = {
+    "inventory-management-list": { quickJumper: true, total: items.length },
+    "adjustment-list": { quickJumper: false, total: 0 },
+    "broken-product-list": { quickJumper: true, total: 0 },
+    "production-planning-list": { quickJumper: true, total: plannings.length },
+    "so-planning-monitor-list": { quickJumper: true, total: salesOrders.length },
+  };
+  for (const [module, path, params, query, selector, expected] of cases) {
+    const outlet = new OutletNode();
+    const page = (await import(`../js/pages/inventories/${module}.js`)).default;
+    const destroy = await page(outlet, { params, path, query: new URLSearchParams(query),
+      navigate(destination) { throw new Error(`Unexpected navigation to ${destination}`); } });
+    let target = outlet;
+    for (const part of selector.split(" ").filter(Boolean)) target = target.querySelector(part);
+    assert.match(target.innerHTML, expected, `${module} ${query}: initial HTML render`);
+    const pager = sourceListPagers[module];
+    if (pager) {
+      assert.equal(target.innerHTML.includes("data-table-go-page"), pager.quickJumper, `${module}: source quick-jumper setting`);
+      assert.match(target.innerHTML, /class="order-3">1 \/ /, `${module}: source simple pager`);
+      assert.equal(target.innerHTML.includes("data-table-page-size"), pager.total > 50, `${module}: AntD's 50-row size changer threshold`);
+    }
+    destroy?.();
+  }
   console.log("PASS: actual initial render branches for all Inventory pages and all Planning detail tabs through outlet harness");
 
   const { default: PlanningDetail } = await import("../js/pages/inventories/production-planning-detail.js");
@@ -133,6 +154,7 @@ try {
     });
     assert(outlet.innerHTML.includes(`aria-selected="true" data-tab="${visibleTab}"`));
     assert(!outlet.innerHTML.includes(`data-tab="${hiddenTab}"`));
+    assert.equal(outlet.innerHTML.includes('data-tour="planning-cutting-list"'), entry === "production-plan-report");
     assert(!outlet.querySelector("#planning-tab").querySelector("#lanes").innerHTML.includes("data-validate"));
     dispose?.();
   }

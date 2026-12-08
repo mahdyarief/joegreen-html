@@ -393,3 +393,47 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
   Optimal 95–100 %, Over > 100 %; lane length = net casting length from Yard Configuration (PRD-08.11).
   Where: lane cards in `production-planning-po-lanes.js`. Done when: an over-length lane shows Over and blocks
   submit or offers reduce.
+
+### Integrated staging samples (2026-12-07)
+
+- [x] Generate five processed SO plans and one draft for the linked December examples using their BSO lines,
+  Product IDs, reference yard and standard allocator. Keep order and item IDs, Customer POs, PO lines and bundles
+  joined. Generate the separate A1 stock sample from the reference lane, panel and scan shape. The Sources tab can
+  open the order for staff with order access.
+- [x] Verify original order, open balance, allocation, source, lane and QR bundle through the API and the
+  Order → Monitor → Production Planning path at 1440×900.
+- [x] Add processed plan `PP-20261218-008` for M3, Day on 18 December 2026. Five existing SOs contribute nine
+  lines, 156 pieces and 37 bundles across six lanes. Use the configured 120 m lane capacity. The allocator fills
+  lanes in sequence, groups each lane by Product ID, and combines compatible lines from different SOs.
+
+### Grouped Sales Order samples (2026-12-08)
+
+- [x] Expand the six plans that had one SO to three or four released SOs from the existing December sample.
+  Preserve plan IDs and original allocations. Move `PP-20261202-002` to 7 December so three SOs are due by the
+  slot. Use M1, M2 or M3 for configured lanes with enough capacity and no competing processed plan in the slot.
+- [x] Apply new processed allocations to the corresponding Monitor lines and show all four SOs in the draft
+  without reserving them. Preserve drafts already edited and plans with printed QR or stock history in older saves.
+
+### Varied customer and panel sample (2026-12-08)
+
+- [x] Add five confirmed sample orders from the staging BSO lines for Chip Eng Seng, CMC, Debenho, Gammon
+  and Incorporated Builders. Each order has its own Customer PO, SO and confirmation history.
+- [x] Process all 11 order lines in `PP-20261229-009`, M2 Day on 30 December. The 101 pcs form 21 bundles
+  across 10 lanes. The report shows 99% use on lane 01 and 96% on lane 10.
+- [x] Check that the Cutting List shows the four recorded panel types, matches the report's 12.98 m³, and combines
+  the shared 3,300 mm item for Chip Eng Seng and CMC on lane 01. The 2,200 mm order line splits across lanes 01
+  and 02. The Packing List keeps customer and SO visible for each QR and shows a two-size bundle allocation.
+
+### BC Production order sample (2026-12-08)
+
+- [x] Build five simulated confirmed orders from open Production BSO references in JOE Green Marketing Pte Ltd.
+  The eight line items were checked in the standard BC Items API as unblocked. Their mapped panel types are
+  XS, X1, X2 and X3, and the wire combinations are T45, W45, W30 and N00.
+- [x] Use 18 pcs of `PC20000006004600T45` and one pc of `PC20000006005500T45` from BSO-JGMPL26-00040
+  for Cheng Ji Builder's FONDA CHANGI CAMP S1 order. Keep all sample quantities within the verified BSO balances.
+- [x] Verify `PP-20261230-010` for M2 Night on 31 December shows 76 pcs, 20 bundles, 8 lanes,
+  224.1 m planned length and 18.42 m³. The T45 Product Master is `PX2000000600XXXXT45`.
+- [x] Show both packing instructions on `PP-20261230-010`. The T45 4,600 mm source has the sample note
+  "Double-pack each bundle." on lanes 01 and 02. The 5,500 mm source uses Standard. In a new plan the planner
+  enters the note per line in **Summary → Selected Sources → Packing instruction** before processing.
+  [WhatsApp packing brief](../../../workflow/feedback/wa-feedback.md#L3).

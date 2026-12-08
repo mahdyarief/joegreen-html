@@ -1,22 +1,13 @@
 import { orders, orderLogs } from "../mock/orders.js";
-import { bundleRange } from "../lib/bundle-rules.js";
+import { reconcileConfirmedOrders } from "../lib/sales-order-source.js";
 import { salesOrders } from "../mock/production-plannings.js";
 
 export const isOpenSalesOrder = order => order?.status === "order_confirmed";
+export const salesOrderFor = id => salesOrders.find(row => String(row.id) === String(id));
 
 // Mock only: a successful BC confirmation makes the SO available to Planning and Monitor.
 export function registerReleasedSalesOrder(order) {
-  if (salesOrders.some(row => row.id === order.id)) return;
-  salesOrders.push({
-    id: order.id, orderCode: order.bcSalesOrderNo, customerPoNumber: order.customerPoNumber,
-    deliveryStartDate: order.deliveryStartDate, deliveryEndDate: order.deliveryEndDate,
-    status: order.status, Project: order.Project,
-    lines: order.Items.filter(row => row.category === "PANEL").map((row, index) => ({
-      ...row, orderId: order.id, displayOrder: index + 1, qtyProductionPlanned: 0, qtyRemainingToPlan: row.quantity,
-      thicknessMm: row.ProductMaster.thicknessMm, diameterMm: row.ProductMaster.diameterMm,
-      ...bundleRange(row.ProductMaster.thicknessMm),
-    })),
-  });
+  reconcileConfirmedOrders({ orders: [order], salesOrders });
 }
 
 // Mock only: apply closed Sales Orders received from BC while retaining order history.

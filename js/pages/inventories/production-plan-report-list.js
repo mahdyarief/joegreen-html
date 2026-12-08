@@ -124,13 +124,15 @@ export default async function PlanReports(el, ctx) {
     for (const row of cutting.rows) byLane.set(row.laneCode, [...(byLane.get(row.laneCode) ?? []), row]);
     const laneM3 = lane => { const items = byLane.get(lane.laneCode) ?? []; return items.length ? items.some(row => row.volumeMissing) ? "—" : items.reduce((sum, row) => sum + row.volumeM3, 0).toFixed(2) : "—"; };
     const used = rows.filter(lane => lane.plannedMm > 0).length, over = rows.filter(lane => percent(lane.plannedMm, lane.capacityMm) > 100).length;
+    const totalPlannedMm = rows.reduce((total, lane) => total + lane.plannedMm, 0);
     const cuttingHref = `#/plans/cutting-list?${new URLSearchParams({ date: productionDueDate, shift, yard: yardId })}`;
     const summary = html`<div class="mb-3 flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm">
       <strong class="text-base">${yard.code} · ${shift === "NIGHT" ? "Night" : "Day"} shift</strong>
       <span><strong class="tabular-nums">${used}</strong> / ${rows.length} lanes used</span>
+      <span>Total planned length <strong class="tabular-nums">${meter(totalPlannedMm)} m</strong></span>
       <span>Concrete <strong class="tabular-nums">${cutting.totalM3 == null ? "—" : cutting.totalM3.toFixed(2)} m³</strong></span>
       ${over ? html`<span class="badge" data-variant="destructive">${over} lane${over > 1 ? "s" : ""} over capacity</span>` : ""}
-      <a class="text-primary underline underline-offset-4" href="${cuttingHref}">Open cutting list</a>
+      <a class="text-primary underline underline-offset-4" data-tour="plan-report-cutting-list" href="${cuttingHref}">Open cutting list</a>
     </div>`;
     const details = html`${summary}${table({
       rows,

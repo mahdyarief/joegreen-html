@@ -1,8 +1,7 @@
 # Guided journeys (prototype)
 
-Status: **Planned 2026-12-05**, not started. Scope: the whole prototype (web `fe-html` + mobile `fe-html/mobile/`).
-A showcase layer on top of the mock app: not in the real product (`fe-feat-166`, `inventory-scanner`), no requirement
-ID. Code goes in `js/tour/` and `js/mock/persist.js`; no `// Mock only:` markers (decided 2026-12-05).
+Status **Implemented in the Web and Mobile prototype**. Guided journeys are a showcase layer on the mock app.
+Code goes in `js/tour/` and `js/mock/persist.js` (decision of 2026-12-05).
 
 ## Goal
 
@@ -53,20 +52,18 @@ Journey 1 · Order to delivery
 |---|---|
 | [engine.md](engine.md) | Module: tour engine, overlay, app events, starting a chapter |
 | [auto-save.md](auto-save.md) | Module: free-use save / restore / reset |
-| [journey-0-master-data-setup.md](journey-0-master-data-setup.md) | Journey 0: chapters 0.1–0.5 (run first) |
-| [journey-1-order-to-delivery.md](journey-1-order-to-delivery.md) | Journey 1: chapters 1.1–1.7 |
+| [journey-0-master-data-setup.md](journey-0-master-data-setup.md) | Journey 0, chapters 0.1–0.12 and setup workflow |
+| [journey-1-order-to-delivery.md](journey-1-order-to-delivery.md) | Journey 1, chapters 1.1–1.27 and end-to-end workflow |
 | [journey-2-stock-correction.md](journey-2-stock-correction.md) | Journey 2: chapters 2.1–2.2 |
 | [journey-3-access.md](journey-3-access.md) | Journey 3: chapters 3.1–3.2 |
 
 ## Journeys
 
-Source for every chapter: `workflow/requirement.md` §2 (roles), §3 (process), §3.2 (target journey J1–J9). Personas
-(Planner, Packer, Picker) are the §2 role names, shown as text only; the user signed in is a seeded role
-(`js/mock/roles.js`: Admin, Warehouse, Customer Creator, Customer Approver): scanner chapters run as
-**Warehouse**, other internal chapters as **Admin**. Chapter list (data only) is in `js/tour/journeys.js`.
+Every chapter references `workflow/requirement.md` §2 (roles), §3 (process) and §3.2 (target journeys J1–J9).
+The chapter list in `js/tour/journeys.js` names the persona and the sign-in role. Journey 1 uses Loading Team for the
+scanner and Admin for internal Web actions. Journey 2 also uses Repacking Team.
 
-- J4 (quantity change at scan) and DO / picking list (INV-05) are **not in the prototype** (no endpoint, open
-  question 25): no chapter. Add one when the screen exists.
+- Journey 1 covers packed quantity changes on both Mobile and Web. Delivery Orders and picking lists come from Business Central.
 - Steps inside each chapter are written from the menu doc of the screen (copy and button names as built), in each
   journey doc's tasks.
 - Every chapter follows what the prototype shows where it differs from the requirement's target (SYNC items still Gap).

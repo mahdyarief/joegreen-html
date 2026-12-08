@@ -4,7 +4,7 @@ import { concreteDensity } from "../mock/concrete-density.js";
 import { bcItems } from "../mock/bc-items.js";
 import { delay, fail, paginate } from "./_util.js";
 import { checkBcItem, evaluateBcMapping } from "./bc-mapping.js";
-import { mapBcItemToProduct } from "../pages/master-data/product-logic.js";
+import { isBcItemLinkedToProduct, mapBcItemToProduct } from "../pages/master-data/product-logic.js";
 import { emit } from "../tour/events.js";
 import { bcPull } from "./bc-pull.js";
 const identities = ["panelType", "thicknessMm", "diameterMm", "hollowCount", "widthMm", "wireType", "wiredCode", "grooveCount", "wireTail"];
@@ -12,7 +12,7 @@ const identities = ["panelType", "thicknessMm", "diameterMm", "hollowCount", "wi
 const panelTypeOrder = new Map(["XS", "X3", "X2", "X1", "UL"].map((type, index) => [type, index]));
 const jobs = new Map();
 const linkedVariant = (row, no) => row?.bcVariantNos?.includes(no);
-const linked = no => rows.find(row => (row.source === "BC" && row.externalKey === no) || linkedVariant(row, no));
+const linked = no => rows.find(row => isBcItemLinkedToProduct(row, no));
 const stagedMaster = item => item.localStatus.status === "IMPORTED"
   ? rows.find(row => row.id === item.localStatus.productMasterId)
   : null;

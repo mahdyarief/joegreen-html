@@ -7,6 +7,8 @@ export const DEFAULT_PANEL_LENGTH_STEP_MM = 50;
 export { wireOptions } from "../../lib/wire-types.js";
 export const isPatternWireType = usesWireCode;
 export const getProductSource = source => ({ label: source === "BC" ? "BC" : "E-Ordering", color: source === "BC" ? "blue" : "default", isBcLinked: source === "BC" });
+export const isBcItemLinkedToProduct = (product, itemNo) =>
+  (product.source === "BC" && product.externalKey === itemNo) || product.bcVariantNos?.includes(itemNo);
 // A BC product keeps the tail BC sent (N0B stays N0B); other products derive it from wire type and code.
 export function wireTail(p) { return p.wireTail || wireTypeTail(p.wireType, p.wiredCode); }
 export function generatePanelCode(p) {

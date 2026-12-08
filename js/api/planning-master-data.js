@@ -2,6 +2,7 @@ import { concreteDensity } from "../mock/concrete-density.js";
 import { products } from "../mock/products.js";
 import { yards } from "../mock/yards.js";
 import { bundleRange } from "../lib/bundle-rules.js";
+import { planningYardOption } from "../lib/planning-yard-options.js";
 
 export const inactiveProduct = id => products.some(p => p.id === id && (p.status === "INACTIVE" || p.deletedAt));
 
@@ -18,12 +19,5 @@ export function planningProducts() {
 }
 
 export function planningYards({ historical = false } = {}) {
-  return yards.filter(yard => historical || yard.status === "ACTIVE").map(yard => ({
-    id: yard.id, code: yard.code, name: yard.name,
-    lanes: yard.lanes.filter(lane => historical || lane.laneStatus !== "MISSING_FROM_BC").map(lane => ({
-      id: lane.BcResourceId, BcResourceId: lane.BcResourceId, laneCode: lane.no,
-      capacityMm: Math.round((lane.capacityMeters ?? 0) * 1000), otherUsedMm: 0,
-      ready: lane.laneStatus === "CONFIGURED" && lane.capacityMeters > 0, status: lane.laneStatus,
-    })),
-  }));
+  return yards.filter(yard => historical || yard.status === "ACTIVE").map(yard => planningYardOption(yard, { historical }));
 }

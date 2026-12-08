@@ -181,3 +181,19 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
   (PRD-02.2), but the order stays in Order List with status Closed, detail and history read-only. Nothing is deleted. The mock applies a simulated BC close in Journey 1.24 and verifies the closed SO is absent from both processing views (2026-12-06).
   Where: mock BC sync in `js/api/sales-order-planning-monitors.js`, `js/api/orders.js` status. Backend B17. Done when:
   the closed mock SO is gone from the monitor and shows as Closed in Order List.
+
+### Integrated staging samples (2026-12-07)
+
+- [x] The Monitor lists the H038/04 sample delivery as Not Planned. Simulated December orders C031/03 and A021/01
+  show Partial and Full. Search accepts the original Order ID, Sales Order number or Customer PO. View Order opens
+  the original order for staff with permission.
+- [x] C031/03 shows 4 planned of 55 pcs on the 3,000 mm line. A021/01 shows 16 planned of 16 pcs. Expand the
+  line to open its Production Planning Detail. The remaining C031/03 pieces are available for further planning.
+- [x] (2026-12-07) Release all confirmed December sample orders in the mock and show their Customer POs. The Monitor
+  has 30 Sales Orders with panel lines. C032/04 has 40 and 15 pcs in two
+  shifts. G006/02 has a draft and remains Not Planned. Older saves keep edits when the extra SOs and plans are added.
+- [x] (2026-12-07) The processed M3 plan `PP-20261218-008` appears in the allocations of C031/03, C004/04,
+  C006/07, C042/02 and C046/01. C031/03's 3,000 mm line shows both its earlier 4 pcs and the 24 pcs from this plan.
+  Its other available quantities and each SO's remaining balance stay available to planning.
+- [x] (2026-12-08) Monitor lines link to the grouped three- and four-SO processed samples, with remaining pieces
+  calculated from all their processed lane allocations. The four-SO draft adds no allocations to the Monitor.

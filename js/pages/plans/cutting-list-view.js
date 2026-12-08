@@ -5,6 +5,8 @@ import { table } from "../inventories/inventory-ui.js";
 import { formatPlanningCount as count } from "../inventories/planning-shared.js";
 
 const m3 = value => value == null ? "—" : value.toFixed(2);
+const productionDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
+const writeIn = () => html`<span class="cutting-write-in" aria-hidden="true"></span>`;
 
 function packing(row) {
   if (!row.packingNotes.length) return formatPackingInstruction();
@@ -17,38 +19,59 @@ function packing(row) {
   </ul>`;
 }
 
-export function renderCuttingSheet(data, { date, shift, printed, blank }) {
+function cuttingSummary(data, date, shiftLabel) {
+  const parsedDate = new Date(date);
+  return html`<header class="cutting-header">
+    <div class="cutting-masthead">
+      <div><img src="assets/logo.png" alt="JOE Green"><h1>Cutting List</h1></div>
+      <span>Printed <time data-cutting-printed-at></time></span>
+    </div>
+    <div class="cutting-summary">
+      <div class="cutting-slot">
+        <span class="cutting-summary-label">Yard / shift</span>
+        <h2>${data.yard.code} · ${shiftLabel} shift</h2>
+        <time datetime="${date}">${Number.isNaN(+parsedDate) ? date : productionDate.format(parsedDate)}</time>
+      </div>
+      <div class="cutting-pcs-summary">
+        <span class="cutting-summary-label">Planned cut</span>
+        <strong>${count(data.totalPcs)}</strong> <span class="cutting-unit">pcs</span>
+      </div>
+      <div class="cutting-capacity" data-over="${data.overShiftVolumeLimit}">
+        <span class="cutting-summary-label">Concrete volume</span>
+        <strong>${m3(data.totalM3)}</strong> <span class="cutting-unit">/ ${count(data.shiftVolumeLimitM3)} m³</span>
+        ${data.totalM3 != null && data.shiftVolumeLimitM3 > 0 ? html`
+          <meter aria-label="Concrete volume against shift limit" min="0" max="${data.shiftVolumeLimitM3}" value="${Math.min(data.totalM3, data.shiftVolumeLimitM3)}"></meter>` : ""}
+        ${data.overShiftVolumeLimit ? html`<span class="cutting-overtime">Over shift limit · Overtime</span>` : ""}
+      </div>
+      ${data.volumeByPanelType.length ? html`<div class="cutting-types">
+        <span class="cutting-summary-label">Concrete by panel type</span>
+        <dl>${data.volumeByPanelType.map(({ label, volumeM3, volumeMissing }) => html`
+          <div><dt>${label ?? "Unclassified"}</dt><dd>${volumeMissing ? "—" : html`${m3(volumeM3)} <span class="cutting-unit">m³</span>`}</dd></div>`)}</dl>
+      </div>` : ""}
+    </div>
+  </header>`;
+}
+
+export function renderCuttingSheet(data, { date, shift }) {
   const shiftLabel = shift === "NIGHT" ? "Night" : "Day";
   return html`<div class="cutting-sheet">
-    <header class="mb-3 space-y-1 text-sm">
-      <div class="flex flex-wrap items-baseline gap-x-6 gap-y-1 print:gap-x-3">
-        <h2 class="text-base font-bold print:text-sm"><span class="hidden print:inline">Cutting List · </span>${data.yard.code} · ${shiftLabel} shift · ${date}</h2>
-        <span>Concrete <strong class="tabular-nums">${m3(data.totalM3)} m³</strong> / ${data.shiftVolumeLimitM3} m³</span>
-        ${data.overShiftVolumeLimit ? html`<span class="badge" data-variant="destructive">Over ${data.shiftVolumeLimitM3} m³: overtime</span>` : ""}
-        <span><strong class="tabular-nums">${count(data.totalPcs)}</strong> pcs</span>
-        <span class="hidden text-muted-foreground print:inline">Printed ${printed}</span>
-      </div>
-      ${data.volumeByPanelType.length ? html`
-        <dl class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <dt class="text-muted-foreground">Concrete by panel type</dt>
-          ${data.volumeByPanelType.map(({ label, volumeM3, volumeMissing }) => html`<dd>${label ?? "Unclassified"} <strong>${volumeMissing ? "—" : `${m3(volumeM3)} m³`}</strong></dd>`)}
-        </dl>` : ""}
-    </header>
+    ${cuttingSummary(data, date, shiftLabel)}
     ${data.rows.length ? html`${table({ rows: data.rows, columns: [
       { title: "LANE", className: "cutting-lane font-bold whitespace-nowrap", render: row => formatLaneLabel(row.laneCode, data.yard.code) },
-      { title: "MACHINE NO.", className: "cutting-machine hidden print:table-cell", render: blank },
-      { title: "PRODUCT", className: "cutting-product", render: row => html`<strong>${row.productName ?? row.itemCode}</strong>
+      { title: "MACHINE NO.", className: "cutting-machine whitespace-nowrap", render: () => html`
+        <span class="cutting-on-screen text-muted-foreground" aria-label="Recorded on printout">—</span>${writeIn()}` },
+      { title: "PRODUCT", className: "cutting-product whitespace-normal! wrap-anywhere", render: row => html`<strong>${row.productName ?? row.itemCode}</strong>
         <p class="text-xs text-muted-foreground">Item<span class="print:hidden"> code</span> ${row.itemCode}</p>
         ${row.productCode ? html`<p class="text-xs text-muted-foreground print:hidden">Product ID ${row.productCode}</p>` : ""}` },
       { title: "LENGTH (mm)", className: "cutting-length text-right tabular-nums", render: row => count(row.lengthMm) },
       { title: "PCS", className: "cutting-pieces text-right font-bold tabular-nums", render: row => count(row.pcs) },
       { title: "m³", className: "cutting-volume text-right tabular-nums", render: row => row.volumeMissing ? "—" : m3(row.volumeM3) },
-      { title: "CUSTOMER", className: "cutting-customer", render: row => row.customers.length > 1
+      { title: "CUSTOMER", className: "cutting-customer whitespace-normal! wrap-anywhere", render: row => row.customers.length > 1
         ? html`<ul class="list-disc space-y-0.5 pl-4">${row.customers.map(customer => html`<li>${customer}</li>`)}</ul>` : row.customers[0] ?? "Stock" },
-      { title: "PACKING", className: "cutting-packing wrap-anywhere", render: packing },
-      { title: "ACTUAL CUT", className: "cutting-actual", render: blank },
-      { title: "SHORT", className: "cutting-short", render: blank },
-    ] })}<p class="mt-3 text-xs text-muted-foreground"><strong>SHORT</strong> is the number of planned pieces still uncut. If you planned 24 pcs and cut 22, enter 2.</p>`
+      { title: "PACKING", className: "cutting-packing min-w-24 whitespace-normal! wrap-anywhere print:min-w-0", render: packing },
+      { title: "ACTUAL CUT", className: "cutting-actual cutting-print-cell", render: writeIn },
+      { title: html`SHORT <span class="cutting-column-unit">Uncut pcs</span>`, className: "cutting-short cutting-print-cell", render: writeIn },
+    ] })}`
       : html`<p class="text-muted-foreground">No processed production plan for ${data.yard.code}, ${shiftLabel.toLowerCase()} shift on ${date}. Pick another date, shift or yard.</p>`}
   </div>`;
 }

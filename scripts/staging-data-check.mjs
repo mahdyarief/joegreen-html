@@ -1,40 +1,63 @@
 import assert from "node:assert/strict";
 import { auth } from "../js/auth.js";
 import { api } from "../js/api.js";
-import { master, orderData, production, activity } from "../js/mock/staging-data.js";
+import { master, orderData, production, activity, beforeBcProductionSeed, earlierPlanningSeed, previousProductionSeed, ungroupedPlanningSeed, unscannedPlanningSeed } from "../js/mock/staging-data.js";
+import { productionOrderReferences } from "../js/mock/bc-production-order-references.js";
+import { productionBcItems, productionBcItemUoms } from "../js/mock/bc-production-catalog.js";
 import { read } from "../js/mock/staging-preview.js";
 import { users } from "../js/mock/users.js";
-import { mockSnapshot, restoreState, STATE_KEY } from "../js/mock/persist.js";
+import { compactSnapshot, mockSnapshot, onQuotaError, restoreState, saveNow, SEED_VERSION, STATE_KEY } from "../js/mock/persist.js";
 import { journeys } from "../js/tour/journeys.js";
+import { shippingDefaults } from "../js/pages/projects/create-order.js";
 
 const storage = new Map();
+let mockQuota = 1_000_000;
 globalThis.localStorage = {
   getItem: key => storage.get(key) ?? null,
-  setItem: (key, value) => storage.set(key, value),
+  setItem: (key, value) => {
+    if (key === STATE_KEY && value.length > mockQuota) throw new DOMException("Test quota", "QuotaExceededError");
+    storage.set(key, value);
+  },
   removeItem: key => storage.delete(key),
 };
+assert.deepEqual(compactSnapshot().changes, { arrays: {}, objects: {}, maps: {} });
 const source = (table, key, id) => read(table).find(row => row[key] === String(id));
 const admin = users.find(user => user.roleName === "Admin");
 const customer = users.find(user => user.roleName === "Customer Creator");
 const order = orderData.orders[0], plan = production.plannings[0];
+const stagedPlanIds = new Set(read("tb_production_planning").map(row => row.id));
+const simulatedPlans = production.plannings.filter(row => !stagedPlanIds.has(row.id));
+const varied = simulatedPlans.find(row => row.code === "PP-20261229-009");
+const bcProductionPlan = simulatedPlans.find(row => row.code === "PP-20261230-010");
+const fromStaging = row => row.sourceEnvironment !== "Production";
+const variedOrderIds = new Set(varied.sources.map(source => source.OrderId));
+const simulatedPlanIds = new Set(simulatedPlans.map(row => row.id));
+const simulatedItemIds = new Set(simulatedPlans.filter(row => row.status === "PROCESSED")
+  .flatMap(row => row.bundles.map(bundle => bundle.Item.id)));
 auth.save(admin);
 
 for (const [rows, table, key] of [
-  [master.products, "tb_product_master", "id"], [master.customers, "tb_customer", "stagingId"],
-  [master.projects, "tb_project", "stagingId"], [master.trucks, "tb_truck", "id"],
+  [master.products.filter(fromStaging), "tb_product_master", "id"], [master.customers.filter(fromStaging), "tb_customer", "stagingId"],
+  [master.projects.filter(fromStaging), "tb_project", "stagingId"], [master.trucks, "tb_truck", "id"],
   [master.roles, "tb_role", "id"], [master.accounts, "tb_account", "id"],
-  [orderData.orders.filter(row => !row.Items.every(item => item.id.startsWith("vol-"))), "tb_order", "id"], [production.plannings, "tb_production_planning", "id"],
-  [production.bundles, "tb_production_planning_bundle", "id"], [production.items, "tb_item", "id"],
+  [orderData.orders.filter(row => fromStaging(row) && !row.Items.every(item => item.id.startsWith("vol-"))), "tb_order", "id"],
+  [production.plannings.filter(row => stagedPlanIds.has(row.id)), "tb_production_planning", "id"],
+  [production.bundles.filter(row => !simulatedPlanIds.has(row.ProductionPlanning.id)), "tb_production_planning_bundle", "id"],
+  [production.items.filter(row => !simulatedItemIds.has(row.id)), "tb_item", "id"],
   [activity.bcIntegrationLogs, "tb_bc_integration_runs", "id"],
 ]) {
   const stagedIds = new Set(read(table).map(row => row.id));
   assert(rows.length > 0 && rows.every(row => stagedIds.has(String(row[key]))), table);
 }
-assert.equal(master.products.length, read("tb_product_master").filter(row => !row.deletedAt).length);
+assert.equal(master.products.filter(fromStaging).length, read("tb_product_master").filter(row => !row.deletedAt).length);
 // Sample orders: every item is a staging BSO line with delivered quantity, never more than BC delivered, all in December.
 const deliveredLines = new Map(read("bsoDeliveredLines").map(line => [line.id, line]));
 const samples = orderData.orders.filter(row => row.Items.every(item => item.id.startsWith("vol-")));
-assert(samples.length === 62 && new Set(samples.map(row => row.Project.Customer.id)).size === 62);
+const originalSamples = samples.filter(row => !variedOrderIds.has(row.id));
+assert(originalSamples.length === 62 && new Set(originalSamples.map(row => row.Project.Customer.id)).size === 62);
+assert.equal(samples.length, 67);
+assert.equal(new Set(orderData.orders.map(row => row.customerPoNumber)).size, orderData.orders.length);
+assert(orderData.orders.every(row => row.customerPoNumber === `${row.bcBlanketOrderNo}-${row.customerPoSuffix}`));
 for (const row of samples) {
   assert(row.createdAt.startsWith("2026-12") && row.deliveryStartDate.startsWith("2026-12") && row.deliveryStartDate >= row.createdAt.slice(0, 10), row.orderCode);
   for (const item of row.Items) {
@@ -46,6 +69,15 @@ for (const row of samples) {
 const owners = new Set(master.projects.map(project => project.CustomerId));
 assert.deepEqual(new Set(master.customers.map(customer => customer.id)), owners);
 assert.deepEqual(new Set(master.bcCustomers.map(customer => customer.no)), new Set(master.customers.map(customer => customer.registrationNumber)));
+for (const customer of master.customers) {
+  const stagedPostalCode = source("tb_customer", "id", customer.stagingId)?.postalCode;
+  assert.match(customer.postalCode, /^\d{6}$/);
+  if (stagedPostalCode) assert.equal(customer.postalCode, stagedPostalCode);
+}
+const projectWithoutPostalCode = master.projects.find(project => !project.postalCode?.trim());
+const shippingProject = await api.projects.get(projectWithoutPostalCode.id);
+assert.equal(shippingDefaults(shippingProject).postalCode, shippingProject.Customer.postalCode);
+assert.equal(shippingDefaults({ ...shippingProject, postalCode: order.postalCode }).postalCode, order.postalCode);
 const [customerList, projectList, customerDetail] = await Promise.all([
   api.customers.list(), api.projects.list(), api.customers.get(order.Project.Customer.id),
 ]);
@@ -62,9 +94,11 @@ assert(master.bcItems.every(row => !row.localStatus.itemId
 assert(!Object.hasOwn(master.accounts[0], "password"));
 assert.equal(order.Project.code, source("tb_project", "id", source("tb_order", "id", order.id).ProjectId).code);
 assert.equal(order.Items[0].itemCode, source("tb_order_item", "OrderId", order.id).itemCode);
-assert.equal(order.bcSalesOrderNo, source("tb_bc_integration_outbox", "sourceId", order.id).bcDocumentNo);
+assert.equal(order.bcSalesOrderNo, `SO-${order.orderCode}`);
+assert.notEqual(order.orderCode, source("tb_order", "id", order.id).orderCode);
+assert.notEqual(plan.code, source("tb_production_planning", "id", plan.id).code);
 
-const slot = api.productionPlannings.latestProcessedSlot();
+const slot = { date: plan.productionDueDate, yardId: plan.YardConfigurationId, shift: plan.shift };
 const [cutting, packing, snapshotOrder, runs, guides, blackouts] = await Promise.all([
   api.productionPlannings.cuttingList(slot), api.productionPlannings.packingList(slot),
   api.orders.get(order.id), api.settings.bcLogs({ pageSize: 100 }),
@@ -78,7 +112,208 @@ assert.equal(guides.meta.total, 0);
 assert.equal(blackouts.meta.total, 0);
 assert.equal((await api.orders.listReplacementClaims({ pageSize: 100 })).meta.total, 0);
 
-const firstMovement = production.inventoryMovements[0];
+const monitor = await api.salesOrderPlanningMonitors.list({ pageSize: 100 });
+assert.deepEqual(new Set(monitor.data.map(row => row.planningStatus)), new Set(["NOT_PLANNED", "PARTIAL", "FULL"]));
+const confirmedPanelOrders = orderData.orders.filter(row => row.status === "order_confirmed" && row.Items.some(item => item.category === "PANEL"));
+assert(orderData.orders.filter(row => row.status === "order_confirmed").every(row => Boolean(row.bcSalesOrderNo)));
+assert.equal(monitor.meta.total, confirmedPanelOrders.length);
+assert.equal((await api.salesOrderPlanningMonitors.list({ page: 2 })).data.length, 10);
+assert.deepEqual(new Set(monitor.data.map(row => row.id)), new Set(confirmedPanelOrders.map(row => row.id)));
+assert.equal((await api.salesOrderPlanningMonitors.get(order.id)).planningStatus, "NOT_PLANNED");
+assert.equal(simulatedPlans.length, 9);
+for (const [projectCode, status] of [["C031/03", "PARTIAL"], ["A021/01", "FULL"]]) {
+  const sample = samples.find(row => row.Project.code === projectCode);
+  const [orderView, monitorResult, lines, available] = await Promise.all([
+    api.orders.get(sample.id), api.salesOrderPlanningMonitors.list({ search: sample.orderCode }),
+    api.salesOrderPlanningMonitors.lines(sample.id), api.productionPlannings.salesOrderCandidates({ productionDueDate: sample.deliveryStartDate, search: sample.bcSalesOrderNo }),
+  ]);
+  assert.equal(orderView.planningSalesOrderId, sample.id);
+  assert.equal((await api.orders.list({ search: sample.bcSalesOrderNo })).data[0].id, sample.id);
+  assert.equal((await api.orders.list({ search: sample.customerPoNumber })).data[0].id, sample.id);
+  assert.equal((await api.salesOrderPlanningMonitors.list({ search: sample.customerPoNumber })).data[0].id, sample.id);
+  assert.deepEqual(monitorResult.data.map(row => [row.orderCode, row.sourceOrderCode, row.planningStatus]),
+    [[sample.bcSalesOrderNo, sample.orderCode, status]]);
+  assert.equal(available.meta.total, Number(status === "PARTIAL"));
+  const linkedPlan = simulatedPlans.find(row => row.sources.some(source => source.OrderId === sample.id));
+  const planDetail = await api.productionPlannings.get(linkedPlan.id);
+  assert.equal(planDetail.sources[0].orderCode, sample.bcSalesOrderNo);
+  assert.equal(planDetail.sources[0].customerPoNumber, sample.customerPoNumber);
+  assert.equal((await api.productionPlannings.list({ search: sample.bcSalesOrderNo })).data[0].id, planDetail.id);
+  const allocationLine = lines.data.find(line => line.id === planDetail.sources[0].OrderItemId);
+  assert.equal(allocationLine.allocations.find(row => row.planningId === planDetail.id).currentPlannedPcs, planDetail.sources[0].plannedQty);
+  assert.equal(allocationLine.qtyProductionPlanned + allocationLine.qtyRemainingToPlan, allocationLine.quantity);
+  assert.equal(orderView.Items.find(item => item.id === allocationLine.id).qtyProductionPlanned,
+    allocationLine.allocations.reduce((sum, row) => sum + row.currentPlannedPcs, 0));
+  assert.equal(planDetail.bundles.reduce((sum, bundle) => sum + bundle.piecesCount, 0), planDetail.totalPcs);
+}
+const splitOrder = samples.find(row => row.Project.code === "C032/04");
+const split = (await api.salesOrderPlanningMonitors.lines(splitOrder.id)).data[0];
+assert.deepEqual(["PP-20261213-005", "PP-20261213-006"].map(code => split.allocations
+  .filter(row => row.planningCode === code).reduce((sum, row) => sum + row.currentPlannedPcs, 0)), [40, 15]);
+assert.equal(split.planningStatus, "FULL");
+const draft = simulatedPlans.find(row => row.status === "DRAFT");
+const draftOrder = await api.salesOrderPlanningMonitors.get(draft.sources[0].OrderId);
+assert.equal(draftOrder.planningStatus, "NOT_PLANNED");
+assert((await api.salesOrderPlanningMonitors.lines(draftOrder.id)).data.every(line => line.allocations.length === 0));
+await assert.rejects(api.productionPlanReports.get(draft.id));
+const draftSlot = { date: draft.productionDueDate, shift: draft.shift, yardId: draft.YardConfigurationId };
+assert.equal((await api.productionPlannings.cuttingList(draftSlot)).totalPcs, 0);
+assert.equal((await api.productionPlannings.packingList(draftSlot)).totalBundles, 0);
+
+const grouped = simulatedPlans.filter(row => row.salesOrderCount !== 5);
+assert.deepEqual(grouped.map(row => row.salesOrderCount), [3, 4, 4, 4, 3, 4]);
+for (const sample of grouped) {
+  const linesByOrder = new Map();
+  for (const id of new Set(sample.sources.map(row => row.OrderId))) {
+    const release = monitor.data.find(row => row.id === id);
+    assert(release.deliveryStartDate <= sample.productionDueDate);
+    linesByOrder.set(id, (await api.salesOrderPlanningMonitors.lines(id)).data);
+  }
+  for (const source of sample.sources) {
+    const line = linesByOrder.get(source.OrderId).find(row => row.id === source.OrderItemId);
+    const allocation = line.allocations.filter(row => row.planningId === sample.id).reduce((sum, row) => sum + row.currentPlannedPcs, 0);
+    assert.equal(allocation, sample.status === "PROCESSED" ? source.plannedQty : 0);
+    assert.equal(line.qtyProductionPlanned + line.qtyRemainingToPlan, line.quantity);
+  }
+  assert(sample.lanes.every(lane => lane.usedMm <= lane.capacityMm
+    && new Set(lane.bundles.map(bundle => bundle.line.ProductMasterId)).size === 1));
+}
+
+const multi = simulatedPlans.find(row => row.code === "PP-20261218-008");
+const multiDetail = await api.productionPlannings.get(multi.id);
+const multiReport = await api.productionPlanReports.get(multi.id);
+assert.deepEqual([multiReport.status, multiReport.stockInBundles, multiReport.invalidBundles], ["ON_CHECKING", 11, 1]);
+assert.deepEqual(multiReport.lanes.slice(0, 4).map(lane => lane.laneStatus),
+  ["COMPLETED", "NOT_COMPLETED", "ON_CHECKING", "QR_PRINTED"]);
+assert.equal(multiReport.lanes[1].returnedPcs, 6);
+assert.equal((await api.productionPlanReports.get(grouped[0].id)).status, "FULL_STOCK_IN");
+assert.equal((await api.productionPlanReports.get(grouped[1].id)).status, "QR_PRINTED");
+assert.deepEqual([multiDetail.status, multiDetail.yardCode, multiDetail.laneCount, multiDetail.sources.length,
+  multiDetail.totalPcs, multiDetail.totalBundles], ["PROCESSED", "M3", 6, 9, 156, 37]);
+assert.equal(new Set(multiDetail.sources.map(row => row.OrderId)).size, 5);
+for (const lane of multiDetail.lanes) {
+  assert(lane.usedMm <= lane.capacityMm);
+  assert.equal(new Set(lane.bundles.map(bundle => bundle.line.ProductMasterId)).size, 1);
+  assert.deepEqual(lane.bundles.map(bundle => bundle.line.lengthMm), lane.bundles.map(bundle => bundle.line.lengthMm).sort((a, b) => b - a));
+}
+assert(multiDetail.lanes.some(lane => new Set(lane.bundles.map(bundle => bundle.line.OrderId)).size > 1));
+for (const orderId of new Set(multiDetail.sources.map(row => row.OrderId))) {
+  const [orderView, { data: lines }] = await Promise.all([api.orders.get(orderId), api.salesOrderPlanningMonitors.lines(orderId)]);
+  for (const source of multiDetail.sources.filter(row => row.OrderId === orderId)) {
+    const line = lines.find(row => row.id === source.OrderItemId);
+    const allocations = line.allocations.filter(row => row.planningId === multi.id);
+    const returned = multiReport.lanes.flatMap(row => row.sources).filter(row => row.id === source.id)
+      .reduce((sum, row) => sum + (row.returnedPcs ?? 0), 0);
+    assert.equal(allocations.reduce((sum, row) => sum + row.currentPlannedPcs, 0), source.plannedQty - returned);
+    assert.equal(allocations.reduce((sum, row) => sum + row.returnedPcs, 0), returned);
+    assert.equal(line.qtyProductionPlanned + line.qtyRemainingToPlan, line.quantity);
+    assert.equal(orderView.Items.find(row => row.id === line.id).qtyProductionPlanned, line.qtyProductionPlanned);
+    assert.equal(source.customerPoNumber, orderView.customerPoNumber);
+  }
+}
+
+const variedSlot = { date: varied.productionDueDate, yardId: varied.YardConfigurationId, shift: varied.shift };
+const bcSlot = { date: bcProductionPlan.productionDueDate, yardId: bcProductionPlan.YardConfigurationId, shift: bcProductionPlan.shift };
+assert.deepEqual(api.productionPlannings.latestProcessedSlot(), bcSlot);
+assert.deepEqual([varied.salesOrderCount, varied.laneCount, varied.sources.length, varied.totalPcs, varied.totalBundles],
+  [5, 10, 11, 101, 21]);
+assert.equal(new Set(varied.sources.map(row => row.Customer.id)).size, 5);
+const variedCutting = await api.productionPlannings.cuttingList(variedSlot);
+assert.deepEqual(variedCutting.volumeByPanelType.map(row => [row.label, row.volumeM3.toFixed(2)]),
+  [["X1", "0.24"], ["X2", "4.35"], ["X3", "0.09"], ["XS", "8.29"]]);
+assert(variedCutting.rows.some(row => row.laneCode === "M2-01" && row.pcs === 11 && row.customers.length === 2));
+const variedPacking = await api.productionPlannings.packingList(variedSlot);
+assert(variedPacking.rows.some(row => row.bundleSizes.length === 2 && row.pcs === 11));
+for (const orderId of variedOrderIds) {
+  const [order, release, lines] = await Promise.all([
+    api.orders.get(orderId), api.salesOrderPlanningMonitors.get(orderId), api.salesOrderPlanningMonitors.lines(orderId),
+  ]);
+  assert.equal(order.status, "order_confirmed");
+  assert.equal(order.customerPoNumber, release.customerPoNumber);
+  assert.equal(order.bcSalesOrderNo, release.orderCode);
+  assert.equal(release.planningStatus, "FULL");
+  assert.deepEqual(orderData.orderLogs.filter(log => log.OrderId === orderId).map(log => log.toStatus),
+    ["order_created", "order_sent", "order_confirmed"]);
+  for (const line of lines.data) {
+    assert(line.allocations.every(row => row.planningId === varied.id));
+    assert.equal(line.allocations.reduce((sum, row) => sum + row.currentPlannedPcs, 0), line.quantity);
+    assert.equal(line.qtyRemainingToPlan, 0);
+  }
+}
+const splitItem = varied.sources.find(row => row.itemCodeSnapshot === "PC10064076002200N00");
+assert.deepEqual(varied.poLines.filter(row => row.ProductionPlanningSourceId === splitItem.id).map(row => row.allocatedQty), [6, 6]);
+
+assert.deepEqual([bcProductionPlan.salesOrderCount, bcProductionPlan.laneCount, bcProductionPlan.totalPcs, bcProductionPlan.totalBundles],
+  [5, 8, 76, 20]);
+const activeTypes = new Set((await api.panelTypes.options()).filter(row => row.active).map(row => row.value));
+assert.deepEqual(new Set(bcProductionPlan.sources.map(row => row.panelType)), new Set(["XS", "X1", "X2", "X3"]));
+assert(bcProductionPlan.sources.every(row => activeTypes.has(row.panelType)));
+const productionItems = new Map(productionBcItems.map(row => [row.no, row]));
+const pieceAreas = new Map(productionBcItemUoms.filter(row => row.code === "PC").map(row => [row.itemNo, row.qtyPerUOM]));
+for (const ref of productionOrderReferences) {
+  const order = orderData.orders.find(row => row.sourceEnvironment === "Production" && row.bcBlanketOrderNo === ref.bsoNo);
+  const release = await api.salesOrderPlanningMonitors.get(order.id);
+  const { data: lines } = await api.salesOrderPlanningMonitors.lines(order.id);
+  assert.equal(release.planningStatus, "FULL");
+  assert.equal(order.Project.Customer.registrationNumber, ref.customer[1]);
+  for (const [lineId, lineNo, itemNo, , outstanding, pcs] of ref.lines) {
+    const item = order.Items.find(row => row.BcBlanketSalesOrderLineId === lineId);
+    const bcItem = productionItems.get(itemNo);
+    assert.deepEqual([item.bcBlanketOrderLineNo, item.itemCode, item.quantity, item.snapDryWeightPerM2, item.lengthMm],
+      [lineNo, itemNo, pcs, bcItem.kgPerM2, bcItem.length]);
+    assert(pcs * pieceAreas.get(itemNo) <= outstanding + 1e-6);
+    assert(lines.find(row => row.id === item.id).allocations.every(row => row.planningId === bcProductionPlan.id));
+  }
+}
+const bcCutting = await api.productionPlannings.cuttingList(bcSlot);
+assert.equal(bcCutting.rows.filter(row => row.itemCode.endsWith("T45")).reduce((sum, row) => sum + row.pcs, 0), 19);
+const bcPacking = await api.productionPlannings.packingList(bcSlot);
+const specialT45 = "PC20000006004600T45", standardT45 = "PC20000006005500T45";
+const doublePack = "Double-pack each bundle.";
+assert.deepEqual(bcCutting.rows.filter(row => row.itemCode === specialT45).map(row =>
+  [row.laneCode, row.packingNotes.map(note => [note.instruction, note.pcs]), row.standardPackingPcs]),
+  [["M2-01", [[doublePack, 9]], 0], ["M2-02", [[doublePack, 9]], 0]]);
+assert.deepEqual(bcPacking.rows.filter(row => row.itemCode === specialT45).map(row =>
+  [row.laneCode, row.instruction, row.bundleSizes]), [
+  ["M2-01", doublePack, [{ pieces: 3, count: 3 }]],
+  ["M2-02", doublePack, [{ pieces: 3, count: 3 }]],
+]);
+assert.equal(bcCutting.rows.find(row => row.itemCode === standardT45).standardPackingPcs, 1);
+assert.equal(bcPacking.rows.find(row => row.itemCode === standardT45).instruction, "");
+
+for (const sample of production.plannings.filter(row => row.status === "PROCESSED")) {
+  const slot = { date: sample.productionDueDate, yardId: sample.YardConfigurationId, shift: sample.shift };
+  const [report, laneUsage, cutting, packing] = await Promise.all([
+    api.productionPlanReports.get(sample.id),
+    api.productionPlanReports.laneUsage({ ...slot, productionDueDate: slot.date }),
+    api.productionPlannings.cuttingList(slot),
+    api.productionPlannings.packingList(slot),
+  ]);
+  assert.equal(report.soCount, sample.salesOrderCount);
+  assert.equal(cutting.totalPcs, sample.totalPcs);
+  assert.equal(Number(cutting.totalM3.toFixed(2)), Number(sample.concreteVolumeM3.toFixed(2)));
+  assert.equal(packing.totalBundles, report.plannedBundles);
+  assert.deepEqual(packing.qrBundles.map(row => row.id).sort(),
+    report.qrBundles.filter(row => row.printable).map(row => row.id).sort());
+  assert.deepEqual(Object.fromEntries(packing.rows.flatMap(row => row.bundleDetails.map(bundle => [bundle.bundleCode, [bundle.status, bundle.printedAt]]))),
+    Object.fromEntries(report.qrBundles.map(bundle => [bundle.bundleCode, [bundle.status, bundle.printedAt]])));
+  for (const lane of report.lanes) {
+    const usage = laneUsage.find(row => row.laneCode === lane.laneCode);
+    assert(usage.plans.some(row => row.id === sample.id));
+    assert.equal(cutting.rows.filter(row => row.laneCode === lane.laneCode).reduce((sum, row) => sum + row.pcs, 0), lane.plannedPcs);
+  }
+  const movements = production.inventoryMovements.filter(row => row.refId === sample.id && row.movementType === "IN");
+  assert.equal(movements.length, report.stockInBundles);
+  assert.equal(movements.reduce((sum, row) => sum + row.qty, 0), report.lanes.reduce((sum, row) => sum + row.stockInPcs, 0));
+  for (const movement of movements) {
+    const bundle = sample.bundles.find(row => row.id === movement.BundleId);
+    assert.equal(bundle.status, "IN_STOCK");
+    assert.equal(movement.ItemId, bundle.Item.id);
+    assert.equal(movement.qtyAfter - movement.qtyBefore, bundle.piecesCount);
+  }
+}
+
+const firstMovement = production.inventoryMovements.find(row => row.refId === plan.id);
 const stock = await api.stock.item(firstMovement.ItemId);
 const movementPage = await api.stock.inventoryMovements({ itemId: stock.id });
 assert.equal(movementPage.records[0].BundleId, firstMovement.BundleId);
@@ -97,7 +332,7 @@ assert.equal((await api.projects.get(project.id)).selfCollectionMode, "BOTH");
 const sampleProducts = (await api.orders.availableProducts({ projectId: project.id, fulfillmentMethod: "SELF_COLLECTION" })).data;
 assert.deepEqual(new Set(sampleProducts.map(row => row.category)), new Set(["PANEL", "ACCESSORY"]));
 assert(sampleProducts.every(row => project.allowedProducts.some(entry => entry.ProductMasterId === row.id)));
-assert(Buffer.byteLength(JSON.stringify(mockSnapshot())) < 5_000_000, "the free-use snapshot fits browser storage");
+assert(Buffer.byteLength(JSON.stringify(mockSnapshot())) < 2_350_000, "the staged and Production references stay bounded when expanded");
 
 // Simulate an older Free Use save containing a project edit and a customer with no project.
 const savedProject = { ...master.projects.find(row => row.id === order.ProjectId), maxLoadsPerOrder: 12 };
@@ -112,4 +347,109 @@ assert.equal((await api.projects.list()).meta.total, projectList.meta.total);
 assert.equal((await api.customers.list()).meta.total, customerList.meta.total);
 assert(!master.customers.some(customer => customer.id === -1));
 
-console.log("PASS staging provenance, customer/project ownership and save upgrade, linked production, packing bundles, and staged Self Collection");
+// Exercise a full-format save for the same seed, followed by compaction and restore of an edit.
+storage.set(STATE_KEY, JSON.stringify({ seed: SEED_VERSION, data: mockSnapshot() }));
+assert(restoreState());
+const compactSave = storage.get(STATE_KEY);
+assert(compactSave.length < 100_000, "a few local edits preserve browser storage headroom");
+master.projects.find(row => row.id === savedProject.id).maxLoadsPerOrder = 1;
+assert(restoreState());
+assert.equal((await api.projects.get(savedProject.id)).maxLoadsPerOrder, 12);
+
+// A full origin keeps the last successful save and retries when space is available again.
+let warnings = 0;
+onQuotaError(() => warnings++);
+mockQuota = 0;
+assert.equal(saveNow(), false);
+assert.equal(saveNow(), false);
+assert.equal(warnings, 1);
+assert.equal(storage.get(STATE_KEY), compactSave);
+mockQuota = 1_000_000;
+assert(saveNow());
+
+// Older compact saves can contain an edited SO list with only the original three references.
+const legacyProjectRefs = beforeBcProductionSeed.arrays.projects.map((row, i) => row.id === savedProject.id ? savedProject : i);
+const editedSO = { ...earlierPlanningSeed.salesOrders[1], customerPoNumber: "Saved local PO" };
+const legacy = { seed: 11, changes: { arrays: { projects: legacyProjectRefs, salesOrders: [0, editedSO, 2] } } };
+storage.set(STATE_KEY, JSON.stringify(legacy));
+assert(restoreState());
+assert.equal((await api.salesOrderPlanningMonitors.list({ pageSize: 100 })).meta.total, confirmedPanelOrders.length);
+assert.equal((await api.salesOrderPlanningMonitors.get(editedSO.id)).customerPoNumber, editedSO.customerPoNumber);
+assert.equal(JSON.parse(storage.get(STATE_KEY)).seed, SEED_VERSION);
+assert.equal((await api.salesOrderPlanningMonitors.get(splitOrder.id)).planningStatus, "FULL");
+assert.equal((await api.productionPlannings.get(multi.id)).salesOrderCount, 5);
+
+// The previous seven-plan seed loads the multi-SO sample exactly once without discarding user edits.
+storage.set(STATE_KEY, JSON.stringify({ seed: 13, changes: { arrays: { projects: legacyProjectRefs } } }));
+assert(restoreState());
+assert.equal((await api.projects.get(savedProject.id)).maxLoadsPerOrder, 12);
+assert.equal(production.plannings.filter(row => row.id === multi.id).length, 1);
+assert.equal((await api.salesOrderPlanningMonitors.lines(editedSO.id)).data.find(row => row.displayOrder === 2).qtyProductionPlanned, 28);
+
+// Existing browser saves may have confirmed accessory-only and panel orders without the document number.
+auth.save(admin);
+const savedConfirmed = [orderData.orders.find(row => row.status === "order_confirmed" && row.Items.every(item => item.category === "ACCESSORY")),
+  orderData.orders.find(row => row.id === splitOrder.id)];
+const savedNumbers = savedConfirmed.map(row => row.bcSalesOrderNo);
+savedConfirmed.forEach(row => { row.bcSalesOrderNo = null; });
+assert(saveNow());
+assert(restoreState());
+assert.deepEqual((await Promise.all(savedConfirmed.map(row => api.orders.get(row.id)))).map(row => row.bcSalesOrderNo), savedNumbers);
+assert.equal((await api.salesOrderPlanningMonitors.list({ pageSize: 100 })).meta.total, confirmedPanelOrders.length);
+
+// Migration keeps an edited draft and a used QR while grouping untouched samples.
+const printedPlan = ungroupedPlanningSeed.plannings.find(row => row.code === "PP-20261212-004");
+const printedBundleId = printedPlan.bundles[0].id;
+const draftEdit = ungroupedPlanningSeed.plannings.map((row, i) => row.status === "DRAFT" ? { ...row, version: 2 } : i);
+const printedQr = ungroupedPlanningSeed.bundles.map((row, i) => row.id === printedBundleId ? { ...row, qrPrintedAt: printedPlan.createdAt } : i);
+storage.set(STATE_KEY, JSON.stringify({ seed: 14, changes: { arrays: { plannings: draftEdit, bundles: printedQr } } }));
+assert(restoreState());
+assert.equal((await api.productionPlannings.get(printedPlan.id)).salesOrderCount, 1);
+assert.equal((await api.productionPlannings.get(draft.id)).version, 2);
+assert.equal((await api.productionPlannings.get(grouped[0].id)).salesOrderCount, 3);
+
+// A version-15 browser save keeps user activity and adds the linked progress to untouched plans.
+const fullSample = unscannedPlanningSeed.plannings.find(row => row.id === grouped[0].id);
+const userPrintedAt = "2026-12-07T08:12:30Z";
+const savedBundles = unscannedPlanningSeed.bundles.map((row, index) => row.id === fullSample.bundles[0].id
+  ? { ...row, qrPrintedAt: userPrintedAt } : index);
+storage.set(STATE_KEY, JSON.stringify({ seed: 15, changes: { arrays: { bundles: savedBundles } } }));
+assert(restoreState());
+const keptReport = await api.productionPlanReports.get(fullSample.id);
+assert.equal(keptReport.qrBundles[0].printedAt, userPrintedAt);
+assert.equal(keptReport.stockInBundles, 0);
+assert.equal((await api.productionPlanReports.get(multi.id)).stockInBundles, 11);
+assert(restoreState());
+assert.equal(production.inventoryMovements.filter(row => row.refId === multi.id).length, 11);
+assert.equal((await api.productionPlanReports.get(multi.id)).lanes[1].returnedPcs, 6);
+
+storage.set(STATE_KEY, JSON.stringify({ seed: 15, data: { arrays: { projects: [savedProject] } } }));
+assert(restoreState());
+assert.equal((await api.projects.get(savedProject.id)).maxLoadsPerOrder, 12);
+assert.equal((await api.productionPlanReports.get(fullSample.id)).stockInBundles, 4);
+assert.equal((await api.productionPlanReports.get(multi.id)).lanes[1].returnedPcs, 6);
+
+// An old Free Use order may already use the first numeric ID needed by the additional sample orders.
+const oldOrders = previousProductionSeed.arrays.orders;
+const editedOrderId = Math.max(...oldOrders.map(row => row.id)) + 1;
+const localOrder = { ...oldOrders[0], id: editedOrderId, orderCode: "ORD000064", status: "order_created" };
+storage.set(STATE_KEY, JSON.stringify({ seed: 16, changes: { arrays: { orders: [...oldOrders.map((_, i) => i), localOrder] } } }));
+assert(restoreState());
+assert.equal((await api.orders.get(editedOrderId)).orderCode, localOrder.orderCode);
+assert.equal((await api.productionPlannings.get(varied.id)).salesOrderCount, 5);
+assert(restoreState());
+assert.equal(production.plannings.filter(row => row.id === varied.id).length, 1);
+assert.equal(orderData.orders.filter(row => row.id > editedOrderId).length, 10);
+
+const oldProjects = beforeBcProductionSeed.arrays.projects;
+const retainedProject = { ...oldProjects[0], maxLoadsPerOrder: 13 };
+storage.set(STATE_KEY, JSON.stringify({ seed: 17, changes: { arrays: {
+  projects: oldProjects.map((_, i) => i === 0 ? retainedProject : i),
+} } }));
+assert(restoreState());
+assert.equal((await api.projects.get(retainedProject.id)).maxLoadsPerOrder, 13);
+assert.equal((await api.productionPlannings.get(bcProductionPlan.id)).salesOrderCount, 5);
+assert(restoreState());
+assert.equal(production.plannings.filter(row => row.id === bcProductionPlan.id).length, 1);
+
+console.log("PASS linked staging sample, customer/project ownership, production, Self Collection, save upgrade and quota recovery");

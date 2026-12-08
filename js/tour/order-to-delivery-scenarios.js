@@ -19,10 +19,16 @@ const [shortPanel, longPanel] = deliveryPanelLines;
 const adjustPlan = { quantity: adjustableBundle.total, bundlePieces: adjustableBundle.planned };
 const shortPieces = adjustableBundle.planned - 1;
 const extraPieces = adjustableBundle.planned + 1;
+const shortReason = "One piece missing at packing";
 const orderDetail = (id, customer = false) => `${customer ? "/projects/order-history" : "/orders/order-list-and-tracking"}/${id}`;
 const stockDetail = () => `/inventories/inventory-management/${delivery.stockItemId}?search=${encodeURIComponent(delivery.planCode)}`;
 
 function multiLoad({ id, no, title, mode, label, dateMode, checks = false }) {
+  const outcome = {
+    SPLIT: "Review three orders for the delivery week under one Customer PO base.",
+    REPEAT: `Review one order with ${longPanel.quantity} pieces repeated across three loads, for ${3 * longPanel.quantity} pieces total.`,
+    COMBINE: `Review one order with the entered total of ${longPanel.quantity} pieces across three loads.`,
+  };
   return {
     id, no, title, persona: "Customer", role: "Customer Creator", app: "Web", setup: startDelivery,
     goal: dateMode === "WEEK" ? "Schedule one delivery week and place three separate orders under the customer PO."
@@ -54,7 +60,9 @@ function multiLoad({ id, no, title, mode, label, dateMode, checks = false }) {
         input("order-panel-quantity", `Enter ${deliveryExample.overloadQuantity} pieces to exceed the selected truck’s upper limit.`, deliveryExample.overloadQuantity),
         submitInfo("Click Next. The overload must be corrected on the Product step.", event("order:validation", { field: "overload" })),
       ] : []),
-      panelLineSteps(longPanel)[1], accessoriesStep, reviewOrderStep, ...underloadSteps,
+      panelLineSteps(longPanel)[1], accessoriesStep, reviewOrderStep,
+      { target: "order-place", text: outcome[mode] },
+      ...underloadSteps,
     ],
   };
 }
@@ -84,10 +92,10 @@ const collection = {
   ],
 };
 
-function bcIssue(id, no, title, issue, errorCode) {
+function bcIssue(id, no, title, issue, errorCode, resolution) {
   return {
     id, no, title, persona: "Sales / Admin", role: "Admin", app: "Web", setup: setupConfirmationIssue(issue), start: () => orderDetail(delivery.orderId),
-    goal: "Review a simulated Business Central response for an order using the staging project and its items.",
+    goal: resolution,
     steps: [
       click("order-approve", "Open order confirmation.", event("order:approval-opened")),
       { ...click("order-approve-submit", "Send the confirmation and review the Business Central response.", event("order:approval-blocked", { code: errorCode })), waitMs: 15000 },
@@ -133,15 +141,17 @@ const mobileSubmit = [
 ];
 
 function quantityCase(id, no, actual) {
+  const isShort = actual < adjustableBundle.planned;
   return {
-    id, no, title: actual < adjustableBundle.planned ? "Stock in a short bundle" : "Stock in a bundle with extra pieces",
+    id, no, title: isShort ? "Stock in a short bundle" : "Stock in a bundle with extra pieces",
     persona: "Packer", role: "Loading Team", app: "Mobile", setup: setupDelivery("plan", adjustPlan),
-    goal: actual < adjustableBundle.planned ? `Stock ${shortPieces} pieces from a ${adjustableBundle.planned}-piece QR and return one piece to its Sales Order.`
+    ...(isShort ? { next: "planning-shortfall-monitor", handoff: () => delivery } : {}),
+    goal: isShort ? `Stock ${shortPieces} pieces from a ${adjustableBundle.planned}-piece QR and return one piece to its Sales Order.`
       : `Stock ${extraPieces} pieces from a ${adjustableBundle.planned}-piece QR. The extra piece affects stock only.`,
     steps: [
       ...mobileStockIn(() => delivery.adjustableCode), mobileReview,
       input("stock-actual-pcs", `Compare the ${adjustableBundle.planned} planned pieces with the actual bundle. Enter ${actual} packed pieces.`, actual),
-      input("stock-quantity-reason", "Record the reason for the corrected count.", actual < adjustableBundle.planned ? "One piece missing at packing" : "One extra piece packed"),
+      input("stock-quantity-reason", "Record the reason for the corrected count.", isShort ? shortReason : "One extra piece packed"),
       ...mobileSubmit,
     ],
   };
@@ -150,7 +160,7 @@ function quantityCase(id, no, actual) {
 const scannerValidation = {
   id: "stock-scan-validation", no: "1.20", title: "Reject unknown and duplicate QR codes",
   persona: "Packer", role: "Loading Team", app: "Mobile", setup: setupDelivery("plan"),
-  goal: "See the rejected scans and scan a valid bundle from the local production plan through the normal scanner.",
+  goal: "See why an unknown QR and a duplicate are rejected before a Stock In submission.",
   steps: [
     { ...click("mobile-stock-in", "Open Stock In.", route("/stock-in")), route: "/home" },
     input("mobile-scan-code", "Enter an unknown label.", "UNKNOWN"),
@@ -159,8 +169,7 @@ const scannerValidation = {
     ...mobileStockIn(() => delivery.bundleCode).slice(1),
     input("mobile-scan-code", "Enter the same bundle code again.", () => delivery.bundleCode),
     click("mobile-scan-add", "Try to add the bundle a second time.", appear("mobile-alert-0"), "button"),
-    click("mobile-alert-0", "Close Duplicate Scan. The draft still has one bundle.", event("mobile:alert-closed", { title: "Duplicate Scan" })),
-    mobileReview, ...mobileSubmit,
+    click("mobile-alert-0", "Close Duplicate Scan. The draft contains one eligible bundle and stock is unchanged.", event("mobile:alert-closed", { title: "Duplicate Scan" })),
   ],
 };
 
@@ -195,9 +204,14 @@ const shortfall = {
   async setup(context) {
     await setupDelivery("plan", adjustPlan)(context);
     const bundle = await api.stock.lookupBundle(delivery.adjustableCode);
-    await api.stock.submitMovement("IN", [bundle.id], context.user, {
-      [bundle.id]: { piecesCount: shortPieces, reason: "One piece missing at packing" },
-    });
+    if (bundle.status === "QR_GENERATED") {
+      const receipt = await api.stock.submitMovement("IN", [bundle.id], context.user, {
+        [bundle.id]: { piecesCount: shortPieces, reason: shortReason },
+      });
+      if (receipt.successCount !== 1) throw new Error("The demo short bundle could not be stocked in.");
+    } else if (bundle.status !== "IN_STOCK" || bundle.piecesCount !== shortPieces) {
+      throw new Error("Stock in the short bundle before reviewing its Sales Order allocation.");
+    }
   },
   steps: [click("monitor-expand-all", `Expand the allocations. Compare ${adjustableBundle.total} planned pieces, one returned, and ${adjustableBundle.total - 1} still planned.`, appear("monitor-allocation"))],
 };
@@ -214,17 +228,21 @@ const closedOrder = {
 };
 
 const scanHistory = {
-  id: "stock-scan-history", no: "1.25", title: "Trace a scan by date and user",
+  id: "stock-scan-history", no: "1.25", title: "Trace a bundle in Scan History",
   persona: "Admin", role: "Admin", app: "Web", setup: setupDelivery("stocked"),
   goal: "Find the bundle code, actor, quantity and plan reference in Scan History.",
-  steps: [{ ...click("stock-scan-history", "Open Scan History. Check today's scan and the User filter.", appear("scan-history-results")),
-    route: "/inventories/inventory-management" }],
+  steps: [
+    { ...click("stock-scan-history", "Open Scan History for today's scan date.", route("/inventories/stock-management/scan-report")),
+      route: "/inventories/inventory-management" },
+    { target: () => `scan-history-bundle-${delivery.bundleCode}`, value: () => delivery.bundleCode,
+      text: "Find {value} and check the recorded user, plan reference and pieces. Admin can filter this history by user and date." },
+  ],
 };
 
 const webQuantity = {
-  id: "stock-web-quantity", no: "1.26", title: "Correct packed pieces from web Stock In",
+  id: "stock-web-quantity", no: "1.26", title: "Reject a web Stock In adjustment without a reason",
   persona: "Admin", role: "Admin", app: "Web", setup: setupDelivery("plan", adjustPlan),
-  goal: "Use web Stock In to record the same packed quantity and reason as the Mobile flow.",
+  goal: "Check the Web receipt when packed pieces change without a reason. Stock and the Sales Order allocation stay unchanged.",
   steps: [
     { ...click("stock-web-create", "Open the Create menu in Stock Management.", event("stock:web-menu")), route: "/inventories/inventory-management" },
     click("stock-web-in", "Choose Stock In.", appear("stock-web-scan")),
@@ -233,8 +251,7 @@ const webQuantity = {
     click("stock-web-next", "Open Summary to review the selected bundle.", event("stock:web-summary")),
     click("stock-adjust-quantity", "Open Adjust quantity.", { toggle: { open: true } }),
     input("stock-actual-pcs", `Record ${shortPieces} packed pieces.`, shortPieces),
-    input("stock-quantity-reason", "Enter the reason for the short bundle.", "One piece missing at packing"),
-    click("stock-web-next", "Confirm Stock In and check the completed receipt.", event("stock:web-receipt", { success: true })),
+    click("stock-web-next", "Leave the reason blank and confirm. The receipt rejects the bundle and asks for the missing reason.", event("stock:web-receipt", { success: false })),
   ],
 };
 
@@ -243,10 +260,14 @@ export const orderToDeliveryScenarios = [
   multiLoad({ id: "order-duplicate-loads", no: "1.9", title: "Duplicate the same panels across loads", label: "Duplicate loads", mode: "REPEAT" }),
   multiLoad({ id: "order-individual-loads", no: "1.10", title: "Enter the combined quantities for individual loads", label: "Individual loads", mode: "COMBINE" }),
   collection, revision,
-  bcIssue("order-bc-shortage", "1.13", "Confirm an order with insufficient BC quantity", "quantity_shortage", "ORDER_BSO_QUANTITY_INSUFFICIENT"),
-  bcIssue("order-bc-line-mapping", "1.14", "Confirm an order requiring BSO line mapping", "line_mapping_required", "ORDER_BSO_LINE_MAPPING_REQUIRED"),
-  bcIssue("order-bc-unavailable", "1.15", "Handle an unavailable BC availability check", "availability_check_failed", "ORDER_BSO_AVAILABILITY_CHECK_FAILED"),
-  bcIssue("order-bc-failed", "1.16", "Handle a failed BC order confirmation", "fail", "BC_CONFIRMATION_FAILED"),
+  bcIssue("order-bc-shortage", "1.13", "Review a BC quantity shortage", "quantity_shortage", "ORDER_BSO_QUANTITY_INSUFFICIENT",
+    "Compare requested and available quantities. Resolve the shortage before confirming the order."),
+  bcIssue("order-bc-line-mapping", "1.14", "Review an unmapped BSO line", "line_mapping_required", "ORDER_BSO_LINE_MAPPING_REQUIRED",
+    "Identify the unmapped order item so the item and BSO data can be corrected and synchronized."),
+  bcIssue("order-bc-unavailable", "1.15", "Handle an unavailable BC availability check", "availability_check_failed", "ORDER_BSO_AVAILABILITY_CHECK_FAILED",
+    "Recognize a retryable availability error while the order remains pending."),
+  bcIssue("order-bc-failed", "1.16", "Handle a failed BC order confirmation", "fail", "BC_CONFIRMATION_FAILED",
+    "Review the failed asynchronous confirmation. The order stays pending with no released Sales Order."),
   draft,
   quantityCase("stock-short-quantity", "1.18", shortPieces), quantityCase("stock-extra-quantity", "1.19", extraPieces),
   scannerValidation, retry, undo, shortfall, closedOrder, scanHistory, webQuantity,

@@ -19,10 +19,21 @@ import { bcMapping } from "./bc-mapping.js";
 import { concreteDensity, initialShiftVolumeLimitM3 } from "./concrete-density.js";
 import { systemSettings, deliveryBlackouts, userGuides, bcIntegrationLogs, bcDetails } from "./settings.js";
 import { notifications } from "./notifications.js";
+import { snapshotChanges } from "./persist-changes.js";
+import { addPlanningSamples } from "./staging-planning-sample.js";
+import { beforeBcProductionSeed, earlierPlanningSeed, master, previousProductionSeed, singleOrderPlanningSeed, stockHistorySeed, ungroupedPlanningSeed, unscannedPlanningSeed } from "./staging-data.js";
+import { addMultiOrderPlan } from "./staging-multi-order-plan.js";
+import { groupSingleOrderPlans } from "./staging-grouped-plans.js";
+import { addProductionProgress } from "./staging-production-progress.js";
+import { addVariedOrderPlan } from "./staging-varied-order-plan.js";
+import { addBcProductionOrderSample } from "./bc-production-order-sample.js";
+import { sampleCustomerPo } from "./staging-order-po.js";
+import { reconcileConfirmedOrders } from "../lib/sales-order-source.js";
 
 export const STATE_KEY = "jg-proto-staging-2026-12-07";
 export const MODE_KEY = "jg-mode";
-export const SEED_VERSION = 9; // 9: volume orders from delivered BSO lines; 8: BC Integration Log labels from the backend Log Center; 7: BC mapping panelCodes, product grooveCount / wireTail
+export const SEED_VERSION = 18; // 18: add the BSO-linked production sample.
+const planningSeedVersions = new Set([11, 12]);
 
 const ARRAYS = {
   orders, orderLogs, replacementClaims, plannings, salesOrders,
@@ -33,8 +44,24 @@ const ARRAYS = {
 };
 const OBJECTS = { bcMapping, bcDetails, concreteDensity };
 const MAPS = { validations };
+const changes = snapshotChanges(mockSnapshot());
+const beforeBc = { ...ARRAYS, ...beforeBcProductionSeed.arrays };
+const earlierFormat = seed => snapshotChanges({
+  ...mockSnapshot(), arrays: { ...beforeBc, ...seed, orderLogs: previousProductionSeed.arrays.orderLogs,
+    inventoryMovements: stockHistorySeed.inventoryMovements },
+  maps: { validations: stockHistorySeed.validations },
+});
+const earlierChanges = earlierFormat(earlierPlanningSeed);
+const unscannedChanges = earlierFormat(unscannedPlanningSeed);
+const previousChanges = snapshotChanges({ ...mockSnapshot(), ...previousProductionSeed,
+  arrays: { ...beforeBc, ...previousProductionSeed.arrays } });
+const formats = new Map([
+  [11, earlierChanges], [12, earlierChanges], [13, earlierFormat(singleOrderPlanningSeed)],
+  [14, earlierFormat(ungroupedPlanningSeed)], [15, unscannedChanges], [16, previousChanges],
+  [17, snapshotChanges({ ...mockSnapshot(), arrays: beforeBc })], [SEED_VERSION, changes],
+]);
 
-let timer = 0, quotaBlocked = false, quotaHandler = null;
+let timer = 0, saveFailed = false, quotaHandler = null;
 
 export const isJourneyMode = () =>
   typeof location !== "undefined" && new URLSearchParams(location.search).has("scenario");
@@ -60,34 +87,57 @@ function upgradeProjectSeed(data) {
 
 export function restoreState() {
   if (typeof localStorage === "undefined" || isJourneyMode()) return false;
-  let parsed = null;
   try {
     const raw = localStorage.getItem(STATE_KEY);
     if (!raw) return false;
-    parsed = JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    if (parsed?.changes && formats.has(parsed.seed)) {
+      const restored = restoreMockSnapshot(parsed);
+      if (parsed.seed !== SEED_VERSION) saveNow();
+      return restored;
+    }
+    if ([15, 16, 17].includes(parsed?.seed) && parsed.data && typeof parsed.data === "object") {
+      const { arrays, objects, maps } = formats.get(parsed.seed).expand({});
+      restoreMockSnapshot({
+        seed: parsed.seed, arrays: { ...arrays, ...parsed.data.arrays },
+        objects: { ...objects, ...parsed.data.objects }, maps: { ...maps, ...parsed.data.maps },
+      });
+      saveNow();
+      return true;
+    }
+    if (parsed && [1, SEED_VERSION].includes(parsed.seed) && parsed.data && typeof parsed.data === "object") {
+      restoreMockSnapshot(parsed.seed === 1 ? upgradeProjectSeed(parsed.data) : parsed.data);
+      saveNow();
+      return true;
+    }
   } catch {
-    localStorage.removeItem(STATE_KEY);
-    return false;
+    // Invalid browser data cannot be restored against this seed.
   }
-  if (!parsed || ![1, SEED_VERSION].includes(parsed.seed) || typeof parsed.data !== "object" || !parsed.data) {
-    localStorage.removeItem(STATE_KEY);
-    return false;
-  }
-  restoreMockSnapshot(parsed.seed === 1 ? upgradeProjectSeed(parsed.data) : parsed.data);
-  return true;
+  localStorage.removeItem(STATE_KEY);
+  return false;
 }
 
-// Mock only: Free Use and the Journey 1 tab handoff share the same snapshot format.
 export function mockSnapshot() {
   return { arrays: ARRAYS, objects: OBJECTS, maps: Object.fromEntries(
     Object.entries(MAPS).map(([key, map]) => [key, [...map]]),
   ) };
 }
 
-export function restoreMockSnapshot({ arrays = {}, objects = {}, maps = {} }) {
+// Mock only: Free Use and the Journey tab handoff store their changes against the same seed.
+export function compactSnapshot() {
+  return { seed: SEED_VERSION, changes: changes.diff(mockSnapshot()) };
+}
+
+export function restoreMockSnapshot(snapshot) {
+  const upgradePlanning = planningSeedVersions.has(snapshot.seed);
+  const format = formats.get(snapshot.seed);
+  if (snapshot.changes && !format) return false;
+  const { arrays = {}, objects = {}, maps = {} } = snapshot.changes ? format.expand(snapshot.changes) : snapshot;
   for (const [key, target] of Object.entries(ARRAYS)) {
     if (Array.isArray(arrays[key])) target.splice(0, target.length, ...arrays[key]);
   }
+  if (upgradePlanning) restoreSamplePo();
+  reconcileConfirmedOrders({ orders, salesOrders });
   for (const [key, target] of Object.entries(OBJECTS)) {
     if (objects[key] && typeof objects[key] === "object" && !Array.isArray(objects[key])) {
       for (const k of Object.keys(target)) delete target[k];
@@ -100,6 +150,11 @@ export function restoreMockSnapshot({ arrays = {}, objects = {}, maps = {} }) {
       target.clear();
       for (const entry of maps[key]) if (Array.isArray(entry) && entry.length === 2) target.set(entry[0], entry[1]);
     }
+  }
+  if (upgradePlanning) addPlanningSamples(master, { orders, salesOrders }, { plannings, items, bundles }, { extended: true });
+  if (snapshot.changes && snapshot.seed < 15) {
+    addMultiOrderPlan(master, { orders, salesOrders }, { plannings, items, bundles }, yards);
+    groupSingleOrderPlans(master, { orders, salesOrders }, { plannings, items, bundles, inventoryMovements }, yards);
   }
   // JSON loses object identity. Reports and both scanners must update the same bundle.
   const stockById = new Map(bundles.map(bundle => [bundle.id, bundle]));
@@ -115,22 +170,55 @@ export function restoreMockSnapshot({ arrays = {}, objects = {}, maps = {} }) {
       return stock;
     });
   }
+  if (snapshot.seed === 15 || (snapshot.changes && snapshot.seed < 16)) {
+    addProductionProgress({ plannings, items, inventoryMovements }, { orders, salesOrders }, validations);
+  }
+  if (formats.has(snapshot.seed) && snapshot.seed < 17) {
+    addVariedOrderPlan(master, { orders, salesOrders, orderLogs }, { plannings, items, bundles }, yards,
+      previousProductionSeed.arrays.orders);
+  }
+  if (formats.has(snapshot.seed) && snapshot.seed < SEED_VERSION) {
+    addBcProductionOrderSample(master, { orders, salesOrders, orderLogs }, { plannings, items, bundles }, yards);
+  }
+  return true;
+}
+
+function restoreSamplePo() {
+  const sampleOrders = new Set(earlierPlanningSeed.orders.map(order => order.id));
+  const poByOrder = new Map();
+  for (const order of orders) {
+    if (!sampleOrders.has(order.id)) continue;
+    Object.assign(order, sampleCustomerPo(order));
+    poByOrder.set(order.id, order.customerPoNumber);
+  }
+  for (const release of salesOrders) {
+    if (!release.customerPoNumber && poByOrder.has(release.id)) release.customerPoNumber = poByOrder.get(release.id);
+  }
+  for (const plan of plannings) {
+    for (const source of plan.sources) {
+      if (!source.customerPoNumber && poByOrder.has(source.OrderId)) source.customerPoNumber = poByOrder.get(source.OrderId);
+    }
+  }
 }
 
 export function saveNow() {
-  if (typeof localStorage === "undefined" || quotaBlocked || isJourneyMode()) return false;
+  if (typeof localStorage === "undefined" || isJourneyMode()) return false;
   try {
-    localStorage.setItem(STATE_KEY, JSON.stringify({ seed: SEED_VERSION, data: mockSnapshot() }));
+    localStorage.setItem(STATE_KEY, JSON.stringify(compactSnapshot()));
+    saveFailed = false;
     return true;
-  } catch {
-    quotaBlocked = true;
-    quotaHandler?.("Changes can no longer be saved, reset data");
+  } catch (error) {
+    if (!saveFailed) {
+      const problem = error.name === "QuotaExceededError" ? "Browser storage is full." : "Browser storage is unavailable.";
+      quotaHandler?.(`${problem} Your latest changes are still in this tab.`);
+    }
+    saveFailed = true;
     return false;
   }
 }
 
 export function scheduleSave() {
-  if (typeof localStorage === "undefined" || quotaBlocked || isJourneyMode()) return;
+  if (typeof localStorage === "undefined" || isJourneyMode()) return;
   clearTimeout(timer);
   timer = setTimeout(() => { timer = 0; saveNow(); }, 300);
 }
@@ -138,7 +226,7 @@ export function scheduleSave() {
 export function resetAllData() {
   clearTimeout(timer);
   timer = 0;
-  quotaBlocked = false;
+  saveFailed = false;
   if (typeof localStorage === "undefined") return;
   localStorage.removeItem(STATE_KEY);
   localStorage.removeItem("jg-stock-sync-v1");

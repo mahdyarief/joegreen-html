@@ -15,12 +15,7 @@ import { renderCuttingSheet } from "./cutting-list-view.js";
 
 const blank = () => html`<span class="block min-h-5 min-w-16 border-b border-dashed border-muted-foreground/40 print:min-w-8"></span>`;
 
-function printPage() {
-  // Same pattern as order print: hide the app shell only while printing.
-  const shell = [...document.querySelectorAll("#app > .sidebar, #app > div > header")].filter(node => !node.classList.contains("print:hidden"));
-  shell.forEach(node => node.classList.add("print:hidden"));
-  try { window.print(); } finally { shell.forEach(node => node.classList.remove("print:hidden")); }
-}
+const printTimestamp = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" });
 
 export default async function CuttingList(el, ctx) {
   if (auth.user?.permissionType !== "INTERNAL") return ctx.navigate("/403", { replace: true });
@@ -33,19 +28,23 @@ export default async function CuttingList(el, ctx) {
   const yardId = yards.some(yard => yard.id === ctx.query.get("yard")) ? ctx.query.get("yard") : latest?.yardId ?? yards[0]?.id ?? "";
   const view = ctx.query.get("view") === "packing" ? "packing" : "cutting";
   const q = new URLSearchParams({ date, shift, yard: yardId });
+  const reportQuery = new URLSearchParams({ productionDueDate: date, shift, yard: yardId });
 
-  const action = html`<div class="ml-auto grid w-full min-w-0 max-w-2xl grid-cols-[minmax(0,1fr)_minmax(0,0.65fr)_minmax(0,1.3fr)_auto] items-end gap-2 sm:gap-3 print:hidden [&_input]:w-full [&_select]:w-full">
+  const action = html`<div class="ml-auto grid w-full min-w-0 max-w-2xl grid-cols-2 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.65fr)_minmax(0,1.3fr)_auto] sm:gap-3 print:hidden [&_input]:w-full [&_select]:w-full">
     <div class="field min-w-0"><label>Production Date</label>${input(q, "date", "Production Date", "date")}</div>
     <div class="field min-w-0"><label>Shift</label>${select(q, "shift", "Shift", [["DAY", "Day"], ["NIGHT", "Night"]])}</div>
     <div class="field min-w-0"><label>Yard</label>${select(q, "yard", "Yard", yards.map(yard => [yard.id, `${yard.code} - ${yard.name}`]))}</div>
-    <button type="button" class="btn" data-print>${icon("printer")}Print</button>
+    <button type="button" class="btn justify-self-end" data-print>${icon("printer")}Print</button>
   </div>`;
   el.innerHTML = html`<div class="print:hidden">${pageTitle({ title: "Cutting List", action })}</div><section class="cutting-list p-4 lg:px-6 min-w-0" aria-label="${view === "packing" ? "Packing list" : "Cutting list"}">
-    <div class="button-group mb-4 w-fit print:hidden" role="tablist">${[["cutting", "Cutting List"], ["packing", "Packing List"]].map(([value, label]) => html`<button type="button" class="btn" data-variant="${view === value ? "primary" : "outline"}" role="tab" aria-selected="${String(view === value)}" data-view="${value}" data-tour="planning-view-${value}">${label}</button>`)}</div>
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
+      <div class="button-group w-fit" role="tablist">${[["cutting", "Cutting List"], ["packing", "Packing List"]].map(([value, label]) => html`<button type="button" class="btn" data-variant="${view === value ? "primary" : "outline"}" role="tab" aria-selected="${String(view === value)}" data-view="${value}" data-tour="planning-view-${value}">${label}</button>`)}</div>
+      ${yardId ? html`<a class="btn" data-variant="outline" data-tour="cutting-plan-report" href="#/inventories/production-plan-report?${reportQuery}">Production Plan Report</a>` : ""}
+    </div>
     <div id="cutting-list">${loading()}</div></section>`;
   const state = controls(el, ctx, { pagination: false });
   const target = el.querySelector("#cutting-list");
-  el.querySelector("[data-print]").onclick = printPage;
+  el.querySelector("[data-print]").onclick = () => window.print();
   el.querySelectorAll("[data-view]").forEach(button => button.onclick = () => {
     const next = new URLSearchParams(ctx.query); if (button.dataset.view === "packing") next.set("view", "packing"); else next.delete("view");
     ctx.navigate(`${ctx.path}?${next}`);
@@ -81,6 +80,7 @@ export default async function CuttingList(el, ctx) {
             byPlan.get(bundle.planId).push(bundle.id);
           }
           await Promise.all([...byPlan].map(([planId, bundleIds]) => api.productionPlanReports.markQrPrinted(planId, bundleIds)));
+          if (target.isConnected) await (await import("../../router.js")).refresh();
         }
         catch (error) { target.querySelector("header").insertAdjacentHTML("beforeend", String(html`<p class="w-full text-destructive" role="alert">${error.message}</p>`)); }
         finally { closeSheet?.(); button.disabled = false; }
@@ -92,11 +92,19 @@ export default async function CuttingList(el, ctx) {
     return state.cleanup;
   }
 
+  const updatePrintTimestamp = () => {
+    const timestamp = target.querySelector("[data-cutting-printed-at]");
+    if (timestamp) {
+      const now = new Date();
+      timestamp.dateTime = now.toISOString();
+      timestamp.textContent = printTimestamp.format(now);
+    }
+  };
   try {
     const data = await api.productionPlannings.cuttingList({ date, yardId, shift });
     if (!target.isConnected) return state.cleanup;
-    const printed = new Date().toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" });
-    target.innerHTML = renderCuttingSheet(data, { date, shift, printed, blank });
+    target.innerHTML = renderCuttingSheet(data, { date, shift });
+    window.addEventListener("beforeprint", updatePrintTimestamp);
     if (data.rows.length) target.dataset.tour = "cutting-results";
   } catch (error) {
     if (target.isConnected) {
@@ -104,5 +112,8 @@ export default async function CuttingList(el, ctx) {
       target.querySelector("[data-reset]").onclick = () => ctx.navigate(ctx.path);
     }
   }
-  return state.cleanup;
+  return () => {
+    window.removeEventListener("beforeprint", updatePrintTimestamp);
+    state.cleanup();
+  };
 }

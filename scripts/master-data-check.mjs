@@ -132,7 +132,28 @@ if(candidates.length){
 {const {checkBcItem}=await import("../js/api/bc-mapping.js");
  const panel={no:"PC07064076003000W30",thickness:70,diameter:64,hollow:7,width:600,length:3000,localStatus:{status:"NEW"}};
  assert.deepEqual(checkBcItem(panel),{status:"NEW",category:"PANEL",panelType:"XS",wireType:"WIRED",wiredCode:"30",grooveCount:0,wireTail:"W30"});
- assert.equal(checkBcItem({...panel,no:"PC20000006003000T45"}).wireType,"TWELVE");
+ const t45Nos = ["PC20000006000550T45", "PC20000006002500T45", "PS20000006003000T45", "PS20000006003300T45"];
+ const t45Code = "PX2000000600XXXXT45";
+ const t45Items = await Promise.all(t45Nos.map(async no => (await api.products.bcSearch({ no })).items[0]));
+ assert.deepEqual(t45Items.map(row => [row.length, row.uoms.find(uom => uom.code === "PC").qtyPerUOM]),
+   [[550, 0.33], [2500, 1.5], [3000, 1.8], [3300, 1.98]]);
+ for (const item of t45Items) {
+   const preview = await api.bcMapping.preview(item.no);
+   assert.deepEqual([preview.status, preview.panelType, preview.wireType, preview.wiredCode, preview.normalizedProductCode, preview.normalizedItemCode],
+     ["NEW", "XS", "TWELVE", "45", t45Code, item.no]);
+ }
+ const t45Job = await api.products.bcImport({ itemNos: t45Nos });
+ const t45Summary = (await api.products.bcImportStatus(t45Job.jobId)).result.summary;
+ assert.deepEqual([t45Summary.synced, t45Summary.merged, t45Summary.skipped], [0, 4, 0]);
+ const t45Products = await api.products.list({ search: t45Code });
+ assert.equal(t45Products.meta.total, 1);
+ const t45 = await api.products.get(t45Products.data[0].id);
+ assert.deepEqual([t45.status, t45.thicknessMm, t45.widthMm, t45.dryWeightPerM2, t45.minLengthMm, t45.maxLengthMm],
+   ["PUBLISHED", 200, 600, 470.4924, 4600, 5500]);
+ for (const no of t45Nos) {
+   assert.equal((await api.bcMapping.preview(no)).linkedProductCode, t45Code);
+   assert.equal((await api.products.bcSearch({ no })).items[0].localStatus.productMasterId, t45.id);
+ }
  assert.equal(checkBcItem({...panel,no:"PC07064076003000N0V"}).wireType,"NON_WIRE_V_GROOVE");
  const r1=checkBcItem({...panel,no:"QX07064076003000W30"});assert.equal(r1.reason,"R1: prefix QX not mapped");assert.deepEqual(r1.fix,{group:"prefixes",key:"QX"});
  assert.equal(checkBcItem({...panel,no:"PC07064076003000K30"}).rule,"R2");assert.equal(checkBcItem({...panel,no:"PC07064076003000W99"}).rule,"R3");

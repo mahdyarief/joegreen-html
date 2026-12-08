@@ -5,6 +5,7 @@ import { validations } from "../mock/production-plan-reports.js";
 import { auth } from "../auth.js";
 import { delay, fail, paginate } from "./_util.js";
 import { plannedBundlePieces } from "./stock-bundle-quantity.js";
+import { applyLaneValidation } from "../lib/production-lane-validation.js";
 
 function reportQrBundles(plan) {
   const laneById = new Map(plan.lanes.map(lane => [lane.id, lane]));
@@ -123,15 +124,8 @@ export const productionPlanReports = {
     const p = plannings.find(p => p.id === id), lane = p && deriveReport(p).lanes.find(l => l.id === laneId);
     if (!lane || !lane.canValidate || lane.stockInBundles !== expectedStockInBundles) throw Object.assign(new Error("Lane data has changed. Refresh the report."), { status: 409 });
     if (!note?.trim() || note.trim().length > 1000) throw new Error("Required, up to 1,000 characters. Saved with your name and validation time.");
-    const returnedBySource = {};
-    for (const source of lane.sources.filter(s => s.sourceType === "SO")) {
-      const line = salesOrders.find(o => o.id === source.OrderId)?.lines.find(l => l.id === source.OrderItemId);
-      const returned = line ? Math.min(source.unscannedPcs, line.qtyProductionPlanned) : 0;
-      returnedBySource[source.id] = returned;
-      if (line) { line.qtyRemainingToPlan += returned; line.qtyProductionPlanned -= returned; }
-    }
+    const returnedBySource = applyLaneValidation(p, lane, salesOrders);
     validations.set(`${id}:${laneId}`, { note: note.trim(), returnedBySource, validatedAt: new Date().toISOString(), validatedBy: { id: auth.user?.id, fullName: auth.user?.fullName } });
-    p.bundles.filter(b => p.poLines.find(l => l.id === b.ProductionPlanningPoLineId)?.ProductionPlanningLaneId === laneId).forEach(b => { b.validationLocked = true; if (!["IN_STOCK", "STOCK_OUT"].includes(b.status)) b.status = "INVALID"; });
     return delay({ message: "Lane validated successfully." });
   },
 };

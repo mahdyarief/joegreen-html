@@ -1,6 +1,7 @@
 import { staging } from "./staging-snapshot.js";
 import { bundleRange } from "../lib/bundle-rules.js";
 import { bcRunLabels } from "./bc-run-labels.js";
+import { productionBcItems, productionBcItemUoms } from "./bc-production-catalog.js";
 
 export const read = table => {
   const [fields, records] = staging[table];
@@ -38,8 +39,9 @@ export function stagingMasterData() {
   const productById = index(products);
   const accessoriesByKey = index(products.filter(row => row.category === "ACCESSORY"), "externalKey");
   const bcItemLinks = index(read("bcItemLinks"), "no");
-  const uomsFor = group(read("tb_bc_item_uoms"), "itemNo");
-  const bcItems = read("tb_bc_items").map(row => {
+  const productionItemNos = new Set(productionBcItems.map(item => item.no));
+  const uomsFor = group([...read("tb_bc_item_uoms").filter(row => !productionItemNos.has(row.itemNo)), ...productionBcItemUoms], "itemNo");
+  const bcItems = [...read("tb_bc_items").filter(row => !productionItemNos.has(row.no)), ...productionBcItems].map(row => {
     const linked = bcItemLinks.get(row.no);
     const master = productById.get(linked?.ProductMasterId) ?? accessoriesByKey.get(`BC:PRODUCT:${row.no}`);
     const uoms = uomsFor(row.no).map(uom => numeric(uom, "qtyPerUOM thickness width length"));
@@ -53,12 +55,18 @@ export function stagingMasterData() {
   });
 
   const customerByKey = localIds(read("tb_customer").filter(row => !row.deletedAt));
+  const bcCustomerRows = read("tb_bc_customers");
+  const bcCustomerByNo = index(bcCustomerRows, "no");
+  // Mock only: use the customer number for a repeatable sample from staging tb_bc_customers.postCode.
+  const postalSamples = [...new Set(bcCustomerRows.map(row => row.postCode?.trim()).filter(code => /^\d{6}$/.test(code)))].sort();
   const customers = [...customerByKey.values()].map(row => ({
     ...row, name: row.name ?? "", company: row.company ?? "", source: row.externalKey ? "BC" : "LOCAL",
+    postalCode: row.postalCode?.trim() || bcCustomerByNo.get(row.registrationNumber)?.postCode?.trim()
+      || postalSamples[row.id % postalSamples.length] || null,
     createdAt: iso(row.createdAt), updatedAt: iso(row.updatedAt),
   }));
   const customerByNo = index(customers, "registrationNumber");
-  const bcCustomers = read("tb_bc_customers").map(row => ({
+  const bcCustomers = bcCustomerRows.map(row => ({
     ...row, name: row.name ?? "", businessRegistrationNumber: customerByNo.get(row.no)?.businessRegistrationNumber ?? "",
   }));
   const allowedFor = group(read("tb_project_allowed_product"), "ProjectId");

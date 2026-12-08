@@ -4,7 +4,7 @@
 import { bcMapping } from "../mock/bc-mapping.js";
 import { bcItems } from "../mock/bc-items.js";
 import { products } from "../mock/products.js";
-import { mapBcItemToProduct } from "../pages/master-data/product-logic.js";
+import { isBcItemLinkedToProduct, mapBcItemToProduct } from "../pages/master-data/product-logic.js";
 import { findWireType } from "../lib/wire-types.js";
 import { generateItemCode } from "../pages/inventories/item-code-logic.js";
 import { canSelectPanelType } from "../lib/panel-types.js";
@@ -96,7 +96,7 @@ export const bcMappingApi = {
     const errors = validate(rules);
     if (errors.length) return fail(`Check the mapping values first: ${errors.join(", ")}.`);
     const product = products.find(row => row.id === item.localStatus.productMasterId ||
-      row.source === "BC" && row.externalKey === item.no);
+      isBcItemLinkedToProduct(row, item.no));
     const source = product?.deletedAt ? { ...item, localStatus: { deletedAt: product.deletedAt } } : item;
     return delay({
       itemNo: item.no,

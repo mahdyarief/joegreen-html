@@ -35,11 +35,10 @@ export default async function ScanHistory(el, ctx) {
       const response = await api.stock.scanHistory({ dateFrom, dateTo, timezone, userId, page: state.page, pageSize: state.pageSize });
       if (!target.isConnected) return state.cleanup;
       const format = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, dateStyle: "short", timeStyle: "short" });
-      target.dataset.tour = "scan-history-results";
       target.innerHTML = table({ rows: response.data, meta: response.meta, empty: "No scan activities found for the selected filters.", columns: [
         { title: "TIME", render: row => format.format(new Date(row.createdAt)) },
         { title: "USER", render: row => row.CreatedByAccount?.fullName ?? "—" },
-        { title: "BUNDLE QR", render: row => html`${row.bundleCode ?? "—"}<p class="text-xs text-muted-foreground">${row.itemName}</p>` },
+        { title: "BUNDLE QR", render: row => html`<span data-tour="scan-history-bundle-${row.bundleCode}">${row.bundleCode ?? "—"}</span><p class="text-xs text-muted-foreground">${row.itemName}</p>` },
         { title: "REFERENCE", render: row => row.refCode },
         { title: "QUANTITY", className: "text-right", render: row => `${row.qty} pcs` },
         { title: "ACTIVITY", render: row => typeBadge(row.movementType) },

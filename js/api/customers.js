@@ -11,7 +11,7 @@ function syncCustomer(r) {
   const details = { businessRegistrationNumber: r.businessRegistrationNumber, company: r.name, name: r.name,
     phone: r.phoneNo === undefined ? existing?.phone ?? null : r.phoneNo,
     fullAddress: r.address === undefined ? existing?.fullAddress ?? null : r.address,
-    postalCode: r.postCode ?? null,
+    postalCode: r.postCode?.trim() || existing?.postalCode || null,
     email: r.email === undefined ? existing?.email ?? null : r.email };
   const now = new Date().toISOString();
   if (existing) { Object.assign(existing, details, { updatedAt: now }); return existing; }

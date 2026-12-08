@@ -3,8 +3,9 @@ import { html } from "../../lib/dom.js";
 import { emit } from "../../tour/events.js";
 import { findWireType } from "../../lib/wire-types.js";
 
-// Staging tb_bc_items and tb_bc_sync_logs: a linked Rear panel and three representative skip reasons.
+// Staging tb_bc_items/tb_bc_sync_logs and BC Production actJGPItems: representative mapping checks.
 const examples = [
+  "PC20000006002500T45",
   "PC10040022000100F30",
   "XS10040054504300W30",
   "PG10064076003000N00",
@@ -63,7 +64,8 @@ export function mountBcMappingPreview(root, getRules) {
         ${result.reason ? html`<p class="mt-1">${result.reason}</p>` : result.category === "PANEL"
           ? html`<p class="mt-1">${result.panelType} · ${wire}${result.wiredCode !== "00" ? html` (${result.wiredCode})` : ""} · <span class="break-all font-mono">${result.normalizedItemCode}</span></p>`
           : html`<p class="mt-1">Accessory</p>`}
-        ${result.linkedProductCode ? html`<p class="mt-1 text-xs text-muted-foreground">Linked Product Master · <code class="break-all">${result.linkedProductCode}</code></p>` : ""}`;
+        ${result.linkedProductCode ? html`<p class="mt-1 text-xs text-muted-foreground">Linked Product Master · <code class="break-all">${result.linkedProductCode}</code></p>`
+          : result.normalizedProductCode ? html`<p class="mt-1 text-xs text-muted-foreground">Product ID · <code class="break-all">${result.normalizedProductCode}</code></p>` : ""}`;
       emit("mapping:item-checked", { itemNo: result.itemNo, status: result.status, rule: result.rule });
     } catch (error) {
       if (root.isConnected) output.textContent = error.message;

@@ -1,26 +1,38 @@
 import { read, index, group, numeric, boolean, iso } from "./staging-preview.js";
 import { volumeOrders } from "./staging-order-volume.js";
+import { stockPlanningSample } from "./staging-stock-sample.js";
+import { sampleCustomerPo } from "./staging-order-po.js";
+import { mockBcSalesOrderNo, releasedSalesOrder } from "../lib/sales-order-source.js";
 
 export function stagingOrders({ products, customers, projects, accounts, roles, trucks }) {
   const productById = index(products);
   const customerById = index(customers);
   const projectByStagingId = index(projects, "stagingId");
   const actors = new Map(accounts.map(({ id, fullName }) => [id, { id, fullName }]));
-  const soReferenceById = index(read("tb_bc_integration_outbox").filter(row => row.flowType === "SO_STAGING"), "sourceId");
   const itemsForOrder = group(read("tb_order_item"), "OrderId");
+  // Mock only: use the staged order's project, truck and BSO item as a reference for a new confirmed delivery.
   const orders = read("tb_order").map(row => {
     const project = projectByStagingId.get(row.ProjectId);
-    return {
+    const id = Number(row.id);
+    const Items = itemsForOrder(row.id).map(item => {
+      const product = productById.get(item.ProductMasterId);
+      const quantity = product?.maxPcsPerBundle ?? 1;
+      const totalWeightKg = item.category === "PANEL"
+        ? Number((quantity * Number(item.lengthMm) * Number(item.snapWidthMm) * Number(item.snapDryWeightPerM2) / 1e6).toFixed(2))
+        : Number((quantity * Number(item.snapUnitWeightKg)).toFixed(2));
+      return { ...numeric(item, "snapWidthMm snapDryWeightPerM2 lengthMm snapUnitWeightKg displayOrder bcBlanketOrderLineNo"),
+        id: item.id, OrderId: id, ProductMaster: product, quantity, totalWeightKg, qtyOut: 0, qtyProductionPlanned: 0 };
+    });
+    const sample = {
       ...numeric(row, "truckMaxLoadTon totalWeightKg truckCount truckBelowToleranceTon truckAboveToleranceTon"),
-      id: Number(row.id), ProjectId: project?.id,
+      id, ProjectId: project?.id,
       Project: project ? { id: project.id, code: project.code, name: project.name, Customer: customerById.get(project.CustomerId) } : null,
       isCustomerEditAllowed: boolean(row.isCustomerEditAllowed), isFulfilled: boolean(row.isFulfilled), lorryCrane: boolean(row.lorryCrane),
-      createdAt: iso(row.createdAt), updatedAt: iso(row.updatedAt), bcSalesOrderNo: soReferenceById.get(row.id)?.bcDocumentNo ?? null,
-      Items: itemsForOrder(row.id).map(item => ({
-        ...numeric(item, "snapWidthMm snapDryWeightPerM2 lengthMm snapUnitWeightKg quantity totalWeightKg qtyOut displayOrder bcBlanketOrderLineNo qtyProductionPlanned"),
-        id: item.id, OrderId: Number(row.id), ProductMaster: productById.get(item.ProductMasterId),
-      })),
+      orderCode: `${project.code}/${row.createdAt.slice(0, 7).replace("-", "/")}/${String(id).padStart(6, "0")}`,
+      createdAt: iso(row.createdAt), updatedAt: iso(row.updatedAt), Items,
+      totalWeightKg: Items.reduce((sum, item) => sum + item.totalWeightKg, 0),
     };
+    return { ...sample, ...sampleCustomerPo(sample), bcSalesOrderNo: mockBcSalesOrderNo(sample) };
   });
   const orderLogs = read("tb_order_status_log").map(row => ({
     ...numeric(row, "id OrderId"), createdAt: iso(row.createdAt), ActionByAccount: actors.get(row.ActionByAccountId),
@@ -30,16 +42,8 @@ export function stagingOrders({ products, customers, projects, accounts, roles, 
   });
   orders.push(...volume.orders);
   orderLogs.push(...volume.orderLogs);
-  const salesOrders = orders.filter(row => row.status === "order_confirmed" && row.bcSalesOrderNo).map(row => ({
-    ...row, orderCode: row.bcSalesOrderNo, lines: row.Items.filter(item => item.category === "PANEL").map(item => {
-      const product = productById.get(item.ProductMasterId);
-      return {
-        ...item, orderId: row.id, qtyRemainingToPlan: Math.max(0, item.quantity - item.qtyProductionPlanned),
-        thicknessMm: product?.thicknessMm, diameterMm: product?.diameterMm,
-        minPcsPerBundle: product?.minPcsPerBundle, maxPcsPerBundle: product?.maxPcsPerBundle,
-      };
-    }),
-  }));
+  const salesOrders = orders.filter(row => row.status === "order_confirmed" && row.bcSalesOrderNo)
+    .map(releasedSalesOrder).filter(row => row.lines.length);
   const reportOrders = orders.filter(row => row.Project?.Customer).map(row => {
     const lines = row.Items.map(item => ({
       productId: item.ProductMasterId, itemCode: item.itemCode, productName: item.snapProductName,
@@ -56,10 +60,9 @@ export function stagingOrders({ products, customers, projects, accounts, roles, 
   return { orders, orderLogs, salesOrders, reportOrders };
 }
 
-export function stagingProduction({ products, yards, accounts }, orders) {
+export function stagingProduction({ products, yards, accounts }) {
   const productById = index(products);
   const yardById = index(yards);
-  const orderById = index(orders);
   const actors = new Map(accounts.map(({ id, fullName }) => [id, { id, fullName }]));
   const items = read("tb_item").map(row => {
     const ProductMaster = productById.get(row.ProductMasterId);
@@ -70,77 +73,15 @@ export function stagingProduction({ products, yards, accounts }, orders) {
     };
   });
   items.sort((a, b) => b.stockPcs - a.stockPcs || a.itemCode.localeCompare(b.itemCode));
-  const itemById = index(items);
-  const sourcesFor = group(read("tb_production_planning_source"), "ProductionPlanningId");
-  const posFor = group(read("tb_production_planning_po"), "ProductionPlanningId");
-  const lanesFor = group(read("tb_production_planning_lane"), "ProductionPlanningId");
-  const poLinesFor = group(read("tb_production_planning_po_line"), "ProductionPlanningPoId");
-  const bundlesFor = group(read("tb_production_planning_bundle"), "ProductionPlanningPoLineId");
-  const validations = [];
-  const plannings = read("tb_production_planning").map(row => {
-    const yard = yardById.get(row.YardConfigurationId);
-    const sources = sourcesFor(row.id).map((source, i) => {
-      const product = productById.get(source.ProductMasterId), order = orderById.get(Number(source.OrderId));
-      return {
-        ...numeric(source, "OrderId lengthMm plannedQty thicknessMm diameterMm minPcsPerBundle maxPcsPerBundle widthMm dryWeightPerM2 densityUsedKgPerM3"),
-        isDensityEstimated: boolean(source.isDensityEstimated), panelType: product?.panelType,
-        displaySpecification: product?.displaySpecification, displayOrder: i + 1,
-        orderCode: order?.orderCode, customerPoNumber: order?.customerPoNumber,
-        Project: order?.Project, Customer: order?.Project?.Customer,
-      };
-    });
-    const sourceById = index(sources);
-    const pos = posFor(row.id);
-    const poById = index(pos);
-    const poLines = pos.flatMap(po => poLinesFor(po.id)).map(line => ({
-      ...numeric(line, "allocatedQty plannedBundles stockInPcs stockInBundles"), bundleCount: line.plannedBundles,
-    }));
-    const linesForLane = group(poLines, "ProductionPlanningLaneId");
-    const lanes = lanesFor(row.id).map(lane => {
-      const lines = linesForLane(lane.id);
-      const source = sourceById.get(lines[0]?.ProductionPlanningSourceId);
-      const usedMm = lines.reduce((sum, line) => sum + line.allocatedQty * (sourceById.get(line.ProductionPlanningSourceId)?.lengthMm ?? 0), 0);
-      if (lane.stockInValidatedAt) validations.push([row.id + ":" + lane.id, {
-        note: lane.stockInValidationNote, validatedAt: iso(lane.stockInValidatedAt),
-        validatedBy: actors.get(lane.StockInValidatedByAccountId), returnedBySource: {},
-      }]);
-      return {
-        ...numeric(lane, "capacityMm plannedBundles plannedPcs stockInBundles stockInPcs validatedGapBundles validatedGapPcs"),
-        laneCode: lane.laneCodeSnapshot, thicknessMm: source?.thicknessMm, diameterMm: source?.diameterMm,
-        usedMm, balanceMm: lane.capacityMm - usedMm, qrPrintedAt: iso(lane.qrPrintedAt),
-      };
-    });
-    const laneById = index(lanes);
-    const bundles = poLines.flatMap(line => bundlesFor(line.id).map(bundle => {
-      const source = sourceById.get(line.ProductionPlanningSourceId);
-      const Lane = laneById.get(line.ProductionPlanningLaneId);
-      const po = poById.get(line.ProductionPlanningPoId);
-      return {
-        ...numeric(bundle, "piecesCount"), Item: itemById.get(source?.ItemId),
-        ProductMaster: productById.get(source?.ProductMasterId), ProductionPlanning: { id: row.id, code: row.code, status: row.status },
-        Lane, bcProdOrderNo: po?.bcProdOrderNo, QrBatchId: row.id,
-        Batch: { id: row.id, batchCode: row.code, ProjectId: source?.Project?.id, bcProdOrderNo: po?.bcProdOrderNo },
-        qrGenerated: Boolean(bundle.bundleCode), qrPrintedAt: Lane?.qrPrintedAt,
-        validationLocked: Boolean(Lane?.stockInValidatedAt), hasBeenStockedIn: ["IN_STOCK", "STOCK_OUT"].includes(bundle.status),
-      };
-    }));
-    return {
-      ...numeric(row, "laneCount salesOrderCount totalPcs totalBundles totalLengthMm concreteVolumeM3 version stockInBundles stockInPcs completedLaneCount notCompletedLaneCount stockOutBundles"),
-      yardCode: row.yardCodeSnapshot, yardName: yard?.name, totalPanelLengthMm: row.totalLengthMm,
-      CreatedByAccount: actors.get(row.CreatedByAccountId), ProcessedByAccount: actors.get(row.ProcessedByAccountId),
-      sources, lanes, pos, poLines, bundles, createdAt: iso(row.createdAt), updatedAt: iso(row.updatedAt),
-      qrStatus: bundles.some(bundle => bundle.qrGenerated) ? "GENERATED" : "NOT_GENERATED",
-      exportStatus: lanes.map(lane => ({ id: lane.id, laneCode: lane.laneCode, exportStatus: lane.exportStatus })),
-      permissions: { canEdit: row.status === "DRAFT", canDelete: row.status === "DRAFT" },
-    };
-  });
-  const bundles = plannings.flatMap(row => row.bundles);
+  const { plan, validation } = stockPlanningSample({ productById, yardById, actors, items });
+  const plannings = [plan], bundles = [...plan.bundles], validations = [validation];
   const bundleById = index(bundles);
   const movedBundlesFor = group(read("tb_inventory_movement_bundle"), "InventoryMovementId");
   const inventoryMovements = read("tb_inventory_movement").map(row => {
     const links = movedBundlesFor(row.id);
     return {
       ...numeric(row, "id qty qtyBefore qtyAfter UndoOfInventoryMovementId"),
+      refCode: row.refId === plan.id ? plan.code : row.refCode,
       BundleId: links[0]?.ProductionPlanningBundleId, CreatedByAccount: actors.get(row.CreatedByAccountId), createdAt: iso(row.createdAt),
       BundleDetails: links.map(link => ({
         ...numeric(link, "piecesCount"), bundleCode: bundleById.get(link.ProductionPlanningBundleId)?.bundleCode,

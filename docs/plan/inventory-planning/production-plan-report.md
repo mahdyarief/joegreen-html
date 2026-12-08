@@ -27,6 +27,16 @@ Background: `fe-feat-166/docs/production-plan-report/plan.md` is the original pl
 
 The main report now shows [Lane Usage by Shift](production-plan-report-lane-usage.md). The stock-in list behavior below is historical reference.
 
+### Linked production samples (2026-12-08)
+
+- Open Production Plan Report from a processed plan to review Stock In & Validation. Open Cutting List from either
+  detail entry for the same date, yard and shift.
+- `PP-20261202-002` has all four bundles stocked in. `PP-20261223-003` has nine QR labels printed and awaits Stock In.
+- `PP-20261218-008` has five SOs, six lanes, 156 planned pcs and 37 planned bundles. Eleven bundles were stocked in.
+  Lane M3-02 has one invalid QR after validation. Its six unscanned pcs are open for planning again on the linked SO.
+  The Cutting List still shows 156 planned pcs and 20.74 m³. The Packing List shows 37 planned bundles, 36 printable
+  labels, and the shared printed and invalid QR states in its expanded bundle rows.
+
 ### Previous stock-in list (`_index/route.tsx`)
 
 - Title "Production Plan Report". It has no description and no header action (`:121`).

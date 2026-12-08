@@ -23,6 +23,7 @@ Give planners a yard-wide view of lane capacity for one production due date and 
 
 - Lane Usage is the main Production Plan Report view. The date defaults to today in Singapore and shift defaults to Day. The user selects a yard.
 - Show all configured yard lanes. A lane with capacity and no matching plan has 0% usage. Show N/A for capacity-dependent values when capacity is missing or zero.
+- Show total planned length in metres above the table. Sum the lane allocations for the selected date, yard and shift.
 - The Visualization tab shows lane cards with one occupancy bar segmented by plan. The Table tab shows the same lanes with exact values. Switching views preserves all three filters.
 - **Size (mm)** shows the assigned product's thickness × diameter from its planning snapshot. `PS10064076003000W30` shows `100 × 64`.
 - In Table, list each item in **Product · Length · PCS** as a separate bullet with the length in mm and the quantity in pcs in parentheses.

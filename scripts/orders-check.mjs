@@ -52,7 +52,23 @@ await orders.approval(id, { action: "approve" });
 assert((await orders.bcSoStagingStatus(id)).isProcessing);
 assert((await orders.bcSoStagingStatus(id)).isProcessing);
 assert((await orders.bcSoStagingStatus(id)).isSuccess);
-assert.equal((await orders.get(id)).status, "order_confirmed");
+const confirmed = await orders.get(id);
+assert.equal(confirmed.status, "order_confirmed");
+assert.equal(confirmed.bcSalesOrderNo, `SO-${confirmed.orderCode}`);
+assert.equal((await api.salesOrderPlanningMonitors.get(id)).orderCode, confirmed.bcSalesOrderNo);
+
+const accessory = (await orders.availableProducts({ projectId })).data.find(row => row.category === "ACCESSORY");
+const accessoryId = (await orders.create({ ...body, truckCount: 1, orderCreationMode: "COMBINE",
+  customerPoBase: "QA-ACCESSORY", items: [{ ProductMasterId: accessory.id, quantity: 1 }],
+})).orders[0].id;
+await orders.approval(accessoryId, { action: "approve" });
+assert((await orders.bcSoStagingStatus(accessoryId)).isProcessing);
+assert((await orders.bcSoStagingStatus(accessoryId)).isProcessing);
+assert((await orders.bcSoStagingStatus(accessoryId)).isSuccess);
+const confirmedAccessory = await orders.get(accessoryId);
+assert.equal(confirmedAccessory.status, "order_confirmed");
+assert.equal(confirmedAccessory.bcSalesOrderNo, `SO-${confirmedAccessory.orderCode}`);
+assert.equal(confirmedAccessory.planningSalesOrderId, null);
 const detail = await orders.getReplacementClaim(claim.id);
 await assert.rejects(orders.reviewReplacementClaim(claim.id, { action: "approve",
   items: detail.items.map(row => ({ id: row.id, approvedQty: row.claimQty + 1 })) }), /Approved quantity/);

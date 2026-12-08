@@ -98,6 +98,18 @@ def filter_rows(data, table, field, values):
     data[table] = [row for row in data[table] if row[field] in values]
 
 
+# tb_project.code for the 62 December sample orders from staging-order-volume.js.
+VOLUME_PROJECT_CODES = set("""
+A017/04 A020/02 A021/01 B001/19 B017/03 B018/01 C001/06 C002/13 C003/03
+C004/04 C006/07 C008/04 C010/05 C015/03 C018/03 C022/005 C023/12 C031/03
+C032/04 C033/03 C040/01 C042/02 C044/01 C046/01 C047/01 D002/03 D012/07
+D013/02 D015/02 E013/01 E014/01 F005/002 F009/001 F010/001 G006/02 G007/06
+G011/02 G016/02 G018/01 G020/01 G021/01 G023/01 H003/04 H004/03 H005/18
+H007/07 H009/03 H026/02 H030/04 H032/02 H033/01 H035/02 H036/01 H037/01
+H038/01 H039/01 H040/01 H041/01 H043/01 I005/04 I008/01 I010/01
+""".split())
+
+
 def sample(data):
     # BC sometimes stores a phone number or email beside the ship-to name.
     contact_channel = re.compile(r"(?<!\w)\+?\d[\d .()\-]{6,}\d(?!\w)|[^\s@]+@[^\s@]+")
@@ -116,12 +128,18 @@ def sample(data):
     previous_projects = [row for row in projects if not row["deletedAt"]
                          and (row["id"] in order_projects or row in projects[:30])]
     previous_ids = {row["id"]: i for i, row in enumerate(previous_projects, 1)}
-    projects = [row for row in projects if not row["deletedAt"] and row["CustomerId"] in customer_ids]
+    eligible = [row for row in projects if not row["deletedAt"] and row["CustomerId"] in customer_ids]
+    status_samples = {}
+    for row in eligible:
+        status_samples.setdefault((row["status"], row["bsoStatus"]), row["id"])
+    selected_projects = order_projects | set(status_samples.values())
+    projects = [row for row in eligible if row["id"] in selected_projects or row["code"] in VOLUME_PROJECT_CODES]
     owners = {row["CustomerId"] for row in projects}
     data["tb_customer"] = [dict(row, previewId=i) for i, row in enumerate(customers, 1) if row["id"] in owners]
     # Earlier local project imports used IDs directly after the previous sample. Reserve those IDs for saved imports.
-    data["tb_project"] = [dict(row, previewId=previous_ids.get(row["id"], len(projects) + i))
-                          for i, row in enumerate(projects, 1)]
+    selected_ids = {row["id"] for row in projects}
+    data["tb_project"] = [dict(row, previewId=previous_ids.get(row["id"], len(eligible) + i))
+                          for i, row in enumerate(eligible, 1) if row["id"] in selected_ids]
     project_ids = {row["id"] for row in projects}
     for table in ("tb_project_account", "tb_project_allowed_product", "tb_project_bso_line_product"):
         filter_rows(data, table, "ProjectId", project_ids)
@@ -130,19 +148,16 @@ def sample(data):
     filter_rows(data, "tb_bc_customers", "no", customer_nos)
     orders = sorted(data["tb_bc_blanket_sales_orders"], key=lambda row: row["no"])
     linked = {row["BcBlanketSalesOrderId"] for row in projects}
-    unlinked = [row for row in orders if row["id"] not in linked and row["sellToCustomerNo"] in customer_nos]
-    importable = [row for row in unlinked if row["bsoStatus"] == "In Progress"][:15]
-    historical = [row for row in unlinked if row["bsoStatus"] != "In Progress"]
-    candidates = importable + historical[:30 - len(importable)]
-    data["tb_bc_blanket_sales_orders"] = [row for row in orders if row["id"] in linked or row in candidates]
-    # Imported projects already have their own BSO line snapshot. Keep full BC response lines for import candidates
-    # and preserve coverage of BC items from the original preview.
-    sample_bso_ids = {row["BcBlanketSalesOrderId"] for row in previous_projects}
-    sample_bso_ids.update(row["id"] for row in candidates)
-    sample_bso_numbers = {row["no"] for row in orders if row["id"] in sample_bso_ids}
+    linked_in_db = {row["BcBlanketSalesOrderId"] for row in eligible}
+    unlinked = [row for row in orders if row["id"] not in linked_in_db and row["sellToCustomerNo"] in customer_nos]
+    importable = [row for row in unlinked if row["bsoStatus"] == "In Progress"][:6]
+    historical = [row for row in unlinked if row["bsoStatus"] != "In Progress"][:3]
+    candidates = importable + historical
+    sample_bso_numbers = {row["no"] for row in candidates}
+    data["tb_bc_blanket_sales_orders"] = [row for row in orders if row["id"] in linked or row["no"] in sample_bso_numbers]
     # Order volume: the BSO lines each linked project has already received from BC (quantity minus outstanding).
     # BC holds placeholders (999999999000) and credit lines (negative); only plain partial or full deliveries count.
-    project_bsos = {row["bcBlanketOrderNo"] for row in projects if row["bsoStatus"] == "IN_PROGRESS"}
+    project_bsos = {row["bcBlanketOrderNo"] for row in projects if row["code"] in VOLUME_PROJECT_CODES}
     delivered = defaultdict(list)
     for row in data["tb_bc_blanket_sales_order_lines"]:
         quantity, outstanding = float(row["quantity"] or 0), float(row["outstandingQuantity"] or 0)
@@ -154,7 +169,36 @@ def sample(data):
         rows = sorted(delivered[no], key=lambda row: (row["uom"] != "M2", float(row["outstandingQuantity"]) - float(row["quantity"]), int(row["lineNo"])))
         panels = [row for row in rows if row["uom"] == "M2"][:6]
         data["bsoDeliveredLines"] += panels + [row for row in rows if row["uom"] != "M2"][:2]
-    filter_rows(data, "tb_bc_blanket_sales_order_lines", "documentNo", sample_bso_numbers)
+    delivered_ids = {row["id"] for row in data["bsoDeliveredLines"]}
+    stage_order_projects = {row["ProjectId"] for row in data["tb_order"]}
+    project_lines = defaultdict(list)
+    for row in data["tb_project_bso_line_product"]:
+        project_lines[row["ProjectId"]].append(row)
+    sampled_lines = []
+    for project_id, rows in project_lines.items():
+        if project_id in stage_order_projects:
+            sampled_lines.extend(rows)
+            continue
+        delivered_rows = [row for row in rows if row["BcBlanketSalesOrderLineId"] in delivered_ids]
+        covered_products = {row["ProductMasterId"] for row in delivered_rows}
+        sampled_lines.extend(delivered_rows)
+        for row in sorted(rows, key=lambda row: (row["isActiveFromBc"] != "1", int(row["bcBlanketOrderLineNo"]))):
+            if len(covered_products) >= 6:
+                break
+            if row["ProductMasterId"] not in covered_products:
+                sampled_lines.append(row)
+                covered_products.add(row["ProductMasterId"])
+    data["tb_project_bso_line_product"] = sampled_lines
+    sampled_pairs = {(row["ProjectId"], row["ProductMasterId"]) for row in sampled_lines}
+    data["tb_project_allowed_product"] = [row for row in data["tb_project_allowed_product"]
+                                          if (row["ProjectId"], row["ProductMasterId"]) in sampled_pairs]
+
+    candidate_lines = defaultdict(list)
+    for row in data["tb_bc_blanket_sales_order_lines"]:
+        if row["documentNo"] in sample_bso_numbers:
+            candidate_lines[row["documentNo"]].append(row)
+    data["tb_bc_blanket_sales_order_lines"] = [row for rows in candidate_lines.values()
+        for row in sorted(rows, key=lambda row: (not row["ProductMasterId"], row["isActiveFromBc"] != "1", int(row["lineNo"])))[:12]]
 
     item_ids = {row["ItemId"] for table in ("tb_order_item", "tb_production_planning_source", "tb_inventory_movement") for row in data[table]}
     items = sorted(data["tb_item"], key=lambda row: row["itemCode"])
@@ -165,7 +209,7 @@ def sample(data):
     sample_ids.update(row["id"] for row in items if int(row["stockPcs"] or 0))
     filter_rows(data, "tb_item", "id", item_ids | sample_ids)
 
-    # Keep a real BC item for each linked master and the items referenced by sampled BSO lines.
+    # Keep a real BC item for each sampled master and the items used in the demo flows.
     bc_by_no = {row["no"]: row for row in data["tb_bc_items"]}
     linked_items = {}
     representatives = {}
@@ -177,22 +221,41 @@ def sample(data):
         if no in bc_by_no:
             linked_items[no] = item
             representatives.setdefault(item["ProductMasterId"], no)
-    line_items = {row["itemNo"] for row in data["tb_bc_blanket_sales_order_lines"]}
     # These acceptance examples were identified in the staging item/sync tables during the BC audit.
     audit_examples = {
         "PC10064076000500V30", "PC10064076000550V30", "PW10064076003000W30",
         "PW10064076003300W30", "PW10064076005200W30", "PC08040082002160N00",
         "PG10064076003000N00", "PC10040046000100N0B", "PC15000006000100W30",
+        "PC10040022000100F30", "XS10040054504300W30", "PC0800000802520N00", "PC0800000801000N00",
     }
+    # These two Product Master codes are the existing masters in the BC length-variant audit.
+    audit_master_codes = {"PX0800000080XXXXN00", "PX0804002200XXXXN00"}
+    product_ids = {row["ProductMasterId"] for table in (
+        "tb_project_allowed_product", "tb_bc_blanket_sales_order_lines", "bsoDeliveredLines",
+        "tb_order_item", "tb_production_planning_source", "tb_item",
+    ) for row in data[table]}
+    product_ids.update(linked_items[no]["ProductMasterId"] for no in audit_examples if no in linked_items)
+    panel_types = {}
+    for row in sorted(data["tb_product_master"], key=lambda row: row["code"]):
+        if row["category"] == "PANEL" and not row["deletedAt"]:
+            panel_types.setdefault(row["panelType"], row["id"])
+        if row["code"] in audit_master_codes | {"20000001"}:
+            product_ids.add(row["id"])
+    product_ids.update(panel_types.values())
+    filter_rows(data, "tb_product_master", "id", product_ids)
+
+    line_items = {row["itemNo"] for table in ("tb_bc_blanket_sales_order_lines", "bsoDeliveredLines")
+                  for row in data[table]}
+    line_items.update(row["bcBlanketOrderLineItemNo"] for row in data["tb_order_item"])
     # Accessories link directly to Product Master (SearchBcItemsUseCase.resolveLocalStatus).
     accessory_nos = {row["externalKey"].removeprefix("BC:PRODUCT:")
                      for row in data["tb_product_master"] if row["category"] == "ACCESSORY"
                      and row["externalKey"] and row["externalKey"].startswith("BC:PRODUCT:")}
-    keep = line_items | set(representatives.values()) | audit_examples | accessory_nos
+    keep = line_items | {no for master_id, no in representatives.items() if master_id in product_ids} | audit_examples | accessory_nos
     filter_rows(data, "tb_bc_items", "no", keep)
     filter_rows(data, "tb_bc_item_uoms", "itemNo", keep)
     data["bcItemLinks"] = [dict(no=no, **{key: item[key] for key in ("id", "ProductMasterId", "itemCode")})
-                           for no, item in sorted(linked_items.items()) if no in keep]
+                           for no, item in sorted(linked_items.items()) if no in keep and item["ProductMasterId"] in product_ids]
 
     # Keep bounded detail per integration run, while the run counters retain the actual totals. Sample per status and
     # reason so skipped rows (UNKNOWN_WIRE_TAIL, UNKNOWN_PANEL_PREFIX, ...) survive next to the synced ones.

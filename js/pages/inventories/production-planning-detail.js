@@ -24,15 +24,18 @@ function backToReport(query) {
   return filters.size ? `${reportPath}?${filters}` : backSearch("report-list-search", reportPath);
 }
 
-function planningActions(plan, back, monitor) {
-  const processed = plan.status === "PROCESSED";
-  const cuttingQuery = new URLSearchParams({ date: plan.productionDueDate, shift: plan.shift, yard: plan.YardConfigurationId });
+function planningActions(data, { plan, back, monitor, canReadReport, reportEntry }) {
+  const processed = !plan || plan.status === "PROCESSED";
+  const { id, productionDueDate, shift, YardConfigurationId: yard } = data;
+  const cuttingQuery = new URLSearchParams({ date: productionDueDate, shift, yard });
+  const reportQuery = new URLSearchParams({ productionDueDate, shift, yard });
   return html`<div class="flex flex-wrap gap-2">
-    ${processed ? html`<a class="btn" data-variant="outline" data-tour="planning-cutting-list" href="#/plans/cutting-list?${cuttingQuery}">Cutting List</a>` : ""}
+    ${processed && canReadReport ? html`<a class="btn" data-variant="outline" data-tour="planning-cutting-list" href="#/plans/cutting-list?${cuttingQuery}">Cutting List</a>` : ""}
+    ${processed && canReadReport && !reportEntry ? html`<a class="btn" data-variant="outline" href="#${reportPath}/${id}?${reportQuery}">Production Plan Report</a>` : ""}
     ${monitor ? html`<a class="btn" data-variant="outline" href="#${back}">Back to SO Monitor</a>` : ""}
-    ${plan.status === "DRAFT" && plan.permissions.canEdit && auth.has("inventory.production_planning.update") ? html`<a class="btn" href="#${planningPath}/${plan.id}/edit">Edit Draft</a>` : ""}
-    ${processed && auth.has("inventory.production_planning.print") ? html`<button class="btn" data-variant="outline" data-pdf="print">Print</button>` : ""}
-    ${processed && auth.has("inventory.production_planning.download") ? html`<button class="btn" data-variant="outline" data-pdf="download">Download PDF</button>` : ""}
+    ${plan?.status === "DRAFT" && plan.permissions.canEdit && auth.has("inventory.production_planning.update") ? html`<a class="btn" href="#${planningPath}/${id}/edit">Edit Draft</a>` : ""}
+    ${plan && processed && auth.has("inventory.production_planning.print") ? html`<button class="btn" data-variant="outline" data-pdf="print">Print</button>` : ""}
+    ${plan && processed && auth.has("inventory.production_planning.download") ? html`<button class="btn" data-variant="outline" data-pdf="download">Download PDF</button>` : ""}
   </div>`;
 }
 
@@ -98,7 +101,7 @@ export default async function PlanningDetail(el, ctx) {
   const visibleTabs = p?.status === "DRAFT" ? tabs.filter(([value]) => value !== "stock-in") : tabs;
   document.title = `${data.code} | JOE Green`;
   el.innerHTML = html`
-    ${pageTitle({ title: data.code, backUrl: back, action: p ? planningActions(p, back, monitor) : "" })}
+    ${pageTitle({ title: data.code, backUrl: back, action: planningActions(data, { plan: p, back, monitor, canReadReport, reportEntry }) })}
     <div class="p-4 lg:px-6 flex min-w-0 flex-col gap-4">
       ${planOverview(data, p)}
       <div class="button-group w-fit flex flex-wrap" role="tablist" aria-label="Production plan detail">
@@ -151,7 +154,7 @@ export default async function PlanningDetail(el, ctx) {
   }else if(tab==="po-lane"){
     target.innerHTML = renderPlanningPoLanes(p);
   }else{
-    target.innerHTML = renderPlanningSources(p);
+    target.innerHTML = renderPlanningSources(p, { canReadOrders: auth.has("order.order.read_any") });
     mountPlanningSourceExpansion(target, p);
   }
   target.querySelector("#expand")?.addEventListener("click",e=>{const expand=e.target.textContent==="Expand All";target.querySelectorAll("[data-expansion]").forEach(tr=>tr.hidden=!expand);target.querySelectorAll("[data-expand]").forEach(b=>b.setAttribute("aria-expanded",String(expand)));e.target.textContent=expand?"Collapse All":"Expand All";});

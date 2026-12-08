@@ -5,7 +5,7 @@ import { auth } from "../js/auth.js";
 import { on } from "../js/tour/events.js";
 import { master, orderData } from "../js/mock/staging-data.js";
 import { plannings } from "../js/mock/production-plannings.js";
-import { restoreMockSnapshot, saveNow, STATE_KEY } from "../js/mock/persist.js";
+import { mockSnapshot, restoreMockSnapshot, restoreState, saveNow } from "../js/mock/persist.js";
 import { generateItemCode } from "../js/pages/inventories/item-code-logic.js";
 import { generatePanelCode } from "../js/pages/master-data/product-logic.js";
 import { calculateLineVolume } from "../js/pages/inventories/production-planning-volume.js";
@@ -207,7 +207,9 @@ assert.deepEqual([literalTail.panelType, literalTail.wireType, literalTail.wired
   ["XS", "NON_WIRE", "00", 4, "N0B"]);
 
 assert.equal(saveNow(), true);
-assert.equal(JSON.parse(storage.get(STATE_KEY)).data.objects.concreteDensity.shiftVolumeLimitM3, shiftVolumeLimitM3);
-assert.ok(JSON.parse(storage.get(STATE_KEY)).data.arrays.panelTypes.some(row => row.code === type.code && row.active));
-assert.ok(JSON.parse(storage.get(STATE_KEY)).data.arrays.wireTypes.some(row => row.code === wireType.code && row.active));
+assert(restoreState());
+const saved = mockSnapshot();
+assert.equal(saved.objects.concreteDensity.shiftVolumeLimitM3, shiftVolumeLimitM3);
+assert.ok(saved.arrays.panelTypes.some(row => row.code === type.code && row.active));
+assert.ok(saved.arrays.wireTypes.some(row => row.code === wireType.code && row.active));
 console.log("PASS Journey 0: pull audit, mappings, BSO onboarding, staged catalog, planning, density snapshots, Panel Types and Wire Types catalogs");

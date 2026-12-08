@@ -16,7 +16,7 @@ export function groupPlanningSources(detail) {
       error: source.concreteVolumeM3 == null ? "Volume cannot be calculated. Check the panel width and dry weight."
         : source.isDensityEstimated ? estimatedDensityMessage(Number(source.densityUsedKgPerM3)) : null };
     const id = source.sourceType === "SO" ? `SO:${source.OrderId ?? source.id}` : source.sourceType;
-    if (!groups.has(id)) groups.set(id, { id, type: source.sourceType, label: source.sourceType === "SO" ? source.orderCode ?? "Order ID unavailable" : source.sourceType === "WITHOUT_SO" ? "Without Sales Order" : "Extra", project: source.sourceType === "SO" ? source.Project?.name : null, customer: source.sourceType === "SO" ? source.Customer?.company : null, customerPoNumber: source.customerPoNumber, lines: [], pcs: 0, bundles: 0, availableVolumeM3: null, volumeState: "AVAILABLE" });
+    if (!groups.has(id)) groups.set(id, { id, type: source.sourceType, orderId: source.OrderId, label: source.sourceType === "SO" ? source.orderCode ?? "Order ID unavailable" : source.sourceType === "WITHOUT_SO" ? "Without Sales Order" : "Extra", project: source.sourceType === "SO" ? source.Project?.name : null, customer: source.sourceType === "SO" ? source.Customer?.company : null, customerPoNumber: source.customerPoNumber, lines: [], pcs: 0, bundles: 0, availableVolumeM3: null, volumeState: "AVAILABLE" });
     const group = groups.get(id); group.lines.push(line); group.pcs += source.plannedQty; group.bundles += line.bundleCount;
     if (line.volumeM3 == null || line.isDensityEstimated) group.volumeState = "INCOMPLETE";
     if (line.volumeM3 != null) group.availableVolumeM3 = (group.availableVolumeM3 ?? 0) + line.volumeM3;
@@ -35,13 +35,14 @@ export function renderPlanningSourceLines(group) {
     { title: html`CONCRETE<br>VOLUME (m³)`, className: "text-right", render: concreteVolumeCell },
   ] });
 }
-export function renderPlanningSources(detail) {
+export function renderPlanningSources(detail, { canReadOrders = false } = {}) {
   const groups = groupPlanningSources(detail);
   return html`<div class="flex justify-end mb-3"><button class="btn" data-variant="outline" id="expand" ${!groups.length ? "disabled" : ""}>Expand All</button></div>${table({ rows: groups, empty: "No planning sources.", columns: [
     { title: html`<span class="sr-only">Expand source lines</span>`, render: g => html`<button class="btn" data-variant="outline" data-expand="${g.id}" aria-expanded="false" aria-label="Expand ${g.label}">⌄</button>` },
     { title: "TYPE", render: g => planningBadge(g.type) },
-    { title: "SOURCE", render: g => html`<strong>${g.label}</strong>${g.type === "SO" ? html`<p class="text-xs text-muted-foreground">Customer PO: ${g.customerPoNumber?.trim() || "-"}</p>` : ""}` },
-    { title: "PROJECT", render: g => g.project ?? "-" }, { title: "COMPANY NAME", render: g => g.customer ?? "-" },
+    { title: "SOURCE", className: "w-64 min-w-56 whitespace-normal [overflow-wrap:anywhere]", render: g => html`${canReadOrders && g.type === "SO" && g.orderId ? html`<a class="text-primary underline font-semibold" href="#/orders/order-list-and-tracking/${g.orderId}">${g.label}</a>` : html`<strong>${g.label}</strong>`}${g.type === "SO" ? html`<p class="text-xs text-muted-foreground">Customer PO: ${g.customerPoNumber?.trim() || "-"}</p>` : ""}` },
+    { title: "PROJECT", className: "whitespace-normal", render: g => g.project ?? "-" },
+    { title: "COMPANY NAME", className: "whitespace-normal", render: g => g.customer ?? "-" },
     { title: "LINES", className: "text-right", render: g => g.lines.length },
     { title: "PCS / BUNDLES", className: "text-right", render: g => `${g.pcs} / ${g.bundles}` },
     { title: html`CONCRETE<br>VOLUME`, render: g => html`${g.availableVolumeM3 == null ? "Not calculated" : html`${formatPlanningVolume(g.availableVolumeM3)} m³`}${g.volumeState === "INCOMPLETE" ? html`<p><span class="badge" data-variant="outline" tabindex="0" title="Some source volumes are estimated or cannot yet be calculated. Expand this source to review the details.">Partial</span></p>` : ""}` },

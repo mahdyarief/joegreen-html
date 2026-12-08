@@ -1,6 +1,6 @@
 # Cutting List (new — PRD-08)
 
-New screen under **Plan Management**. Requirement: PRD-08 in [workflow/requirement.md](../../../workflow/requirement.md). Route `/plans/cutting-list`, page `js/pages/plans/cutting-list.js`, data from processed plans in `js/api/production-plannings.js` (`cuttingList`, `buildCuttingList`). Built 2026-12-05; menu entry sits under Inventory until the MENU.4 regroup; link only from plan detail and Plan Report list (not report detail yet). Change log: [requirement-changes.md](../requirement-changes.md).
+New screen under **Plan Management**. Requirement: PRD-08 in [workflow/requirement.md](../../../workflow/requirement.md). Route `/plans/cutting-list`, page `js/pages/plans/cutting-list.js`, data from processed plans in `js/api/production-plannings.js` (`cuttingList`, `buildCuttingList`). Built 2026-12-05. Change log: [requirement-changes.md](../requirement-changes.md).
 
 Check: `scripts/inventory-check.mjs`, `scripts/inventory-render-check.mjs`.
 
@@ -21,6 +21,8 @@ Check: `scripts/inventory-check.mjs`, `scripts/inventory-render-check.mjs`.
 - [x] **PRD-08.4** Header: yard, shift, production date, **total concrete m³**, print date and time.
   Where: m³ from `production-planning-volume.js` (`summarizeConcreteVolume`). Done when: m³ equals the plan's
   volume.
+  Verified 2026-12-08 with split-lane sources. Each lane uses its allocated pieces, so the total matches Production
+  Planning and the Production Plan Report for the same shift and yard.
 - [x] **PRD-08.5** Empty state when no processed plan exists for the filters.
   Done when: a clear message shows, not a blank table.
 - [x] **PRD-08.6** Print stylesheet: one A4 page, large readable text, no sidebar or buttons.
@@ -43,6 +45,8 @@ Check: `scripts/inventory-check.mjs`, `scripts/inventory-render-check.mjs`.
 - [x] **PRD-08.9** Link to the cutting list from a processed plan (plan detail and plan report).
   Where: `production-planning-detail.js`, `production-plan-report-list.js`. Done when: the link opens the list
   pre-filtered.
+  Added 2026-12-08. The **Production Plan Report** button on the Cutting List opens the report for the selected
+  date, yard and shift. The button is hidden when printing.
 
 ### Proposed 2026-12-05 from the Excel cutting list (reference only; build after review confirms)
 
@@ -101,3 +105,14 @@ Check: `scripts/inventory-check.mjs`, `scripts/inventory-render-check.mjs`.
   processed plan's volume inputs and saved density.
 - [ ] **PRD-08.27** Confirm which concrete mix each product uses and any extra floor fields with Farzana. Use the
   agreed data to label the actual mix subtotals. Source: [WhatsApp feedback](../../../workflow/feedback/wa-feedback.md).
+
+### Requirement changes — 2026-12-08 Cutting List review
+
+- [x] **PRD-08.28** (2026-12-08) Show Machine No. beside Lane in the web table and group the shift, planned cut,
+  concrete volume against the limit and concrete volume by panel type in a compact summary.
+- [x] **PRD-08.29** (2026-12-08) Format the Cutting List as an A4 landscape worksheet with a print timestamp,
+  a shaded table header, page numbers and writing lines for Machine No., Actual Cut and Short. Repeat the header
+  when the rows span multiple pages. Source: [WhatsApp feedback](../../../workflow/feedback/wa-feedback.md).
+- [x] Show Standard and Special Instruction in both lists for `PP-20261230-010`, M2 Night on 31 December.
+  The simulated double-packing note applies to the 4,600 mm T45 line across lanes 01 and 02.
+  Each lane has three bundles of three pieces for that line. The 5,500 mm T45 line uses Standard.

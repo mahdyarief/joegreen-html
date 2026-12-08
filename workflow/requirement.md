@@ -369,6 +369,7 @@ retried from the web.
 **Mockup (`fe-html`), 2026-12-06.** The mobile Planning list uses the web plan code and shows yard, shift and
 bundle lanes. Both mocks submit stock movements against the same bundle records. Free use persists locally,
 while Journey 1 carries its own order, plan and movements between Web and Mobile in the same browser tab.
+Free use and Journey handoff write changes against the same sampled seed to keep browser storage small.
 The guide runs from customer order through review of the cutting and packing lists, partial stock-in, lane validation
 and stock-out. The walkthrough uses five Product IDs from two processed plans in the same yard and shift.
 The prototype also demonstrates authorized quantity corrections in Web and Mobile, audit history, Undo and a mock
@@ -657,6 +658,20 @@ supervisor, cutting operator, packer.
 Flow: **SO Planning Monitor** (what is left) → **Production Planning** (date, shift, one yard, pick SO lines, auto
 bundle, lanes) → submit → **SO lines closed in BC**, **QR generated**, **Cutting List** printed.
 
+**Prototype samples (2026-12-07, user).** Generate Order List, Sales Order Planning Monitor and Production Planning
+examples from staging customer, project, BSO item, and yard references. The mock shows 30 released SOs with panel
+lines, including Partial, Full across one or more plans, and Not Planned with a draft. Only processed plans consume
+remaining pieces. The simulated stock plan represents a separate lane validation scenario.
+One processed sample at M3 allocates five SOs in the same plan. Every selected line shows the plan link and its
+allocated and remaining pieces in the Monitor. SOs can share a lane when they use the same Product ID.
+
+**Grouped plan samples (2026-12-08, user).** Expand single-SO plan samples to three or four released SOs with
+remaining panel quantities. Select SOs due by the plan date, use one Product ID per lane, and count allocations
+in the Monitor after processing. The draft shows multiple SOs whose quantities remain available to plan.
+
+Every confirmed order has an SO Number, including accessory-only orders. Sample Customer POs use the referenced
+BSO number and the existing SSG suffix, and the same PO is shown on the order, SO Monitor, and plan source.
+
 ### PRD-01 Monitor: "Panel Line" → "Order Line" — Change
 
 Source: notes, `[33:21]`. The notes say "Production Line", but the meeting's action item says **"Order Line"**
@@ -798,6 +813,7 @@ Problems in the Excel that the web version removes:
 - One cutting list **per yard per shift** (M1 day, M1 night, M2 day, …), generated from processed plans.
 - Simple printable table on **A4**, large enough to read on the floor. No planner jargon.
 - Header: yard, shift, production date, **total concrete volume (m³)** for the yard/shift.
+- Open Production Plan Report from the Cutting List with the selected production date, yard and shift.
 - Rows, by lane: lane, Product ID / product type, length, pieces to cut, customer (optional, for special customers).
   When a row serves multiple customers, show each customer on its own bullet in the Customer column.
 - Blank columns for the cutter to write actual pieces cut / shortfall (paper feedback to the planner).
@@ -806,6 +822,10 @@ Problems in the Excel that the web version removes:
   the item code. Add a blank **Machine No.** column to the PDF so the yard supervisor can write the machine used.
   Show **Packing** on each cutting row with the planner's special instruction or Standard. When the row combines
   allocations, show how many pieces each special instruction covers and the remaining Standard pieces.
+- **Cutting List review (2026-12-08).** Show **Machine No.** beside Lane on screen. Use a compact shift summary
+  with the yard, date, planned pieces, concrete volume against the shift limit, and concrete volume by panel type.
+  Print the Cutting List in A4 landscape with space for handwritten Machine No., Actual Cut and Short.
+  Repeat the table headers and show page numbers if a shift needs a continuation page.
 - Show the concrete volume breakdown using the recorded panel types and the plan's density snapshots. The client
   asked for concrete volume per mix. Confirm the panel-to-mix mapping with Farzana before labelling any subtotal as
   a concrete mix. Source: [WhatsApp feedback](feedback/wa-feedback.md).
@@ -864,6 +884,7 @@ Source: `[1:01:41]–[1:20:11]`. The current report is "too messy" and shows one
 
 - Show all lanes (1–20) of a yard on one page as the bar summary (occupied % / remaining).
 - Add **concrete volume (m³) per yard** to the summary.
+- Show **total planned length (m)** across the lanes for the selected yard, date and shift.
 - Remove jargon-heavy detail from the default view; detail stays reachable but is not the first thing.
 - **Decided 2026-12-07 (user):** In Production Planning Detail, the **Lanes** tab lists the lane first, then its
   Production Order numbers, products and quantities. Product IDs and item lengths are visible in each lane row.
@@ -1172,16 +1193,19 @@ Source: notes, `[3:53]`; code check 2026-12-06 (user: "make it configurable, jad
 products whose item code the system cannot read are **skipped** at sync, so they never become orderable (e.g. the
 "200 solid T45" product).
 
-- **Prototype business data (2026-12-07).** Use the staging dump in `app-source/data/` as the source for
-  initial business records across web, scanner, and guided previews. Keep the relationships between imported
-  items, customers, projects, orders, production plans, and stock. Use real subsets for large datasets and
-  empty lists where staging has no records. Guided actions can simulate changes to staged references within
-  that walkthrough. Application defaults and client-provided references such as the panel-weight workbook
-  keep their own sources. Source: [staging dump notes](../app-source/data/brief.md).
-- **Prototype Product Master catalog (2026-12-07).** Load all 186 staged Product Masters, including the 16
-  accessories. List panel dry weight in kg/m² and accessory unit weight with the saved unit of measure. In
+- **Prototype business data (2026-12-07).** Use the staging dump in `app-source/data/` as a reference for linked
+  samples across web, scanner, and guided previews. Keep the customers that own sampled projects, the product and
+  BSO lines needed by sample orders, and the linked production and stock records. Keep representative additional
+  rows for the screens and empty lists where staging has no records. Guided actions can simulate changes to
+  staged references within that walkthrough. Application defaults and client-provided references keep their own
+  sources. Source: [staging dump notes](../app-source/data/brief.md).
+- **Prototype Product Master catalog (2026-12-07).** Use staged panel and accessory examples that support sample
+  orders, planning, and BC mapping. List panel dry weight in kg/m² and accessory unit weight with the saved unit of measure. In
   Import From BC, link accessories directly by their Product Master external key. Link a new panel length
   to the existing Product Master when its normalized code matches and preserve the master's length range.
+- **BC Production reference (2026-12-08).** Add selected verified production items and their UOMs to the prototype
+  BC catalog. The T45 examples exercise Product Master import and BC Mapping using the current rules. Use active
+  items on open Production BSO lines for the linked mock orders. Include other verified panel and wire combinations.
 - **Journey 1 staging walkthrough (2026-12-07).** Use a staging project, its BSO items, shipping details, truck,
   and configured yard to create a local sample order in 1.1. Carry that order through approval, planning,
   Cutting List, Packing List, Stock In, lane validation, and Stock Out. Standalone chapters prepare the same
@@ -1255,8 +1279,10 @@ Source: `[20:07]`, `[1:42:42]`.
 
 - Projects are available from **Master Data → Project Management** and **Customer Management → customer → Projects**. The customer path opens that customer’s projects. **Clarified 2026-12-06 (user).**
 - Each project has **Max number of loads per order** (ORD-03), editable by admin/sales only.
-- **Prototype staging data (2026-12-07).** Load every staged project with an existing customer. Customer Management
-  uses only customers that own at least one of those projects, matched by `tb_project.CustomerId`.
+- **Prototype staging data (2026-12-07).** Customer Management shows the owners of sampled projects, matched by
+  `tb_project.CustomerId`. Preserve the saved customer postal code and fill a blank from its BC record or a stable
+  sample of staging BC postal codes. On the mock Create Order screen, a blank project postal code defaults to the
+  customer's code and remains editable in Shipping Address.
 
 Acceptance: both paths open the same project details and editor. Customer-scoped import and sync are available from Customer → Projects. The cap field is visible and editable to admin/sales.
 

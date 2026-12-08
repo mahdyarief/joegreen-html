@@ -16,7 +16,7 @@ assert.deepEqual(ids(filterChapters(journeys)), all, "no filter keeps every chap
 const [stagingOrder] = orderData.orders;
 assert(ids(filterChapters(journeys, { search: stagingOrder.Project.code.toLowerCase() })).includes("order-create"));
 assert(ids(filterChapters(journeys, { search: deliveryExample.productCode.toLowerCase() })).includes("order-create"));
-assert.deepEqual(ids(filterChapters(journeys, { search: "packing expand" })), ["print"]);
+assert.deepEqual(ids(filterChapters(journeys, { search: "packing expand" })), ["print", "production-reference-t45"]);
 assert.deepEqual(ids(filterChapters(journeys, { journey: "0" })), journeys[0].chapters.map((c) => c.id), "journey filter");
 assert.ok(ids(filterChapters(journeys, { app: "Mobile" })).every((id) => /mobile/i.test(journeys.flatMap((j) => j.chapters).find((c) => c.id === id).app)), "app filter");
 const ready = ids(filterChapters(journeys, { status: "READY" })), planned = ids(filterChapters(journeys, { status: "PLANNED" }));
@@ -172,6 +172,48 @@ if (args.includes("--chain")) {
     assert.deepEqual(state.movements, [["OUT", deliveryPanelLines[1].quantity], ["IN", deliveryPanelLines[1].quantity]]);
     assert.equal(state.freeUseState, null);
     console.log("PASS one new order, released plan, both lists, shared QR, stock movements and returned SO quantity across Web and Mobile");
+
+    const short = catalog.find(chapter => chapter.id === "stock-short-quantity");
+    const monitor = catalog.find(chapter => chapter.id === short.next);
+    assert.equal(monitor.id, "planning-shortfall-monitor");
+    const shortfallState = () => run(async () => {
+      const { api } = await import("/js/api.js");
+      const { delivery } = await import("/js/tour/order-to-delivery-setup.js");
+      const { orderId, planId, adjustableCode, so } = delivery;
+      const bundle = await api.stock.lookupBundle(adjustableCode);
+      const plan = await api.productionPlannings.get(planId);
+      const { records } = await api.stock.inventoryMovements({ itemId: bundle.Item.id, search: plan.code });
+      return {
+        orderId, planId, adjustableCode, so, status: bundle.status, pieces: bundle.piecesCount,
+        movements: records.map(row => [row.movementType, row.qty, row.quantityChange?.returnedPcs]),
+      };
+    });
+    await page.setViewport(440, 900);
+    await page.gotoUrl(new URL(`mobile/?scenario=${short.id}`, base).href);
+    assert.equal(await page.evaluate(walk(stepsFor(short), useNext)), "complete");
+    const scannedShort = await shortfallState();
+    assert.ok(scannedShort.so);
+    assert.equal(scannedShort.status, "IN_STOCK");
+    assert.equal(scannedShort.pieces, 2);
+    assert.deepEqual(scannedShort.movements, [["IN", 2, 1]]);
+    await page.setViewport(1440, 900);
+    await Promise.all([
+      page.waitFor(`new URLSearchParams(location.search).get("scenario") === ${JSON.stringify(monitor.id)}`),
+      page.click("[data-tour-next]"),
+    ]);
+    assert.equal(await page.evaluate(walk(stepsFor(monitor), useNext)), "complete");
+    assert.deepEqual(await shortfallState(), scannedShort);
+    const returned = await run(async () => {
+      const { api } = await import("/js/api.js");
+      const { delivery } = await import("/js/tour/order-to-delivery-setup.js");
+      const { data } = await api.salesOrderPlanningMonitors.lines(delivery.orderId);
+      return data.flatMap(line => line.allocations.filter(row => row.returnedPcs > 0).map(row => ({
+        planId: row.planningId, returned: row.returnedPcs, remaining: line.qtyRemainingToPlan,
+      })));
+    });
+    assert.deepEqual(returned, [{ planId: scannedShort.planId, returned: 1, remaining: 1 }]);
+    console.log("PASS chained 1.18 → 1.23 carries the same order, plan and short bundle to the Monitor without a second stock scan");
+
     if (auto) {
       await page.gotoUrl(new URL("#/journeys", base).href);
       const probe = await run(async () => {

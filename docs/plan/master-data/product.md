@@ -174,8 +174,8 @@ concreteDensityKgPerM3|null, minPcsPerBundle|null, maxPcsPerBundle|null, panelTy
 widthMm, wireType, wiredCode, dryWeightPerM2, lengthStepMm (50), minLengthMm, maxLengthMm, displaySpecification, unitOfMeasure,
 unitWeightKg, status: "DRAFT"|"PUBLISHED"|"INACTIVE", everPublished, source: "BC"|"E_ORDERING", isImported, notes,
 ImageUploadId, ImageUpload: { id, objectKey, isPublic, originalName, url } | null, createdAt, updatedAt, deletedAt`.
-The initial catalog contains all 186 `tb_product_master` rows from staging. All are BC-linked and Published.
-The dump has no product images. Panel codes and IDs are shared with orders and planning.
+The initial catalog uses a linked sample of 70 `tb_product_master` rows from staging. All are BC-linked and
+Published. Panel codes and IDs are shared with orders and planning. The dump has no product images.
 
 `js/mock/bc-items.js`: linked staging sample `{ no, description, baseUOM, thickness, hollow, diameter, width, length, wiredNonWired, panel, remarks,
 normalizedProductCode, normalizedItemCode, hasDimensionMismatch, localStatus: { status: NEW|IMPORTED|CONFLICT|SKIPPED, productMasterId, itemId, deletedAt } }`.
@@ -299,11 +299,11 @@ above still hold, read "mapping table" as the full table below.
 
 ### Staging catalog review (2026-12-07)
 
-- [x] **MD-01.9** Verify the catalog against `tb_product_master`. All 186 rows are Published and BC-linked, including
-  170 panels and 16 accessories. `XS Panel 2` has no match in the source. Follow backend list ordering, show the
-  code on detail, and show dry panel weight or accessory unit weight in the list. Keep the 12 recorded zero
-  accessory weights visible as zero.
-- [x] **MD-01.10** Include all 16 accessory BC item rows in Import From BC. Link them by Product Master external
+- [x] **MD-01.9** Verify the catalog against `tb_product_master`. The full source has 186 Published BC-linked
+  rows. The 2026-12-07 sample shows 64 panels and six accessories linked to workflows and review examples.
+  `XS Panel 2` has no match in the source. Use backend list ordering and show dry panel weight or accessory unit
+  weight. Keep recorded zero weights visible as zero.
+- [x] **MD-01.10** Include the sampled accessory BC item rows in Import From BC. Link them by Product Master external
   key without an Item ID. Manual import and sync attach a new panel length to the matching normalized Product
   Master. The published master, dry weight, and allowed length range stay intact.
 
@@ -354,8 +354,8 @@ above still hold, read "mapping table" as the full table below.
 ### MD-04 Product Settings navigation
 
 - [x] **MD-04.1** (2026-12-06, mock) Add a **Product Settings** entry beside Product in Master Data. Its index lists
-  Panel Types, Concrete Density and BC Mapping. Show the relevant sidebar selection and breadcrumbs on each page.
-  Keep the three settings URLs and their existing permission guards.
+  Panel Types, Wire Types, BC Mapping and Concrete Density. Show the relevant sidebar selection and breadcrumbs
+  on each page. Keep the settings URLs and their existing permission guards.
 - [x] **MD-04.2** (2026-12-06, mock) Keep Import From BC, Sync From BC and integration logs in the Product header.
   Start chapters 0.1, 0.7 and 0.8 through Product Settings. Chapter 0.3 still opens BC Mapping from the failed import row.
 
@@ -385,6 +385,18 @@ above still hold, read "mapping table" as the full table below.
   **Project Management** or **Customer Management → customer → Projects** for the project's order load cap
   (ORD-03). Set delivery and self-collection lead times and the draft auto-save interval in
   **Settings → Delivery Calendar** (ORD-01, MD-05). Start or reopen a planning draft to pick up a changed interval.
+
+### BC Production catalog review (2026-12-08)
+
+- [x] Add verified T45 catalog and BSO items from JOE Green Marketing Pte Ltd with their BC units of measure.
+  The catalog checks custom lengths of 550 and 2,500 mm and standard lengths of 3,000 and 3,300 mm. The linked
+  Production sample uses 4,600 and 5,500 mm from open BSO lines.
+- [x] In **Check BC Item**, `PC20000006002500T45` maps to panel type XS, wire type Twelve and code 45.
+  The generated Product ID is `PX2000000600XXXXT45`. Import links the catalog variants to the Product Master
+  used by the Production sample.
+  The check identifies the Product Master for linked length variants as well as the first imported item.
+- Review finding. A new master initially uses the first imported item's length as both bounds. Linking additional
+  lengths preserves those bounds, so linked BC item lengths and the Product Master's orderable length range can differ.
 
 #### Panel weight configuration (workbook review)
 

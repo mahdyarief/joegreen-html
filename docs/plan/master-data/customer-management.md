@@ -213,4 +213,7 @@ Reuse:
 
 ## Requirement changes — 2026-12-07 (MD-03)
 
-- [x] (2026-12-07) Seed Customer Management and BC customer lookup with the 188 staging customers referenced by at least one project. Upgrade existing Free Use saves while retaining edits for customers with projects.
+- [x] (2026-12-07) ~~Seed Customer Management and BC customer lookup with the 188 staging customers referenced by at least one project.~~ Replaced the full owner list with 63 customers linked to the sampled projects on 2026-12-07. The earlier seed-1 upgrade still retains edits and owners for saved projects.
+- [x] (2026-12-07) Check each sampled customer's postal code. Preserve its actual code, then fall back to the matching
+  BC record or to a repeatable sample from `tb_bc_customers.postCode`. A mock sync with a blank code keeps the
+  saved value. Create Order uses the customer's code when the project postal code is blank.

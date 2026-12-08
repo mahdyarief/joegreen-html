@@ -4,6 +4,7 @@ import { addDays } from "../pages/projects/order-logic.js";
 import { allocateLanes, processAutoBundles } from "../pages/inventories/production-planning-logic.js";
 import { master, orderData, production } from "../mock/staging-data.js";
 import { orders as mockOrders } from "../mock/orders.js";
+import { plannedBundlePieces } from "../api/stock-bundle-quantity.js";
 
 // Source: staging tb_order, tb_order_item, tb_project_allowed_product, tb_bc_items and the A1 plan.
 const stagedOrder = orderData.orders[0];
@@ -156,7 +157,7 @@ export function setupDelivery(state, { quantity, bundlePieces } = {}) {
     delivery.bundleCode = first.bundleCode;
     delivery.planCode = plan.code;
     delivery.unusedCode = second?.bundleCode;
-    const adjustable = plan.bundles.find(bundle => bundle.piecesCount === bundlePieces);
+    const adjustable = plan.bundles.find(bundle => plannedBundlePieces(bundle) === bundlePieces);
     delivery.adjustableCode = adjustable?.bundleCode;
     delivery.stockItemId = (adjustable ?? first).Item.id;
     if (["stocked", "validated"].includes(state) && first.status === "QR_GENERATED") {

@@ -6,7 +6,8 @@ import { pageTitle } from "../../components/page-title.js";
 import { mountOrderForm } from "./order-form/order-form.js";
 import { buildCreateOrderPayload, getCreateOrderErrorMessage } from "./order-logic.js";
 import { pageRoot } from "../orders/order-ui.js";
-export const shippingDefaults = project => ({ shippingName: project.shipToContact ?? "", shippingCompany: project.Customer?.company ?? "", shippingProjectName: project.name ?? "", shippingPhone: project.Customer?.phone ?? "", shippingAddress: project.siteAddress ?? "", postalCode: project.postalCode ?? "", shippingOtherDetails: "" });
+// Mock only: a sample delivery can start from the customer postal code when the project has no postal code.
+export const shippingDefaults = project => ({ shippingName: project.shipToContact ?? "", shippingCompany: project.Customer?.company ?? "", shippingProjectName: project.name ?? "", shippingPhone: project.Customer?.phone ?? "", shippingAddress: project.siteAddress ?? "", postalCode: project.postalCode?.trim() || project.Customer?.postalCode || "", shippingOtherDetails: "" });
 export default async function CreateOrder(el, ctx) {
   el = pageRoot(el);
   const list = await api.projects.listMine(auth.user), summary = list.find(p => Number(p.id) === Number(auth.activeProjectId));

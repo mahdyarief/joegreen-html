@@ -230,4 +230,4 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 
 ## Requirement changes — 2026-12-07 (MD-03)
 
-- [x] (2026-12-07) Seed all 353 staged projects and their owners using the database foreign key. Preserve existing prototype links, customer assignments, and the staging BSO product lines for each project.
+- [x] (2026-12-07) ~~Seed all 353 staged projects and their owners using the database foreign key.~~ Replaced the full list with 64 linked project examples on 2026-12-07 to keep the mock small. Preserve project IDs, customer ownership, order references, and the BSO lines needed by the sample.

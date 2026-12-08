@@ -5,6 +5,7 @@ import { items, bundles as stockBundles } from "../mock/stock.js";
 import { auth } from "../auth.js";
 import { delay, fail, paginate } from "./_util.js";
 import { html } from "../lib/dom.js";
+import { buildPlanningDetail, mockPlanningCode } from "../lib/production-plan-record.js";
 import { bundleQrImageUrl } from "../lib/bundle-qr-sheet.js";
 import { findPanelType, findPanelTypeByPrefix } from "../lib/panel-types.js";
 import { calculateLineVolume, planningVolumeLine, summarizeConcreteVolume } from "../pages/inventories/production-planning-volume.js";
@@ -143,39 +144,17 @@ function save(input, existing) {
   }
   const id = existing?.id ?? crypto.randomUUID(), yard = planningYards().find(y => y.id === input.YardConfigurationId);
   if (status === "PROCESSED") verifySlotCapacity(yard, input.productionDueDate, shift, laneRows, sources);
-  const detail = { id, code: existing?.code ?? `PP-${new Date().toISOString().slice(0, 10).replaceAll("-", "")}-${String(plannings.length + 1).padStart(3, "0")}`, version: (existing?.version ?? 0) + 1, status, shift, productionDueDate: input.productionDueDate, YardConfigurationId: yard?.id ?? null, yardCode: yard?.code ?? "-", yardName: yard?.name ?? "-", sources: structuredClone(sources), lanes: structuredClone(laneRows), pos: [], poLines: [], bundles: [], createdAt: existing?.createdAt ?? new Date().toISOString(), CreatedByAccount: { id: auth.user?.id ?? 1, fullName: auth.user?.fullName ?? "Admin Joe Green" }, permissions: { canEdit: status === "DRAFT", canDelete: status === "DRAFT" }, requiresReset: false };
-  detail.sourceCategory = sources.every(s => s.sourceType === "SO") ? "SALES_ORDER_ONLY" : sources.every(s => s.sourceType !== "SO") ? "WITHOUT_SALES_ORDER" : "SALES_ORDER_CUSTOM";
-  detail.salesOrderCount = new Set(sources.filter(s => s.sourceType === "SO").map(s => s.OrderId)).size; detail.laneCount = laneRows.length;
-  detail.totalPcs = sources.reduce((n, s) => n + s.plannedQty, 0); detail.totalPanelLengthMm = sources.reduce((n, s) => n + s.lengthMm * s.plannedQty, 0);
-  detail.concreteVolumeM3 = volume.availableM3;
-  detail.volumeState = volume.unavailableLines ? "PARTIAL" : "COMPLETE";
-  detail.sources.forEach((source, index) => {
-    source.productCodeSnapshot = productCodeOf(source);
-    source.concreteVolumeM3 = volume.rows[index].volumeM3 == null ? null : String(volume.rows[index].volumeM3);
-    source.isDensityEstimated = volume.rows[index].isDensityEstimated ?? false;
-    source.densityUsedKgPerM3 = source.concreteDensityKgPerM3 ?? source.fallbackDensityKgPerM3 ?? null;
-  });
-  let extraPo;
-  const createPo = (lane, poType) => {
-    const po = { id: crypto.randomUUID(), ProductionPlanningLaneId: poType === "EXTRA" ? null : lane.id, poType, bcProdOrderNo: status === "PROCESSED" ? `BC-${detail.code}-${poType === "EXTRA" ? "EXTRA" : lane.laneCode}` : null, bcProductionOrderCreateStatus: status === "PROCESSED" ? 1 : null };
-    detail.pos.push(po); return po;
-  };
-  for (const lane of detail.lanes) {
-    let regularPo;
-    const grouped = new Map();
-    for (const b of lane.bundles ?? []) { const sourceId = b.line.id; if (!grouped.has(sourceId)) grouped.set(sourceId, []); grouped.get(sourceId).push(b); }
-    for (const [sourceId, allocated] of grouped) {
-      const source = detail.sources.find(s => s.id === sourceId); if (!source) throw new Error("Scanned bundle data is incomplete");
-      const po = source.sourceType === "EXTRA" ? (extraPo ??= createPo(lane, "EXTRA")) : (regularPo ??= createPo(lane, "REGULAR"));
-      const pol = { id: crypto.randomUUID(), ProductionPlanningPoId: po.id, ProductionPlanningSourceId: source.id, ProductionPlanningLaneId: lane.id, allocatedQty: allocated.reduce((n,b) => n + b.pcsPerBundle, 0), bundleCount: allocated.length }; detail.poLines.push(pol);
-      allocated.forEach(b => { const row = { id: crypto.randomUUID(), ProductionPlanningPoLineId: pol.id, bundleCode: `${detail.code}-B${detail.bundles.length + 1}`, piecesCount: b.pcsPerBundle, status: "QR_GENERATED", File: null };
-        if (status === "PROCESSED") { let item = items.find(i => i.itemCode === source.itemCodeSnapshot); if (!item) { const product = stockProduct(source.ProductMasterId); item = { id: crypto.randomUUID(), ProductMasterId: product.id, itemCode: source.itemCodeSnapshot, lengthMm: source.lengthMm, stockPcs: 0, totalAreaM2: 0, ProductMaster: product }; items.push(item); } Object.assign(row, { Item: { id: item.id, itemCode: item.itemCode, lengthMm: source.lengthMm }, ProductMaster: stockProduct(source.ProductMasterId), ProductionPlanning: { id, code: detail.code, status }, Lane: lane, bcProdOrderNo: po.bcProdOrderNo, Batch: { id: `${id}-batch`, batchCode: `${detail.code}-BATCH`, ProjectId: source.Project?.id ?? null } }); stockBundles.push(row); }
-        detail.bundles.push(row);
-      });
-    }
+  const now = new Date().toISOString();
+  const detail = buildPlanningDetail({
+    id, code: existing?.code ?? mockPlanningCode(now, plannings.length + 1), version: (existing?.version ?? 0) + 1,
+    status, shift, productionDueDate: input.productionDueDate, YardConfigurationId: yard?.id ?? null,
+    yardCode: yard?.code ?? "-", yardName: yard?.name ?? "-", createdAt: existing?.createdAt ?? now,
+    CreatedByAccount: { id: auth.user?.id ?? 1, fullName: auth.user?.fullName ?? "Admin Joe Green" },
+  }, { sources, laneRows, volume, items, findProduct: stockProduct });
+  if (status === "PROCESSED") {
+    stockBundles.push(...detail.bundles);
+    detail.pos.forEach(po => createBcProductionOrder(detail, po));
   }
-  if (status === "PROCESSED") detail.pos.forEach(po => createBcProductionOrder(detail, po));
-  detail.totalBundles = detail.bundles.length; detail.qrStatus = status === "PROCESSED" ? "GENERATED" : "NOT_GENERATED"; detail.exportStatus = detail.lanes.map(l => ({ id: l.id, laneCode: l.laneCode, exportStatus: status === "PROCESSED" ? "READY" : "PENDING", ExportUploadId: null }));
   if (status === "PROCESSED") for (const s of sources.filter(s => s.sourceType === "SO")) { const line = salesOrders.flatMap(o => o.lines).find(l => l.id === s.OrderItemId); line.qtyRemainingToPlan -= s.plannedQty; line.qtyProductionPlanned += s.plannedQty; }
   if (existing) Object.assign(existing, detail); else plannings.unshift(detail);
   return delay({ id, code: detail.code, status, version: detail.version });
@@ -209,7 +188,7 @@ export function buildCuttingList(plans, yardId, dueDate, shift) {
         pcs: 0, bundles: 0, volumeM3: 0, volumeMissing: false, customers: new Set(), plans: new Set(),
         packingNotes: new Map(), standardPackingPcs: 0,
       };
-      const volume = calculateLineVolume(planningVolumeLine({ ...source, quantity: line.allocatedQty })).volumeM3;
+      const volume = calculateLineVolume({ ...planningVolumeLine(source), quantity: line.allocatedQty }).volumeM3;
       row.pcs += line.allocatedQty;
       row.bundles += line.bundleCount;
       if (volume == null) row.volumeMissing = true; else row.volumeM3 += volume;
@@ -273,7 +252,7 @@ export function buildPackingList(plans, yardId, dueDate, shift) {
       if (fromOrder && source.orderCode) row.orderCodes.add(source.orderCode);
       row.bundleDetails.push({
         bundleCode: generated ? bundle.bundleCode : null, plannedPieces, status: bundle.status,
-        orderCode: fromOrder ? source.orderCode : null,
+        orderCode: fromOrder ? source.orderCode : null, printedAt: bundle.qrPrintedAt ?? null,
       });
       if (generated && bundle.status !== "INVALID") {
         row.qrReady += 1;
