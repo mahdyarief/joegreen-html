@@ -80,13 +80,12 @@ export function startChapter(chapter) {
   const frameEl = document.getElementById("frame");
   const state = { index: 0, stopStep: null, currentTarget: null, ended: false, frame: 0 };
 
-  // The overlay moves into open dialogs on web, and into #frame on mobile so the card stays inside the phone frame.
-  // Basecoat styles a <dialog>'s children as its panel (white box, 28rem, transform): all:unset drops that.
+  // Basecoat styles a dialog's direct children as its panel. Reset those styles on the tour host.
   const host = document.createElement("jg-tour");
   host.dataset.tourHost = "";
   host.style.cssText = `all:unset;display:block;position:${frameEl ? "absolute" : "fixed"};inset:0;z-index:2147483000;pointer-events:none;`;
   const spot = document.createElement("div");
-  spot.style.cssText = `position:${frameEl ? "absolute" : "fixed"};display:none;pointer-events:none;border-radius:10px;box-shadow:0 0 0 9999px rgba(15,23,42,.55),0 0 0 2px var(--primary,#35a042);transition:left .15s ease,top .15s ease,width .15s ease,height .15s ease;`;
+  spot.style.cssText = `position:${frameEl ? "absolute" : "fixed"};display:none;pointer-events:none;border-radius:10px;transition:left .15s ease,top .15s ease,width .15s ease,height .15s ease;`;
   const card = document.createElement("div");
   card.setAttribute("role", "dialog");
   card.setAttribute("aria-live", "polite");
@@ -150,15 +149,29 @@ export function startChapter(chapter) {
     playback.sync();
   }
 
-  // A native <dialog> lives in the top layer, above the overlay. When the step's target is inside a modal, the
-  // overlay moves into that dialog so the cut-out and card stay visible. On mobile, keep it last inside #frame.
   function ensureMount(target) {
-    const mount = frameEl ?? target?.closest?.('[data-popover][aria-hidden="false"]') ?? target?.closest?.("dialog[open]") ?? document.querySelector("dialog[open]") ?? document.body;
-    if (host.parentElement !== mount || (frameEl && mount.lastElementChild !== host)) mount.append(host);
+    if (frameEl) {
+      if (frameEl.lastElementChild !== host) frameEl.append(host);
+      return null;
+    }
+    const dropdown = target?.closest('[data-popover][aria-hidden="false"]');
+    const dialog = target?.closest("dialog[open]") ?? [...document.querySelectorAll("dialog[open]")].at(-1);
+    const mount = dropdown ?? dialog ?? document.body;
+    if (host.parentElement !== mount) mount.append(host);
+    if (dropdown && typeof host.showPopover === "function" && dropdown.matches(":popover-open")) {
+      // Promote the guide above the dropdown's scroll container while keeping it inside the dropdown for pointer events.
+      if (!host.matches(":popover-open")) {
+        host.setAttribute("popover", "manual");
+        host.showPopover();
+      }
+    } else if (host.hasAttribute("popover")) host.removeAttribute("popover");
+    return dropdown ?? dialog?.firstElementChild;
   }
 
   function placeCard(target) {
-    ensureMount(target);
+    const surface = ensureMount(target);
+    const outline = "0 0 0 2px var(--primary,#35a042)";
+    spot.style.boxShadow = surface ? outline : `0 0 0 9999px rgba(15,23,42,.55), ${outline}`;
     const margin = 12, width = card.offsetWidth, height = card.offsetHeight;
     const bounds = frameEl ? frameEl.getBoundingClientRect() : { left: 0, top: 0, width: innerWidth, height: innerHeight };
     const vw = bounds.width, vh = bounds.height;
@@ -176,9 +189,16 @@ export function startChapter(chapter) {
     spot.style.top = y(Math.max(bounds.top, rect.top - 3));
     spot.style.width = `${Math.min(vw, rect.width + 6)}px`;
     spot.style.height = `${Math.min(vh, rect.height + 6)}px`;
-    let top = rect.bottom + margin;
-    if (top + height > bounds.top + vh - margin) top = rect.top - height - margin;
-    if (top < bounds.top + margin) top = Math.min(bounds.top + vh - height - margin, Math.max(bounds.top + margin, rect.top + 8));
+    // Keep the guide outside the dialog or dropdown whenever there is room.
+    const surfaceRect = surface?.getBoundingClientRect() ?? rect;
+    let top = surfaceRect.bottom + margin;
+    if (top + height > bounds.top + vh - margin) top = surfaceRect.top - height - margin;
+    if (top < bounds.top + margin) {
+      top = rect.bottom + margin;
+      if (top + height > bounds.top + vh - margin) top = rect.top - height - margin;
+    }
+    if (top < bounds.top + margin) top = rect.top + 8;
+    top = Math.max(bounds.top + margin, Math.min(top, bounds.top + vh - height - margin));
     const left = Math.min(Math.max(bounds.left + margin, rect.left + rect.width / 2 - width / 2), bounds.left + vw - width - margin);
     card.style.left = x(left);
     card.style.top = y(top);
@@ -187,7 +207,7 @@ export function startChapter(chapter) {
   function reposition() {
     playback.sync();
     if (state.ended) return;
-    const target = targetFor(targetName(steps[state.index]));
+    const target = visibleTargetFor(targetName(steps[state.index]));
     state.currentTarget = target;
     placeCard(target);
   }
@@ -212,16 +232,17 @@ export function startChapter(chapter) {
       observer?.disconnect();
       clearTimeout(fallback);
       state.currentTarget = target;
-      target.scrollIntoView({ block: "center", behavior: "smooth" });
+      const inDropdown = target.closest('[data-popover][aria-hidden="false"]');
+      target.scrollIntoView({ block: inDropdown ? "nearest" : "center", inline: "nearest", behavior: inDropdown ? "instant" : "smooth" });
       placeCard(target);
     };
     if (step.target) {
-      const existing = targetFor(targetName(step));
+      const existing = visibleTargetFor(targetName(step));
       if (existing) attach(existing);
       else {
         placeCard(null);
-        observer = new MutationObserver(() => attach(targetFor(targetName(step))));
-        observer.observe(document.body, { childList: true, subtree: true });
+        observer = new MutationObserver(() => attach(visibleTargetFor(targetName(step))));
+        observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "aria-hidden", "open"] });
         fallback = setTimeout(() => { if (!state.currentTarget) placeCard(null); }, 3000);
       }
     } else placeCard(null);

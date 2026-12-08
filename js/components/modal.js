@@ -22,11 +22,11 @@ export function openModal({
 } = {}) {
   const d = document.createElement("dialog");
   const titleId = `modal-title-${++modalSequence}`;
-  d.className = `dialog max-w-none! max-h-[calc(100dvh-2rem)]! overflow-y-auto! ${modalWidths[size] ?? modalWidths.md}`;
+  d.className = "dialog";
   if (size !== "md") d.dataset.size = size;
   d.setAttribute("aria-labelledby", titleId);
   d.innerHTML = html`
-    <div class="w-full! max-w-none! min-w-0 flex! max-h-[calc(100dvh-2rem)]! flex-col overflow-hidden rounded-2xl p-0">
+    <div class="${modalWidths[size] ?? modalWidths.md} max-w-none! min-w-0 flex! max-h-[calc(100dvh-2rem)]! flex-col overflow-hidden rounded-2xl p-0">
       <header class="relative shrink-0 bg-primary px-9 py-4 pr-16 text-primary-foreground">
         <h2 id="${titleId}" class="text-base font-semibold tracking-[0.05em]">${title}</h2>
         ${description ? html`<p>${description}</p>` : ""}

@@ -63,11 +63,14 @@ sent to the client.
 - The card shows the chapter, step number, instructions, **Next**, **Exit**, **Auto** or **Pause**, and **Delay (s)**.
   The delay defaults to 2 seconds, accepts 0.5–30 seconds in half-second increments and is shared across Web and Mobile
   in the current tab. A new scenario starts manually unless it was reached through an active Auto handoff.
-- The card waits for the target, scrolls it into view and follows layout changes. Auto starts its delay when the control
-  is available. Users can still complete the step through the highlighted control while the timer is running.
+- The card waits for the target to become visible, scrolls it into view and follows layout changes. Auto starts its
+  delay when the control is available. Users can still complete the step through the highlighted control while the
+  timer is running.
 - The dim layer does not block clicks on the target; other clicks are allowed too (the user is never trapped).
 - Overlay element `<jg-tour>` with `all:unset`: inside an open dialog Basecoat styles the dialog's children as its
   panel (white 28rem box with a transform), which showed as a white box and shifted the spotlight (2026-12-06).
+- In a native dropdown, the guide uses its own popover layer to stay visible beyond the scrollable options.
+  In a dropdown or dialog, the guide outlines the current control and sits outside the panel when there is room.
 - Keyboard: Esc = Exit; the card is focusable and announced (`role="dialog"`, `aria-live`).
 - Web shell and mobile frame: in the mobile phone frame the card is placed inside the frame.
 
@@ -95,3 +98,4 @@ App events fire at the point that owns the action. UI events can track dialogs a
 - [x] E-5 (2026-12-06) Rename Skip step to Next and add Auto, Pause and a configurable delay across linked chapters on Web and Mobile.
 - [x] E-6 (2026-12-06) Mobile Exit keeps the current screen open, matching Web. The end card's Back to journeys action opens the list.
 - [x] E-7 (2026-12-07) Every chapter's end card has a Close guide button on Web and Mobile. It keeps the current screen open.
+- [x] E-8 (2026-12-08) Keep the guide and controls clickable in Order Replacement dropdowns, review dialogs and the report.

@@ -72,6 +72,8 @@ How to record a change:
 
 ### 2026-12-08 — Order Replacement after Stock Out
 
+- Fixed the walkthrough overlay in 1.28–1.31. The dropdown and review dialogs stay readable and the guide scrolls to
+  the complaint rows once the report is visible. [Tour engine E-8](guided-journey/engine.md#tasks)
 - Verified ORD-09 on one sample order from Journey 1.7. A simulated delivery note records quantities from the
   plan's dispatch. Chapters 1.28–1.31 cover a damage claim, a short-delivery claim, approval/rejection, and the
   report. The report reads the same claim item records and follows the backend's reviewed-status counting rules.

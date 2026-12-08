@@ -42,6 +42,20 @@ const walk = (plan, useNext) => `(async()=>{
       for(let n=0;n<40&&!document.querySelector("[data-tour-step-next]:enabled");n++)await sleep(200);
       const button=document.querySelector("[data-tour-step-next]:enabled");
       if(!button)return "step "+(i+1)+": Next is disabled";
+      if(t?.startsWith("replacement-")||t?.startsWith("complaint-")){
+        const receivesClick=el=>{
+          const {left,top,width,height}=el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(left+width/2,top+height/2));
+        };
+        if(!receivesClick(button)) return "step "+(i+1)+": the guide's Next button is covered";
+        const target=q(t);
+        if(t.startsWith("complaint-")&&!receivesClick(target)) return "step "+(i+1)+": the complaint row is outside the visible report";
+        const option=target?.closest('[role="option"]');
+        if(option&&!receivesClick(option)) return "step "+(i+1)+": the replacement option is covered";
+        const dialog=target?.closest("dialog[open]");
+        if(dialog&&[target,dialog.querySelector("[data-cancel]")].some(el=>el&&!receivesClick(el)))
+          return "step "+(i+1)+": a replacement dialog control is covered";
+      }
       button.click();
       continue;
     }
