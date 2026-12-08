@@ -78,11 +78,12 @@ function pullItems({ incomplete, itemNos, omitItemNo } = {}) {
     if (existing) {
       const mapped = checkBcItem(item, undefined, existing.panelType);
       if (mapped.status === "SKIPPED") return { externalNo: item.no, status: "SKIPPED", skipFix: mapped.fix, message: mapped.reason };
-      const { code, name, displaySpecification, minLengthMm, maxLengthMm, category, dryWeightPerM2, unitOfMeasure,
+      const { code, name, bcProductName, displaySpecification, minLengthMm, maxLengthMm, category, dryWeightPerM2, unitOfMeasure,
         unitWeightKg, ...dimensions } = mapBcItemToProduct({ ...item, ...mapped });
       const restored = existing.statusBeforeBcMissing;
       Object.assign(existing, { code, name, displaySpecification, minLengthMm, maxLengthMm, category, dryWeightPerM2, unitOfMeasure, unitWeightKg,
         ...Object.fromEntries(identities.map(key => [key, dimensions[key]])), updatedAt: new Date().toISOString() });
+      if (bcProductName !== undefined) existing.bcProductName = bcProductName;
       if (restored) { existing.status = restored; delete existing.statusBeforeBcMissing; }
       return { externalNo: item.no, localEntityId: existing.id, status: "MERGED", message: restored ? `INACTIVE → ${restored}` : "BC product refreshed" };
     }

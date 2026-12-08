@@ -1,4 +1,4 @@
-import { findPanelType, findPanelTypeByPrefix } from "../../lib/panel-types.js";
+import { findPanelType, findPanelTypeByPrefix, panelProductName } from "../../lib/panel-types.js";
 import { bcMapping } from "../../mock/bc-mapping.js";
 import { usesWireCode, wireTypeFromTail, wireTypeTail } from "../../lib/wire-types.js";
 
@@ -32,6 +32,7 @@ export function mapBcItemToProduct(item) {
   const wireType = item.wireType || fromTail?.code || (/non[- ]?wired?/i.test(item.wiredNonWired || "") ? "NON_WIRE" : "WIRED");
   const p = { ...base, panelType, grooveCount: number(item.grooveCount), wireTail: item.wireTail ?? null, thicknessMm: number(item.thickness ?? item.thicknessMm), diameterMm: number(item.diameter ?? item.diameterMm), hollowCount: number(item.hollow ?? item.hollowCount), widthMm: number(item.width ?? item.widthMm), wireType, wiredCode: isPatternWireType(wireType) ? String(item.wiredCode ?? fromTail?.wiredCode ?? "30") : "00", dryWeightPerM2: number(item.kgPerM2 ?? item.dryWeightPerM2), lengthStepMm: number(item.lengthStepMm) ?? DEFAULT_PANEL_LENGTH_STEP_MM, minLengthMm: number(item.minLengthMm) ?? number(item.length), maxLengthMm: number(item.maxLengthMm) ?? number(item.length), unitWeightKg: null };
   if (!panelType || [p.thicknessMm,p.diameterMm,p.hollowCount,p.widthMm].some(v=>!Number.isFinite(v))) throw new Error("BC panel dimensions or wire mapping are unavailable.");
+  Object.assign(p, panelProductName(p));
   p.code = generatePanelCode(p); p.displaySpecification = panelSpecification(p);
   return p;
 }

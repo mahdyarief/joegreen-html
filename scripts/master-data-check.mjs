@@ -71,8 +71,8 @@ for (const no of variantNos) {
 }
 const published=products.data.find(r=>r.category==="PANEL"&&r.everPublished);
 const hollow = await api.products.get(master.products.find(row => row.code === "PX1006407600XXXXV30").id);
-assert.deepEqual([hollow.code, hollow.name, hollow.dryWeightPerM2, hollow.minLengthMm, hollow.maxLengthMm, hollow.lengthStepMm],
-  ["PX1006407600XXXXV30", "Joe Green Wall Panel - Custom Hollow (V)", 149.08, 100, 7700, 50]);
+assert.deepEqual([hollow.code, hollow.name, hollow.bcProductName, hollow.dryWeightPerM2, hollow.minLengthMm, hollow.maxLengthMm, hollow.lengthStepMm],
+  ["PX1006407600XXXXV30", "Joe Green Wall Panel", "Joe Green Wall Panel - Custom Hollow (V)", 149.08, 100, 7700, 50]);
 const hollowVariants = (await api.products.bcSearch({ no: "PC100640760005" })).items.filter(row=>[500,550].includes(row.length));
 assert.deepEqual(hollowVariants.map(item => [item.length, item.localStatus.productMasterId]).sort((a,b)=>a[0]-b[0]), [[500, hollow.id], [550, hollow.id]]);
 await assert.rejects(api.products.update(published.id,{name:"blocked"}),/Business Central|locked/);
@@ -167,7 +167,10 @@ if(candidates.length){
  await api.products.bcImport({itemNos:["PG10064076003000N00"]});assert.equal((await api.products.bcSearch({no:"PG10064076003000N00"})).items[0].localStatus.status,"IMPORTED");
  // A plain "tail → wire type" string (the older form) still works, and a panel code beats the prefix.
  assert.equal(checkBcItem({...panel,no:"PC07064076003000N0Z"},{...m,wireTails:{...m.wireTails,N0Z:"NON_WIRE"}}).wireTail,"N0Z");
- assert.deepEqual(checkBcItem({...panel,panel:"G8T10",no:"PG07064076003000W3A"}).panelType,"G8T10");
+ // BC Production SG returns this PG Item No with its raw G8T10 panel code.
+ const pgVariant = checkBcItem({no:"PG20064146002800N0A",panel:"G8T10",thickness:200,diameter:64,hollow:14,width:600,length:2800}, m);
+ assert.deepEqual([pgVariant.status, pgVariant.panelType], ["NEW", "G2R1"]);
+ assert.ok(!(await api.panelTypes.list()).some(row => row.code === "G8T10"));
  await api.bcMapping.save(m);}
 const { routes } = await import("../js/routes.js");
 const masterDataRoutes = routes.filter(route => route.path.startsWith("/master-data/"));

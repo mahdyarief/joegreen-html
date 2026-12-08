@@ -8,13 +8,12 @@ export const bcMapping = {
     YC: "X2", YS: "X2", YW: "X2_WATERPROOF", YL: "X2_L_SHAPE", YT: "X2_T_SHAPE",
     XC: "X1", XS: "X1", XW: "X1_WATERPROOF", XL: "X1_L_SHAPE", XT: "X1_T_SHAPE",
     UC: "UL", US: "UL", UW: "UL_WATERPROOF", UL: "UL_L_SHAPE", UT: "UL_T_SHAPE",
-    PG: "G2R1", // fallback when BC sends no panel code; staging tb_bc_items PG items carry G2R1 or G8T10
+    PG: "G2R1", // BC Production has PG items with G2R1 or G8T10; G2R1 is the remaining PG catalogue type.
   },
   // R1a (MD-01): BC panel code → panel type and groove count; wins over the prefix. Staging tb_bc_items.panel, with the
   // groove count read from its description ("2/3/4 Groove Hollow", "Lintel and Stiffener" = 0). V45E4 is covered by tail N0V.
   panelCodes: {
     G2R1: { panelType: "G2R1", grooveCount: 0 },
-    G8T10: { panelType: "G8T10", grooveCount: 0 },
     U2002: { grooveCount: 2 },
     U8003: { grooveCount: 3 },
     U8004: { grooveCount: 4 },

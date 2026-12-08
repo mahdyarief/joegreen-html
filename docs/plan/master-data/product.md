@@ -281,7 +281,8 @@ above still hold, read "mapping table" as the full table below.
   - **To confirm in BC:** the wire code of the W and R tails (W3A, W4A, W3D, W4D, R3B, R4B, R3C, R4C) is read from the digit
     (3 = 30, 4 = 45) and from description2 ("W-…"); BC does not state it. R is treated as Wired, not Rear (Rear is F).
   - `NW00` and `N45` appear once to three times each; both are non-wire with no panel code. `W00` from the earlier proposal is not in the data.
-  - G2R1 and G8T10 share product prefix PG. Seeding allows it; the Add Panel Type form still requires unique prefixes.
+  - The older seed gave G2R1 and G8T10 the same product prefix. The user removed G8T10 on 2026-12-08.
+    Both BC panel codes now resolve to G2R1 for `PG` items.
   - Journeys 0.3 and 0.10 start from a copy without the G2R1 and PG rows, because PG now imports.
 - [x] **MD-01.8** (2026-12-06, mock) Mock re-sync re-checks skipped rows against the mapping; BC Integration Logs list remaining skips
   with their rule. Done when: adding the mapping drops the skip count to 0 for that row.
@@ -342,6 +343,13 @@ above still hold, read "mapping table" as the full table below.
 - [x] **MD-09.3** (2026-12-06, mock) Add a Journey 0 chapter that opens the standard editor and walks status changes.
 - [ ] **MD-09.4** Implement the catalog in the production API and client (B21), including migration of existing
   references and compatibility between Product Master, Business Central and item code generation.
+- [x] **MD-09.5** (2026-12-08, mock) Add an optional Description in Add and Edit and show it in the list.
+  Enforce uniqueness of configured prefixes across all three fields and across active and inactive types when
+  registering a new Panel Type. Show the effective Standard Prefix and Custom Prefix in the list, using the Product
+  Prefix when a separate prefix is unset.
+- [x] **MD-09.6** (2026-12-08, mock) Use Description as the Product Master name on import and for existing
+  products. Allow deletion of unused types. Remove G8T10 and migrate saved PG Product Master references to G2R1
+  while retaining their codes.
 
 ### MD-11 Wire Types
 
@@ -363,7 +371,7 @@ above still hold, read "mapping table" as the full table below.
 
 ### Configuration review (2026-12-07)
 
-- **Panel Types (MD-09)**. Add the type and its output prefixes, then save. Edit its name or status from the
+- **Panel Types (MD-09)**. Add the type and its output prefixes, then save. Edit its name, Description or status from the
   same list. Assign its incoming prefix in **BC Mapping** and its density in **Concrete Density**.
 - **BC Mapping (MD-01)**. Confirm skipped values in Business Central, use **Add mapping** in Import From BC or
   BC Integration Logs, then save and retry the import or sync. Edit the comma-separated wire thickness codes

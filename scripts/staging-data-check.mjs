@@ -452,4 +452,27 @@ assert.equal((await api.productionPlannings.get(bcProductionPlan.id)).salesOrder
 assert(restoreState());
 assert.equal(production.plannings.filter(row => row.id === bcProductionPlan.id).length, 1);
 
+// An older compact save may contain a G8T10 type and an imported PG Product Master.
+const current = mockSnapshot();
+const savedPgProduct = {
+  id: crypto.randomUUID(), code: "PG2006414600XXXXN0A", name: "Joe Green Wall Panel - Lintel and Stiffener",
+  panelType: "G8T10", category: "PANEL", externalKey: "PG20064146002800N0A",
+};
+const catalogueCount = current.arrays.panelTypes.length;
+const legacyTypes = [...current.arrays.panelTypes.map((row, index) => row.code === "G2R1" ? { ...row, description: row.label } : index), catalogueCount];
+const savedPgName = current.arrays.panelTypes.find(row => row.code === "G2R1").label;
+storage.set(STATE_KEY, JSON.stringify({ seed: 18, changes: { arrays: {
+  panelTypes: legacyTypes,
+  products: [...current.arrays.products.map((_, index) => index), savedPgProduct],
+} } }));
+assert(restoreState());
+assert.equal((await api.panelTypes.list()).length, catalogueCount);
+assert.ok(!(await api.panelTypes.list()).some(row => row.code === "G8T10"));
+assert.equal((await api.bcMapping.get()).panelCodes.G8T10, undefined);
+const migratedPg = await api.products.get(savedPgProduct.id);
+assert.deepEqual([migratedPg.panelType, migratedPg.code, migratedPg.externalKey],
+  ["G2R1", savedPgProduct.code, savedPgProduct.externalKey]);
+assert.deepEqual([migratedPg.name, migratedPg.bcProductName], [savedPgName, savedPgProduct.name]);
+assert.equal(JSON.parse(storage.get(STATE_KEY)).seed, SEED_VERSION);
+
 console.log("PASS linked staging sample, customer/project ownership, production, Self Collection, save upgrade and quota recovery");

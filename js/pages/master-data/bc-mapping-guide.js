@@ -4,7 +4,7 @@ import { html } from "../../lib/dom.js";
 
 const examples = [
   ["BC panel code (R1a)", "PC10064046002600N0B · panel U8004 · 4 Groove Hollow", "U8004 → panel type From prefix, groove 4", "XS, Groove Count 4"],
-  ["BC panel code (R1a)", "PG20064146002800N0A · panel G8T10 · Lintel and Stiffener", "G8T10 → panel type G8T10, groove 0", "G8T10 (wins over prefix PG)"],
+  ["Panel prefix (R1)", "PG20064146002800N0A · panel G8T10 · Lintel and Stiffener", "PG → G2R1", "G2R1"],
   ["Panel prefix (R1)", "PW10064076000960W30 · Water Proofing Hollow", "PW → XS Waterproof", "XS_WATERPROOF"],
   ["Wire letter (R2)", "PC10040022000100F30 · Product Master type Rear", "F → Rear", "Rear, wire code 30"],
   ["Literal tail (R2)", "PC10064046002600N0B · Non-Wired", "N0B → Non Wire, wire code None (00)", "Non Wire; code keeps …N0B"],

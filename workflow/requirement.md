@@ -1381,13 +1381,20 @@ Source is the user's 2026-12-06 request to manage the Panel Type list in Master 
 
 - **Master Data → Product Settings → Panel Types** is the shared catalog for the Product Master form, BC Mapping R1 and
   Concrete Density. Seed the 20 existing type codes, labels and prefixes from the Product Master and item code rules.
-- Admins use System Setting Manage to register types and edit names and status. The management page uses System
+- Admins use System Setting Manage to register types and edit names, descriptions and status. The management page uses System
   Setting Read. A new entry has a unique type code and two-letter Product Master prefix. If standard and custom
-  items require different prefixes, supply both. Otherwise both item codes use the Product Master prefix. Keep
-  BC input prefixes in BC Mapping. Reserve catalog prefixes across active and inactive types.
+  items require different prefixes, supply both. Otherwise both item codes use the Product Master prefix, which
+  appears in both the Standard Prefix and Custom Prefix columns. Keep BC input prefixes in BC Mapping.
+  Every explicitly configured Product, Standard and Custom prefix is
+  unique across all three fields and across active and inactive types. On 2026-12-08 the user removed G8T10
+  from the catalogue. The `PG` prefix resolves to G2R1 for items carrying either BC panel code.
 - The type code and output prefixes are fixed once saved so references and issued codes stay valid. An inactive
   type is excluded from new selections and imports. Existing products, mappings and density rows retain it, and
   linked BC products with the same type can still refresh. Reactivation makes the type available again.
+- A configured Panel Type Description supplies the Product Master name for all products of that type. Saving a
+  change updates existing names. A blank Description uses the original BC name.
+- Admins can delete a type that has no products or production plans using it. Delete removes its BC mapping
+  and density settings after confirmation.
 
 Acceptance starts by registering a type using available prefixes. The new type appears in Product Master, BC
 Mapping and Concrete Density. A new panel uses those prefixes for the Product Master and item codes, and its

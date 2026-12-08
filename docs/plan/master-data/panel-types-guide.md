@@ -69,74 +69,103 @@ Panel Types adalah katalog jenis panel. Dipakai oleh form Product Master, BC Map
 
 | Kolom | Isi | Aturan |
 |---|---|---|
-| Type code | `XS`, `X3_WATERPROOF`, `G8T10` | Huruf besar, angka, garis bawah; diawali huruf. Unik. **Tidak bisa diubah setelah disimpan.** |
-| Panel type (nama) | `G8T10 Lintel & Stiffener` | Wajib. Boleh diubah kapan saja. |
+| Type code | `XS`, `X3_WATERPROOF`, `G2R1` | Huruf besar, angka, garis bawah; diawali huruf. Unik. **Tidak bisa diubah setelah disimpan.** |
+| Panel type (nama) | `G2R1 Lintel & Stiffener` | Wajib. Boleh diubah kapan saja. |
+| Description | Nama produk di Product Master | Opsional. Mempengaruhi produk baru dan yang sudah ada. Jika kosong, gunakan nama produk dari BC. |
 | Product prefix | `PX`, `PG` | 2 huruf, wajib. Awal kode Product Master (`PX1004004600XXXXN0B`). Tetap setelah disimpan. |
-| Standard item prefix | `PS` | Opsional, 2 huruf. Untuk item dengan panjang standar (R6: 3000, 3300, 5200, 6000 mm). |
-| Custom item prefix | `PC` | Opsional, 2 huruf. Untuk panjang lain. **Isi keduanya atau kosongkan keduanya.** |
+| Standard Prefix | `PS` | Opsional, 2 huruf. Untuk item dengan panjang standar (R6: 3000, 3300, 5200, 6000 mm). |
+| Custom Prefix | `PC` | Opsional, 2 huruf. Untuk panjang lain. **Isi keduanya atau kosongkan keduanya.** |
 | Status | Active / Inactive | Inactive: tidak bisa dipilih untuk produk baru dan import; data lama tetap memakainya. |
 
-Aturan prefix: setiap prefix hanya boleh dimiliki satu panel type, aktif maupun tidak. Kalau standard dan custom
-dikosongkan, semua item memakai product prefix (contoh: G2R1 dan G8T10 memakai `PG` untuk semua panjang).
+Saat menambah tipe, setiap nilai yang diisi dalam Product Prefix, Standard Prefix, dan Custom Prefix harus unik
+di ketiga kolom, termasuk pada tipe inactive. Jika Standard Prefix dan Custom Prefix tidak diatur,
+keduanya menampilkan Product Prefix yang dipakai untuk membuat kode item semua panjang.
 
-> Seed G2R1 dan G8T10 sama-sama memakai `PG` karena begitu data BC-nya. Form **Add** menolak prefix yang sudah dipakai,
-> jadi panel type baru harus memakai prefix sendiri.
+G2R1 memakai Product Prefix `PG`. G8T10 dikeluarkan dari katalog pada 8 Desember 2026. Item BC berawalan
+`PG` dengan kedua kode panel tetap bisa diimpor sebagai G2R1. Form **Add** menolak penggunaan ulang `PG`.
 
-Verifikasi 8 Desember 2026 memakai connector `bc-access` dan endpoint `actJGPItems` di BC Production, company
-JOE Green Marketing Pte Ltd dan JOE Green Precast Sdn Bhd. Dari 22 Panel Type aktif di mock, hanya `PG` yang
-dipakai dua type. BC juga mengirim beberapa panel code dengan Item No berawalan `PC` atau `PS`, termasuk `U2002`,
-`U8003`, dan `U8004`. Dengan mapping sekarang keduanya tetap masuk ke type `XS` dan menghasilkan Product Prefix `PX`.
+Tambahkan Panel Type untuk keluarga produk yang memerlukan prefix baru. Untuk varian groove 2/3/4 pada XS,
+isi panel code di BC Mapping.
 
-Kapan menambah panel type baru: saat BC punya panel code atau prefix untuk produk yang **bukan** varian dari type yang
-sudah ada (mis. lintel G8T10 yang dimensinya beda dari G2R1). Groove 2/3/4 pada XS **tidak** perlu panel type baru;
-cukup panel code di BC Mapping.
+### Prefix Item No di BC Production
 
-### Referensi Product Prefix
+Audit 8 Desember 2026 memakai connector `bc-access` untuk membaca seluruh hasil `actJGPItems` dengan
+`thickness gt 0` di JOE Green Marketing Pte Ltd (SG) dan JOE Green Precast Sdn Bhd (MY). Prefix diambil
+dari dua huruf awal Item No (`no`). Product Prefix adalah pengaturan E-Ordering. Metadata endpoint BC menyediakan
+`no` dan `panel` tanpa field Product Prefix.
 
-Daftar ini mencakup 21 Product Prefix untuk 22 [Panel Type aktif di mock](../../../js/mock/panel-types.js).
-Kolom `panel` mencatat nilai terisi yang ditemukan untuk Item No prefix terkait dalam audit BC Production Marketing SG
-dan Precast MY pada 8 Desember 2026. Tanda — berarti audit tidak menemukan nilai terisi.
+| Item No prefix | Marketing SG | Precast MY | Nilai `panel` terisi di BC |
+|---|---:|---:|---|
+| `PC` | 21.064 | 20.014 | `U2002`, `U3004`, `U8003`, `U8004`, `V45E4` |
+| `PG` | 448 | 447 | `G2R1`, `G8T10` |
+| `PL` | 1.550 | 2.528 | — |
+| `PS` | 186 | 165 | `U2002`, `U3004`, `U8003`, `U8004`, `V45E4` |
+| `PT` | 1.551 | 2.529 | — |
+| `PW` | 1.750 | 1.746 | — |
+| `UC` | 1 | 1 | — |
+| `WF` | 1 | 1 | — |
+| `XC` | 5.294 | 5.283 | — |
+| `XS` | 50 | 48 | — |
+| `YC` | 4.406 | 4.392 | — |
+| `YS` | 56 | 56 | — |
+| `YW` | 400 | 400 | — |
+| `ZC` | 8.652 | 8.614 | `V45E4` |
+| `ZS` | 58 | 58 | `V45E4` |
+| **Total** | **45.467** | **46.282** | |
 
-| Product Prefix | Panel Type | Item No Standard | Item No Custom | Field `panel` di BC Production |
-|---|---|---|---|---|
-| `PX` | `XS` | `PS` | `PC` | `U2002`, `U3004`, `U8003`, `U8004`, `V45E4` |
-| `PW` | `XS_WATERPROOF` | `PW` | `PW` | — |
-| `PL` | `XS_L_SHAPE` | `PL` | `PL` | — |
-| `PT` | `XS_T_SHAPE` | `PT` | `PT` | — |
-| `ZX` | `X3` | `ZS` | `ZC` | `V45E4` |
-| `ZW` | `X3_WATERPROOF` | `ZW` | `ZW` | — |
-| `ZL` | `X3_L_SHAPE` | `ZL` | `ZL` | — |
-| `ZT` | `X3_T_SHAPE` | `ZT` | `ZT` | — |
-| `YX` | `X2` | `YS` | `YC` | — |
-| `YW` | `X2_WATERPROOF` | `YW` | `YW` | — |
-| `YL` | `X2_L_SHAPE` | `YL` | `YL` | — |
-| `YT` | `X2_T_SHAPE` | `YT` | `YT` | — |
-| `XX` | `X1` | `XS` | `XC` | — |
-| `XW` | `X1_WATERPROOF` | `XW` | `XW` | — |
-| `XL` | `X1_L_SHAPE` | `XL` | `XL` | — |
-| `XT` | `X1_T_SHAPE` | `XT` | `XT` | — |
-| `UX` | `UL` | `US` | `UC` | — |
-| `UW` | `UL_WATERPROOF` | `UW` | `UW` | — |
-| `UL` | `UL_L_SHAPE` | `UL` | `UL` | — |
-| `UT` | `UL_T_SHAPE` | `UT` | `UT` | — |
-| `PG` | `G2R1` | `PG` | `PG` | `G2R1` |
-| `PG` | `G8T10` | `PG` | `PG` | `G8T10` |
+Tanda — berarti field `panel` kosong di semua baris prefix tersebut. Semua item `PG` dalam audit mempunyai
+kode `G2R1` atau `G8T10`. Item `WF07500003000900W30` ada di kedua company dengan field `panel` kosong
+dan `blocked=false` pada Items API.
 
-`PG` memakai field `panel` untuk membedakan G2R1 dan G8T10. Untuk `V45E4`, tipe mengikuti Item No prefix.
-`PC` dan `PS` menghasilkan XS, sedangkan `ZC` dan `ZS` menghasilkan X3.
+Dari 91.749 item dalam audit, 89.861 (97,94%) mempunyai field `panel` kosong. Kontrak endpoint juga mencatat
+`panel` sebagai nullable. R1 menentukan tipe dari prefix Item No untuk kasus ini. Contoh BC Production
+`PC07040086000100N00` dan `PS07040086003000N00` sama-sama terdeteksi sebagai XS di mock dengan `panel` kosong.
+R1a memberi tipe jika rule panel code menetapkannya, seperti untuk G2R1, atau memberi jumlah groove
+saja, seperti `U8004`. Pada uji ini, `WF` terhenti di R1 karena prefix tersebut belum dipetakan.
+
+### Description awal Panel Type
+
+Description awal bersumber dari dump staging 7 Desember 2026. Tipe dengan beberapa nama barang memakai bagian
+nama yang menyebut keluarga produk. Tipe dengan satu nama di staging memakai nama lengkapnya.
+
+| Panel Type | Description awal | Sumber staging |
+|---|---|---|
+| `XS` | Joe Green Wall Panel | Keluarga XS di `tb_product_master.name` |
+| `XS_WATERPROOF` | Joe Green Wall Panel - Water Proofing | Keluarga XS Waterproof di `tb_product_master.name` |
+| `XS_L_SHAPE` | Joe Green Wall Panel - L Joint (NW) | `tb_product_master.name` dan `tb_bc_items.description` untuk `PL` |
+| `XS_T_SHAPE` | Joe Green Wall Panel - T | Nama T Joint dan T Solid di `tb_product_master.name` |
+| `X3` | Joe Green Wall Panel X3 | Keluarga X3 di `tb_product_master.name` |
+| `X2` | Joe Green Wall Panel X2 | Keluarga X2 di `tb_product_master.name` |
+| `X2_WATERPROOF` | Joe Green Wall Panel X2 - Water Proofing Hollow | Keluarga X2 Waterproof di `tb_product_master.name` |
+| `X1` | Joe Green Wall Panel X1 | Keluarga X1 di `tb_product_master.name` |
+| `UL` | Joe Green Wall Panel UL - Custom Hollow (N) | `tb_product_master.name` dan `tb_bc_items.description` untuk `UC` |
+| `G2R1` | Joe Green Wall Panel - Lintel and Stiffener | `tb_bc_items.description` untuk `PG` |
+
+Untuk 11 tipe tanpa baris item di dump, sampel memakai nama keluarga dari `tb_product_master.name` dan istilah
+varian dari panel XS di staging. `Water Proofing` dan `L Joint` mengikuti nama item staging. `T Shape` mengikuti
+label tipe di katalog dan workbook *Panel weight for E Order System*, agar nama mencakup T Joint dan T Solid.
+
+| Keluarga | Waterproof | L Shape | T Shape |
+|---|---|---|---|
+| `X3` | Joe Green Wall Panel X3 - Water Proofing | Joe Green Wall Panel X3 - L Joint | Joe Green Wall Panel X3 - T Shape |
+| `X2` | Lihat `X2_WATERPROOF` di atas | Joe Green Wall Panel X2 - L Joint | Joe Green Wall Panel X2 - T Shape |
+| `X1` | Joe Green Wall Panel X1 - Water Proofing | Joe Green Wall Panel X1 - L Joint | Joe Green Wall Panel X1 - T Shape |
+| `UL` | Joe Green Wall Panel UL - Water Proofing | Joe Green Wall Panel UL - L Joint | Joe Green Wall Panel UL - T Shape |
 
 ### Cara mengisi
 
 1. Buka **Master Data → Product Settings → Panel Types**, klik **Add panel type**.
 2. Kumpulkan dulu Item No BC untuk jenis panel itu, sebanyak mungkin panjang (standar dan custom).
 3. Isi kolom dengan pertanyaan berikut:
-   - **Type code**: nama tetap yang dipakai sistem. Kalau BC punya panel code untuk jenis ini (mis. `G8T10`), pakai itu.
+   - **Type code**: kode tetap untuk keluarga produk. Gunakan tipe yang sudah ada jika Item No memakai prefix keluarga yang sama.
    - **Panel type**: nama yang dibaca orang, ambil dari description BC.
+   - **Description**: nama yang akan tampil di Product Master untuk produk pada tipe tersebut. Kosongkan untuk memakai nama dari BC.
    - **Product prefix**: 2 huruf awal kode Product Master. Pilih yang belum dipakai type lain.
-   - **Standard / custom item prefix**: lihat prefix Item No BC di panjang standar (3000, 3300, 5200, 6000) dan panjang lain.
+   - **Standard Prefix dan Custom Prefix**: lihat prefix Item No BC di panjang standar (3000, 3300, 5200, 6000) dan panjang lain.
      Beda → isi keduanya. Sama → kosongkan keduanya.
-4. **Save**. Type code dan prefix terkunci setelah ini; hanya nama dan status yang bisa diubah.
+4. **Save**. Type code dan prefix terkunci setelah ini. Nama, Description, dan status bisa diubah lewat **Edit**.
 5. Lanjut ke **BC Mapping**: arahkan prefix atau panel code BC ke panel type baru.
+6. Gunakan **Delete** untuk tipe yang belum dipakai oleh produk atau production plan. Aksi ini juga menghapus mapping BC dan pengaturan density tipe tersebut.
 
 ### Contoh dari data BC
 
@@ -151,13 +180,13 @@ dan Precast MY pada 8 Desember 2026. Tanda — berarti audit tidak menemukan nil
 Prefix BC berbeda: `PS` di panjang standar, `PC` di panjang lain. Product Master staging memakai `PX`
 (`PX1504002100XXXXN00`). Isian:
 
-| Type code | Panel type | Product prefix | Standard item prefix | Custom item prefix |
+| Type code | Panel type | Product Prefix | Standard Prefix | Custom Prefix |
 |---|---|---|---|---|
 | `XS` | XS | `PX` | `PS` | `PC` |
 
 BC Mapping: prefix `PS` → XS dan `PC` → XS.
 
-**Contoh 2: G8T10 (satu prefix untuk semua panjang, panel code BC).**
+**Contoh 2: G2R1 (satu prefix PG untuk semua panjang).**
 
 | Item No BC | Panel code | Panjang | Description |
 |---|---|---|---|
@@ -165,16 +194,15 @@ BC Mapping: prefix `PS` → XS dan `PC` → XS.
 | `PG20064146003200N0A` | G8T10 | 3200 | Lintel and Stiffener |
 | `PG20064146004650W4A` | G8T10 | 4650 | Lintel and Stiffener |
 
-Semua 448 item lintel di staging memakai `PG`, termasuk yang panjangnya standar, jadi item prefix dikosongkan. BC
-mengirim panel code `G8T10`, jadi type code memakai itu. Isian:
+Semua item lintel ini memakai `PG`, termasuk panjang standar. Gunakan G2R1 dan kosongkan kedua Item Prefix.
 
-| Type code | Panel type | Product prefix | Standard item prefix | Custom item prefix |
+| Type code | Panel type | Product Prefix | Standard Prefix | Custom Prefix |
 |---|---|---|---|---|
-| `G8T10` | G8T10 Lintel & Stiffener | `PG` | (kosong) | (kosong) |
+| `G2R1` | G2R1 Lintel & Stiffener | `PG` | `PG` (dari Product Prefix) | `PG` (dari Product Prefix) |
 
-BC Mapping: panel code `G8T10` → panel type G8T10, groove 0. Hasil: Product Master `PG2006414600XXXXN0A`.
-G2R1 juga memakai prefix `PG`, jadi yang membedakan keduanya adalah panel code BC, bukan prefix. Di seed keduanya
-`PG`; panel type baru yang dibuat lewat form tetap harus memakai prefix sendiri.
+BC Mapping memakai prefix `PG` untuk G2R1. Item `PG20064146002800N0A` menghasilkan Product Master
+`PG2006414600XXXXN0A`. Isi Description dengan **Joe Green Wall Panel - Lintel and Stiffener** jika nama itu
+ingin ditampilkan di Product Master untuk tipe G2R1.
 
 **Contoh 3: 4 Groove Hollow U8004 (bukan panel type baru).**
 
@@ -208,9 +236,8 @@ Urutan sistem membaca satu item BC:
 5. **R2** tail literal (cocok terpanjang) → wire type dan wire code. Kalau tidak ada, pola huruf + 2 digit (**R3** kode
    tebal harus terdaftar).
 
-Bagian **How it works** di bawah **How to fill Panel Types** menunjukkan contoh Item No `PG` dari kedua tipe.
-Kode `panel` membedakan G2R1 dan G8T10. Pada mapping bawaan, item dengan prefix `PG` jatuh ke G2R1 jika R1a
-tidak menghasilkan tipe.
+Bagian **How it works** menunjukkan item `PG` dengan kode panel BC G2R1 dan G8T10. Keduanya masuk
+ke tipe G2R1 di katalog. Description G2R1 menjadi nama Product Master jika diisi.
 
 Ketiga Item No di bawah diambil dari BC Production SG dan lolos simulasi impor Product Master di mock.
 
@@ -222,7 +249,7 @@ Ketiga Item No di bawah diambil dari BC Production SG dan lolos simulasi impor P
 
 | Tabel | Kunci | Isi | Contoh |
 |---|---|---|---|
-| BC panel code → panel type / groove (R1a) | panel code BC, 2–8 karakter | panel type (boleh kosong = ikut prefix), groove 0–9 | `G8T10` → G8T10, 0 · `U8004` → (prefix), 4 |
+| BC panel code → panel type / groove (R1a) | panel code BC, 2–8 karakter | panel type (boleh kosong = ikut prefix), groove 0–9 | `U8004` → (prefix), 4 |
 | Panel prefix → panel type (R1) | 2 huruf awal Item No | panel type aktif | `PC` → XS · `PG` → G2R1 |
 | Wire letter → wire type (R2) | 1 huruf | Wired / V Shape / Twelve / Rear | `W` → Wired · `F` → Rear |
 | Literal tail → wire type / wire code (R2) | akhir Item No, 2–4 karakter | wire type; wire code untuk tail wired | `N0B` → Non Wire · `R3B` → Wired, 30 |

@@ -1,6 +1,10 @@
 import { auth } from "../auth.js";
-import { findPanelType, findPanelTypeByPrefix, panelPrefixes } from "../lib/panel-types.js";
+import { applyPanelProductNames, findPanelType, findPanelTypeByPrefix, panelPrefixes } from "../lib/panel-types.js";
+import { bcMapping } from "../mock/bc-mapping.js";
+import { concreteDensity } from "../mock/concrete-density.js";
 import { panelTypes as rows } from "../mock/panel-types.js";
+import { products } from "../mock/products.js";
+import { plannings } from "../mock/production-plannings.js";
 import { delay, fail } from "./_util.js";
 
 const clean = value => String(value ?? "").trim();
@@ -17,7 +21,7 @@ export const panelTypes = {
   create(body) {
     if (!manage()) return permissionError();
     const row = {
-      code: upper(body.code), label: clean(body.label), productPrefix: upper(body.productPrefix),
+      code: upper(body.code), label: clean(body.label), description: clean(body.description), productPrefix: upper(body.productPrefix),
       standardPrefix: upper(body.standardPrefix), customPrefix: upper(body.customPrefix), active: true,
     };
     if (!/^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/.test(row.code)) return fail("Enter a panel type code using letters, numbers and underscores, starting with a letter.");
@@ -32,7 +36,7 @@ export const panelTypes = {
     rows.push(row);
     return delay(row);
   },
-  update(code, { label, active }) {
+  update(code, { label, description, active }) {
     if (!manage()) return permissionError();
     const row = findPanelType(code);
     if (!row) return fail("Panel type not found.");
@@ -40,6 +44,31 @@ export const panelTypes = {
     if (!label) return fail("Enter a panel type name.");
     if (typeof active !== "boolean") return fail("Select a status.");
     Object.assign(row, { label, active });
+    if (description !== undefined) {
+      const nextDescription = clean(description);
+      if (nextDescription !== (row.description ?? "")) {
+        row.description = nextDescription;
+        applyPanelProductNames(products);
+      }
+    }
     return delay(row);
+  },
+  remove(code) {
+    if (!manage()) return permissionError();
+    const index = rows.findIndex(row => row.code === code);
+    if (index < 0) return fail("Panel type not found.");
+    if (products.some(product => product.panelType === code) ||
+        plannings.some(plan => plan.sources.some(source => source.panelType === code))) {
+      return fail("This panel type is used by a product or production plan. Set it to Inactive to hide it from new selections.");
+    }
+    for (const [prefix, type] of Object.entries(bcMapping.prefixes)) {
+      if (type === code) delete bcMapping.prefixes[prefix];
+    }
+    for (const [panelCode, rule] of Object.entries(bcMapping.panelCodes ?? {})) {
+      if (rule.panelType === code) delete bcMapping.panelCodes[panelCode];
+    }
+    delete concreteDensity.byPanelType[code];
+    rows.splice(index, 1);
+    return delay({ code });
   },
 };

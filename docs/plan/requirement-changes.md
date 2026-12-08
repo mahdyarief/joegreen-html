@@ -13,6 +13,23 @@ How to record a change:
 
 ## Log
 
+### 2026-12-08 — Effective prefix labels in Panel Types
+
+- Rename the columns to **Standard Prefix** and **Custom Prefix**. Each column displays the Product Prefix when
+  its own prefix is unset, matching the generated Item No. [Plan Product](master-data/product.md#md-09-panel-types)
+
+### 2026-12-08 — Product naming and Panel Type deletion
+
+- MD-09.6 uses the Panel Type Description as the Product Master name and adds deletion for unused types.
+  G8T10 is retired from the catalogue. BC items with prefix PG continue under G2R1. [Plan Product](master-data/product.md#md-09-panel-types)
+
+### 2026-12-08 — Panel Types descriptions and prefix uniqueness
+
+- MD-09.5 adds an optional description to the list and editor. Product, Standard Item and Custom Item prefixes
+  are reserved across all three fields for new types. The user confirmed that G2R1 and G8T10 keep their shared
+  Product Prefix PG. Blank item prefix fields appear as blank in the list and inherit the Product Prefix during
+  code generation. [Plan Product](master-data/product.md#md-09-panel-types)
+
 ### 2026-12-08 — Panel Type detection guide
 
 - Added **How it works** under **How to fill Panel Types** to explain R1a precedence, the default PG fallback,

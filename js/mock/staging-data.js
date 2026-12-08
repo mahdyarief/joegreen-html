@@ -9,6 +9,7 @@ import { addProductionProgress } from "./staging-production-progress.js";
 import { addVariedOrderPlan } from "./staging-varied-order-plan.js";
 import { addBcProductionOrderSample } from "./bc-production-order-sample.js";
 import { reconcileConfirmedOrders } from "../lib/sales-order-source.js";
+import { applyPanelProductNames } from "../lib/panel-types.js";
 
 export { master };
 export const orderData = stagingOrders(master);
@@ -44,5 +45,6 @@ export const beforeBcProductionSeed = {
 };
 addBcProductionOrderSample(master, orderData, production, yards);
 export const activity = stagingActivity(master.projects, orderData.orders);
+applyPanelProductNames(master.products);
 // Source: staging tb_system_setting.
 export const systemSettings = read("tb_system_setting").map(row => numeric(row, "id"));
