@@ -1,0 +1,27 @@
+pages:
+  stage: deploy
+  image: alpine:latest
+  script:
+    - apk add --no-cache rsync >/dev/null
+    - mkdir -p public
+    # Plain HTML/JS mock app: no build step. Mirror the whole site into public/,
+    # excluding git metadata, session state and non-site folders.
+    - rsync -a --delete \
+        --exclude='.git/' \
+        --exclude='.omc/' \
+        --exclude='.trail/' \
+        --exclude='.github/' \
+        --exclude='.freebuff/' \
+        --exclude='.impeccable/' \
+        --exclude='app-source/' \
+        --exclude='docs/' \
+        --exclude='journal/' \
+        --exclude='scripts/' \
+        --exclude='workflow/' \
+        --exclude='node_modules/' \
+        ./ public/
+  artifacts:
+    paths:
+      - public
+  only:
+    - main

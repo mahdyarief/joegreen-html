@@ -23,7 +23,7 @@ export function dataTable({ columns, rows, meta, empty = "No data", headerVarian
     <div class="${wrapperClass}">
       <div class="table-container scrollbar scrollbar-thin overflow-x-auto">
         <table class="table text-sm leading-5">
-          <thead><tr>${columns.map((c) => html`<th class="px-3 py-2 ${headerVariant === "primary" ? "bg-table-header text-table-header-foreground border-b text-xs font-semibold tracking-wide" : "bg-transparent text-foreground"} ${c.className ?? ""}">${c.title}</th>`)}</tr></thead>
+          <thead><tr>${columns.map((c) => html`<th class="px-3 py-2 ${headerVariant === "primary" ? "bg-table-header text-table-header-foreground border-b text-xs font-semibold tracking-wide" : "bg-transparent text-foreground"} ${c.headerClassName ?? c.className ?? ""}">${c.title}</th>`)}</tr></thead>
           <tbody>
             ${rows.length
               ? rows.map((r) => html`<tr class="${striped ? "odd:bg-table-stripe" : ""}">${columns.map((c) => html`<td class="px-3 py-2 align-middle ${c.className ?? ""}">${c.render(r)}</td>`)}</tr>`)

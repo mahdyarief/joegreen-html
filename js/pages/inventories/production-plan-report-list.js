@@ -123,6 +123,7 @@ export default async function PlanReports(el, ctx) {
     const byLane = new Map();
     for (const row of cutting.rows) byLane.set(row.laneCode, [...(byLane.get(row.laneCode) ?? []), row]);
     const laneM3 = lane => { const items = byLane.get(lane.laneCode) ?? []; return items.length ? items.some(row => row.volumeMissing) ? "—" : items.reduce((sum, row) => sum + row.volumeM3, 0).toFixed(2) : "—"; };
+    const view = ctx.query.get("view") === "table" ? "table" : "visualization";
     const used = rows.filter(lane => lane.plannedMm > 0).length, over = rows.filter(lane => percent(lane.plannedMm, lane.capacityMm) > 100).length;
     const totalPlannedMm = rows.reduce((total, lane) => total + lane.plannedMm, 0);
     const cuttingHref = `#/plans/cutting-list?${new URLSearchParams({ date: productionDueDate, shift, yard: yardId })}`;
@@ -134,7 +135,31 @@ export default async function PlanReports(el, ctx) {
       ${over ? html`<span class="badge" data-variant="destructive">${over} lane${over > 1 ? "s" : ""} over capacity</span>` : ""}
       <a class="text-primary underline underline-offset-4" data-tour="plan-report-cutting-list" href="${cuttingHref}">Open cutting list</a>
     </div>`;
-    const details = html`${summary}${table({
+    const tabs = html`<div class="mb-4 flex gap-2" role="tablist" aria-label="Lane usage view">
+      <button type="button" class="btn" data-variant="${view === "visualization" ? "primary" : "outline"}" data-view="visualization" role="tab" aria-selected="${String(view === "visualization")}">Visualization</button>
+      <button type="button" class="btn" data-variant="${view === "table" ? "primary" : "outline"}" data-view="table" role="tab" aria-selected="${String(view === "table")}">Table</button>
+    </div>`;
+    const visualization = html`<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      ${rows.map(lane => html`<article class="min-w-0 rounded-lg border p-4">
+        <div class="mb-2 flex items-center justify-between gap-2">
+          <div class="font-semibold">${laneButton(lane, yard.code)}</div>
+          ${laneAvailability(lane)}
+        </div>
+        <p class="mb-3 text-xs text-muted-foreground">${lane.thicknessMm != null && lane.diameterMm != null ? `${lane.thicknessMm} × ${lane.diameterMm} mm` : "—"}</p>
+        ${lane.capacityMm > 0 ? html`
+          <div class="flex h-2.5 w-full overflow-hidden rounded border border-border bg-muted" role="img" aria-label="${formatLaneLabel(lane.laneCode, yard.code)} usage">
+            ${lane.plans.map(plan => html`<span class="shrink-0 border-r border-white/70 last:border-r-0" title="${plan.code} · ${meter(plan.plannedMm)} m" style="width:${barWidth(plan.plannedMm, lane.capacityMm)}%;background:var(--chart-${sourceColorIndex(plan.id)})"></span>`)}
+          </div>
+          <p class="mt-2 text-xs tabular-nums">${meter(lane.plannedMm)} / ${meter(lane.capacityMm)} m · ${percent(lane.plannedMm, lane.capacityMm)}%</p>
+          ${percent(lane.plannedMm, lane.capacityMm) > 100 ? html`<span class="badge" data-variant="destructive">Over</span>` : ""}
+          <p class="mt-1 text-xs text-muted-foreground">Balance ${meter(Math.max(0, lane.capacityMm - lane.plannedMm))} m · ${lane.plans.length} plan${lane.plans.length === 1 ? "" : "s"}</p>
+          ${lane.plans.length ? html`<div class="mt-2 flex flex-wrap gap-2 text-xs">
+            ${lane.plans.map(plan => html`<a class="text-primary underline" href="${stockInHref(ctx.path, plan.id, lane, q)}" data-tour="plan-report-plan-${plan.id}-${lane.laneCode}">${plan.code}</a>`)}
+          </div>` : ""}`
+        : html`<p class="text-muted-foreground">Capacity not configured</p>`}
+      </article>`)}
+    </div>`;
+    const tableContent = table({
       rows,
       empty: "No lanes configured for this yard.",
       columns: [
@@ -155,8 +180,16 @@ export default async function PlanReports(el, ctx) {
             data-tour="plan-report-plan-${plan.id}-${lane.laneCode}">${plan.code}</a>`)}
         </div>` : "—" },
       ],
-    })}`;
+    });
+    const details = html`${tabs}${summary}${view === "table" ? tableContent : visualization}`;
     target.innerHTML = details;
+    target.querySelectorAll("[data-view]").forEach(button => {
+      button.onclick = () => {
+        const next = new URLSearchParams(ctx.query);
+        if (button.dataset.view === "table") next.set("view", "table"); else next.delete("view");
+        ctx.navigate(`${ctx.path}${next.size ? `?${next}` : ""}`);
+      };
+    });
     const byId = new Map(rows.map(lane => [lane.BcResourceId, lane]));
     let modal;
     target.onclick = event => {

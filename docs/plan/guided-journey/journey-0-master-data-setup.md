@@ -20,14 +20,14 @@ and what is configured when BC changes). Runs before Journey 1: orders need cust
 | ~~—~~ | ~~Configure dry weight for a panel profile~~ | Admin | Removed 2026-12-07 with Panel Weight (MD-10.4) |
 
 All chapters are Web. Starting a chapter from the list loads its staging sample. **Next chapter** carries the current session settings and imports forward, including the handoff to Journey 1.1. The chapters follow
-the real setup order: **Product Settings** (`0.1`–`0.5`) → **Product import, sync & lifecycle** (`0.6`–`0.9`) → **Customer,
+the setup order: **Catalog settings and item review** (`0.1`–`0.5`) → **Product import, sync & lifecycle** (`0.6`–`0.9`) → **Customer,
 Project & Yard** (`0.10`–`0.12`). Use the same Panel Types, Wire Types, Import From BC and BC Integration Logs controls in guided and Free use sessions.
 
 Chapter 0.6 uses the settings already in the session to find and link a verified BC variant. Chapters 0.7 and 0.8 demonstrate how inactive catalog entries cause BC skips and how to reactivate the type. Chapter 0.9 simulates an interrupted pull, an omitted `PC10040022000100F30` item and its return.
 
 ## End-to-end setup workflow
 
-Source Mermaid: [`journey-0-workflow.mmd`](journey-0-workflow.mmd).
+Source Mermaid: [`journey-0-workflow.mmd`](journey-0-workflow.mmd). The table above lists the guided steps in order. This diagram shows the operational dependencies and decisions, including Delete and BC skip outcomes.
 
 - **0.1–0.5** siapkan katalog panel dan wire, aturan panjang untuk Item No., serta density dan fallback untuk planning. Tipe bawaan dikelola lewat Edit dan status. Delete tersedia untuk tipe tambahan pengguna dan memerlukan tipe yang belum dipakai.
 - **0.6–0.9** gunakan katalog saat import atau sync BC. Panjang baru yang cocok dengan Product Master akan terhubung ke master yang sama. Master baru masuk sebagai Draft sebelum Publish. R1 dan R2 mengarah ke katalog yang sesuai, lalu item dicek ulang. Sync gagal mempertahankan status produk. Full pull yang berhasil bisa menonaktifkan item yang hilang dan memulihkan status sebelumnya ketika kembali.
@@ -37,11 +37,11 @@ Source Mermaid: [`journey-0-workflow.mmd`](journey-0-workflow.mmd).
 flowchart TD
     START(["Journey 0 · Master data setup"])
 
-    subgraph CONFIG["Product Settings · 0.1–0.5"]
+    subgraph CONFIG["Catalog setup and item review · 0.1–0.5"]
         PT["0.1 Panel Types\nProduct, Standard and Custom Prefixes\nDescription, dry weight and density"]
         WT["0.2 Wire Types\nWired with wire code or Non Wire with fixed tail"]
         LENGTHS["0.3 Standard lengths in Panel Types\nListed length → Standard Prefix\nOther length → Custom Prefix"]
-        GROOVE["0.4 Review staging U8004 / N0B\nKnown BC variants are recognized during import"]
+        GROOVE["0.4 Review staging U8004 / N0B in Import From BC\nKnown BC variants are recognized automatically"]
         DENSITY["0.5 Edit density per Panel Type\nPlanning defaults: fallback and shift limit"]
         REMOVE{"Need to remove a catalog type?"}
         SEEDED{"Built-in type?"}
@@ -62,16 +62,17 @@ flowchart TD
     subgraph BC["Product import and sync · 0.6–0.9"]
         IMPORT["Import From BC / Sync From BC\nProduct Prefix PX searches PS and PC\nExact BC Item No is also supported"]
         RESULT{"What did the import find?"}
-        R1["0.7 R1 · Check Panel Types\nRegister or activate the type, then retry"]
+        R1["0.7 R1 · Activate G2R1 in Panel Types\nSearch again to verify the PG item shows New"]
         R2["0.8 R2 · Check Wire Types\nActivate Rear and re-sync the new F45 item"]
         FIX["Verify Item No, wire code or dimensions in BC\nCorrect the source and retry"]
         CONFLICT["Review a conflicting BC identity before linking"]
-        RESTORE["Review the local deleted Product Master\nRestore the record before retrying"]
+        DELETED["R7 · Skip the locally deleted Product Master\nReview the record before another import"]
+        LINKED["Already linked · keep the existing Product Master"]
         MATCH{"Existing Product Master with the same code?"}
         MERGE["0.6 Link eligible lengths to the existing master\nExample PS20000006003000T45 → PX2000000600XXXXT45"]
-        DRAFT["New Product Master is Draft\nPanel Type Description supplies the name"]
+        DRAFT["New Product Master is Draft\nUse Panel Type Description when set, otherwise use the BC name"]
         PUBLISH["0.8 Review and publish Rear F45"]
-        LIFE{"0.9 Full successful pull?"}
+        LIFE{"0.9 F30 lifecycle · was the full pull successful?"}
         KEEP["Failed pull · keep product status"]
         PRESENT{"Item present in BC?"}
         AUTO_INACTIVE{"Marked inactive by sync?"}
@@ -84,8 +85,9 @@ flowchart TD
     RESULT -->|Panel type missing or inactive| R1 --> IMPORT
     RESULT -->|Wire type missing or inactive| R2 --> IMPORT
     RESULT -->|R3–R5 invalid source| FIX --> IMPORT
-    RESULT -->|R7 local deleted product| RESTORE --> IMPORT
+    RESULT -->|R7 local deleted product| DELETED
     RESULT -->|Conflicting identity| CONFLICT
+    RESULT -->|Already linked| LINKED
     RESULT -->|Valid item| MATCH
     MATCH -->|Yes| MERGE
     MATCH -->|No| DRAFT --> PUBLISH
@@ -103,6 +105,8 @@ flowchart TD
         BSO{"Project active and BSO In Progress?"}
         WAIT["Resolve project or BSO status before ordering"]
         ACCESS["Review published Allowed Products\nSelf Collection and assigned Customer Users"]
+        ORDERABLE{"Active project with a published product allowed by its BSO?"}
+        REVIEW_ORDER["Review the Product Master status and the BSO lines"]
         YARD["0.12 Open Yard Configuration"]
         LANE{"Active yard and configured BC lanes?"}
         CAPACITY["Set net casting capacity on available lanes\nLanes missing from BC are excluded"]
@@ -112,13 +116,15 @@ flowchart TD
     CUSTOMER --> PROJECT --> BSO
     BSO -->|No| WAIT --> BSO
     BSO -->|Yes| ACCESS
-    MERGE & PUBLISH --> ACCESS
+    ACCESS & LINKED & MERGE & PUBLISH --> ORDERABLE
+    ORDERABLE -->|Needs review| REVIEW_ORDER --> ACCESS
     YARD --> LANE
     LANE -->|Needs setup| CAPACITY --> LANE
 
     ORDER(["Journey 1.1 · Create Order\nActive project, allowed products and delivery settings"])
     PLAN(["Journey 1 · Production Planning\nReleased SO, active yard lanes and concrete settings"])
-    ACCESS & OPS --> ORDER
+    ORDERABLE -->|Yes| ORDER
+    OPS --> ORDER
     ORDER & DENSITY --> PLAN
     LANE -->|Ready| PLAN
 ```
@@ -131,13 +137,13 @@ selected imports against local fixtures.
 | Cron | BC → app | Set in the app |
 |---|---|---|
 | 00:30 | Customer details | Status, other details, customer users |
-| 01:00 | Items → Product Master, via BC mapping | Panel type catalog, wire type catalog, mapping, publication status |
+| 01:00 | Items → Product Master via Panel Types and Wire Types | Product and item prefixes, wire letters and fixed tails, Standard lengths in Panel Types, publication status |
 | 02:30 | Blanket Sales Order (BSO) → project and allowed products | Project status, address, contact, load cap, self collection and users |
 | 03:00 | Resources → yard membership | Yard status and net lane capacity in metres |
 | 03:00 | Released production orders | Addressed in Plan Management |
 | — | Local settings | Truck, calendar, concrete density, roles and access |
 
-- For a new or corrected BC item, find the item in the import preview, fix the named mapping rule or correct the source data in BC, then pull again. Integration Logs shows the row outcome. Product 164's actual BC length correction is a BC UAT data task.
+- For a skipped BC item, read the rule in Import From BC or BC Integration Logs. R1 directs Admin to Panel Types and R2 to Wire Types. Update the relevant catalog or correct the source data in BC, then retry. Product 164's actual BC length correction is a BC UAT data task.
 - For a missing or returned BC item, a complete pull records status changes and restores automatically inactivated products on return. An interrupted pull leaves product statuses alone. R7 still blocks bringing back a soft-deleted Product Master by importing it.
 - For a new or changed BSO, import the customer, then import or sync from its Projects tab. The global Project Management menu gives a second path to the same project details. The BSO lines drive availability. Active local settings such as account assignments, cap and self collection survive a refresh.
 - New and returning lanes need capacity. Production Planning takes its yard choices from active Yard Configuration records and hides lanes missing from BC. Each plan assigns a Product ID to a lane for its date and shift.

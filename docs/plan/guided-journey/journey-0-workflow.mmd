@@ -1,11 +1,11 @@
 flowchart TD
     START(["Journey 0 · Master data setup"])
 
-    subgraph CONFIG["Product Settings · 0.1–0.5"]
+    subgraph CONFIG["Catalog setup and item review · 0.1–0.5"]
         PT["0.1 Panel Types\nProduct, Standard and Custom Prefixes\nDescription, dry weight and density"]
         WT["0.2 Wire Types\nWired with wire code or Non Wire with fixed tail"]
         LENGTHS["0.3 Standard lengths in Panel Types\nListed length → Standard Prefix\nOther length → Custom Prefix"]
-        GROOVE["0.4 Review staging U8004 / N0B\nKnown BC variants are recognized during import"]
+        GROOVE["0.4 Review staging U8004 / N0B in Import From BC\nKnown BC variants are recognized automatically"]
         DENSITY["0.5 Edit density per Panel Type\nPlanning defaults: fallback and shift limit"]
         REMOVE{"Need to remove a catalog type?"}
         SEEDED{"Built-in type?"}
@@ -26,16 +26,17 @@ flowchart TD
     subgraph BC["Product import and sync · 0.6–0.9"]
         IMPORT["Import From BC / Sync From BC\nProduct Prefix PX searches PS and PC\nExact BC Item No is also supported"]
         RESULT{"What did the import find?"}
-        R1["0.7 R1 · Check Panel Types\nRegister or activate the type, then retry"]
+        R1["0.7 R1 · Activate G2R1 in Panel Types\nSearch again to verify the PG item shows New"]
         R2["0.8 R2 · Check Wire Types\nActivate Rear and re-sync the new F45 item"]
         FIX["Verify Item No, wire code or dimensions in BC\nCorrect the source and retry"]
         CONFLICT["Review a conflicting BC identity before linking"]
-        RESTORE["Review the local deleted Product Master\nRestore the record before retrying"]
+        DELETED["R7 · Skip the locally deleted Product Master\nReview the record before another import"]
+        LINKED["Already linked · keep the existing Product Master"]
         MATCH{"Existing Product Master with the same code?"}
         MERGE["0.6 Link eligible lengths to the existing master\nExample PS20000006003000T45 → PX2000000600XXXXT45"]
-        DRAFT["New Product Master is Draft\nPanel Type Description supplies the name"]
+        DRAFT["New Product Master is Draft\nUse Panel Type Description when set, otherwise use the BC name"]
         PUBLISH["0.8 Review and publish Rear F45"]
-        LIFE{"0.9 Full successful pull?"}
+        LIFE{"0.9 F30 lifecycle · was the full pull successful?"}
         KEEP["Failed pull · keep product status"]
         PRESENT{"Item present in BC?"}
         AUTO_INACTIVE{"Marked inactive by sync?"}
@@ -48,8 +49,9 @@ flowchart TD
     RESULT -->|Panel type missing or inactive| R1 --> IMPORT
     RESULT -->|Wire type missing or inactive| R2 --> IMPORT
     RESULT -->|R3–R5 invalid source| FIX --> IMPORT
-    RESULT -->|R7 local deleted product| RESTORE --> IMPORT
+    RESULT -->|R7 local deleted product| DELETED
     RESULT -->|Conflicting identity| CONFLICT
+    RESULT -->|Already linked| LINKED
     RESULT -->|Valid item| MATCH
     MATCH -->|Yes| MERGE
     MATCH -->|No| DRAFT --> PUBLISH
@@ -67,6 +69,8 @@ flowchart TD
         BSO{"Project active and BSO In Progress?"}
         WAIT["Resolve project or BSO status before ordering"]
         ACCESS["Review published Allowed Products\nSelf Collection and assigned Customer Users"]
+        ORDERABLE{"Active project with a published product allowed by its BSO?"}
+        REVIEW_ORDER["Review the Product Master status and the BSO lines"]
         YARD["0.12 Open Yard Configuration"]
         LANE{"Active yard and configured BC lanes?"}
         CAPACITY["Set net casting capacity on available lanes\nLanes missing from BC are excluded"]
@@ -76,12 +80,14 @@ flowchart TD
     CUSTOMER --> PROJECT --> BSO
     BSO -->|No| WAIT --> BSO
     BSO -->|Yes| ACCESS
-    MERGE & PUBLISH --> ACCESS
+    ACCESS & LINKED & MERGE & PUBLISH --> ORDERABLE
+    ORDERABLE -->|Needs review| REVIEW_ORDER --> ACCESS
     YARD --> LANE
     LANE -->|Needs setup| CAPACITY --> LANE
 
     ORDER(["Journey 1.1 · Create Order\nActive project, allowed products and delivery settings"])
     PLAN(["Journey 1 · Production Planning\nReleased SO, active yard lanes and concrete settings"])
-    ACCESS & OPS --> ORDER
+    ORDERABLE -->|Yes| ORDER
+    OPS --> ORDER
     ORDER & DENSITY --> PLAN
     LANE -->|Ready| PLAN
