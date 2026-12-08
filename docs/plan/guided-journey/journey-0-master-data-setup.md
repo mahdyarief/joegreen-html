@@ -12,11 +12,11 @@ and what is configured when BC changes). Runs before Journey 1: orders need cust
 | 0.5 | Set concrete density for planning | Admin | XS Waterproof, X2 and the fallback values are saved (MD-06) |
 | 0.6 | Configure a new panel type end to end | Admin | `XS_WATERPROOF` and `REAR` are added, mapped in BC Mapping, verified, and given density `2370` (MD-01, MD-06, MD-09, MD-11) |
 | 0.7 | Investigate a skipped BC item | Admin | The PG item is traced from the R1 skip to the BC reference in the editor (MD-01, MD-02) |
-| 0.8 | Fix a BC mapping and verify the sync | Admin | The Rear item is imported as Draft and the unresolved PG skip is visible in the same sync log (MD-01) |
+| 0.8 | Add a BC mapping from BC Integration Logs and publish | Admin | Admin opens a skipped Rear item in BC Integration Logs, clicks Add mapping from the error row, saves `F → Rear`, re-syncs to Draft, and publishes `PX1004002200XXXXF30` (MD-01) |
 | 0.9 | Check product removal, failed pulls, and return | Admin | Failed pull keeps `PX1004002200XXXXF30` Published; omitted pull marks it Inactive; return restores Published (MD-08) |
-| 0.10 | Review staged customers | Admin | The customer tied to the staged order is reviewed |
-| 0.11 | Inspect a project and its BC products | Admin | The staged project's BSO and allowed products are reviewed |
-| 0.12 | Inspect a configured yard | Admin | The staged yard and its capacity are reviewed |
+| 0.10 | Review a BC customer, users, and projects | Admin | Admin opens the customer linked to the staged order, checks Customer Users, and opens its Projects tab |
+| 0.11 | Inspect a project, allowed products, and users | Admin | Admin checks the staged project's BSO overview, Allowed Products (Self Collection), and assigned Customer Users |
+| 0.12 | Inspect a configured yard and lane capacity | Admin | Admin opens Edit on the staged yard, reviews net lane capacity (m), and hands off to Journey 1 (`order-create`) |
 | ~~—~~ | ~~Configure dry weight for a panel profile~~ | Admin | Removed 2026-12-07 with Panel Weight (MD-10.4) |
 
 All chapters are Web and start from staging data. Use Free use: Web for a continuous session. The chapters follow
@@ -27,9 +27,9 @@ test the same real item before and after restoring the rule.
 The guided overlay uses the same pages and actions as Free use. **Sync From BC** and BC Integration Logs
 are available on Product. Chapters 0.1–0.6 use **Product Settings** to reach **Panel Types**, **Wire Types**,
 **BC Mapping**, and **Concrete Density**. Chapter 0.7 uses **Import From BC** to open **Add mapping** with the
-actual PG skip and G2R1 reference. Chapter 0.8 completes the recovery sync and verifies the integration log.
-Chapter 0.9 simulates an interrupted pull, an omitted item (`PC10040022000100F30`), and its return against the
-staged `PX1004002200XXXXF30` product.
+actual PG skip and G2R1 reference. Chapter 0.8 opens **Add mapping** directly from a skipped row in **BC Integration
+Logs**, re-syncs, and publishes the Draft product. Chapter 0.9 simulates an interrupted pull, an omitted item
+(`PC10040022000100F30`), and its return against the staged `PX1004002200XXXXF30` product.
 
 ## End-to-end setup workflow (by data dependency)
 
@@ -106,10 +106,10 @@ flowchart TD
         PSYNC["Import / Sync From BC"]
         D_RES{"Hasil validasi\nBC Item?"}
         FIX_BC["Fix data di Business Central\n(R5: dimensi tidak valid)"]
-        PSKIP["0.7 Investigate Skipped Item\n(R1/R1a/R2/R3 -> Add Mapping)"]
+        PSKIP["0.7 / 0.8 Investigate Skipped Item\n(Import Preview or BC Integration Logs -> Add Mapping)"]
         PREST["Restore lokal\n(R7: soft-deleted diblok BC)"]
         PDRAFT["0.8 Imported as Draft\n& Cek BC Integration Logs"]
-        PPUB["Review & Publish Product\n(Status: Published)"]
+        PPUB["0.8 Review & Publish Product\n(Status: Published)"]
         PLIFE{"0.9 Lifecycle Sync"}
         PKEEP["Interrupted pull:\nStatus tetap"]
         PINACT["Item hilang di pull penuh:\nAuto Inactive"]
@@ -222,3 +222,11 @@ selected imports against local fixtures.
   Product Sync & Lifecycle (`0.7` Skipped Item → `0.8` Recovery Sync → `0.9` Lifecycle) and Customer/Project/Yard
   (`0.10`–`0.12`), keeping all chapter `id`s stable and updating `bc-mapping-guide.js` link (`Journey 0.8`). Added
   end-to-end Mermaid setup workflow diagram with branches.
+- [x] **0-21** (2026-12-08) Add chapter `0.9` (`bc-mapping-from-log`) to walk through opening **Add mapping** directly
+  from a skipped item row in **BC Integration Logs** (`data-tour="bc-log-add-mapping-<itemNo>"`), saving `F → REAR`,
+  re-syncing, and verifying the Draft import in logs. Updated `0.1` and `0.2` to walk through the Add form and
+  duplicate-code rejection without saving.
+- [x] **0-22** (2026-12-08) Audited Journey 0 (`0.1`–`0.12`) against `journey-0-workflow.mmd`, eliminated redundancy
+  by merging BC Integration Logs recovery + Draft→Published into `0.8` (`bc-mapping-recovery`), replaced the 1-step
+  stubs in `0.10` (`customer-sync`), `0.11` (`project-setup`), and `0.12` (`yard-setup`) with interactive multi-step
+  flows, and connected `0.12` `next: "order-create"` to hand off cleanly into Journey 1.

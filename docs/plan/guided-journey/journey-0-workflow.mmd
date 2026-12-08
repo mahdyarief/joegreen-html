@@ -61,10 +61,10 @@ flowchart TD
         PSYNC["Import / Sync From BC"]
         D_RES{"Hasil validasi\nBC Item?"}
         FIX_BC["Fix data di Business Central\n(R5: dimensi tidak valid)"]
-        PSKIP["0.7 Investigate Skipped Item\n(R1/R1a/R2/R3 -> Add Mapping)"]
+        PSKIP["0.7 / 0.8 Investigate Skipped Item\n(Import Preview or BC Integration Logs -> Add Mapping)"]
         PREST["Restore lokal\n(R7: soft-deleted diblok BC)"]
         PDRAFT["0.8 Imported as Draft\n& Cek BC Integration Logs"]
-        PPUB["Review & Publish Product\n(Status: Published)"]
+        PPUB["0.8 Review & Publish Product\n(Status: Published)"]
         PLIFE{"0.9 Lifecycle Sync"}
         PKEEP["Interrupted pull:\nStatus tetap"]
         PINACT["Item hilang di pull penuh:\nAuto Inactive"]

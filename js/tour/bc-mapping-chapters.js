@@ -83,38 +83,49 @@ export const bcMappingSkipChapter = {
 };
 
 export const bcMappingRecoveryChapter = {
-  id: "bc-mapping-recovery", no: "0.8", title: "Fix a BC mapping and verify the sync", persona: "Admin", role: "Admin", app: "Web",
-  goal: "Recover an item with a confirmed mapping and review items still skipped in Integration Logs.",
+  id: "bc-mapping-recovery", no: "0.8", title: "Add a BC mapping from BC Integration Logs and publish", persona: "Admin", role: "Admin", app: "Web",
+  goal: "Open a skipped item in BC Integration Logs, click Add mapping from the error row, save, re-sync, and publish the Draft product.",
   next: "product-lifecycle",
   async setup({ api }) {
-    // Mock only: present the actual BC row as a new arrival in this journey's isolated copy.
+    // Mock only: present the actual BC row as a new arrival with its F mapping missing so Sync logs the R2 skip.
     const item = bcItems.find(row => row.no === rearItem);
     const existing = products.findIndex(row => row.id === item.localStatus.productMasterId);
     if (existing >= 0) products.splice(existing, 1);
     item.localStatus = { status: "NEW", productMasterId: null, itemId: null };
     await omitMappings(api, { rear: true, lintel: true });
-    stagedBcPulls.set("ITEM", { itemNos: [rearItem, lintelItem] });
   },
   steps: [
-    { route: productPath, target: "product-bc-import", text: "Open Import From BC. This walkthrough starts with the Rear item awaiting import and its F mapping missing.",
-      act: ["click"], done: { event: "bc:import-opened", match: { domain: "products" } } },
-    { target: "bc-import-field-no", text: "Enter " + rearItem + ".",
-      act: ["type", rearItem], done: { input: rearItem } },
-    { target: "bc-import-search", text: "Search and look for the R2 skip on the item.",
-      act: ["click"], done: { appear: "bc-import-add-mapping" } },
-    { target: "bc-import-add-mapping", text: "Open Add mapping. The editor fills in the missing wire letter F.",
+    { route: productPath, target: "product-bc-sync", text: "Run Sync From BC first so the unmapped Rear item is recorded as skipped in BC Integration Logs.",
+      act: ["click"], prepare: stageBcPull("ITEM", { itemNos: [rearItem, lintelItem] }), done: { event: "bc:pull-finished", match: { domain: "ITEM" } } },
+    { target: "product-bc-logs", text: "Open BC Integration Logs to inspect the skipped items.",
+      act: ["click"], done: { route: logsPath } },
+    { target: "bc-log-details", text: "Open the latest item sync run details.",
+      act: ["click"], done: { event: "bc:log-opened" } },
+    { target: "bc-log-add-mapping-" + rearItem, text: "Click Add mapping next to " + rearItem + " directly from the skipped log row.",
       act: ["click"], done: { route: mappingPath } },
-    { target: "bc-mapping-value-wireLetters-F", text: "Choose Rear. The linked Product Master in the staging reference confirms that F30 uses Rear.",
+    { target: "bc-mapping-value-wireLetters-F", text: "Choose Rear for wire letter F.",
       act: ["type", "REAR"], done: { event: "mapping:value-set", match: { group: "wireLetters", key: "F" } } },
     { target: "bc-mapping-save", text: "Save the mapping and return to Product.",
       act: ["click"], done: { route: productPath } },
-    { target: "product-bc-sync", text: "Run Sync From BC. The sync checks the items using the saved mapping.",
-      act: ["click"], done: { event: "bc:pull-finished", match: { domain: "ITEM" } } },
-    { target: "product-bc-logs", text: "Open BC Integration Logs.",
+    { target: "product-bc-sync", text: "Run Sync From BC again using the newly saved mapping.",
+      act: ["click"], prepare: stageBcPull("ITEM", { itemNos: [rearItem, lintelItem] }), done: { event: "bc:pull-finished", match: { domain: "ITEM" } } },
+    { target: "product-bc-logs", text: "Open BC Integration Logs to verify the recovery.",
       act: ["click"], done: { route: logsPath } },
-    { target: "bc-log-details", text: "Open the latest item sync to review the result for each item.",
+    { target: "bc-log-details", text: "Open the latest run details.",
       act: ["click"], done: { event: "bc:log-opened" } },
-    { target: "bc-log-item-" + rearItem, text: "The Rear item was imported as Draft. The PG item still needs its panel type confirmed and shows its own R1 skip reason." },
+    { target: "bc-log-item-" + rearItem, text: "The Rear item is now imported as Draft (while PG still shows its R1 skip). Click Next to publish it." },
+    { target: "bc-log-close", text: "Close the run details.",
+      act: ["click"], done: { event: "bc:log-closed" } },
+    { target: "nav-master-data-product", text: "Return to Product to publish the Draft product master.",
+      act: ["click"], done: { route: productPath } },
+    { target: "product-search", text: "Search for PX1004002200XXXXF30.",
+      act: ["type", "PX1004002200XXXXF30"], done: { appear: "product-edit-PX1004002200XXXXF30" } },
+    { target: "product-edit-PX1004002200XXXXF30", text: "Open Edit on the newly imported Draft product.",
+      act: ["click"], done: { route: /^\/master-data\/product\/[^/]+\/edit$/ } },
+    { target: "product-status", text: "Change Status from Draft to Published so the product can be used on projects and orders.",
+      act: ["type", "PUBLISHED"], done: { input: "PUBLISHED" } },
+    { target: "product-save", text: "Save to publish the product master.",
+      act: ["click"], done: { route: productPath } },
   ],
 };
 

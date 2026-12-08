@@ -32,12 +32,12 @@ export function getImportResultSummary(result, domain) {
 }
 // MD-01: a skipped BC item names the rule that failed; R1–R3 link to the BC mapping with the value filled in.
 const canMap = () => auth.has("settings.system_setting.manage");
-export function bcMappingFixLink(fix, itemNo) {
+export function bcMappingFixLink(fix, itemNo, tour = "bc-import-add-mapping") {
   if (!fix || !canMap()) return "";
   const query = new URLSearchParams({ group: fix.group, key: fix.key });
   if (itemNo) query.set("itemNo", itemNo);
   const href = `#/master-data/product/bc-mapping?${query}`;
-  return html`<a class="text-xs text-primary underline" href="${href}" data-add-mapping data-tour="bc-import-add-mapping">Add mapping</a>`;
+  return html`<a class="text-xs text-primary underline" href="${href}" data-add-mapping data-tour="${tour}">Add mapping</a>`;
 }
 function skipNote(r, badge) {
   const s = r.localStatus ?? {};
