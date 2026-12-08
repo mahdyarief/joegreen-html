@@ -91,6 +91,40 @@ Kapan menambah panel type baru: saat BC punya panel code atau prefix untuk produ
 sudah ada (mis. lintel G8T10 yang dimensinya beda dari G2R1). Groove 2/3/4 pada XS **tidak** perlu panel type baru;
 cukup panel code di BC Mapping.
 
+### Referensi Product Prefix
+
+Daftar ini mencakup 21 Product Prefix untuk 22 [Panel Type aktif di mock](../../../js/mock/panel-types.js).
+Kolom `panel` mencatat nilai terisi yang ditemukan untuk Item No prefix terkait dalam audit BC Production Marketing SG
+dan Precast MY pada 8 Desember 2026. Tanda — berarti audit tidak menemukan nilai terisi.
+
+| Product Prefix | Panel Type | Item No Standard | Item No Custom | Field `panel` di BC Production |
+|---|---|---|---|---|
+| `PX` | `XS` | `PS` | `PC` | `U2002`, `U3004`, `U8003`, `U8004`, `V45E4` |
+| `PW` | `XS_WATERPROOF` | `PW` | `PW` | — |
+| `PL` | `XS_L_SHAPE` | `PL` | `PL` | — |
+| `PT` | `XS_T_SHAPE` | `PT` | `PT` | — |
+| `ZX` | `X3` | `ZS` | `ZC` | `V45E4` |
+| `ZW` | `X3_WATERPROOF` | `ZW` | `ZW` | — |
+| `ZL` | `X3_L_SHAPE` | `ZL` | `ZL` | — |
+| `ZT` | `X3_T_SHAPE` | `ZT` | `ZT` | — |
+| `YX` | `X2` | `YS` | `YC` | — |
+| `YW` | `X2_WATERPROOF` | `YW` | `YW` | — |
+| `YL` | `X2_L_SHAPE` | `YL` | `YL` | — |
+| `YT` | `X2_T_SHAPE` | `YT` | `YT` | — |
+| `XX` | `X1` | `XS` | `XC` | — |
+| `XW` | `X1_WATERPROOF` | `XW` | `XW` | — |
+| `XL` | `X1_L_SHAPE` | `XL` | `XL` | — |
+| `XT` | `X1_T_SHAPE` | `XT` | `XT` | — |
+| `UX` | `UL` | `US` | `UC` | — |
+| `UW` | `UL_WATERPROOF` | `UW` | `UW` | — |
+| `UL` | `UL_L_SHAPE` | `UL` | `UL` | — |
+| `UT` | `UL_T_SHAPE` | `UT` | `UT` | — |
+| `PG` | `G2R1` | `PG` | `PG` | `G2R1` |
+| `PG` | `G8T10` | `PG` | `PG` | `G8T10` |
+
+`PG` memakai field `panel` untuk membedakan G2R1 dan G8T10. Untuk `V45E4`, tipe mengikuti Item No prefix.
+`PC` dan `PS` menghasilkan XS, sedangkan `ZC` dan `ZS` menghasilkan X3.
+
 ### Cara mengisi
 
 1. Buka **Master Data → Product Settings → Panel Types**, klik **Add panel type**.
