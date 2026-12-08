@@ -8,11 +8,11 @@
 | Work package | WP-3 |
 | Depends on | **WP-4 order wizard** (`docs/plan/projects/create-order.md`: the 4-step form from `_dashboard.projects.create-order/*`). WP-0 `steps.js`, `modal.js`, `lib/format.js`. `api.orders` (this group, `order-list-and-tracking.md`). `api.customers.dropdown` (master-data customer-management). `api.projects.dropdown` + `api.projects.get` (master-data project-management). `api.trucks` (master-data truck, used inside the wizard) |
 | Size | 399 own LOC (route 158 + customer-project-section 241) on top of about 3,500 LOC of reused wizard. Own part Low, wizard High (owned by WP-4) |
-| Status | Implemented with the shared WP-4 wizard; API/logic checks PASS; browser NOT RUN |
+| Status | Implemented with the shared WP-4 wizard. API checks pass. Browser checks for ORD-04, ORD-06 and ORD-08 pass. |
 
-Implementation evidence (2026-11-30): customer/project search, ACTIVE/IN_PROGRESS dropdowns, project-error Retry, shipping defaults, project-change reset, permission route and shared wizard submit are implemented. `node scripts/orders-check.mjs` covers SPLIT create semantics and initial order status; browser acceptance below remains NOT RUN because the environment blocks Chrome launching. The customer/project picker is a separate form validated by the Information NEXT action.
+Implementation evidence (2026-11-30). The page implements customer and project search, active project filtering, project-error Retry, shipping defaults, project-change reset, permissions and shared wizard submission. `node scripts/orders-check.mjs` covers SPLIT creation and initial order status. The Information NEXT action validates the customer and project picker.
 
-Parity follow-up: Customer and Project now use single Basecoat popover combobox triggers with internal debounced search, selected option retention, clear/disabled/loading/error/retry states and cascading project reset. `scripts/orders-combobox-check.mjs` exercises the actual shared orders controller events, async response races and listener cleanup through an EventTarget adapter; browser layout/visual verification remains NOT RUN.
+Parity follow-up: Customer and Project use Basecoat comboboxes with debounced search, retained selections and cascading project reset. `scripts/orders-combobox-check.mjs` covers controller events and async races. The 2026-12-08 browser check selects the customer and project through these controls and verifies the Create and Edit wizard at 1440×900. [Browser check](../../../scripts/order-wizard-browser-check.mjs)
 
 The admin page is a thin wrapper. It adds a **Customer / Project picker card** in front of the wizard's Information step, feeds the selected project into the wizard, and submits with an explicit `ProjectId`. Everything else (steps, products, accessories, review, truck tolerance, self collection) is the customer wizard, unchanged.
 

@@ -135,6 +135,7 @@ assert.match(markup, /Enter a collection date to select accessories/);
 markup = informationMarkup({ maxLoads: () => 30, info: { numberOfTrucks: 3, selfCollection: false, deliveryPeriod: "DAY", orderCreationMode: "REPEAT", deliveryStartDate: "2026-12-03", customerPO: "" } }); assert(markup.includes('max="30"') && markup.includes('class="alert bg-destructive/10 text-destructive"') && markup.includes('<strong class="text-lg font-bold">3 loads</strong>') && markup.includes('placeholder="COMPANY-PROJECT-XXX"') && markup.includes("Customer PO Number is required"));
 console.log("PASS: source date validation, unchanged edit dates, conditional steps, source date format, actual Information renderer DAY/WEEK/SPLIT/self-collection states");
 
+const loadMarkup = source.slice(source.indexOf("function loadsNotice("), source.indexOf("function renderSchedulingNotes("));
 const reviewSource = source.slice(source.indexOf("  function renderReview() {"), source.indexOf("  function render() {"));
 function reviewMarkup({ selfCollection = false, creationMode = "COMBINE", loads = 1, quantity = 20, edit = false, acknowledged = false } = {}) {
   const info = { selfCollection, orderCreationMode: creationMode, numberOfTrucks: loads, truckSize: "STANDARD", truckMaxLoadTon: 4, truckBelowToleranceTon: 0.5, truckAboveToleranceTon: 0.3, deliveryPeriod: "DAY", deliveryStartDate: "2026-12-20", deliveryEndDate: "2026-12-20", customerPO: "PO" };
@@ -142,9 +143,9 @@ function reviewMarkup({ selfCollection = false, creationMode = "COMBINE", loads 
   const group = items => ({ items, totalWeight: items.reduce((sum,item) => sum + item.totalWeight,0) });
   const values = { info, panels, accessories: [], edit, truckReadOnly: false, bcReadOnly: false, maxLoads: () => 20, initial: { customerPoSuffix: "PID000001", customerPoNumber: "PO-PID000001" }, shipping: { shippingCompany: "Company", shippingProjectName: "Project", postalCode: "13920" }, acknowledged, submitting: false,
     group, bounds: (total = group(panels).totalWeight, aggregate = false) => logic.getTruckWeightValidation({ maxLoadTon: 4, belowToleranceTon: 0.5, aboveToleranceTon: 0.3, truckCount: aggregate ? loads : logic.getEffectiveTruckCount(loads, creationMode, edit), totalWeightKg: total }), totalRows: () => 1, totalWeight: () => group(panels).totalWeight,
-    accessoryOnly: () => false, accessoryDate: () => false, loadsNotice: Function("html", "icon", `return ${source.slice(source.indexOf("function loadsNotice("), source.indexOf("function renderSchedulingNotes("))}`)(html, icon),
+    accessoryOnly: () => false, accessoryDate: () => false,
     getOrderReviewProjection: logic.getOrderReviewProjection, getOrderPoPreview: logic.getOrderPoPreview, html, icon, labelize, formatDate, formatNumber, imageZoom, dataTable, card: (label,body,action = "") => html`<div class="card"><header><h2>${label}</h2>${action}</header><section>${body}</section></div>` };
-  return Function(...Object.keys(values), `${reviewSource};return renderReview().toString();`)(...Object.values(values));
+  return Function(...Object.keys(values), `${loadMarkup}${reviewSource};return renderReview().toString();`)(...Object.values(values));
 }
 markup = reviewMarkup(); assert(markup.includes("Shipping Address") && !markup.includes("ORDER TYPE") && markup.includes("data-review-loads") && markup.includes('data-review-qty="panel"'));
 markup = reviewMarkup({ selfCollection: true }); assert(!markup.includes("Shipping Address") && !markup.includes("SELECTED TRUCK") && !markup.includes("ORDERS TO CREATE") && !markup.includes("data-review-loads") && markup.includes('data-review-qty="panel"') && markup.includes("PANEL COLLECTION PERIOD"));

@@ -13,6 +13,12 @@ How to record a change:
 
 ## Log
 
+### 2026-12-08 — Create and Edit Order browser verification
+
+- Completed ORD-04.4, ORD-06.1 and ORD-08.1–08.3 in the prototype. The order-type cards, Review order count and
+  load-weight breakdown display the requested red emphasis. Chrome checks both customer and admin wizards against
+  the selected products' length rules and verifies the titles and empty states. [Plan Create Order](projects/create-order.md#client-feedback-2026-12-06-workflowfeedbackclient1md)
+
 ### 2026-12-08 — Production Planning unsaved changes
 
 - Completed PRD-06.5. Back and in-app navigation warn before leaving a modified wizard. Keeping the wizard open
@@ -535,7 +541,7 @@ How to record a change:
 | ORD-01 Day / Week, lead time, blackout | Done (verify) | [projects/create-order.md](projects/create-order.md#requirement-changes--2026-12-05) |
 | ORD-02 PO mandatory | Done 2026-12-05 | same |
 | ORD-03 Load cap per project | Done 2026-12-05 (admin edit of the cap = MD-03) | same; admin bit in [orders/create-order.md](orders/create-order.md#requirement-changes--2026-12-05) |
-| ORD-04 Highlight load count | Done 2026-12-05 (info callout, not red) | same |
+| ORD-04 Highlight load count | Done 2026-12-08 (red emphasis for two or more loads) | [Create Order](projects/create-order.md#client-feedback-2026-12-06-workflowfeedbackclient1md) |
 | ORD-05 Order types | Done (verify) | same |
 | ORD-06 Length from master data | Done (verify) | same |
 | ORD-09 Order Replacement (customer claim) | Done (verify) | [orders/order-replacement.md](orders/order-replacement.md) |
