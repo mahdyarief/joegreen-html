@@ -1,4 +1,4 @@
-import { master } from "./staging-data.js";
+import { master } from "./staging-master-data.js";
 
 // Source: staging tb_yard_configuration, tb_yard_candidate and tb_bc_resources.
 // Mock only: A1 uses 1,000 m (user request 2026-12-07); the staging dump has 100 m.
@@ -7,8 +7,8 @@ const stagingYards = master.yards.map(yard => yard.code !== "A1" ? yard
 // Mock only: the staging dump has one saved configuration (A1) and leaves five candidates. Seed the rest so
 // every candidate shows as a Yard. M1–M3 use the demo capacities in
 // app-source/fe-feat-166/app/lib/yard-configuration-demo.ts (`initialYardConfigurations`: M1 100, M2 50, M3 120).
-// A2/A3 reuse A1's staging 100 m: one lane, same automatic-yard shape, and the dump has no separate value.
-const demoCapacities = { A2: 100, A3: 100, M1: 100, M2: 50, M3: 120 };
+// A2/A3 use 1,000 m (user request 2026-12-07): one lane, same automatic-yard shape, and the dump has no separate value.
+const demoCapacities = { A2: 1000, A3: 1000, M1: 100, M2: 50, M3: 120 };
 const demoYards = Object.entries(demoCapacities).flatMap(([code, capacity], index) => {
   const candidate = master.candidates.find(row => row.code === code);
   if (!candidate || stagingYards.some(yard => yard.YardCandidateId === candidate.id)) return [];

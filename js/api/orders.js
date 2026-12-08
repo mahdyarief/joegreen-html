@@ -9,7 +9,8 @@ import { delay, fail, paginate, nextId } from "./_util.js";
 import { addDays, getInformationDateErrors, getPanelLengthError } from "../pages/projects/order-logic.js";
 import { systemSettings, deliveryBlackouts } from "../mock/settings.js";
 import { getReplacementClaimReasonOptions } from "../pages/orders/replacement-claim-reasons.js";
-import { registerReleasedSalesOrder } from "./released-sales-orders.js";
+import { registerReleasedSalesOrder, salesOrderFor, isOpenSalesOrder } from "./released-sales-orders.js";
+import { mockBcSalesOrderNo } from "../lib/sales-order-source.js";
 import { bcPushRun, settleBcPushRun } from "./bc-pull.js";
 const internal = () => auth.user?.permissionType === "INTERNAL";
 const error = (message, code, details) => Promise.reject(Object.assign(new Error(message), { code, details }));
@@ -25,12 +26,20 @@ function permissions(r) {
   };
   const project = projects.find(p => Number(p.id) === Number(r.ProjectId)), orderable = !project || project.bsoStatus === "IN_PROGRESS", busy = ["PENDING", "PROCESSING"].includes(bcRuns.get(r.id)?.status), cancelled = r.status === "order_cancelled";
   const canEdit = !cancelled && !busy && orderable && (internal() ? auth.has("order.order.update_any") : ["order_created", "order_rejected_by_customer", "order_rejected_by_admin"].includes(r.status) && (auth.has("order.order.update_project") || auth.has("order.order.update_own") && r.CreatedByAccountId === auth.user?.id));
+  const canEditTruckFields = canEdit && r.status !== "order_confirmed" && !r.lockedEdit;
+  const hasBcStagingHistory = Boolean(r.bcSalesOrderNo || bcRuns.has(r.id));
   return { canEdit, canAllowCustomerEdit: !cancelled && orderable && auth.has("order.order.allow_customer_edit") && r.status === "order_confirmed" && !r.isCustomerEditAllowed,
     canCancel: !cancelled && !busy && internal() && auth.has("order.order.cancel"), canReview: !cancelled && !busy && (internal() ? auth.has("order.order.approve_admin") && r.status === "order_sent" : auth.has("order.order.approve_customer") && r.status === "order_created"),
-    canEditBcRelevantFields: canEdit && !r.bcSalesOrderNo && !r.lockedEdit, canEditTruckFields: canEdit && !r.bcSalesOrderNo && !r.lockedEdit, canMarkOnDelivery: false, canMarkDelivered: false };
+    canEditBcRelevantFields: canEditTruckFields && !hasBcStagingHistory, canEditTruckFields, canMarkOnDelivery: false, canMarkDelivered: false };
 }
 const projectView = r => { const p = projects.find(p => Number(p.id) === Number(r.ProjectId)); return p ? { ...p, Customer: customers.find(c => String(c.id) === String(p.customerId ?? p.CustomerId)) ?? r.Project?.Customer } : r.Project; };
-const decorate = r => ({ ...r, Project: projectView(r), permissions: permissions(r), Items: r.Items.map(item => ({ ...item, ProductMaster: masterProducts.find(p => p.id === item.ProductMasterId) ?? item.ProductMaster })) });
+function decorate(r) {
+  const released = salesOrderFor(r.id);
+  const planned = new Map(released?.lines.map(line => [line.id, line.qtyProductionPlanned]));
+  return { ...r, Project: projectView(r), permissions: permissions(r), planningSalesOrderId: isOpenSalesOrder(released) ? released.id : null,
+    Items: r.Items.map(item => ({ ...item, qtyProductionPlanned: planned.get(item.id) ?? item.qtyProductionPlanned,
+      ProductMaster: masterProducts.find(p => p.id === item.ProductMasterId) ?? item.ProductMaster })) };
+}
 function log(r, status, note, eventType = "ORDER_STATUS_CHANGED") { orderLogs.push({ id: crypto.randomUUID(), OrderId: r.id, fromStatus: r.status, toStatus: status, note: note ?? null, eventType, createdAt: now() }); r.status = status; r.updatedAt = now(); }
 const claim = r => ({ ...r, Order: decorate(rows.find(o => o.id === r.OrderId)), permissions: { canMarkUnderReview: auth.has("order.replacement_claim.approve") && r.status === "SUBMITTED", canApprove: auth.has("order.replacement_claim.approve") && ["SUBMITTED", "UNDER_REVIEW"].includes(r.status), canReject: auth.has("order.replacement_claim.approve") && ["SUBMITTED", "UNDER_REVIEW"].includes(r.status) }, items: r.items.map(i => ({ ...i, OrderItem: rows.find(o => o.id === r.OrderId)?.Items.find(oi => oi.id === i.OrderItemId) })) });
 function sort(list, key = "createdAt", order = "ASC", replacement = false) { return list.sort((a, b) => { const value = r => { const o = replacement ? r.Order : r; return key === "companyName" ? o.Project?.Customer?.company : key === "projectName" ? o.Project?.name : o.createdAt; }; return String(value(a) ?? "").localeCompare(String(value(b) ?? "")) * (order === "DESC" ? -1 : 1); }); }
@@ -85,7 +94,7 @@ function deliveryConfig() {
 }
 
 export const orders = {
-  list(f = {}) { const list = rows.filter(r => visible(r) && (!f.projectId || Number(f.projectId) === Number(r.ProjectId)) && (!f.search || match(r.orderCode, f.search) || match(r.customerPoNumber, f.search)) && match(projectView(r).Customer?.company, f.companyName) && match(projectView(r).name, f.projectName) && (!f.status || r.status === f.status) && (!f.fulfillmentMethod || r.fulfillmentMethod === f.fulfillmentMethod)).map(decorate); return delay(paginate(sort(list, f.sortBy, f.sortOrder), f)); },
+  list(f = {}) { const list = rows.filter(r => visible(r) && (!f.projectId || Number(f.projectId) === Number(r.ProjectId)) && (!f.search || match(r.orderCode, f.search) || match(r.customerPoNumber, f.search) || match(r.bcSalesOrderNo, f.search)) && match(projectView(r).Customer?.company, f.companyName) && match(projectView(r).name, f.projectName) && (!f.status || r.status === f.status) && (!f.fulfillmentMethod || r.fulfillmentMethod === f.fulfillmentMethod)).map(decorate); return delay(paginate(sort(list, f.sortBy, f.sortOrder), f)); },
   get(id) { const row = find(id); return row ? delay(decorate(row)) : fail("Order not found"); },
   listLogs(id, params = {}) { return find(id) ? delay(paginate(orderLogs.filter(r => String(r.OrderId) === String(id)), params)) : fail("Order not found"); },
   listOrderReplacementClaims(id, params = {}) { return find(id) ? delay(paginate(replacementClaims.filter(r => String(r.OrderId) === String(id)).map(claim), params)) : fail("Order not found"); },
@@ -94,9 +103,10 @@ export const orders = {
     if (run && ["PENDING", "PROCESSING"].includes(run.status)) {
       run.calls++;
       run.status = run.calls < 3 ? "PROCESSING" : r.bcScenario === "fail" ? "FAILED" : "SUCCESS";
-      settleBcPushRun(run.log, run.status, { error: run.status === "FAILED" ? "Business Central did not accept the sales order." : null, documentNo: run.status === "SUCCESS" ? `SO-${r.orderCode}` : null });
+      const documentNo = run.status === "SUCCESS" ? mockBcSalesOrderNo(r) : null;
+      settleBcPushRun(run.log, run.status, { error: run.status === "FAILED" ? "Business Central did not accept the sales order." : null, documentNo });
       if (run.status === "SUCCESS") {
-        r.bcSalesOrderNo = `SO-${r.orderCode}`;
+        r.bcSalesOrderNo = documentNo;
         log(r, "order_confirmed");
         registerReleasedSalesOrder(decorate(r));
       }
@@ -173,6 +183,10 @@ export const orders = {
     if (Object.hasOwn(patch, "truckCount") && patch.truckCount !== r.truckCount) { const cap = projects.find(x => Number(x.id) === Number(r.ProjectId))?.maxLoadsPerOrder ?? 20; if (patch.truckCount > Math.max(cap, r.truckCount ?? 1)) return error(`Maximum ${cap} loads for this project`); }
     if (patch.items) {
       if (!patch.items.length || patch.items.length > 50) return error("An order must contain between 1 and 50 panel and accessory rows combined.");
+      const keyOf = item => `${item.ProductMasterId}:${item.lengthMm ?? ""}`;
+      const nextByKey = new Map(patch.items.map(item => [keyOf(item), item]));
+      const blockedPlan = r.Items.some(existing => (existing.qtyProductionPlanned ?? 0) > 0 && ((nextByKey.get(keyOf(existing))?.quantity ?? 0) < existing.qtyProductionPlanned));
+      if (blockedPlan) return error("Cannot remove or reduce items that are already planned for production.");
       try { validateItems(patch.items, catalogProject(r.ProjectId), patch.fulfillmentMethod ?? r.fulfillmentMethod, r.Items); } catch (err) { return error(err.message); }
       r.Items = patch.items.map((item, index) => snapshotItem(productById(item.ProductMasterId), item.quantity, item.lengthMm, r.id, index)); delete patch.items;
     }
@@ -180,7 +194,7 @@ export const orders = {
     if (r.fulfillmentMethod === "SELF_COLLECTION") Object.assign(r, { TruckId: null, truckCount: null, truckSize: null, truckMaxLoadTon: null, truckBelowToleranceTon: null, truckAboveToleranceTon: null });
     else if (Object.hasOwn(patch, "TruckId")) { const truck = trucks.find(t => t.id === patch.TruckId); if (truck) Object.assign(r, { truckSize: truck.size, truckMaxLoadTon: truck.maxLoadTon, truckBelowToleranceTon: truck.belowToleranceTon, truckAboveToleranceTon: truck.aboveToleranceTon }); }
     if (Object.hasOwn(patch, "customerPoBase")) r.customerPoNumber = patch.customerPoBase ? `${patch.customerPoBase}-${r.customerPoSuffix}` : null;
-    if (body.isRevisionSubmit) log(r, "order_created"); return delay(decorate(r));
+    if (!internal() && body.isRevisionSubmit && ["order_rejected_by_admin", "order_rejected_by_customer"].includes(r.status)) log(r, "order_created"); return delay(decorate(r));
   },
   dropdown(f = {}) { return delay(rows.filter(r => visible(r) && (!f.projectId || Number(r.ProjectId) === Number(f.projectId)) && (!f.status || r.status === f.status) && (!f.search || match(r.orderCode, f.search) || match(r.customerPoNumber, f.search))).slice(0, f.pageSize ?? 100).map(({ id, orderCode, customerPoNumber, ProjectId, status, createdAt }) => ({ id, orderCode, customerPoNumber, ProjectId, status, createdAt }))); },
   dropdownItems({ orderId, search, pageSize = 100 }) { const r = find(orderId); return r ? delay(r.Items.filter(i => match(i.snapProductName, search) || match(i.itemCode, search)).slice(0, pageSize)) : fail("Order not found"); },

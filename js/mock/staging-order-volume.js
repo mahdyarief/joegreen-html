@@ -5,6 +5,7 @@
 // Trucks, actors (by permission) and shipping fields are staging data;
 // Shapes follow tb_order / tb_order_item / tb_order_status_log order 3 and CreateOrderUseCase / GenerateOrderCodeUseCase.
 import { read, index, group, numeric } from "./staging-preview.js";
+import { sampleCustomerPo } from "./staging-order-po.js";
 
 // The order flow an Admin drives today (internal create auto-sends). Customer-side statuses need customer accounts,
 // which staging has none of; on_delivery / delivered wait for production and delivery data.
@@ -13,6 +14,7 @@ const FLOWS = [
   ["order_sent"], ["order_sent", "order_confirmed"], ["order_sent", "order_cancelled"], ["order_sent", "order_confirmed"],
 ];
 const MAX_ROWS = 6, ORDER_COUNT = 62;
+const REJECT_NOTE = "Please review delivery schedule and item quantities before resubmitting.";
 const round2 = n => Math.round(n * 100) / 100;
 const day = (value, days) => { const d = new Date(`${value}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
 
@@ -84,22 +86,24 @@ export function volumeOrders({ products, customers, projects, accounts, roles, t
       const at = toStatus === "order_sent" ? createdAt : new Date(Date.parse(createdAt) + (1 + n % 5) * 3600e3).toISOString().replace(".000", "");
       logs.push({ fromStatus: logs.at(-1).toStatus, toStatus, at, actor: toStatus === "order_sent" ? creator : reviewers[n % reviewers.length] });
     }
-    for (const log of logs) orderLogs.push({ id: 1000 + orderLogs.length, OrderId: id, fromStatus: log.fromStatus, toStatus: log.toStatus, ActionByAccountId: log.actor.id, actorRole: "Admin", createdAt: log.at, eventType: "1", OrderReplacementClaimId: null, ActionByAccount: log.actor });
+    const rejectNote = status === "order_rejected_by_admin" ? REJECT_NOTE : null;
+    for (const log of logs) orderLogs.push({ id: 1000 + orderLogs.length, OrderId: id, fromStatus: log.fromStatus, toStatus: log.toStatus, note: log.toStatus === "order_rejected_by_admin" ? rejectNote : null, ActionByAccountId: log.actor.id, actorRole: "Admin", createdAt: log.at, eventType: "1", OrderReplacementClaimId: null, ActionByAccount: log.actor });
     const confirmedAt = logs.find(log => log.toStatus === "order_confirmed")?.at ?? null;
-    orders.push({
+    const order = {
       id, orderCode: `${project.code}/${created.slice(0, 4)}/${created.slice(5, 7)}/000001`, ProjectId: project.id,
       Project: { id: project.id, code: project.code, name: project.name, Customer: customer },
-      TruckId: truck.id, CreatedByAccountId: creator.id, status, truckMaxLoadTon: truck.maxLoadTon, lorryCrane: false,
+      TruckId: truck.id, CreatedByAccountId: creator.id, status, rejectNote, truckMaxLoadTon: truck.maxLoadTon, lorryCrane: false,
       totalWeightKg: round2(Items.reduce((sum, item) => sum + item.totalWeightKg, 0)),
       deliveryStartDate: start, deliveryEndDate: start, shippingName: project.shipToContact, shippingCompany: customer?.company || customer?.name || null,
-      shippingAddress: project.siteAddress, postalCode: project.postalCode ?? customer?.postalCode ?? null, customerPoNumber: null, actualDeliveryDate: null,
+      shippingAddress: project.siteAddress, postalCode: project.postalCode ?? customer?.postalCode ?? null, actualDeliveryDate: null,
       createdAt, updatedAt: logs.at(-1).at, isCustomerEditAllowed: false, truckSize: truck.size, isFulfilled: false, truckCount,
       fulfillmentMethod: "DELIVERY", truckBelowToleranceTon: truck.belowToleranceTon, truckAboveToleranceTon: truck.aboveToleranceTon,
-      bcBlanketOrderNo: project.bcBlanketOrderNo, customerPoBase: null, customerPoSuffix: `SSG${id.toString(36).toUpperCase().padStart(6, "0")}`,
+      bcBlanketOrderNo: project.bcBlanketOrderNo, customerPoSuffix: `SSG${id.toString(36).toUpperCase().padStart(6, "0")}`,
       orderCreationMode: "COMBINE", deliveryPeriod: "DAY", firstConfirmedAt: confirmedAt,
-      // SO staging push (tb_bc_integration_outbox SO_STAGING) is the next step; until then no BC Sales Order number.
+      // Confirmed samples receive the mock BC document number after the planning examples are built.
       bcSalesOrderNo: null, Items,
-    });
+    };
+    orders.push({ ...order, ...sampleCustomerPo(order) });
     id += 1;
   }
   return { orders, orderLogs };

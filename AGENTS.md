@@ -16,6 +16,11 @@ Before any front-end work, read:
 - Every mock value comes from a real source: a backend seeder, constant, test fixture or migration, the
   `fe-feat-166` SDK models, or `workflow/` (notes, transcript, the client's Excel). Put the source in a one-line
   comment next to the data (file and symbol).
+- **Staging data is a reference, not a 1:1 port.** Use the staging dump (`app-source/data/`,
+  `js/mock/staging-snapshot.js`) as a reference for real shapes, codes, names, dimensions and links when building
+  sample data — do not port staging tables 1:1 or leave workflows/scenarios empty just because staging happens to
+  have 0 or 1 rows (e.g. orders, yards, self-collection flags, lifecycle states). Build realistic sample data from
+  those staging references instead.
 - No invented roles, permissions, statuses, names or rules. If no source exists, ask; do not fill the gap.
 - Roles (`js/mock/roles.js`): the 3 roles a fresh backend seeds (Admin, Customer Creator, Customer Approver), plus
   **Warehouse** for scanner-app users (user decision 2026-12-05, requirement INV-06; backend must seed it, B16).

@@ -184,6 +184,8 @@ export async function mountOrderForm(el, opts) {
     const under = !info.selfCollection && !truckReadOnly && projection.totalWeight > 0 && (b.isUnderLowerBound || repeat && perLoad.isUnderLowerBound);
     const over = !info.selfCollection && (b.isOverUpperBound || repeat && perLoad.isOverUpperBound);
     const invalidCount = totalRows() < 1 || totalRows() > 50;
+    const canEditReviewQty = !edit && !bcReadOnly;
+    const canEditReviewLoads = !edit && !info.selfCollection && !truckReadOnly;
     const reviewTable = (title, data, panel) => data.items.length ? html`
       <section class="min-w-0 mt-6"><h3 class="mb-3 text-lg font-semibold">${title}</h3>
         ${dataTable({ rows: data.items.map((r, i) => ({ ...r, n: i + 1 })), columns: [
@@ -191,13 +193,20 @@ export async function mountOrderForm(el, opts) {
           { title: "ITEM NAME", render: r => html`<div class="flex gap-3 items-center">${imageZoom({ src: r.ImageUpload?.url, alt: r.name })}<div>${r.name}<p class="text-primary">${r.code}</p></div></div>` },
           { title: "DESCRIPTION", render: r => r.displaySpecification },
           ...(panel ? [{ title: "LENGTH (mm)", className: "text-right", render: r => formatNumber(r.length) }] : []),
-          { title: "QUANTITY", className: "text-right", render: r => html`${formatNumber(r.quantity)}${repeat ? html`<p class="text-xs text-muted-foreground">${info.numberOfTrucks} loads x ${r.quantity / info.numberOfTrucks} ${r.unitOfMeasure || "pcs"}</p>` : ""}` },
+          { title: "QUANTITY", className: "text-right", render: r => {
+            const baseQty = (panel ? panels : accessories).find(item => item.key === r.key)?.quantity ?? r.quantity;
+            if (!canEditReviewQty) return html`${formatNumber(r.quantity)}${repeat ? html`<p class="text-xs text-muted-foreground">${info.numberOfTrucks} loads x ${baseQty} ${r.unitOfMeasure || "pcs"}</p>` : ""}`;
+            return html`<div class="flex flex-col items-end gap-1"><div class="flex items-center justify-end gap-1"><button class="btn h-8 px-2" type="button" data-variant="outline" data-review-step-qty="-1" data-key="${r.key}" ${baseQty <= 1 ? "disabled" : ""} aria-label="Decrease quantity for ${r.name}">−</button><input class="input h-8 w-20 text-right tabular-nums" type="number" min="1" step="1" required data-review-qty="${r.key}" aria-label="${repeat ? `Quantity per load for ${r.name}` : `Quantity for ${r.name}`}" value="${baseQty}"><button class="btn h-8 px-2" type="button" data-variant="outline" data-review-step-qty="1" data-key="${r.key}" aria-label="Increase quantity for ${r.name}">+</button></div>${repeat ? html`<p class="text-xs text-muted-foreground">${info.numberOfTrucks} loads x ${baseQty} ${r.unitOfMeasure || "pcs"} = ${formatNumber(r.quantity)}</p>` : ""}</div>`;
+          } },
           ...(panel ? [{ title: "DRY WEIGHT (KG/M²)", className: "text-right", render: r => r.dryWeightPerM2 == null ? "Unavailable" : formatNumber(r.dryWeightPerM2) }] : []),
           { title: "WEIGHT (KG)", className: "text-right font-semibold", render: r => html`${formatNumber(r.totalWeight)}${repeat ? html`<p class="text-xs font-normal text-muted-foreground">${info.numberOfTrucks} loads x ${formatNumber((panel ? panels : accessories).find(item => item.key === r.key)?.totalWeight)} KG per load</p>` : ""}` },
         ] })}
         <p class="mt-4 text-right font-semibold">Total ${panel ? "Panels" : "Accessories"} Weight: ${formatNumber(data.totalWeight)} KG</p>
         ${repeat ? html`<p class="text-right text-xs text-muted-foreground">${info.numberOfTrucks} loads x ${formatNumber(group(panel ? panels : accessories).totalWeight)} KG per load</p>` : ""}
       </section>` : "";
+    const loadsValue = canEditReviewLoads
+      ? html`<div class="mt-1 flex items-center gap-1"><button class="btn h-8 px-2" type="button" data-variant="outline" data-review-step-loads="-1" ${info.numberOfTrucks <= 1 ? "disabled" : ""} aria-label="Decrease number of loads">−</button><input class="input h-8 w-20 text-center tabular-nums" type="number" min="1" max="${maxLoads()}" step="1" required data-review-loads aria-label="Number of loads" value="${info.numberOfTrucks}"><button class="btn h-8 px-2" type="button" data-variant="outline" data-review-step-loads="1" ${info.numberOfTrucks >= maxLoads() ? "disabled" : ""} aria-label="Increase number of loads">+</button></div>`
+      : info.numberOfTrucks;
     const details = [
       ...(!info.selfCollection ? [
         ["SELECTED TRUCK", `${labelize(info.truckSize)} (${info.truckMaxLoadTon} tons)`],
@@ -205,7 +214,7 @@ export async function mountOrderForm(el, opts) {
       ] : []),
       ...(!accessoryDate() || panels.length ? [[info.selfCollection ? (accessoryOnly() ? "ACCESSORY COLLECTION PERIOD" : "PANEL COLLECTION PERIOD") : "DELIVERY DATE PERIOD", !edit && !info.selfCollection && info.deliveryPeriod === "DAY" ? formatDate(info.deliveryStartDate) : `${formatDate(info.deliveryStartDate)} - ${formatDate(info.deliveryEndDate)}`]] : []),
       ...(accessoryDate() && accessories.length ? [["ACCESSORY COLLECTION DATE", formatDate(info.accessoryCollectionDate)]] : []),
-      ...(!info.selfCollection ? [[edit ? "Number of Trucks" : "NUMBER OF LOADS", info.numberOfTrucks]] : []),
+      ...(!info.selfCollection ? [[edit ? "Number of Trucks" : "NUMBER OF LOADS", loadsValue]] : []),
       ...(!info.selfCollection && !edit ? [
         ["PERIOD", labelize(info.deliveryPeriod ?? "DAY")],
         ...(info.numberOfTrucks >= 2 ? [["ORDER TYPE", { COMBINE: "Individual loads", REPEAT: "Duplicate loads", SPLIT: "Bulk Order" }[info.orderCreationMode]]] : []),
@@ -215,10 +224,10 @@ export async function mountOrderForm(el, opts) {
     ];
     return html`<form novalidate class="flex flex-col gap-4">
       ${!info.selfCollection ? card("Shipping Address", html`<dl class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">${[["COMPANY", "shippingCompany"], ["PROJECT", "shippingProjectName"], ["CONTACT", "shippingName"], ["FULL ADDRESS", "shippingAddress"], ["OTHER DETAILS", "shippingOtherDetails"], ["POSTAL CODE", "postalCode"]].map(([label, key]) => html`<div class="min-w-0"><dt class="text-xs text-muted-foreground">${label}</dt><dd class="break-words">${shipping[key] || "-"}</dd></div>`)}</dl>`, html`<button class="btn" data-variant="outline" type="button" data-address data-tour="order-edit-shipping">${icon("pencil")}Edit Address</button>`) : ""}
-      ${!edit && !info.selfCollection && info.numberOfTrucks >= 2 ? loadsNotice(info) : ""}
       ${card("Delivery Detail", html`<dl class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">${details.map(([label, value]) => html`<div class="min-w-0 break-words"><dt class="text-xs text-muted-foreground">${label}</dt><dd class="font-semibold">${value}</dd></div>`)}</dl>
         ${!info.selfCollection && info.isLorryCrane ? html`<div class="alert mt-4"><strong>Lorry Crane</strong><p>Transfer via lorry/lorry crane may be required for restricted access sites.</p></div>` : ""}
         ${reviewTable("Panel List", projection.product, true)}${reviewTable("Accessories List", projection.accessories, false)}`)}
+      ${!edit && !info.selfCollection && info.numberOfTrucks >= 2 ? loadsNotice(info) : ""}
       ${invalidCount ? html`<div class="alert" data-variant="destructive">An order must contain between 1 and 50 panel and accessory rows combined.</div>` : ""}
       ${card(split ? "Weight Per Order" : "Total Weight", html`
         <p class="text-3xl font-bold ${over ? "text-destructive" : "text-primary"}">${formatNumber(projection.totalWeight)} KG</p>
@@ -237,7 +246,8 @@ export async function mountOrderForm(el, opts) {
     ++renderVersion;
     const list = stepList(); current = Math.min(current, list.length - 1); const key = list[current].key;
     opts.onStepChange?.(key);
-    el.innerHTML = html`<div class="flex flex-col gap-8 min-w-0">${orderSteps(list, current)}<div id="step" class="min-w-0">${key === "information" ? renderInformation() : key === "review" ? renderReview() : renderSelection(key === "product" ? "PANEL" : "ACCESSORY")}</div></div>`;
+    if (opts.stepsHost) opts.stepsHost.innerHTML = orderSteps(list, current);
+    el.innerHTML = html`<div class="flex flex-col gap-8 min-w-0">${opts.stepsHost ? "" : orderSteps(list, current)}<div id="step" class="min-w-0">${key === "information" ? renderInformation() : key === "review" ? renderReview() : renderSelection(key === "product" ? "PANEL" : "ACCESSORY")}</div></div>`;
     const form = el.querySelector("form");
     form.querySelector("[data-back]")?.addEventListener("click", () => { current--; browse = false; render(); });
     if (key === "information") {
@@ -289,6 +299,53 @@ export async function mountOrderForm(el, opts) {
     } else {
       form.querySelector("#ack-underload")?.addEventListener("change", e => { acknowledged = e.target.checked; render(); });
       form.querySelector("[data-address]")?.addEventListener("click", editAddress);
+      const applyLoads = next => {
+        const cap = maxLoads(), value = Math.max(1, Math.min(cap, Math.trunc(Number(next))));
+        if (!Number.isFinite(value)) return;
+        info.numberOfTrucks = value;
+        if (value < 2) info.orderCreationMode = "COMBINE";
+        acknowledged = false;
+        render();
+      };
+      const applyQty = (itemKey, next) => {
+        const row = [...panels, ...accessories].find(r => r.key === itemKey);
+        const value = Math.max(1, Math.trunc(Number(next)));
+        if (!row || !Number.isFinite(value)) return;
+        row.quantity = value;
+        acknowledged = false;
+        updateWeights();
+        render();
+      };
+      form.addEventListener("click", e => {
+        const loadBtn = e.target.closest("[data-review-step-loads]");
+        if (loadBtn && !edit && !info.selfCollection && !truckReadOnly) return applyLoads(info.numberOfTrucks + Number(loadBtn.dataset.reviewStepLoads));
+        const qtyBtn = e.target.closest("[data-review-step-qty]");
+        if (qtyBtn && !edit && !bcReadOnly) {
+          const row = [...panels, ...accessories].find(r => r.key === qtyBtn.dataset.key);
+          if (row) applyQty(row.key, row.quantity + Number(qtyBtn.dataset.reviewStepQty));
+        }
+      });
+      form.addEventListener("change", e => {
+        const target = e.target;
+        if (target.matches("[data-review-loads]") && !edit && !info.selfCollection && !truckReadOnly) {
+          const raw = Number(target.value);
+          if (!Number.isInteger(raw) || raw < 1 || raw > maxLoads()) {
+            toast("error", "Invalid number of loads", `Enter a whole number from 1 to ${maxLoads()}.`);
+            target.value = String(info.numberOfTrucks);
+            return;
+          }
+          applyLoads(raw);
+        } else if (target.dataset.reviewQty && !edit && !bcReadOnly) {
+          const raw = Number(target.value);
+          if (!Number.isInteger(raw) || raw < 1) {
+            const row = [...panels, ...accessories].find(r => r.key === target.dataset.reviewQty);
+            toast("error", "Invalid quantity", "Quantity must be a whole number of at least 1.");
+            if (row) target.value = String(row.quantity);
+            return;
+          }
+          applyQty(target.dataset.reviewQty, raw);
+        }
+      });
     }
     form.onsubmit = async e => {
       e.preventDefault(); if (submitting) return;

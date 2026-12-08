@@ -318,10 +318,15 @@ No third-party libraries are needed. The PDF print becomes `window.print()`.
   referensi untuk membuat sample data"). Rules: one admin-created delivery order per customer, two a day from 1 to
   31 December 2026, delivered 0–4 days later in December. That breaks the 30-day `delivery.leadTimeDays` on purpose
   (user decision). Items are real BSO lines the project already received from BC (`bsoDeliveredLines`). Pieces =
-  delivered M² ÷ panel area, capped to the order's trucks and never more than BC delivered. Statuses stop at the
-  order stage: sent, confirmed, rejected by admin and cancelled. Confirmed sample orders have no BC Sales Order
-  number yet, so Planning does not list them. Code: `js/mock/staging-order-volume.js`; staging-data-check asserts
-  the rules.
+  delivered M² ÷ panel area, capped to the order's trucks and never more than BC delivered. State examples include
+  sent, confirmed, rejected by admin and cancelled. ~~Confirmed sample orders have no BC Sales Order number yet.~~
+  (2026-12-07: confirmed samples have simulated releases and two have linked processed plans.) Code:
+  `js/mock/staging-order-volume.js`; staging-data-check asserts the rules.
+- [x] **View Planning** appears on released panel orders for staff with Sales Order Planning Monitor access. The
+  Order API and Monitor read the same current planned quantity, including after replanning or a return.
+- [x] (2026-12-07) Generate the mock delivery order using the staging project's BSO item, truck and delivery
+  reference. Sample POs pair a BSO reference with the order's SSG suffix. Every Confirmed order carries a mock SO
+  number, including accessory-only orders. Restore missing SO numbers in earlier browser saves.
 - [x] **Compact Order Detail and Shipping Address** (2026-12-07, user request). The two cards stack vertically, full
   width (user follow-up the same day: one column, not two).
   Each shows label-over-value pairs in a 5-column grid (4 below xl) with no row icons or dividers, and the order status sits in
@@ -331,3 +336,39 @@ No third-party libraries are needed. The PDF print becomes `window.print()`.
 - [x] **Order List column ORDER TYPE** (2026-12-07, user request). The FULFILMENT column is renamed ORDER TYPE, the
   label the detail page and the "All Order Type" filter use. It shows Delivery / Self Collection, with the trucks
   muted underneath.
+
+## Order Edit Rules (source: `app-source/backend-feat-166` & `fe-feat-166`)
+
+Verified 2026-12-07 against `OrderPermissionHelper.ts`, `GetOrderUseCase.ts`, `UpdateOrderUseCase.ts`,
+`OrderBcSyncGuardHelper.ts`, `AppConstants.ts`, and `edit-order-page.tsx`.
+
+### 1. When an order is editable (`canEdit`)
+
+Global blocks (any of these sets `canEdit = false`):
+- `status === "order_cancelled"`
+- `isBcSoStagingProcessing === true` (BC SO staging push in progress)
+- `isProjectBsoOrderable === false` (project BSO is not `IN_PROGRESS`)
+
+Role and status rules:
+- **Internal / Admin** (`order.order.update_any`): can edit all non-cancelled statuses (`order_created`, `order_sent`,
+  `order_rejected_by_customer`, `order_rejected_by_admin`, `order_confirmed`). Admin edits preserve the current status.
+- **External / Customer** (`order.order.update_own` as creator, or `order.order.update_project` on active project):
+  can edit **only** in `ORDER.EDITABLE_STATUSES`: `order_created`, `order_rejected_by_customer`,
+  `order_rejected_by_admin`. Cannot edit once `order_sent` or `order_confirmed` (`isCustomerEditAllowed` does not
+  reopen confirmed orders). Submitting a customer revision from `order_rejected_*` resets status to `order_created`.
+
+### 2. What can be edited (field & item locks)
+
+| Order state | `canEditTruckFields` | `canEditBcRelevantFields` | Editable fields | Locked fields |
+|---|---|---|---|---|
+| **Not `order_confirmed` and no BC SO staging outbox history** (`order_created`, `order_sent`, `order_rejected_*` before any BC push attempt) | `true` | `true` | Full order: Fulfillment Method, Truck & Number of Trucks, Lorry Crane, Delivery / Collection Dates, Customer PO Base (with `customerPoSuffix`; legacy PO without suffix is read-only), Shipping Address, and **Panel List & Accessories List** (add/remove/length/qty) | `ProjectId`; items with `qtyProductionPlanned > 0` cannot be deleted or reduced below `qtyProductionPlanned`; items with active replacement claims cannot be changed/removed |
+| **Not `order_confirmed`, with prior BC SO staging outbox history** (including failed/cancelled attempts, `OrderBcSyncGuardHelper.ts`) | `true` | `false` | Truck (`TruckId`, `truckCount`), Lorry Crane, Delivery / Collection Dates, Shipping Address | **BC-relevant fields locked** (`OrderBcStagingUpdateBlocked`): **Panel List & Accessories List**, **Customer PO**, **Fulfillment Method** |
+| **`order_confirmed`** (Internal / Admin only, `UpdateOrderUseCase.updateConfirmedOrder`) | `false` | `false` | Local headers only: `deliveryStartDate`, `deliveryEndDate`, plus Delivery-only `lorryCrane`, `shippingName`, `shippingCompany`, `shippingPhone`, `shippingAddress`, `postalCode`, `shippingOtherDetails` | **Locked** (`OrderConfirmedFieldsLocked`): **Panel List & Accessories List** (identities, lengths, quantities, row count), **Truck & Number of Trucks**, **Customer PO**, **Fulfillment Method** |
+| **`order_cancelled` / BSO `COMPLETED` / BC staging processing** | `false` | `false` | None | All fields |
+
+Additional edit invariants (`UpdateOrderUseCase.ts`):
+- Editing affects one persisted order only (never creates sibling orders from `truckCount`).
+- Item identity is `ProductMasterId + lengthMm` (`itemHash`); current panel length rules apply only to newly inserted
+  identities, keeping unchanged legacy lengths editable.
+- Delivery/collection lead time and blackout dates are revalidated only when `deliveryStartDate` or `deliveryEndDate`
+  changes.

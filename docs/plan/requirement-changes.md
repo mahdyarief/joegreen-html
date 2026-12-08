@@ -13,6 +13,71 @@ How to record a change:
 
 ## Log
 
+### 2026-12-08 — Open the lane report from Cutting List
+
+- PRD-08 carries the production date, yard and shift to Production Plan Report. PRD-09 shows the total planned
+  length for those lanes beside the existing usage and concrete figures. See
+  [Cutting List](inventory-planning/cutting-list.md#prd-08-cutting-list-new--gap) and
+  [Lane Usage](inventory-planning/production-plan-report-lane-usage.md#report-layout).
+
+### 2026-12-08 — Varied customer and panel sample
+
+- Add five linked confirmed orders and a processed M2 shift for the lane usage, Cutting List and Packing List
+  review. The existing product master and BSO references supply XS, X1, X2 and X3. See
+  [Production Planning](inventory-planning/production-planning.md#varied-customer-and-panel-sample-2026-12-08).
+
+### 2026-12-08 — Link production samples through the report and cutting sheets
+
+- The existing December plans now demonstrate QR printing, Stock In, and a validated shortage using the same
+  lanes, SO allocations, and bundles in Planning, Report, Cutting List and Packing List. The report and
+  Cutting List use the quantity allocated to each lane when a source spans multiple lanes.
+  See [Production Plan Report](inventory-planning/production-plan-report.md#linked-production-samples-2026-12-08).
+
+### 2026-12-08 — Group the single Sales Order planning samples
+
+- Expand the six single-SO examples to three or four available released SOs each. Keep the existing SO allocations
+  while placing compatible lines in configured lanes. Update Monitor balances for processed plans, and keep draft
+  quantities available. See [Production Planning](inventory-planning/production-planning.md#grouped-sales-order-samples-2026-12-08).
+
+### 2026-12-07 — Order edit rules documented from `app-source`
+
+- Documented the exact order and item editability rules (`canEdit`, `canEditTruckFields`, `canEditBcRelevantFields`,
+  `updateConfirmedOrder`, and `OrderBcSyncGuardHelper`) verified against `app-source/backend-feat-166` and
+  `app-source/fe-feat-166`. See [Order List & Tracking — Order Edit Rules](orders/order-list-and-tracking.md#order-edit-rules-source-app-sourcebackend-feat-166--fe-feat-166).
+
+### 2026-12-07 — Five Sales Orders in one Production Planning sample
+
+- Add a single processed M3 plan for five SOs already in the Monitor. It has nine lines, 156 pieces, 37 bundles,
+  and six lanes. Build it with the existing allocator and use the same line quantities and references in both views.
+  See [Production Planning](inventory-planning/production-planning.md#integrated-staging-samples-2026-12-07).
+
+### 2026-12-07 — Compose Order and Planning scenarios from staging references
+
+- Generate the delivery and A1 stock scenarios with mock transaction numbers and quantities. Add single-plan and
+  split-shift allocations and a draft that leaves its SO balance open. Each confirmed sample has an SO Number and
+  uses a consistent sample Customer PO across views. Repair missing SO references when restoring mock saves.
+  See the [SO Planning Monitor](inventory-planning/sales-order-planning-monitor.md#integrated-staging-samples-2026-12-07).
+
+### 2026-12-07 — More linked SO samples and postal codes
+
+- Release the confirmed December sample orders in the mock so the Monitor has 30 panel SOs across three pages.
+  Keep user edits when restoring a save from the three-row seed. See the [SO Planning Monitor](inventory-planning/sales-order-planning-monitor.md#integrated-staging-samples-2026-12-07).
+- Check postal codes for all 63 sampled customers, use a staging-referenced fallback for blank samples, and
+  initialize Create Order from the customer's code when the project code is blank. See [Customer Management](master-data/customer-management.md#requirement-changes--2026-12-07-md-03).
+
+### 2026-12-07 — Linked Order, SO Monitor and Production Planning samples
+
+- The user asked for a continuous sample across all three screens. The staged order illustrates Not Planned, and two
+  existing orders based on BC BSO lines illustrate Partial and Full through simulated releases and A1 plans. Monitor
+  quantities use those plans and link to the allocations. See the [SO Planning Monitor](inventory-planning/sales-order-planning-monitor.md#integrated-staging-samples-2026-12-07).
+
+### 2026-12-07 — Use a linked staging sample
+
+- The user asked to use staging as a reference for sample data after the full snapshot approached browser quota.
+  The extractor retains the projects, BSO lines and products needed for the existing December orders, journeys,
+  and representative Master Data views. Browser saves and Journey handoff store edits against that seed. See
+  [Free-use auto save](guided-journey/auto-save.md#tasks) and [Product](master-data/product.md#staging-catalog-review-2026-12-07).
+
 ### 2026-12-07 — Sample orders from staging references
 
 - Order List gets 62 sample orders in December 2026, built from staging references: BSO lines with delivered

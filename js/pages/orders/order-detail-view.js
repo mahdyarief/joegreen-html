@@ -24,7 +24,7 @@ export async function renderOrderDetail(el, order, { onChanged, isBcProcessing =
   const hasPanels = order.Items.some(item => item.category === "PANEL");
   const accessoryDate = order.accessoryCollectionDate;
   const showCollectionPeriod = hasPanels || !accessoryDate || order.deliveryStartDate !== accessoryDate || order.deliveryEndDate !== accessoryDate;
-  el.innerHTML = html`<div class="flex flex-col gap-4">${order.status.startsWith("order_rejected") ? html`<div class="alert" data-variant="destructive">${icon("alert")}${order.rejectNote}</div>` : ""}<div class="flex flex-col gap-4 min-w-0">${info("Order Detail", [
+  el.innerHTML = html`<div class="flex flex-col gap-4">${order.status.startsWith("order_rejected") ? html`<div class="alert" data-variant="destructive">${icon("alert")}<section><p>${order.rejectNote || "This order was rejected and needs revision before resubmitting."}</p></section></div>` : ""}<div class="flex flex-col gap-4 min-w-0">${info("Order Detail", [
     // ORDER ID is left out: the page title shows it.
     ["SO NUMBER", order.bcSalesOrderNo || "-"], ["ORDER TYPE", typeLabel(order)], ["CUSTOMER PO", order.customerPoNumber || "-"],
     ...(self && showCollectionPeriod ? [[hasPanels ? "PANEL COLLECTION PERIOD" : "COLLECTION PERIOD", `${formatDate(order.deliveryStartDate)} - ${formatDate(order.deliveryEndDate)}`]] : []),
