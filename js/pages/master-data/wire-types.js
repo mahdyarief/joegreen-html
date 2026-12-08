@@ -96,7 +96,7 @@ function openWireTypeEditor(row, onSave) {
           </select>
           <span class="text-xs text-muted-foreground">Inactive types stay on existing products and are hidden from new selections.</span>
         </label>` : ""}
-      <p class="text-sm text-destructive" role="alert" data-error hidden></p>
+      <p class="text-sm text-destructive" role="alert" data-error data-tour="wire-type-error" hidden></p>
       <div class="flex justify-end gap-2">
         <button class="btn" data-variant="outline" type="button" data-cancel data-tour="wire-type-cancel">Cancel</button>
         <button class="btn" type="submit" data-tour="wire-type-save">Save wire type</button>
@@ -125,6 +125,7 @@ function openWireTypeEditor(row, onSave) {
       } catch (failure) {
         error.textContent = failure.message;
         error.hidden = false;
+        emit("wire-type:error", { message: failure.message });
       }
     });
   };

@@ -29,5 +29,5 @@ export const bcMappingGuide = () => html`<details class="rounded-lg border bg-ca
       <td class="font-mono">${item}</td><td class="font-mono">${enter}</td><td>${result}</td></tr>`)}</tbody>
   </table></div>
   <p class="mt-2 text-muted-foreground">Groove comes from the BC panel code, not the tail: N0A is 2 grooves under U2002 and none under G8T10. Bad BC data (a dimension empty or a length of 0) cannot be fixed here; correct it in Business Central.</p>
-  <p class="mt-2"><a class="text-primary underline" href="?scenario=bc-mapping-recovery">Try this workflow in Journey 0.10</a></p>
+  <p class="mt-2"><a class="text-primary underline" href="?scenario=bc-mapping-recovery">Try this workflow in Journey 0.8</a></p>
 </details>`;

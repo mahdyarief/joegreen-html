@@ -30,8 +30,9 @@ async function omitMappings(api, { rear = false, lintel = false, groove = false 
 }
 
 export const bcMappingChapter = {
-  id: "bc-mapping", no: "0.1", title: "Configure and verify a BC mapping", persona: "Admin", role: "Admin", app: "Web",
+  id: "bc-mapping", no: "0.3", title: "Configure and verify a BC mapping", persona: "Admin", role: "Admin", app: "Web",
   goal: "Use a real staging item to test and restore the confirmed Rear mapping.",
+  next: "bc-mapping-groove-tail",
   async setup({ api }) {
     // Mock only: start this walkthrough with a missing rule. The staging item and its historical link are real.
     await omitMappings(api, { rear: true });
@@ -60,8 +61,9 @@ export const bcMappingChapter = {
 };
 
 export const bcMappingSkipChapter = {
-  id: "product-sync", no: "0.3", title: "Investigate a skipped BC item", persona: "Admin", role: "Admin", app: "Web",
+  id: "product-sync", no: "0.7", title: "Investigate a skipped BC item", persona: "Admin", role: "Admin", app: "Web",
   goal: "Trace a real staging skip to the setting that needs confirmation.",
+  next: "bc-mapping-recovery",
   async setup({ api }) {
     await omitMappings(api, { lintel: true });
   },
@@ -81,8 +83,9 @@ export const bcMappingSkipChapter = {
 };
 
 export const bcMappingRecoveryChapter = {
-  id: "bc-mapping-recovery", no: "0.10", title: "Fix a BC mapping and verify the sync", persona: "Admin", role: "Admin", app: "Web",
+  id: "bc-mapping-recovery", no: "0.8", title: "Fix a BC mapping and verify the sync", persona: "Admin", role: "Admin", app: "Web",
   goal: "Recover an item with a confirmed mapping and review items still skipped in Integration Logs.",
+  next: "product-lifecycle",
   async setup({ api }) {
     // Mock only: present the actual BC row as a new arrival in this journey's isolated copy.
     const item = bcItems.find(row => row.no === rearItem);
@@ -116,8 +119,9 @@ export const bcMappingRecoveryChapter = {
 };
 
 export const productLifecycleChapter = {
-  id: "product-lifecycle", no: "0.6", title: "Check product removal, failed pulls, and return", persona: "Admin", role: "Admin", app: "Web",
+  id: "product-lifecycle", no: "0.9", title: "Check product removal, failed pulls, and return", persona: "Admin", role: "Admin", app: "Web",
   goal: "Verify that a failed pull preserves status, a complete pull inactivates a missing product, and a return restores it.",
+  next: "customer-sync",
   steps: [
     { route: "/master-data/product?search=PX1004002200XXXXF30", target: "product-bc-sync",
       text: "Click Sync From BC. This simulated pull fails mid-run, so PX1004002200XXXXF30 stays Published.",
@@ -154,8 +158,9 @@ export const productLifecycleChapter = {
 };
 
 export const bcMappingGrooveTailChapter = {
-  id: "bc-mapping-groove-tail", no: "0.12", title: "Map a BC panel code and literal tail", persona: "Admin", role: "Admin", app: "Web",
+  id: "bc-mapping-groove-tail", no: "0.4", title: "Map a BC panel code and literal tail", persona: "Admin", role: "Admin", app: "Web",
   goal: "Configure a BC panel code groove count (R1a) and literal tail (R2) using a staging 4 Groove Hollow item.",
+  next: "concrete-density",
   async setup({ api }) {
     // Mock only: omit U8004 and N0B in this chapter's isolated session so Admin maps both rules.
     await omitMappings(api, { groove: true });

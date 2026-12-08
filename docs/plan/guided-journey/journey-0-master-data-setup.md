@@ -5,28 +5,153 @@ and what is configured when BC changes). Runs before Journey 1: orders need cust
 
 | # | Chapter | Signed in as | Ends when |
 |---|---|---|---|
-| 0.1 | Configure and verify a BC mapping | Admin | The staged Rear item passes R2 and F → Rear is saved (MD-01) |
-| 0.2 | Review staged customers | Admin | The customer tied to the staged order is reviewed |
-| 0.3 | Investigate a skipped BC item | Admin | The PG item is traced from the R1 skip to the BC reference in the editor (MD-01, MD-02) |
-| 0.4 | Inspect a project and its BC products | Admin | The staged project's BSO and allowed products are reviewed |
-| 0.5 | Inspect a configured yard | Admin | The staged yard and its capacity are reviewed |
-| 0.6 | Check product removal, failed pulls, and return | Admin | Failed pull keeps `PX1004002200XXXXF30` Published; omitted pull marks it Inactive; return restores Published (MD-08) |
-| 0.7 | Set concrete density for planning | Admin | XS Waterproof, X2 and the fallback values are saved (MD-06) |
-| 0.8 | Manage the panel type catalog | Admin | Admin opens the add form, deactivates X2 and makes it active again (MD-09) |
-| ~~0.9~~ | ~~Configure dry weight for a panel profile~~ | Admin | Removed 2026-12-07 with Panel Weight (MD-10.4) |
-| 0.10 | Fix a BC mapping and verify the sync | Admin | The Rear item is imported as Draft and the unresolved PG skip is visible in the same sync log (MD-01) |
-| 0.11 | Manage the wire type catalog | Admin | Admin opens the add form, deactivates Rear and makes it active again (MD-11) |
-| 0.12 | Map a BC panel code and literal tail | Admin | `U8004` (groove 4) and literal tail `N0B` are mapped and verified on `PC10040046000100N0B` (MD-01.9) |
-| 0.13 | Configure a new panel type end to end | Admin | `XS_WATERPROOF` and `REAR` are added, mapped in BC Mapping, verified, and given density `2370` (MD-01, MD-06, MD-09, MD-11) |
+| 0.1 | Manage the panel type catalog | Admin | Admin walks through Add panel type (verifying duplicate `XS` is blocked without saving), then deactivates and reactivates X2 (MD-09) |
+| 0.2 | Manage the wire type catalog | Admin | Admin walks through Add wire type (verifying duplicate `REAR` is blocked without saving), then deactivates and reactivates Rear (MD-11) |
+| 0.3 | Configure and verify a BC mapping | Admin | The staged Rear item passes R2 and F → Rear is saved (MD-01) |
+| 0.4 | Map a BC panel code and literal tail | Admin | `U8004` (groove 4) and literal tail `N0B` are mapped and verified on `PC10040046000100N0B` (MD-01.9) |
+| 0.5 | Set concrete density for planning | Admin | XS Waterproof, X2 and the fallback values are saved (MD-06) |
+| 0.6 | Configure a new panel type end to end | Admin | `XS_WATERPROOF` and `REAR` are added, mapped in BC Mapping, verified, and given density `2370` (MD-01, MD-06, MD-09, MD-11) |
+| 0.7 | Investigate a skipped BC item | Admin | The PG item is traced from the R1 skip to the BC reference in the editor (MD-01, MD-02) |
+| 0.8 | Fix a BC mapping and verify the sync | Admin | The Rear item is imported as Draft and the unresolved PG skip is visible in the same sync log (MD-01) |
+| 0.9 | Check product removal, failed pulls, and return | Admin | Failed pull keeps `PX1004002200XXXXF30` Published; omitted pull marks it Inactive; return restores Published (MD-08) |
+| 0.10 | Review staged customers | Admin | The customer tied to the staged order is reviewed |
+| 0.11 | Inspect a project and its BC products | Admin | The staged project's BSO and allowed products are reviewed |
+| 0.12 | Inspect a configured yard | Admin | The staged yard and its capacity are reviewed |
+| ~~—~~ | ~~Configure dry weight for a panel profile~~ | Admin | Removed 2026-12-07 with Panel Weight (MD-10.4) |
 
-All chapters are Web and start from staging data. Use Free use: Web for a continuous session. Chapter 0.1 starts
-with its own copy of BC Mapping with F omitted so the Admin can test the same real item before and after restoring the rule.
+All chapters are Web and start from staging data. Use Free use: Web for a continuous session. The chapters follow
+the real setup order: **Product Settings** (`0.1`–`0.6`) → **Product sync & lifecycle** (`0.7`–`0.9`) → **Customer,
+Project & Yard** (`0.10`–`0.12`). Chapter 0.3 starts with its own copy of BC Mapping with F omitted so the Admin can
+test the same real item before and after restoring the rule.
 
 The guided overlay uses the same pages and actions as Free use. **Sync From BC** and BC Integration Logs
-are available on Product. Chapters 0.1, 0.7, 0.8, 0.11, 0.12 and 0.13 use **Product Settings** to reach
-**BC Mapping**, **Concrete Density**, **Panel Types** and **Wire Types**. Chapter 0.3 uses **Import From BC** to
-open **Add mapping** with the actual PG skip and G2R1 reference. Chapter 0.6 simulates an interrupted pull, an
-omitted item (`PC10040022000100F30`), and its return against the staged `PX1004002200XXXXF30` product.
+are available on Product. Chapters 0.1–0.6 use **Product Settings** to reach **Panel Types**, **Wire Types**,
+**BC Mapping**, and **Concrete Density**. Chapter 0.7 uses **Import From BC** to open **Add mapping** with the
+actual PG skip and G2R1 reference. Chapter 0.8 completes the recovery sync and verifies the integration log.
+Chapter 0.9 simulates an interrupted pull, an omitted item (`PC10040022000100F30`), and its return against the
+staged `PX1004002200XXXXF30` product.
+
+## End-to-end setup workflow (by data dependency)
+
+Source Mermaid terpisah: [`journey-0-workflow.mmd`](journey-0-workflow.mmd).
+
+Urutan dimulai dari **Level 0 (data independen yang tidak punya relasi ke master data lain)**:
+- **Level 0 (Independen / Root):** Panel Types (`0.1`), Wire Types (`0.2`), Customer (`0.10`), Yard Resources (`0.12`), serta Local Settings (Truck, Delivery Calendar, Roles).
+- **Level 1 (Butuh Level 0):** BC Mapping (`0.3`, `0.4` ← Panel + Wire Types), Concrete Density (`0.5` ← Panel Types), Customer Users (← Customer + Roles), Yard Lane Capacity (← Yard Resources).
+- **Level 2 (Butuh Level 1):** Product Master Sync & Lifecycle (`0.7`, `0.8`, `0.9` ← BC Mapping).
+- **Level 3 (Butuh Level 0/1 + Level 2):** Project & BSO (`0.11` ← Customer + Customer Users + Published Product Master).
+- **Level 4 (Transaksi / Journey 1):** Sales Order (← Project + Truck + Calendar) & Production Planning (← Released SO + Product Density + Active Yard Lanes).
+
+```mermaid
+flowchart TD
+    START(["Start: Master Data Setup (Admin)"])
+
+    %% Level 0: Independent root data (no dependency on other master data)
+    subgraph L0["Level 0: Data Independen (Tanpa Relasi)"]
+        PT["0.1 Panel Types\n(Product Settings)"]
+        WT["0.2 Wire Types\n(Product Settings)"]
+        CUST["0.10 Customer\n(BC Cron 00:30 / Import)"]
+        YARD["0.12 Yard Resources\n(BC Cron 03:00 / Sync)"]
+        OPS["Local Settings\n(Truck, Delivery Calendar, Roles)"]
+    end
+
+    START --> PT
+    START --> WT
+    START --> CUST
+    START --> YARD
+    START --> OPS
+
+    %% Level 1: Depends on Level 0
+    subgraph L1["Level 1: Konfigurasi Turunan"]
+        D_PT{"Panel family / groove\nsudah ada?"}
+        ADD_PT["Add / Activate Panel Type\n(Name, Prefix, Groove)"]
+        D_WT{"Wire family\nsudah ada?"}
+        ADD_WT["Add / Activate Wire Type"]
+        MAP["0.3 & 0.4 BC Mapping\n(R1a, R1, R2, R3, R6)"]
+        CHK_MAP{"Check BC Item\nlolos semua rule?"}
+        DEN["0.5 Concrete Density\n(Per Panel Type + Fallback + Shift Limit)"]
+        E2E["0.6 Verify Product Settings E2E"]
+        CUSER["Customer Users\n(Status & Akun Customer)"]
+        D_YARD{"Status Yard?"}
+        YARD_CAP["Set Net Lane Capacity (m)\n-> Active"]
+        YARD_HIDE["Hidden from Planning\n(MISSING_FROM_BC)"]
+    end
+
+    PT --> D_PT
+    D_PT -->|Belum| ADD_PT --> MAP
+    D_PT -->|Sudah| MAP
+    D_PT -->|Sudah| DEN
+    ADD_PT --> DEN
+
+    WT --> D_WT
+    D_WT -->|Belum| ADD_WT --> MAP
+    D_WT -->|"Sudah / Literal tail"| MAP
+
+    MAP --> CHK_MAP
+    CHK_MAP -->|"Catalog kurang"| D_PT
+    CHK_MAP -->|"Rule belum cocok"| MAP
+    CHK_MAP -->|Pass| E2E
+    DEN --> E2E
+
+    CUST --> CUSER
+    OPS --> CUSER
+
+    YARD --> D_YARD
+    D_YARD -->|"NEW / NEEDS_CONFIGURATION"| YARD_CAP
+    D_YARD -->|"MISSING_FROM_BC"| YARD_HIDE
+    D_YARD -->|"CONFIGURED"| READY_PLAN
+
+    %% Level 2: Product Sync & Lifecycle (depends on BC Mapping)
+    subgraph L2["Level 2: Product Master (BC Items Cron 01:00)"]
+        PSYNC["Import / Sync From BC"]
+        D_RES{"Hasil validasi\nBC Item?"}
+        FIX_BC["Fix data di Business Central\n(R5: dimensi tidak valid)"]
+        PSKIP["0.7 Investigate Skipped Item\n(R1/R1a/R2/R3 -> Add Mapping)"]
+        PREST["Restore lokal\n(R7: soft-deleted diblok BC)"]
+        PDRAFT["0.8 Imported as Draft\n& Cek BC Integration Logs"]
+        PPUB["Review & Publish Product\n(Status: Published)"]
+        PLIFE{"0.9 Lifecycle Sync"}
+        PKEEP["Interrupted pull:\nStatus tetap"]
+        PINACT["Item hilang di pull penuh:\nAuto Inactive"]
+        PAUTO["Item kembali:\nAuto Published"]
+    end
+
+    E2E --> PSYNC
+    PSYNC --> D_RES
+    D_RES -->|"R5: Bad BC data"| FIX_BC --> PSYNC
+    D_RES -->|"R1/R1a/R2/R3: Unmapped"| PSKIP --> MAP
+    D_RES -->|"R7: Soft-deleted"| PREST --> PPUB
+    D_RES -->|"Valid & Mapped"| PDRAFT --> PPUB
+    PPUB --> PLIFE
+    PLIFE -->|"Interrupted"| PKEEP
+    PLIFE -->|"Omitted"| PINACT -->|"Returns"| PAUTO
+
+    %% Level 3: Project & BSO (depends on Customer + Published Products)
+    subgraph L3["Level 3: Project & BSO (BC Cron 02:30)"]
+        PRJ["0.11 Sync / Import Project (BSO)\n(Customer -> Projects)"]
+        D_BSO{"BSO status\nIN_PROGRESS?"}
+        WAIT_BSO["Update status BSO di BC"]
+        PRJ_CFG["Set Max Loads, Address & Contact\nAllowed Products & Self Collection\nAssign Customer Users"]
+    end
+
+    CUSER --> PRJ
+    PPUB --> PRJ
+    PRJ --> D_BSO
+    D_BSO -->|No| WAIT_BSO --> PRJ
+    D_BSO -->|Yes| PRJ_CFG
+
+    %% Level 4: Ready for Journey 1
+    subgraph L4["Level 4: Siap untuk Journey 1 (Order to Delivery)"]
+        READY_ORD(["Sales Order Creation\n(Customer + Project/BSO + Allowed Products + Truck/Calendar)"])
+        READY_PLAN(["Production Planning\n(Released SO + Concrete Density + Active Yard Lanes)"])
+    end
+
+    PRJ_CFG --> READY_ORD
+    OPS --> READY_ORD
+    READY_ORD --> READY_PLAN
+    DEN --> READY_PLAN
+    YARD_CAP --> READY_PLAN
+```
 
 ## What comes from BC and what is set here
 
@@ -92,3 +217,8 @@ selected imports against local fixtures.
 - [x] **0-19** (2026-12-07) Enter 0.1 through Product Settings; restore 0.6 (`product-lifecycle`) using staged item
   `PC10040022000100F30` (`PX1004002200XXXXF30`); add 0.12 (`bc-mapping-groove-tail`, R1a `U8004` + R2 `N0B`) and
   0.13 (`product-settings-e2e`, Panel Types → Wire Types → BC Mapping → Concrete Density).
+- [x] **0-20** (2026-12-08) Reorder Journey 0 chronologically from Product Settings (`0.1` Panel Types → `0.2` Wire
+  Types → `0.3` BC Mapping → `0.4` Groove & Tail Mapping → `0.5` Concrete Density → `0.6` Product Settings E2E) to
+  Product Sync & Lifecycle (`0.7` Skipped Item → `0.8` Recovery Sync → `0.9` Lifecycle) and Customer/Project/Yard
+  (`0.10`–`0.12`), keeping all chapter `id`s stable and updating `bc-mapping-guide.js` link (`Journey 0.8`). Added
+  end-to-end Mermaid setup workflow diagram with branches.

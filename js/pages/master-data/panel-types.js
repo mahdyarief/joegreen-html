@@ -96,7 +96,7 @@ function openPanelTypeEditor(row, onSave) {
           </select>
           <span class="text-xs text-muted-foreground">Inactive types stay on existing records and are hidden from new selections.</span>
         </label>` : html`<p class="text-xs text-muted-foreground">Enter both item prefixes or leave both blank to use the product prefix for all lengths. Example: XS = PX / PS / PC; G8T10 = PG / blank / blank (BC uses PG at every length).</p>`}
-      <p class="text-sm text-destructive" role="alert" data-error hidden></p>
+      <p class="text-sm text-destructive" role="alert" data-error data-tour="panel-type-error" hidden></p>
       <div class="flex justify-end gap-2">
         <button class="btn" data-variant="outline" type="button" data-tour="panel-type-cancel">Cancel</button>
         <button class="btn" type="submit" data-tour="panel-type-save">Save panel type</button>
@@ -126,6 +126,7 @@ function openPanelTypeEditor(row, onSave) {
       } catch (failure) {
         error.textContent = failure.message;
         error.hidden = false;
+        emit("panel-type:error", { message: failure.message });
       }
     });
   };

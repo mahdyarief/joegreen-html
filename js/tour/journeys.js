@@ -1,5 +1,5 @@
 import { master, orderData, production } from "../mock/staging-data.js";
-import { settingsChapters, wireTypesChapter, productSettingsEndToEndChapter } from "./staging-settings-chapters.js";
+import { panelTypesChapter, wireTypesChapter, concreteDensityChapter, productSettingsEndToEndChapter } from "./staging-settings-chapters.js";
 import { orderToDelivery } from "./order-to-delivery.js";
 import { orderToDeliveryScenarios } from "./order-to-delivery-scenarios.js";
 import { bcMappingChapter, bcMappingGrooveTailChapter, bcMappingRecoveryChapter, bcMappingSkipChapter, productLifecycleChapter } from "./bc-mapping-chapters.js";
@@ -14,30 +14,33 @@ const unavailable = (id, no, title, role = "Admin", app = "Web") => ({
 
 export const journeys = [
   {
-    no: 0, title: "Master data setup", goal: "Explore the catalog and configuration represented in staging.", chapters: [
+    no: 0, title: "Master data setup", goal: "Set up Product Settings (Panel Types, Wire Types, BC Mapping, Concrete Density), sync BC products, then review customers, projects, and yards.", chapters: [
+      panelTypesChapter,
+      wireTypesChapter,
       bcMappingChapter,
+      bcMappingGrooveTailChapter,
+      concreteDensityChapter,
+      productSettingsEndToEndChapter,
+      bcMappingSkipChapter,
+      bcMappingRecoveryChapter,
+      productLifecycleChapter,
       {
-        id: "customer-sync", no: "0.2", title: "Review staged customers", persona: "Admin", role: "Admin", app: "Web",
+        id: "customer-sync", no: "0.10", title: "Review staged customers", persona: "Admin", role: "Admin", app: "Web",
+        next: "project-setup",
         steps: [review("/master-data/customer-management" + (order?.Project?.Customer ? "?search=" + order.Project.Customer.registrationNumber : ""),
           "Check the BC customer number and company. Staging shows the customer record linked to the sample order.")],
       },
-      bcMappingSkipChapter,
       {
-        id: "project-setup", no: "0.4", title: "Inspect a project and its BC products", persona: "Admin", role: "Admin", app: "Web",
+        id: "project-setup", no: "0.11", title: "Inspect a project and its BC products", persona: "Admin", role: "Admin", app: "Web",
+        next: "yard-setup",
         steps: order?.Project ? [review("/master-data/project-management/" + order.Project.id,
           "This project contains the BSO and allowed products for " + order.orderCode + ".")] : [],
       },
       {
-        id: "yard-setup", no: "0.5", title: "Inspect a configured yard", persona: "Admin", role: "Admin", app: "Web",
+        id: "yard-setup", no: "0.12", title: "Inspect a configured yard", persona: "Admin", role: "Admin", app: "Web",
         steps: yard ? [review("/master-data/yard-configuration/" + yard.id,
           "Review yard " + yard.code + " and its capacity from the staging configuration.")] : [],
       },
-      productLifecycleChapter,
-      ...settingsChapters,
-      bcMappingRecoveryChapter,
-      wireTypesChapter,
-      bcMappingGrooveTailChapter,
-      productSettingsEndToEndChapter,
     ],
   },
   {

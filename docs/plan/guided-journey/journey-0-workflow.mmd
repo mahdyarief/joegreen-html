@@ -1,0 +1,108 @@
+flowchart TD
+    START(["Start: Master Data Setup (Admin)"])
+
+    %% Level 0: Independent root data (no dependency on other master data)
+    subgraph L0["Level 0: Data Independen (Tanpa Relasi)"]
+        PT["0.1 Panel Types\n(Product Settings)"]
+        WT["0.2 Wire Types\n(Product Settings)"]
+        CUST["0.10 Customer\n(BC Cron 00:30 / Import)"]
+        YARD["0.12 Yard Resources\n(BC Cron 03:00 / Sync)"]
+        OPS["Local Settings\n(Truck, Delivery Calendar, Roles)"]
+    end
+
+    START --> PT
+    START --> WT
+    START --> CUST
+    START --> YARD
+    START --> OPS
+
+    %% Level 1: Depends on Level 0
+    subgraph L1["Level 1: Konfigurasi Turunan"]
+        D_PT{"Panel family / groove\nsudah ada?"}
+        ADD_PT["Add / Activate Panel Type\n(Name, Prefix, Groove)"]
+        D_WT{"Wire family\nsudah ada?"}
+        ADD_WT["Add / Activate Wire Type"]
+        MAP["0.3 & 0.4 BC Mapping\n(R1a, R1, R2, R3, R6)"]
+        CHK_MAP{"Check BC Item\nlolos semua rule?"}
+        DEN["0.5 Concrete Density\n(Per Panel Type + Fallback + Shift Limit)"]
+        E2E["0.6 Verify Product Settings E2E"]
+        CUSER["Customer Users\n(Status & Akun Customer)"]
+        D_YARD{"Status Yard?"}
+        YARD_CAP["Set Net Lane Capacity (m)\n-> Active"]
+        YARD_HIDE["Hidden from Planning\n(MISSING_FROM_BC)"]
+    end
+
+    PT --> D_PT
+    D_PT -->|Belum| ADD_PT --> MAP
+    D_PT -->|Sudah| MAP
+    D_PT -->|Sudah| DEN
+    ADD_PT --> DEN
+
+    WT --> D_WT
+    D_WT -->|Belum| ADD_WT --> MAP
+    D_WT -->|"Sudah / Literal tail"| MAP
+
+    MAP --> CHK_MAP
+    CHK_MAP -->|"Catalog kurang"| D_PT
+    CHK_MAP -->|"Rule belum cocok"| MAP
+    CHK_MAP -->|Pass| E2E
+    DEN --> E2E
+
+    CUST --> CUSER
+    OPS --> CUSER
+
+    YARD --> D_YARD
+    D_YARD -->|"NEW / NEEDS_CONFIGURATION"| YARD_CAP
+    D_YARD -->|"MISSING_FROM_BC"| YARD_HIDE
+    D_YARD -->|"CONFIGURED"| READY_PLAN
+
+    %% Level 2: Product Sync & Lifecycle (depends on BC Mapping)
+    subgraph L2["Level 2: Product Master (BC Items Cron 01:00)"]
+        PSYNC["Import / Sync From BC"]
+        D_RES{"Hasil validasi\nBC Item?"}
+        FIX_BC["Fix data di Business Central\n(R5: dimensi tidak valid)"]
+        PSKIP["0.7 Investigate Skipped Item\n(R1/R1a/R2/R3 -> Add Mapping)"]
+        PREST["Restore lokal\n(R7: soft-deleted diblok BC)"]
+        PDRAFT["0.8 Imported as Draft\n& Cek BC Integration Logs"]
+        PPUB["Review & Publish Product\n(Status: Published)"]
+        PLIFE{"0.9 Lifecycle Sync"}
+        PKEEP["Interrupted pull:\nStatus tetap"]
+        PINACT["Item hilang di pull penuh:\nAuto Inactive"]
+        PAUTO["Item kembali:\nAuto Published"]
+    end
+
+    E2E --> PSYNC
+    PSYNC --> D_RES
+    D_RES -->|"R5: Bad BC data"| FIX_BC --> PSYNC
+    D_RES -->|"R1/R1a/R2/R3: Unmapped"| PSKIP --> MAP
+    D_RES -->|"R7: Soft-deleted"| PREST --> PPUB
+    D_RES -->|"Valid & Mapped"| PDRAFT --> PPUB
+    PPUB --> PLIFE
+    PLIFE -->|"Interrupted"| PKEEP
+    PLIFE -->|"Omitted"| PINACT -->|"Returns"| PAUTO
+
+    %% Level 3: Project & BSO (depends on Customer + Published Products)
+    subgraph L3["Level 3: Project & BSO (BC Cron 02:30)"]
+        PRJ["0.11 Sync / Import Project (BSO)\n(Customer -> Projects)"]
+        D_BSO{"BSO status\nIN_PROGRESS?"}
+        WAIT_BSO["Update status BSO di BC"]
+        PRJ_CFG["Set Max Loads, Address & Contact\nAllowed Products & Self Collection\nAssign Customer Users"]
+    end
+
+    CUSER --> PRJ
+    PPUB --> PRJ
+    PRJ --> D_BSO
+    D_BSO -->|No| WAIT_BSO --> PRJ
+    D_BSO -->|Yes| PRJ_CFG
+
+    %% Level 4: Ready for Journey 1
+    subgraph L4["Level 4: Siap untuk Journey 1 (Order to Delivery)"]
+        READY_ORD(["Sales Order Creation\n(Customer + Project/BSO + Allowed Products + Truck/Calendar)"])
+        READY_PLAN(["Production Planning\n(Released SO + Concrete Density + Active Yard Lanes)"])
+    end
+
+    PRJ_CFG --> READY_ORD
+    OPS --> READY_ORD
+    READY_ORD --> READY_PLAN
+    DEN --> READY_PLAN
+    YARD_CAP --> READY_PLAN
