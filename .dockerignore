@@ -1,0 +1,16 @@
+# Only the browser-loaded site goes into the image (mirrors .gitlab-ci.yml).
+.git/
+.omc/
+.trail/
+.github/
+.freebuff/
+.impeccable/
+app-source/
+docs/
+journal/
+scripts/
+workflow/
+node_modules/
+Dockerfile
+docker-compose.yml
+.dockerignore

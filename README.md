@@ -7,6 +7,10 @@ Live demo: https://mahdyarief.github.io/joegreen-html/ (deployed by GitHub Pages
 ```sh
 python -m http.server 5599   # then open http://localhost:5599/#/auth/login
 # mobile scanner mock (inventory-scanner app): http://localhost:5599/mobile/ , or "Open mobile scanner" on the login role switcher
+#
+# Or containerised (nginx + Docker Compose):
+docker compose up -d --build   # serves http://localhost:5599/ (override the host port with PORT=8080)
+docker compose logs -f web     # follow logs; `docker compose down` stops it
 ```
 
 Login: `admin@joegreen.test` or `customer@joegreen.test`, password `password` (prefilled with the admin account).
