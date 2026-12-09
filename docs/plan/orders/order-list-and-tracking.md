@@ -309,7 +309,8 @@ No third-party libraries are needed. The PDF print becomes `window.print()`.
 
 ## Requirement changes — 2026-12-05
 
-- [ ] **ORD-07.4** Order detail (`js/pages/orders/order-detail-view.js`) shows the panel collection date and the accessory collection date when both exist. Rule tasks: [projects/create-order.md](../projects/create-order.md#requirement-changes--2026-12-05).
+- [x] **ORD-07.4** (2026-12-09) Order detail (`js/pages/orders/order-detail-view.js`) shows the panel collection date and the accessory collection date when both exist. Rule tasks: [projects/create-order.md](../projects/create-order.md#requirement-changes--2026-12-05).
+  - Result 2026-12-09: verified in browser by `scripts/order-detail-closed-check.mjs` (exit 0, 1440×900 viewport screenshot `/tmp/ord074-detail.png`): a mock-only self-collection order with both categories shows PANEL COLLECTION PERIOD and ACCESSORY COLLECTION DATE on the admin detail, with no Shipping Address. No shipped mock order carries `accessoryCollectionDate`, so the fixture enables `selfCollectionEnabled` in-page for project H038/04 products and creates the order through the mock API.
 
 ## Requirement changes — 2026-12-07
 

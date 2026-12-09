@@ -221,9 +221,16 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 
 ### PRD-07 QR generated from the plan — Verify
 
-- [ ] **PRD-07.1** Confirm a processed plan generates one QR per bundle, status Not Generated → Generated → Printed,
+- [x] **PRD-07.1** (2026-12-09) Confirm a processed plan generates one QR per bundle, status Not Generated → Generated → Printed,
   and stock does not change before a scan.
   Where: `api/production-plan-reports.js` (`hasGeneratedQr`), `lib/bundleQrSheet`. Done when: all three hold.
+  Result 2026-12-09: verified in the browser by [prd07-qr-check.mjs](../../../scripts/prd07-qr-check.mjs) on plan
+  PP-20261230-010 — 20 planned bundles, 20 unique bundle codes, every lane Not Generated → QR Generated after codes
+  exist; marking one lane's labels printed via `productionPlanReports.markQrPrinted` moves only that lane
+  QR Generated → QR Printed (others stay QR Generated), and stock levels (`api.stock.items`) are unchanged before
+  any scan. Exclusions: the Not Generated leg uses an in-page mock-only tweak (the shipped processed bundles already
+  carry codes); per-yard bulk print and physical NIIMBOT printing are not exercised (NIIMBOT is app-only,
+  decided 2026-12-06).
 
 ### PRD-09 Production Plan Report: summary first — Change
 
@@ -251,7 +258,10 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 - [x] **INV-03.2** (2026-12-06, mock) Cancel an unscanned QR with a reason (broken / not produced); its quantity returns to the SO line.
   Done when: the SO line shows the quantity open again.
 - [x] **INV-03.3** (2026-12-06, mock) A cancelled QR cannot be scanned in (links to INV-01.2).
-- [ ] **INV-03.4** ~~Blocked (Q2)~~ **Decided 2026-12-05:** cancel via Validate lane (built) + quantity change at scan.
+- [x] (2026-12-09) ~~**INV-03.4**~~ No separate "keep" path — the 2026-12-05 decision (cancel via
+  Validate lane + quantity change at scan) is already recorded in `workflow/requirement.md:1477` and
+  `docs/plan/requirement-changes.md:439`, and Validate lane is built (INV-03.2). No mock work remains.
+  **Decided 2026-12-05:** cancel via Validate lane (built) + quantity change at scan.
 
 ## Requirement changes — 2026-12-05 (SYNC: web ↔ mobile)
 
@@ -289,7 +299,9 @@ never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
 - [x] **SYNC-06.2** (2026-12-06, mock) The app rejects an `INVALID` bundle at scan with a clear message and shows it under Invalid in the
   plan detail. Where: `mobile/screens/scanner.js`, `mobile/screens/batch.js`. Done when: plan 10, scan 9, validate →
   scanning the 10th fails.
-- [ ] **SYNC-06.3** ~~Blocked (Q2)~~ **Decided 2026-12-05:** no "keep"; cancel only (existing validate).
+- [x] (2026-12-09) ~~**SYNC-06.3**~~ Same decision as INV-03.4 — "no keep; cancel only" is recorded
+  in `workflow/requirement.md:1477` and `docs/plan/requirement-changes.md:439`; there is nothing left to build in the
+  mock. **Decided 2026-12-05:** no "keep"; cancel only (existing validate).
 
 ### SYNC-10 BC from one path — Verify (backend)
 

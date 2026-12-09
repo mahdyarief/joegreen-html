@@ -357,9 +357,16 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 
 ### PRD-05 One yard per plan — Verify
 
-- [ ] **PRD-05.1** Check: one yard per plan; a lane used on the same date + shift cannot be selected; changing
+- [x] **PRD-05.1** (2026-12-09) Check: one yard per plan; a lane used on the same date + shift cannot be selected; changing
   products clears lanes; "reduce" lowers the quantity and the rest stays open on the SO line; legends show.
   Where: `production-planning-form.js:17` (`yardId`), `production-planning-po-lanes.js`. Done when: all five hold.
+- Result 2026-12-09 (PRD-05.1): [`scripts/prd05-planning-check.mjs`](../../scripts/prd05-planning-check.mjs) drives the wizard in
+  headless Chrome at 1440×900 and passes all five, with `page.errors` empty. Mock slot PP-20261202-002 (M1, 2026-12-07, DAY)
+  leaves lanes 01–03 disabled with "Used this shift" while 04 stays "Available"; on real SO-C015/03/2026/12/000001
+  (delivery 2026-12-23, `PS10064076003000N00` remaining 156) there is one `#yard` select, the Source Lines legend lists all
+  six SO lines with colour swatches, changing qty 156 → 154 clears the selected lane, and Reduce to Fit lowers 154 → 16 so
+  processing consumes 16 PCS and leaves 140 open on the SO line. Also re-ran `check-modules`, `inventory-check`,
+  `journey-1-acceptance-check`, `planning-draft-check` and `smoke` — all pass.
 
 ### PRD-06 Save draft and auto-save — Change
 

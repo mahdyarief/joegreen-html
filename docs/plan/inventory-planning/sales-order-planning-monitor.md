@@ -177,10 +177,11 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 
 ### Decision 2026-12-05 (open question 11): closed SO by sync, kept for audit
 
-- [ ] **PRD-02.3** An SO closed in BC becomes **Closed** at the next sync: hidden from the monitor and planning sources
+- [x] **PRD-02.3** (2026-12-09) An SO closed in BC becomes **Closed** at the next sync: hidden from the monitor and planning sources
   (PRD-02.2), but the order stays in Order List with status Closed, detail and history read-only. Nothing is deleted. The mock applies a simulated BC close in Journey 1.24 and verifies the closed SO is absent from both processing views (2026-12-06).
   Where: mock BC sync in `js/api/sales-order-planning-monitors.js`, `js/api/orders.js` status. Backend B17. Done when:
   the closed mock SO is gone from the monitor and shows as Closed in Order List.
+  - Result 2026-12-09: verified in browser by `scripts/order-detail-closed-check.mjs` (exit 0, 1440×900 viewport screenshots). After `syncClosedSalesOrders`, SO-C015/03/2026/12/000001 is absent from the monitor list and from `salesOrderCandidates`; the order remains listed as Closed with all permissions false and exactly one "Closed in Business Central" log row after a duplicate sync; detail + history readable. Also covered at API level by `scripts/journey-1-acceptance-check.mjs` (sync idempotency, permissions). Not verified: the planning-source UI picker not showing a closed SO (only the candidates API count = 0); "Confirm a plan → SO lines closed in BC" (workflow PRD-02 acceptance, backend behaviour); a separate closed-filter list screenshot; Print / replacement-claim on closed orders. `mountOrderApproval` relies on `permissions()` forcing `canReview=false` for `order_closed`.
 
 ### Integrated staging samples (2026-12-07)
 

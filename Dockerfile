@@ -11,6 +11,9 @@ COPY css ./css
 COPY js ./js
 COPY mobile ./mobile
 
+# COPY preserves host modes; some checkout files are 0600 and would 403 under nginx.
+RUN find . -type d -exec chmod a+rx {} + && find . -type f -exec chmod a+r {} +
+
 EXPOSE 80
 
 HEALTHCHECK --interval=30s --timeout=3s --retries=3 \

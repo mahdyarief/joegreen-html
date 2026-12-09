@@ -19,7 +19,11 @@ pages:
         --exclude='scripts/' \
         --exclude='workflow/' \
         --exclude='node_modules/' \
+        --exclude='public/' \
         ./ public/
+    # COPY preserves host modes, so 0600 files would 403 under Pages too (same fix as Dockerfile).
+    - find public -type d -exec chmod a+rx {} +
+    - find public -type f -exec chmod a+r {} +
   artifacts:
     paths:
       - public
