@@ -1,7 +1,6 @@
 build:
   stage: build
-  services:
-    - docker:20.10.8-dind
+  image: docker
   before_script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" "$CI_REGISTRY" --password-stdin
   script:
