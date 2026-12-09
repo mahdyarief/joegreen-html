@@ -4,6 +4,9 @@
 import { html, capitalize } from "../lib/dom.js";
 import { icon } from "../lib/icons.js";
 
+// One compact control size for list filters, matching Master Data form fields (DESIGN.md: 36 px control, text-sm).
+const FILTER_CONTROL = "h-9 text-sm";
+
 export function filterBar({
   statuses, // ["ALL","ACTIVE","INACTIVE"]
   status = "ALL",
@@ -13,11 +16,11 @@ export function filterBar({
   extra = "",
 } = {}) {
   return html`
-    <div class="flex flex-col gap-4 border-b px-4 py-5 lg:flex-row lg:items-center lg:gap-3 lg:px-6" data-filter-bar>
+    <div class="flex flex-col gap-4 border-b px-4 py-4 lg:flex-row lg:items-center lg:gap-3 lg:px-6" data-filter-bar>
       ${statuses?.length
         ? html`<div class="button-group w-fit shrink-0" role="group" aria-label="Status filter">
             ${statuses.map(
-              (s) => html`<button type="button" class="btn" data-size="sm"
+              (s) => html`<button type="button" class="btn ${FILTER_CONTROL}"
                 data-variant="${s === status ? "primary" : "outline"}" aria-pressed="${s === status}" data-status="${s}">${capitalize(s.split("_").join(" "))}</button>`,
             )}
           </div>`
@@ -25,11 +28,11 @@ export function filterBar({
       ${searchPlaceholder
         ? html`<div class="relative min-w-0 flex-1 lg:max-w-xs">
             <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground [&_svg]:size-4">${icon("search")}</span>
-            <input type="search" class="input pl-9" data-search value="${search}" placeholder="${searchPlaceholder}" aria-label="${searchPlaceholder}" autocomplete="off">
+            <input type="search" class="input ${FILTER_CONTROL} pl-9" data-search value="${search}" placeholder="${searchPlaceholder}" aria-label="${searchPlaceholder}" autocomplete="off">
           </div>`
         : ""}
       ${selects.map(
-        (s) => html`<select class="select w-full ${s.width ?? "lg:w-52"}" data-select="${s.id}" aria-label="${s.label ?? s.id}">
+        (s) => html`<select class="select ${FILTER_CONTROL} w-full ${s.width ?? "lg:w-52"}" data-select="${s.id}" aria-label="${s.label ?? s.id}">
           <option value="">${s.placeholder ?? `All ${s.label ?? s.id}`}</option>
           ${s.options.map((o) => html`<option value="${o.value}" ${String(o.value) === String(s.value ?? "") ? "selected" : ""}>${o.label}</option>`)}
         </select>`,

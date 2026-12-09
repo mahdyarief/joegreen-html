@@ -7,15 +7,16 @@ import { api } from "../../api.js";
 import { pageTitle } from "../../components/page-title.js";
 import { breadcrumb } from "../../components/breadcrumb.js";
 import { uploadField, initUploads } from "../../components/upload.js";
-import { SOURCE_FORM_LABEL, sourceControlClass } from "./md-ui.js";
+// Compact Master Data control: 36 px control with the label above (DESIGN.md).
+const CONTROL = "h-9 w-full";
 
 const SIZES = ["STANDARD", "MEDIUM", "LARGE"];
 const STATUSES = ["ACTIVE", "INACTIVE"];
 const cap = (s) => (s ? s[0] + s.slice(1).toLowerCase() : "");
 
 const field = ({ label, name, input, hint = "" }) => html`
-  <div class="field relative min-w-0 gap-0">
-    <label class="${SOURCE_FORM_LABEL}" for="${name}">${label}</label>
+  <div class="field min-w-0">
+    <label class="label" for="${name}">${label}</label>
     ${input}
     ${hint ? html`<p class="text-xs text-muted-foreground">${hint}</p>` : ""}
   </div>`;
@@ -23,12 +24,12 @@ const field = ({ label, name, input, hint = "" }) => html`
 export function renderTruckForm({ initial = null, disabled = false, image = null } = {}) {
   const v = (k) => (initial ? initial[k] : "");
   return html`
-    <form class="flex flex-col gap-9" novalidate autocomplete="off">
-      <div class="grid gap-x-9 gap-y-9 md:grid-cols-2">
+    <form class="flex flex-col gap-6" novalidate autocomplete="off">
+      <div class="grid gap-4 md:grid-cols-2">
         ${field({
           label: "Size",
           name: "size",
-          input: html`<select id="size" name="size" class="select ${sourceControlClass()}" ${disabled ? "disabled" : ""} required data-required="Please enter truck size">
+          input: html`<select id="size" name="size" class="select ${CONTROL}" ${disabled ? "disabled" : ""} required data-required="Please enter truck size">
             <option value="">Select Size</option>
             ${SIZES.map((s) => html`<option value="${s}" ${v("size") === s ? "selected" : ""}>${cap(s)}</option>`)}
           </select>`,
@@ -36,28 +37,28 @@ export function renderTruckForm({ initial = null, disabled = false, image = null
         ${field({
           label: "Maximum Load (Ton)",
           name: "maximumLoad",
-          input: html`<input id="maximumLoad" name="maximumLoad" type="number" min="0" max="999" step="any" class="input ${sourceControlClass()}"
+          input: html`<input id="maximumLoad" name="maximumLoad" type="number" min="0" max="999" step="any" class="input ${CONTROL}"
             placeholder="Enter Maximum Load" required data-required="Please enter maximum load"
             data-invalid="Maximum load must be a positive number" value="${v("maxLoadTon")}" ${disabled ? "disabled" : ""}>`,
         })}
         ${field({
           label: "Below Tolerance (Ton)",
           name: "belowToleranceTon",
-          input: html`<input id="belowToleranceTon" name="belowToleranceTon" type="number" min="0" max="999" step="any" class="input ${sourceControlClass()}"
+          input: html`<input id="belowToleranceTon" name="belowToleranceTon" type="number" min="0" max="999" step="any" class="input ${CONTROL}"
             placeholder="Enter Below Tolerance" required data-required="Please enter below tolerance"
             data-invalid="Below tolerance must be a positive number" value="${v("belowToleranceTon")}" ${disabled ? "disabled" : ""}>`,
         })}
         ${field({
           label: "Above Tolerance (Ton)",
           name: "aboveToleranceTon",
-          input: html`<input id="aboveToleranceTon" name="aboveToleranceTon" type="number" min="0" max="999" step="any" class="input ${sourceControlClass()}"
+          input: html`<input id="aboveToleranceTon" name="aboveToleranceTon" type="number" min="0" max="999" step="any" class="input ${CONTROL}"
             placeholder="Enter Above Tolerance" required data-required="Please enter above tolerance"
             data-invalid="Above tolerance must be a positive number" value="${v("aboveToleranceTon")}" ${disabled ? "disabled" : ""}>`,
         })}
         ${field({
           label: "Status",
           name: "status",
-          input: html`<select id="status" name="status" class="select ${sourceControlClass()}" ${disabled ? "disabled" : ""} required data-required="Please select status">
+          input: html`<select id="status" name="status" class="select ${CONTROL}" ${disabled ? "disabled" : ""} required data-required="Please select status">
             <option value="">Select Status</option>
             ${STATUSES.map((s) => html`<option value="${s}" ${v("status") === s ? "selected" : ""}>${cap(s)}</option>`)}
           </select>`,

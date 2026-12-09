@@ -31,12 +31,12 @@ assert.match(markup, /<input[^>]+name="minLengthMm"[^>]+step="50"/);
 markup = productMarkup({ thicknessCodes: ["42"] });
 assert.match(markup, /value="42"\s*>4\.2 mm \(42\)/);
 assert.match(markup, /value="30"\s+selected>3 mm \(30\) \(Existing\)/);
-// Source useFormItemStyle: label top12/left18, 18px bold; large controls79px with content below43px.
-for(const type of ["text","number","password","textarea"]){const rendered=String(field({label:"Source Label",name:`source-${type}`,type}));assert(rendered.includes("absolute left-[18px] top-3")&&rendered.includes("text-lg font-bold"));assert(rendered.includes("px-[18px] pt-[43px] pb-3 text-base"));assert(rendered.includes(type==="textarea"?"min-h-[151px]":"h-[79px]"));}
-const sourceSelect=String(field({label:"Role",name:"role",options:[{value:"internal",label:"Internal"}]}));assert(sourceSelect.includes('data-md-floating="true"')&&sourceSelect.includes('data-md-size="large"'));assert(sourceSelect.includes("h-[79px]"));
-const sourceDefault=String(field({label:"Default",name:"default",size:"default"}));assert(sourceDefault.includes("h-14")&&sourceDefault.includes("pt-[43px]"));
-const toolbar=String(field({label:"Item No.",name:"itemNo",floating:false,size:"compact"}));assert(toolbar.includes("h-11")&&!toolbar.includes("pt-[43px]")&&!toolbar.includes("absolute left-"));
-const truckMarkup=String(renderTruckForm());assert(truckMarkup.includes("gap-x-9 gap-y-9"));assert.equal((truckMarkup.match(/absolute left-\[18px\] top-3/g)??[]).length,5);assert(truckMarkup.includes('name="maximumLoad"')&&truckMarkup.includes("h-[79px]"));
+// Master Data standard (DESIGN.md): 36 px control, label above, 14 px text, 16 px grid gap.
+for(const type of ["text","number","password","textarea"]){const rendered=String(field({label:"Standard Label",name:`standard-${type}`,type}));assert(rendered.includes('class="label"')&&!rendered.includes("absolute left-"));assert(rendered.includes("px-3 py-2 text-sm font-normal"));assert(rendered.includes(type==="textarea"?"min-h-24":"h-9"));}
+const standardSelect=String(field({label:"Role",name:"role",options:[{value:"internal",label:"Internal"}]}));assert(standardSelect.includes('class="select')&&standardSelect.includes("h-9"));assert(standardSelect.includes('<label class="label" for="md-role">'));
+const standardDefault=String(field({label:"Default",name:"default",size:"default"}));assert(standardDefault.includes("h-10")&&!standardDefault.includes("absolute left-"));
+const toolbar=String(field({label:"Item No.",name:"itemNo",floating:false,size:"compact"}));assert(toolbar.includes("h-9")&&!toolbar.includes("pt-[43px]")&&!toolbar.includes("absolute left-"));
+const truckMarkup=String(renderTruckForm());assert(truckMarkup.includes("gap-4 md:grid-cols-2"));assert.equal((truckMarkup.match(/class="label"/g)??[]).length,5);assert(truckMarkup.includes('name="maximumLoad"')&&truckMarkup.includes("h-9 w-full"));
 
 const bcSource=readFileSync(new URL("../js/pages/master-data/bc-import.js",import.meta.url),"utf8");
 const bcTemplate=bcSource.slice(bcSource.indexOf("  function disableReason(r)"),bcSource.indexOf("  target.onchange"));

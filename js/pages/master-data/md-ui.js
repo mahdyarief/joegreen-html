@@ -4,20 +4,20 @@ import { breadcrumb } from "../../components/breadcrumb.js";
 export const masterBreadcrumb = (section,title,href) => breadcrumb([{label:"Master Data"},{label:section,href},{label:title}]);
 export const categoryBadge = value => html`<span class="badge status-badge" style="--tone: var(--${value === "PANEL" ? "chart-2" : "chart-4"})">${value === "PANEL" ? "Panel" : "Accessory"}</span>`;
 export const skeleton = () => html`<div class="p-5 flex flex-col gap-3" aria-busy="true">${[1,2,3].map(() => html`<div class="skeleton h-12 w-full"></div>`)}</div>`;
-export const SOURCE_FORM_LABEL = "pointer-events-none absolute left-[18px] top-3 z-10 max-w-[calc(100%_-_36px)] text-lg font-bold leading-[22px]";
-export function sourceControlClass({ size = "large", floating = true, type = "text" } = {}) {
-  const height = size === "small" ? "h-8" : size === "compact" ? "h-11" : size === "default" ? "h-14" : "h-[79px]";
-  return `w-full min-w-0 ${type === "textarea" ? "min-h-[151px] resize-y" : height} px-[18px] ${floating ? "pt-[43px] pb-3" : "py-3"} text-base font-medium`;
+// One compact control style for every Master Data form: 36 px control, label above, 14 px text (DESIGN.md).
+export function sourceControlClass({ size = "compact", floating = false, type = "text" } = {}) {
+  const height = size === "small" ? "h-8" : size === "compact" ? "h-9" : size === "default" ? "h-10" : "h-11";
+  return `w-full min-w-0 ${type === "textarea" ? "min-h-24 resize-y" : height} px-3 ${floating ? "pt-7 pb-2" : "py-2"} text-sm font-normal`;
 }
-export function field({ label, name, value = "", type = "text", required = false, message, placeholder = "", disabled = false, options, multiple = false, hint = "", hintTone = "muted", min, max, step = "any", maxLength, size = "large", floating = true }) {
+export function field({ label, name, value = "", type = "text", required = false, message, placeholder = "", disabled = false, options, multiple = false, hint = "", hintTone = "muted", min, max, step = "any", maxLength, size = "compact", floating = false }) {
   const controlClass = sourceControlClass({ size, floating, type });
-  return html`<div class="field relative min-w-0 gap-0" data-md-field data-md-size="${size}">
-    <label class="${floating ? SOURCE_FORM_LABEL : "mb-1 text-sm font-medium"}" for="md-${name}">${label}</label>
-    ${options ? html`<select class="select ${controlClass}" id="md-${name}" name="${name}" data-md-floating="${floating}" data-md-size="${size}" ${required ? "required" : ""} ${disabled ? "disabled" : ""} ${multiple ? "multiple" : ""} data-required="${message ?? `Please enter ${label}`}">
+  return html`<div class="field min-w-0">
+    <label class="label" for="md-${name}">${label}</label>
+    ${options ? html`<select class="select ${controlClass}" id="md-${name}" name="${name}" ${required ? "required" : ""} ${disabled ? "disabled" : ""} ${multiple ? "multiple" : ""} data-required="${message ?? `Please enter ${label}`}">
       ${!multiple ? html`<option value="">${placeholder || `Select ${label}`}</option>` : ""}
       ${options.map(o => html`<option value="${o.value}" ${[].concat(value ?? []).map(String).includes(String(o.value)) ? "selected" : ""}>${o.label}</option>`)}
     </select>` : type === "textarea" ? html`<textarea class="textarea ${controlClass}" id="md-${name}" name="${name}" rows="4" placeholder="${placeholder}" ${required ? "required" : ""} ${disabled ? "disabled" : ""} maxlength="${maxLength ?? 5000}" data-required="${message ?? `Please enter ${label}`}">${value ?? ""}</textarea>` : html`<input class="input ${controlClass}" id="md-${name}" name="${name}" type="${type}" value="${value ?? ""}" placeholder="${placeholder}" ${required ? "required" : ""} ${disabled ? "disabled" : ""} ${min != null ? html`min="${min}"` : ""} ${max != null ? html`max="${max}"` : ""} ${type === "number" ? html`step="${step}"` : ""} maxlength="${maxLength ?? 5000}" data-required="${message ?? `Please enter ${label}`}" data-invalid="${type === "email" ? "Please enter valid email" : ""}" autocomplete="${type === "password" ? "new-password" : "off"}">`}
-    ${hint ? html`<p class="mt-2 text-xs ${hintTone === "warning" ? "text-chart-3" : "text-muted-foreground"}">${hint}</p>` : ""}
+    ${hint ? html`<p class="text-xs ${hintTone === "warning" ? "text-chart-3" : "text-muted-foreground"}">${hint}</p>` : ""}
   </div>`;
 }
 export const statusOptions = [{ value: "ACTIVE", label: "Active" }, { value: "INACTIVE", label: "Inactive" }];

@@ -15,13 +15,14 @@ export function renderStandardLengths(target, { standardLengths }, manage) {
       <span>Standard lengths (mm) <span class="ml-2 break-words text-xs font-normal text-muted-foreground" data-length-summary>${lengthsSummary(standardLengths)}</span></span>
       ${icon("chevronDown", "class='size-4 shrink-0 text-muted-foreground group-open:rotate-180'")}
     </summary>
-    <form class="mt-3 flex flex-wrap items-end gap-3">
+    <form class="mt-3 flex flex-col gap-4">
       <label class="field"><span class="label">Lengths (mm)</span>
-        <input class="input h-9 w-full" name="lengths" data-tour="standard-length-values" value="${standardLengths.join(", ")}"
+        <input class="input h-9 w-full" name="lengths" data-tour="standard-length-values"
+          value="${standardLengths.join(", ")}" placeholder="e.g. 3000, 3300, 5200, 6000"
           ${manage ? "" : "readonly"}>
+        <span class="text-xs text-muted-foreground">List whole millimetres separated by commas. Listed lengths use the Standard Prefix. All other lengths use the Custom Prefix.</span>
       </label>
-      ${manage ? html`<button class="btn" type="submit" data-tour="standard-length-save">Save standard lengths</button>` : ""}
-      <p class="basis-full text-xs text-muted-foreground">List whole millimetres separated by commas. Listed lengths use the Standard Prefix. All other lengths use the Custom Prefix.</p>
+      ${manage ? html`<div class="flex justify-end"><button class="btn" type="submit" data-tour="standard-length-save">Save standard lengths</button></div>` : ""}
     </form>
   </details>`;
   const details = target.querySelector("details");
@@ -51,17 +52,20 @@ export function renderPanelPlanningSettings(target, settings, manage) {
       <span>Planning defaults <span class="ml-2 text-xs font-normal text-muted-foreground" data-planning-summary>${planningSummary(settings)}</span></span>
       ${icon("chevronDown", "class='size-4 shrink-0 text-muted-foreground group-open:rotate-180'")}
     </summary>
-    <form class="mt-3 flex flex-wrap items-end gap-3">
+    <form class="mt-3 flex flex-col gap-4">
       <label class="field"><span class="label">Fallback density (kg/m³)</span>
         <input class="input h-9 w-full" name="fallback" data-tour="density-fallback" type="number" min="0" step="any"
-          value="${settings.fallback}" required ${manage ? "" : "readonly"}>
+          value="${settings.fallback}" required placeholder="e.g. 1000"
+          ${manage ? "" : "readonly"}>
+        <span class="text-xs text-muted-foreground">Estimate volume for a type without its own density.</span>
       </label>
       <label class="field"><span class="label">Concrete volume limit per shift (m³)</span>
         <input class="input h-9 w-full" name="shiftVolumeLimitM3" data-tour="concrete-shift-limit" type="number" min="0" step="any"
-          value="${settings.shiftVolumeLimitM3}" required ${manage ? "" : "readonly"}>
+          value="${settings.shiftVolumeLimitM3}" required placeholder="e.g. 80"
+          ${manage ? "" : "readonly"}>
+        <span class="text-xs text-muted-foreground">Cutting List uses this to flag overtime.</span>
       </label>
-      ${manage ? html`<button class="btn" type="submit" data-tour="density-save">Save planning defaults</button>` : ""}
-      <p class="basis-full text-xs text-muted-foreground">Planning uses the fallback to estimate volume when a type has no density. Cutting List uses the shift limit to flag overtime.</p>
+      ${manage ? html`<div class="flex justify-end"><button class="btn" type="submit" data-tour="density-save">Save planning defaults</button></div>` : ""}
     </form>
   </details>`;
   const details = target.querySelector("details");

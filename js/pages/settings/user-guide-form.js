@@ -3,7 +3,6 @@ import { validate, values } from "../../lib/form.js";
 import { api } from "../../api.js";
 import { openModal } from "../../components/modal.js";
 import { searchSelect } from "../../components/search-select.js";
-import { sourceControlClass } from "../master-data/md-ui.js";
 import { ask } from "./settings-ui.js";
 
 const configs = { pdf: { label: "PDF", displayName: "PDF manual", extension: "pdf", mime: "application/pdf", limit: 20, key: "PdfUpload" }, video: { label: "MP4", displayName: "training video", extension: "mp4", mime: "video/mp4", limit: 200, key: "VideoUpload" } };
@@ -34,7 +33,7 @@ export function openGuideForm(guide, onSaved) {
   const roleSelect = form.querySelector("#guide-roles");
   const disposeRolePicker = searchSelect(roleSelect, { id: "guide-roles-trigger", label: "Visible to roles",
     placeholder: "Add roles that can view this guide", searchPlaceholder: "Search roles",
-    triggerClass: sourceControlClass(), empty: "No eligible roles found" });
+    triggerClass: "h-[79px] w-full min-w-0 px-[18px] pt-[43px] pb-3 text-base font-medium", empty: "No eligible roles found" });
   const cleanup = () => {
     if (disposed) return;
     disposed = true;
