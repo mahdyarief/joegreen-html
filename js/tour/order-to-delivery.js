@@ -40,7 +40,7 @@ const stockSteps = flow => [
 
 export const orderInformationSteps = {
   truck: { ...choose(`order-truck-${example.truckId}`, `For staging project ${example.projectCode}, select its recorded Standard truck. This walkthrough creates a local delivery order.`), route: "/projects/create-order" },
-  date: type("order-delivery-date", "Choose {value} as the Day delivery date. Lead time and blackout dates come from Delivery Calendar.", () => delivery.date),
+  date: type("order-delivery-date", "Choose {value} as the Day delivery date. Lead time and blackout dates come from System Settings.", () => delivery.date),
   po: type("order-customer-po", `Enter ${example.po} as the sample Customer PO Number.`, example.po),
   next: click("order-information-next", "Continue to Panel.", event("order:step", { key: "product" })),
 };
