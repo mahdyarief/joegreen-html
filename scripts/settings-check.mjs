@@ -30,6 +30,11 @@ const { launch, sleep } = await import("./cdp.mjs");
 const page = await launch({ width: 1440, height: 900, base: process.env.JG_BASE_URL ?? "http://127.0.0.1:5599/" });
 const wait = () => sleep(650);
 async function go(path) { await page.goto(path); await wait(); }
+async function assertCompact(selector) {
+  await page.waitForSelector(selector);
+  await page.waitFor(`[...document.querySelectorAll(${JSON.stringify(selector)})].every(node =>
+    node.getBoundingClientRect().height === 36 && getComputedStyle(node).fontSize === "14px")`, 4000);
+}
 const lastDialog = '[...document.querySelectorAll("dialog[open]")].at(-1)';
 const dialog = async () => (await page.evaluate(`${lastDialog}?.innerText ?? ""`)) ?? "";
 async function clickDialog(name) {
@@ -40,6 +45,19 @@ async function clickDialog(name) {
 }
 try {
   await page.login("admin@joegreen.test");
+  for (const report of ["order-trend", "customer-activity", "product-contribution"]) {
+    await go(`/reports/${report}`);
+    await assertCompact("#customer-filter-trigger, #product-filter-trigger, #status-filter, #report-from, #report-to, #trend-customer-trigger");
+    await page.click("#customer-filter-trigger");
+    await assertCompact('[data-app-select] [aria-hidden="false"] input[type="search"]');
+  }
+  await page.setViewport(390, 844);
+  await go("/reports/customer-activity");
+  await assertCompact("#customer-filter-trigger, #status-filter, #report-from, #report-to");
+  assert.equal(await page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth"), false);
+  await page.setViewport(1440, 900);
+  console.log("PASS: report filters and dropdown search are 36 px with no page overflow at 390 px");
+
   await go("/settings/setting-calendar");
   assert.equal(await page.value('[aria-label="Delivery"]'), "30");
   await page.fill('[aria-label="Delivery"]', ""); await page.click('form[data-field="0"] button[type="submit"]'); await wait();
@@ -76,7 +94,9 @@ try {
   console.log("PASS: staging BC log filters, details, search and reload");
 
   await go("/settings/user-guide?page=abc&pageSize=500&format=x"); await wait(); assert((await page.url()).includes("page=1&pageSize=10") && !(await page.url()).includes("format="));
+  await assertCompact("#guide-search, #guide-format");
   await page.click("#upload-guide"); await wait();
+  await assertCompact("#guide-roles-trigger");
   await page.setFiles('[aria-label="Upload PDF"]', { name: "bad.txt", mime: "text/plain", base64: Buffer.from("invalid").toString("base64") }); await wait();
   assert((await page.text("body"))?.includes("Unsupported File"));
   await page.setFiles('[aria-label="Upload PDF"]', { name: "guide.pdf", mime: "application/pdf", base64: Buffer.from("%PDF-1.4\n%%EOF").toString("base64") }); await wait();

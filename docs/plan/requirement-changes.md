@@ -13,6 +13,11 @@ How to record a change:
 
 ## Log
 
+### 2026-12-09 — Compact report and User Guide filters
+
+- Applied the existing 36 px control standard to report filters, report grouping buttons, User Guide search and
+  format controls, and the search inputs inside both shared dropdowns. [Report filters](reports/order-trend.md#filter-bar-order-trend-list-filtertsx117-166) · [User Guide filters](settings/user-guide.md#filters-filter9-61-url-sp30-109)
+
 ### 2026-12-08 — Create and Edit Order browser verification
 
 - Completed ORD-04.4, ORD-06.1 and ORD-08.1–08.3 in the prototype. The order-type cards, Review order count and

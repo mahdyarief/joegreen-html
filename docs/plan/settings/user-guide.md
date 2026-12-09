@@ -38,7 +38,8 @@ There is no user-type branch in the code; everything is driven by permissions an
 - Header action (only `settings.user_guide.create`): button (solid default/dark) icon plus, label `Upload Guide` → open form modal in create mode.
 
 #### Filters (`filter:9-61`, URL `sp:30-109`)
-Row `border-b py-5 flex flex-wrap gap-4`:
+The search and format controls are 36 px tall and wrap on narrow screens.
+
 | Control | Param | Details | Default |
 |---|---|---|---|
 | search input, search icon, clearable, `maxlength=150`, placeholder `Search by guide title`, debounce 500ms, `replace` | `search` | value trimmed + sliced to 150 before writing; empty removes param | "" |

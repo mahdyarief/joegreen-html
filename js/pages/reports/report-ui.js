@@ -7,6 +7,7 @@ import { dataTable } from "../../components/data-table.js";
 import { searchSelect } from "../../components/search-select.js";
 
 export const loading = () => html`<div class="skeleton h-40 w-full" role="status" aria-label="Loading report"></div>`;
+const filterSelect = "select h-9 w-full min-w-0 text-sm";
 export const tokens = () => ["--chart-4", "--chart-1", "--chart-3", "--chart-5", "--chart-6", "--muted-foreground"].map(token);
 export const token = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 export function reportState({ query, path, navigate }) {
@@ -16,7 +17,7 @@ export function reportState({ query, path, navigate }) {
   return { dateFrom: range[0], dateTo: range[1], customer: query.get("customer") ?? undefined, product: query.get("product") ?? undefined, status: query.get("status") ?? undefined, page: positive("page", 1), pageSize: positive("pageSize", 10, 100), granularity: ["weekly", "monthly"].includes(query.get("granularity")) ? query.get("granularity") : "daily", metric: query.get("metric") === "pieces" ? "pieces" : "m2",
     set(patch, { replace = false } = {}) { const q = new URLSearchParams(query); if (Object.keys(patch).some(k => !["page", "pageSize"].includes(k))) q.set("page", "1"); Object.entries(patch).forEach(([k,v]) => v ? q.set(k, String(v)) : q.delete(k)); navigate(`${path}?${q}`, { replace }); } };
 }
-export const segment = (name, items, selected) => html`<div class="button-group flex flex-wrap" role="group" aria-label="${name}">${items.map(([value, label]) => html`<button class="btn" data-size="sm" data-variant="${value === selected ? "primary" : "outline"}" aria-pressed="${value === selected}" data-${name === "Granularity" ? "granularity" : "metric"}="${value}">${label}</button>`)}</div>`;
+export const segment = (name, items, selected) => html`<div class="button-group flex flex-wrap" role="group" aria-label="${name}">${items.map(([value, label]) => html`<button class="btn h-9 text-sm" data-variant="${value === selected ? "primary" : "outline"}" aria-pressed="${value === selected}" data-${name === "Granularity" ? "granularity" : "metric"}="${value}">${label}</button>`)}</div>`;
 export const granularities = [["daily", "Daily"], ["weekly", "Weekly"], ["monthly", "Monthly"]];
 export const metrics = [["m2", "M2"], ["pieces", "Pieces"]];
 export const stats = items => html`<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-${items.length} gap-4">${items.map(([label, value, symbol = "chart"]) => html`<div class="card min-w-0"><section class="flex items-center gap-3"><span class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">${icon(symbol)}</span><div class="min-w-0"><p class="text-sm text-muted-foreground">${label}</p><p class="truncate text-xl font-bold" title="${value}">${value}</p></div></section></div>`)}</div>`;
@@ -33,17 +34,40 @@ export function periodLabel(period, granularity = "daily") {
 export const dateRangeLabel = (from, to) => !from && !to ? "-" : `${formatDate(from)} - ${formatDate(to)}`;
 export async function filterMarkup(state, { product = false, status = false } = {}) {
   const [customers, products] = await Promise.all([api.reports.customerOptions(), product ? api.reports.productOptions({ category: "PANEL" }) : []]);
-  const sourceInput = "select h-[79px] w-full min-w-0 px-[18px] pt-[43px] pb-3 text-base";
-  const labelClass = "absolute left-[18px] top-3 z-1 text-lg font-bold";
-  const customerSelect = (id = "customer-filter") => html`<select id="${id}" class="${id === "customer-filter" ? sourceInput : "select w-full min-w-0"}" aria-label="${id === "customer-filter" ? "Customer" : "Trend customer"}" data-report-filter="customer"><option value="">Select Customer</option>${customers.map(c => html`<option value="${c.id}" ${state.customer === String(c.id) ? "selected" : ""}>${c.name} - ${c.company}</option>`)}</select>`;
-  return { customerSelect, markup: html`<div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6 border-b bg-background p-4 py-6 lg:px-6"><div class="field relative"><label class="${labelClass}" for="customer-filter">Customer</label>${customerSelect()}</div>${product ? html`<div class="field relative"><label class="${labelClass}" for="product-filter">Product</label><select id="product-filter" class="${sourceInput}" data-report-filter="product"><option value="">Select Product</option>${products.map(p => html`<option value="${p.id}" ${state.product === String(p.id) ? "selected" : ""}>${p.code} - ${p.name}</option>`)}</select></div>` : ""}${status ? html`<div class="field relative"><label class="${labelClass}" for="status-filter">Order Status</label><select id="status-filter" class="${sourceInput}" data-report-filter="status"><option value="">Select Status</option>${["order_created", "order_rejected_by_customer", "order_sent", "order_rejected_by_admin", "order_confirmed", "order_cancelled", "on_delivery", "delivered"].map(s => html`<option value="${s}" ${state.status === s ? "selected" : ""}>${s.split("_").map(v => v[0].toUpperCase() + v.slice(1)).join(" ")}</option>`)}</select></div>` : ""}<fieldset class="relative min-w-0 rounded-lg border"><legend class="${labelClass}">Date Range</legend><div class="flex min-h-[79px] items-end gap-2 px-2 pt-[39px] pb-2"><input class="input h-8 min-w-0 w-full border-0 bg-transparent px-0 text-sm" id="report-from" type="date" aria-label="Start date" value="${state.dateFrom}" max="${state.dateTo}"><input class="input h-8 min-w-0 w-full border-0 bg-transparent px-0 text-sm" id="report-to" type="date" aria-label="End date" value="${state.dateTo}" min="${state.dateFrom}"></div></fieldset></div>` };
+  const customerSelect = (id = "customer-filter") => html`<select id="${id}" class="${filterSelect}" aria-label="${id === "customer-filter" ? "Customer" : "Trend customer"}" data-report-filter="customer">
+    <option value="">Select Customer</option>
+    ${customers.map(c => html`<option value="${c.id}" ${state.customer === String(c.id) ? "selected" : ""}>${c.name} - ${c.company}</option>`)}
+  </select>`;
+  const field = (id, label, control) => html`<div class="field min-w-0 w-full sm:w-52 xl:w-56">
+    <label class="label" for="${id}">${label}</label>${control}
+  </div>`;
+  return { customerSelect, markup: html`
+    <div class="flex flex-wrap items-end gap-3 border-b bg-background p-4 lg:px-6">
+      ${field("customer-filter-trigger", "Customer", customerSelect())}
+      ${product ? field("product-filter-trigger", "Product", html`<select id="product-filter" class="${filterSelect}" data-report-filter="product">
+        <option value="">Select Product</option>
+        ${products.map(p => html`<option value="${p.id}" ${state.product === String(p.id) ? "selected" : ""}>${p.code} - ${p.name}</option>`)}
+      </select>`) : ""}
+      ${status ? field("status-filter", "Order Status", html`<select id="status-filter" class="${filterSelect}" data-report-filter="status">
+        <option value="">Select Status</option>
+        ${["order_created", "order_rejected_by_customer", "order_sent", "order_rejected_by_admin", "order_confirmed", "order_cancelled", "on_delivery", "delivered"].map(s =>
+          html`<option value="${s}" ${state.status === s ? "selected" : ""}>${s.split("_").map(v => v[0].toUpperCase() + v.slice(1)).join(" ")}</option>`)}
+      </select>`) : ""}
+      <fieldset class="min-w-0 w-full sm:w-72">
+        <legend class="mb-2 text-sm font-medium">Date Range</legend>
+        <div class="grid grid-cols-2 gap-2">
+          <input class="input h-9 min-w-0 w-full text-sm" id="report-from" type="date" aria-label="Start date" value="${state.dateFrom}" max="${state.dateTo}">
+          <input class="input h-9 min-w-0 w-full text-sm" id="report-to" type="date" aria-label="End date" value="${state.dateTo}" min="${state.dateFrom}">
+        </div>
+      </fieldset>
+    </div>` };
 }
 export function bindFilters(el, state) {
   const bindings = [];
   const bind = (target, type, listener) => { if (target) { target.addEventListener(type, listener); bindings.push(() => target.removeEventListener(type, listener)); } };
   el.querySelectorAll("[data-report-filter]").forEach(input => bind(input, "change", () => state.set({ [input.dataset.reportFilter]: input.value })));
   el.querySelectorAll('[data-report-filter="customer"], [data-report-filter="product"]').forEach(select => {
-    bindings.push(searchSelect(select, { triggerClass: select.id === "trend-customer" ? "h-8" : "h-[79px] px-[18px] pt-[43px] pb-3 text-base", searchPlaceholder: select.dataset.reportFilter === "customer" ? "Search customer" : "Search product" }));
+    bindings.push(searchSelect(select, { id: `${select.id}-trigger`, triggerClass: "h-9 text-sm", searchPlaceholder: select.dataset.reportFilter === "customer" ? "Search customer" : "Search product" }));
   });
   for (const id of ["report-from", "report-to"]) bind(el.querySelector(`#${id}`), "change", () => {
     const from = el.querySelector("#report-from"), to = el.querySelector("#report-to");

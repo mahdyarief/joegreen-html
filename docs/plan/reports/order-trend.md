@@ -24,7 +24,7 @@ Source root: `fe-feat-166/app/routes/_dashboard.reports.order-trend._index/`.
 - `pageTitle({ title: "Order Volume & Trend", description: "Analyze order and quantity trends over time." })` (`route.tsx:15-18`). No header actions, no back link.
 
 ### Filter bar (`order-trend-list-filter.tsx:117-166`)
-Bordered strip (same wrapper as truck-list filter), 4-col grid on md (`md=6` of 24), stacked on mobile. Every change sets the param (or deletes when empty) **and sets `page=1`** (`:98-109`).
+Filter controls are 36 px tall with labels above. The date fields sit together and the filter groups wrap on narrow screens. Every change sets the param (or deletes when empty) **and sets `page=1`** (`:98-109`).
 
 | Label | Control | Placeholder | Query param | Options | Default |
 |---|---|---|---|---|---|

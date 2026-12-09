@@ -9,7 +9,7 @@ export function searchSelectMarkup({ id, name, label, placeholder, searchPlaceho
   return html`<div class="select popover relative min-w-0 w-full" data-search-select="${id}" data-select-initialized="true" data-app-select>
     ${selectTrigger({ id, label, controls: `${id}-options`, placeholder, disabled })}
     <div data-popover aria-hidden="true" hidden class="absolute inset-x-0 top-full z-50 mt-1 min-w-0 w-full rounded-lg border bg-popover p-1 text-popover-foreground shadow-md">
-      <div class="relative p-1">${icon("search", 'class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"')}<input type="search" class="input w-full min-w-0 pl-8" data-search placeholder="${searchPlaceholder}" aria-label="Search ${label.toLowerCase()}" autocomplete="off" ${disabled ? "disabled" : ""}></div>
+      <div class="relative p-1">${icon("search", 'class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"')}<input type="search" class="input h-9 w-full min-w-0 pl-8 text-sm" data-search placeholder="${searchPlaceholder}" aria-label="Search ${label.toLowerCase()}" autocomplete="off" ${disabled ? "disabled" : ""}></div>
       <div id="${id}-options" role="listbox" aria-label="${label} options" class="max-h-64 overflow-y-auto p-1" data-options></div><div data-pager class="flex justify-between gap-2"></div>
     </div>
     <button type="button" class="btn absolute right-8 top-1/2 -translate-y-1/2" data-variant="ghost" data-size="icon-sm" data-clear aria-label="Clear ${label.toLowerCase()}" hidden>×</button>

@@ -16,7 +16,7 @@ export function searchSelect(select, { id: triggerId, placeholder, label, contai
   root.innerHTML = html`
     ${selectTrigger({ id: triggerId, label: fieldLabel, controls: id, className: triggerClass })}
     <div data-popover aria-hidden="true" class="w-full p-1">
-      <div class="field p-1"><input class="input" type="search" placeholder="${searchPlaceholder}" aria-label="${searchLabel ?? `Search ${fieldLabel}`}" autocomplete="off"></div>
+      <div class="field p-1"><input class="input h-9 text-sm" type="search" placeholder="${searchPlaceholder}" aria-label="${searchLabel ?? `Search ${fieldLabel}`}" autocomplete="off"></div>
       <div id="${id}" role="listbox" aria-label="${fieldLabel} options" ${select.multiple ? html`aria-multiselectable="true"` : ""} class="max-h-64 overflow-y-auto"></div>
     </div>
     <button type="button" class="btn absolute right-8 top-1/2 -translate-y-1/2" data-variant="ghost" data-clear aria-label="Clear ${fieldLabel}" hidden>×</button>`;
