@@ -1,3 +1,6 @@
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /graft/
 /debug.log
+
+# Local agent session state (never committed).
+/.omc/
