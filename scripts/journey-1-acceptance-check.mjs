@@ -23,7 +23,7 @@ const [admin, creator, warehouse] = await Promise.all(["Admin", "Customer Creato
 await startDelivery({ api, user: creator });
 const orderPayload = (orderCreationMode, numberOfTrucks) => buildCreateOrderPayload({
   information: { numberOfTrucks, orderCreationMode, deliveryPeriod: "WEEK", deliveryStartDate: delivery.week,
-    deliveryEndDate: addDays(delivery.week, 6), TruckId: deliveryExample.truckId, customerPO: deliveryExample.po },
+    deliveryEndDate: addDays(delivery.week, 6), TruckId: deliveryExample.truckId, customerPO: `${deliveryExample.po}-${orderCreationMode}-${numberOfTrucks}` },
   product: { items: [{ id: deliveryExample.productId, length: deliveryExample.length, quantity: 2 }] },
   accessories: { items: [] }, shippingAddress: {},
 }, deliveryExample.projectId);
@@ -42,7 +42,7 @@ for (const mode of ["COMBINE", "REPEAT", "SPLIT"]) {
   }
   await assert.rejects(api.orders.create(orderPayload(mode, delivery.maxLoads + 1)), /Maximum/);
 }
-const payload = orderPayload("COMBINE", 1);
+const payload = { ...orderPayload("COMBINE", 1), customerPoBase: `${deliveryExample.po}-COMBINE-1-date` };
 await assert.rejects(api.orders.create({ ...payload, deliveryStartDate: delivery.today }), /Earliest delivery date/);
 const config = await api.orders.config();
 const blackout = config.BlackoutDates.find(row => row.startDate > config.earliestDeliveryDate);
@@ -62,7 +62,7 @@ async function releaseOrder(project, product, date, quantity, lengthMm = product
   const { orders: [row] } = await api.orders.create({
     ProjectId: project.id, TruckId: deliveryExample.truckId, truckCount: 1, fulfillmentMethod: "DELIVERY",
     deliveryPeriod: "DAY", deliveryStartDate: date, deliveryEndDate: date, orderCreationMode: "COMBINE",
-    customerPoBase: project.code, items: [{ ProductMasterId: product.id, quantity, lengthMm }],
+    customerPoBase: `${project.code}-J1-${Math.random().toString(36).slice(2, 8)}`, items: [{ ProductMasterId: product.id, quantity, lengthMm }],
   });
   const approver = await demo("Customer Approver");
   auth.save({ ...approver, projectIds: [project.id] }, project.id);

@@ -154,7 +154,12 @@ export const orders = {
     const projectId = Number(body.ProjectId ?? auth.activeProjectId), project = projects.find(r => Number(r.id) === projectId); if (!project || project.status !== "ACTIVE" || project.bsoStatus !== "IN_PROGRESS") return error("Project is not available for new orders");
     if (!body.items?.length || body.items.length > 50) return error("An order must contain between 1 and 50 panel and accessory rows combined.");
     try { catalogProject(projectId); validateItems(body.items, project, body.fulfillmentMethod); } catch (err) { return error(err.message); }
-    if (!body.customerPoBase?.trim()) return error("Customer PO Number is required");
+    const poBase = body.customerPoBase?.trim();
+    if (!poBase) return error("Customer PO Number is required");
+    // ORD-02.5: compare the entered PO before suffix generation; block an exact duplicate within the same project.
+    const poBaseOf = r => r.customerPoBase ?? (r.customerPoSuffix && r.customerPoNumber?.endsWith(`-${r.customerPoSuffix}`) ? r.customerPoNumber.slice(0, -(r.customerPoSuffix.length + 1)) : r.customerPoNumber);
+    if (rows.some(r => Number(r.ProjectId) === projectId && poBaseOf(r) === poBase)) return error("Duplicate Customer PO Number: this Customer PO Number has already been used in this project.");
+
     const cap = project.maxLoadsPerOrder ?? 20;
     if (body.fulfillmentMethod !== "SELF_COLLECTION" && (!Number.isInteger(body.truckCount) || body.truckCount < 1 || body.truckCount > cap)) return error(`Maximum ${cap} loads for this project`);
     if (body.fulfillmentMethod === "SELF_COLLECTION") { const dateError = collectionDateError(body); if (dateError) return error(dateError); }

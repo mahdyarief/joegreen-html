@@ -28,6 +28,7 @@ const body = {
 await assert.rejects(orders.create({ ...body, customerPoBase: "" }), /Customer PO Number is required/);
 const project = master.projects.find(row => row.id === projectId);
 await assert.rejects(orders.create({ ...body, truckCount: (project.maxLoadsPerOrder ?? 20) + 1 }), /Maximum/);
+const before = (await orders.list({ pageSize: 100 })).meta.total;
 const created = await orders.create(body);
 assert.equal(created.orders.length, body.truckCount);
 const id = created.orders[0].id;
@@ -37,6 +38,11 @@ for (const row of created.orders) {
   assert.equal(result.status, "order_created");
   assert.equal(result.Items[0].quantity, orderLine.quantity);
 }
+// ORD-02.5: duplicate PO input in the same project is rejected before any suffix/row is created.
+await assert.rejects(orders.create({ ...body }), /Duplicate Customer PO Number/);
+assert.equal((await orders.list({ pageSize: 100 })).meta.total, before + body.truckCount);
+const similar = await orders.create({ ...body, customerPoBase: `${body.customerPoBase}-ALT`, truckCount: 1, orderCreationMode: "COMBINE" });
+assert.equal(similar.orders.length, 1);
 const updated = await orders.update(id, { customerPoBase: "UPDATED" });
 assert(updated.customerPoNumber.startsWith("UPDATED-PID"));
 const claim = await orders.createReplacementClaim({ OrderId: order.id, type: "PHYSICAL_REPLACEMENT",

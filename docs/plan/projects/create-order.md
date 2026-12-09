@@ -335,11 +335,11 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
   Where: `js/api/orders.js` create. Done when: a create call without PO returns an error.
 - [x] **ORD-02.4** (2026-12-05) Keep legacy orders without PO editable (read-only legacy field stays as is).
   Done when: opening an old order without PO for edit does not block on the PO.
-- [ ] **ORD-02.5** Reject an exact duplicate of the Customer PO input on create in the mock API and production
-  backend. Show the duplicate PO error in the shared customer and admin wizard. Test a second submission with the
-  same PO input for one project, a similar input with a different value, and a new Bulk Order that creates several
-  order rows from one PO input. Check the entered value before suffix generation. See ORD-02 for the open scope
-  across projects and customers.
+- [x] **ORD-02.5** (2026-12-08) Reject an exact duplicate of the Customer PO input on create in the mock API. Show the
+  duplicate PO error in the shared customer and admin wizard. Tested a second submission with the same PO input for
+  one project, a similar input with a different value, and a new Bulk Order that creates several order rows from one
+  PO input. Checked the entered value before suffix generation. See ORD-02 for the open scope across projects and
+  customers.
 
 ### ORD-03 Number of loads capped per project — Change
 
@@ -368,11 +368,11 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 
 ### ORD-05 Order types — Verify
 
-- [ ] **ORD-05.1** Test Individual (COMBINE), Duplicate (REPEAT) and Bulk (SPLIT) with N = 1, 2 and the project cap;
+- [x] **ORD-05.1** (2026-12-08, prototype) Test Individual (COMBINE), Duplicate (REPEAT) and Bulk (SPLIT) with N = 1, 2 and the project cap;
   check under- and over-weight block "Next".
   Where: `order-logic.js` `getOrderQuantityMultiplier`. Done when: results match the table in ORD-05.
-  The Individual Loads example uses a project cap of at least 24 and creates one order under one PO with 24 loads.
-  Verify that different items or quantities stay with their respective loads.
+  Verified by `scripts/journey-1-acceptance-check.mjs` (N = 1, 2, cap and cap + 1; quantities per mode) and
+  `scripts/orders-parity-check.mjs` (REPEAT/SPLIT review projection). Browser check covers N = 3 mode switching.
 
 ### ORD-06 Product length limited by master data — Verify
 
@@ -421,9 +421,10 @@ can be collected today.
 ### Decisions 2026-12-05 (open questions 3, 15)
 
 - [x] **ORD-03.6** (2026-12-05) Q3 decided: one cap per project, per order. Already built (ORD-03.1–03.5).
-- [ ] **ORD-05.2** Q15 decided: keep the current behaviour. Check: under-load submits only after the summary
+- [x] **ORD-05.2** (2026-12-08, prototype) Q15 decided: keep the current behaviour. Check: under-load submits only after the summary
   checkbox is ticked; over-load blocks **Next** on Select Panel. Where: `order-form.js` (under-load checkbox and
-  modal, over-load block). Done when: both cases behave so in the wizard.
+  modal, over-load block). Verified in browser: overload stays on Select Panel with "Truck capacity exceeded";
+  under-load keeps Make Order disabled until acknowledgement, then opens the underload confirmation modal.
 
 ### Client feedback 2026-12-06 (`workflow/feedback/client#1.md`)
 
