@@ -13,6 +13,11 @@ How to record a change:
 
 ## Log
 
+### 2026-12-10 — EO blocker & alignment note for PRD-02 (Sales Order Planning Monitor)
+
+- Recorded EO implementation blocker for **PRD-02** (`B4`, `B17`): BC APIs for pulling closed Sales Order status from BC and closing SO lines in BC on plan confirmation are not yet available, so `order_closed` and the sync worker are deferred.
+- Confirmed EO Monitor keeps its existing `firstConfirmedAt IS NOT NULL` eligibility (no intermediate `order_confirmed`-only filter change) because confirmed orders cannot be cancelled or item-edited and delivery transitions are disabled; filtering will ship together with `order_closed` and `B17`. See [Sales Order Planning Monitor](inventory-planning/sales-order-planning-monitor.md#decision-2026-12-05-open-question-11-closed-so-by-sync-kept-for-audit).
+
 ### 2026-12-09 — Compact report and User Guide filters
 
 - Applied the existing 36 px control standard to report filters, report grouping buttons, User Guide search and
@@ -685,7 +690,7 @@ live. One line per item; the task that depends on it is in brackets.
 | B1 | Project field `maxLoadsPerOrder`; order create and edit validate against it (today a fixed 20) | ORD-03, MD-03 | ORD-03.4, MD-03.1 |
 | B2 | Customer PO required on create | ORD-02 | ORD-02.3 |
 | B3 | Self collection: two dates (panels, accessories); panels use the Delivery lead time + blackout, accessories allow today. Today one lead time and one blackout check per order (`OrderValidationHelper.ts:128`) | ORD-07 | ORD-07.5 |
-| B4 | Hide SOs closed in BC from monitor and planning sources | PRD-02 | PRD-02.2 |
+| B4 | Hide SOs closed in BC from monitor and planning sources *(Deferred 2026-12-10: blocked by BC API; shipped together with B17/`order_closed` — no intermediate `order_confirmed`-only filter change needed on EO Monitor)* | PRD-02 | PRD-02.2 |
 | B5 | Lane allocation by Product ID, in selection order (if done server side) | PRD-03, PRD-04 | PRD-03.1, PRD-04.2 |
 | B6 | Planning drafts store full wizard state; auto-save interval setting | PRD-06, MD-05 | PRD-06.2, MD-05.1 |
 | B7 | Cutting list / packing list per date, yard, shift | PRD-08 | PRD-08.2 |
@@ -699,7 +704,7 @@ live. One line per item; the task that depends on it is in brackets.
 | B20 | Preview and worker use Panel Types, Wire Types and the standard-length setting. Preserve known BC compatibility rules and log each skip. A complete pull inactivates products missing from BC and restores their previous status when they return | MD-01, MD-08 | MD-01.11, MD-08.5 |
 | B15 | Concrete density per panel type stored as a setting; seeder inserts today's `CONCRETE_DENSITY_KG_PER_M3_BY_PANEL_TYPE` values + default 1000 (`ESTIMATED_DENSITY_KG_PER_M3`) as initial data, missing rows only; constants removed; read by planning volume | MD-06, PRD-08 | MD-06.1 |
 | B16 | Seed the Warehouse role (`ROLE_ID.WAREHOUSE`) with the app permissions | INV-06 | INV-06.3 |
-| B17 | BC sync sets SOs closed in BC (and their orders) to Closed; kept for audit | PRD-02 | PRD-02.3 |
+| B17 | BC sync sets SOs closed in BC (and their orders) to Closed; kept for audit *(Deferred 2026-12-10: blocked — no BC API yet to pull closed SO status or close SO lines on plan Process)* | PRD-02 | PRD-02.3 |
 | B18 | ~~NIIMBOT label print from the web (Web Bluetooth, port of the app's protocol)~~ dropped 2026-12-06: NIIMBOT app only | PRD-07, SYNC-03 | ~~SYNC-03.3~~ |
 | B20 | Recognize BC items from the panel and wire catalogs and preserve standard lengths. Log skips and retain the inactive and reactivation lifecycle | MD-01, MD-08 | MD-01.11, MD-08.5 |
 | B14 | Stock in of a plan bundle posts BC production output against the lane's Production Order, with retry | SYNC-10 | SYNC-10.1 |
