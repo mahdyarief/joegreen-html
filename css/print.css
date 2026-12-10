@@ -44,6 +44,7 @@
   .cutting-masthead h1 { margin: 0; font-size: 14pt; font-weight: 750; line-height: 1; }
   .cutting-masthead time, .cutting-masthead span { color: var(--muted-foreground); font-size: 7.5pt; }
   .cutting-summary {
+    --cutting-time-row-gap: 3mm;
     display: grid;
     grid-template-columns: 1fr 1.3fr 0.75fr 0.8fr 2.1fr;
     border: 1px solid var(--foreground);
@@ -56,7 +57,6 @@
   .cutting-shift { margin: 1pt 2pt 0 0; padding: 0.5pt 4pt; border: 1pt solid #000; background: var(--tag, #000); color: var(--tag-ink, #fff); font-size: 9pt; font-weight: 800; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .cutting-block { margin-top: 1pt; padding: 0 1.5pt; border-width: 1pt; font-size: 6pt; white-space: nowrap; overflow-wrap: normal; }
   .cutting-slot time, .cutting-unit, .cutting-time-fields, .cutting-batch-field { font-size: 8pt; }
-  .cutting-time-fields { row-gap: 3mm; }
   .cutting-strip { margin-bottom: 2mm; break-inside: avoid; }
   .cutting-strip .cutting-strip-head { width: 14mm; text-align: left; }
   /* Up to 32 lanes across A4 landscape: tight cells, codes and tags never break mid-word. */
@@ -64,7 +64,7 @@
   .cutting-strip td .font-bold, .cutting-strip td strong { white-space: nowrap; }
   .cutting-strip td .cutting-block { font-size: 5pt; padding: 0 0.5pt; letter-spacing: 0; }
   .cutting-strip td .text-muted-foreground { font-size: 5pt !important; }
-  .cutting-batch-field { padding-block-start: 1lh; } /* Align with End. */
+  .cutting-batch-field { padding-block-start: calc(1lh + var(--cutting-time-row-gap)); } /* Align with End. */
   .cutting-blank { width: 18mm; }
   .cutting-times .cutting-blank { width: 34mm; }
   .cutting-batch .cutting-blank { width: 16mm; }
