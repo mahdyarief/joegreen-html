@@ -1,4 +1,4 @@
-# Only the browser-loaded site goes into the image (mirrors .gitlab-ci.yml).
+# Only the browser-loaded site goes into the image.
 .git/
 .omc/
 .trail/

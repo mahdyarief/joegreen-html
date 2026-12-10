@@ -1,18 +1,10 @@
-pages:
-  stage: deploy
-  image: alpine:latest
+build:
+  stage: build
+  image: docker
+  before_script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" "$CI_REGISTRY" --password-stdin
   script:
-    - apk add --no-cache rsync >/dev/null
-    - mkdir -p public
-    # Plain HTML/JS mock app: no build step. Mirror the whole site into public/,
-    # excluding git metadata, session state and non-site folders.
-    # NOTE: keep this on ONE line — gitlab-runner 14 does not join backslash line continuations.
-    - rsync -a --delete --exclude='.git/' --exclude='.omc/' --exclude='.trail/' --exclude='.github/' --exclude='.freebuff/' --exclude='.impeccable/' --exclude='app-source/' --exclude='docs/' --exclude='journal/' --exclude='scripts/' --exclude='workflow/' --exclude='node_modules/' --exclude='public/' ./ public/
-    # COPY preserves host modes, so 0600 files would 403 under Pages too (same fix as Dockerfile).
-    - find public -type d -exec chmod a+rx {} +
-    - find public -type f -exec chmod a+r {} +
-  artifacts:
-    paths:
-      - public
+    - docker build -t "$CI_REGISTRY/$CI_PROJECT_PATH:latest" .
+    - docker push "$CI_REGISTRY/$CI_PROJECT_PATH:latest"
   only:
     - main
