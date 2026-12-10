@@ -8,3 +8,17 @@ build:
     - docker push "$CI_REGISTRY/$CI_PROJECT_PATH:latest"
   only:
     - main
+
+pages:
+  stage: deploy
+  image: alpine:latest
+  script:
+    - mkdir -p public
+    - cp -R index.html assets css js mobile public/
+    - find public -type d -exec chmod a+rx {} +
+    - find public -type f -exec chmod a+r {} +
+  artifacts:
+    paths:
+      - public
+  only:
+    - main
