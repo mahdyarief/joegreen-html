@@ -192,11 +192,13 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 
 ### INV-04 Adjustment: repack, recut, broken — Verify
 
-- [ ] **INV-04.1** Repack (out 6, in 5) and recut (old item out, new item in) leave stock equal to the physical count
-  with a history entry. Where: `adjustment-list.js`, `adjustment-add-modal.js`, `item-code-logic.js`.
-- [ ] **INV-04.2** Broken uses the Broken Product page and its reasons. Where: `broken-product-list.js`,
-  `broken-product-logic.js`. Done when: one broken piece deducts one from stock.
-- [ ] **INV-04.3** Broken Product in the menu with a permission (task MENU.5).
+- [x] **INV-04.1** (2026-12-09, prototype) Repack (out 6, in 5) and recut (old item out, new item in) leave stock equal
+  to the physical count with a history entry. Verified in Journey 2.1–2.5 (`--repack-chain`) and `scripts/inventory-check.mjs`.
+- [x] **INV-04.2** (2026-12-09, prototype) Broken uses the Broken Product page and its reasons (`broken-product-list.js`,
+  `broken-product-logic.js`). `api.brokenProduct.create` deducts `brokenQuantity` from `IN_STOCK` item stock and writes
+  an `OUT` movement (`BROKEN_PRODUCT`); verified in `scripts/inventory-check.mjs`.
+- [x] **INV-04.3** (2026-12-09, prototype) Broken Product is in the Inventory Management sidebar menu gated on
+  `inventory.repacking.read` (`js/menu.js`, MENU.5).
 
 ## Requirement changes — 2026-12-05 (SYNC: web ↔ mobile)
 
@@ -214,9 +216,9 @@ original SO. The production backend and native Adjustment integration remain ope
 - [x] **SYNC-04.1** (2026-12-08, prototype) Mobile Adjustment uses the web adjustments API and bundles (`js/api/adjustments.js`,
   `js/mock/stock.js`) instead of its copies, so a repack in the app shows on the web Adjustment list.
   Where: `mobile/data.js` (`adjustments`, `createAdjustment`, `listAdjustments`). Needs SYNC-08.1.
-- [ ] **SYNC-04.2** Plan bundles are accepted as sources (`QR_GENERATED`, `IN_STOCK`); sources become `INVALID`,
-  results get new QR that scan in through SYNC-02. Backend B12. Done when: repack a stocked plan bundle 6 → 5 in the
-  app, scan the new QR in, web stock equals 5.
+- [x] **SYNC-04.2** (2026-12-09, prototype) Plan bundles are accepted as sources (`QR_GENERATED`, `IN_STOCK`); sources
+  become `INVALID`, results get new QR that scan in through SYNC-02. Verified in Journey 2.4–2.5 (`--repack-chain`) and
+  `scripts/inventory-check.mjs`. Production backend remains under B12.
 - [x] **SYNC-04.3** (2026-12-08, prototype) Reason on repack-to-fewer and crush, and missing pieces back to the SO (**Decided 2026-12-05:** Q26). Where: `mobile/screens/adjustment-create.js`,
   `adjustment-add-modal.js`.
 
@@ -226,5 +228,6 @@ original SO. The production backend and native Adjustment integration remain ope
   Adjustment list and detail, and in Web stock movement history. A movement links back to its adjustment when the
   viewer has access. [Journey 2.5](../guided-journey/journey-2-stock-correction.md#end-to-end-workflow-connecting-from-journey-1)
   *(Proposed)* Filter the list by type.
-- [ ] **INV-04.6** A replacement at loading (S7) is recorded as a Repacking of the source bundle with a reason
-  (SYNC-04.3), so it can be found by "Replacement". Done when: searching the reason finds it.
+- [x] **INV-04.6** (2026-12-09, prototype) A replacement at loading (S7) is recorded as a Repacking of the source bundle
+  with a reason (SYNC-04.3), and `api.adjustments.list` + `adjustment-list.js` now support `searchReason` (and display
+  reasons on the row) so searching `"Replacement"` finds it. Verified in `scripts/inventory-check.mjs`.

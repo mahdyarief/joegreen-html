@@ -61,7 +61,21 @@ function prepareAdjustment(groups) {
 }
 
 export const adjustments = {
-  list({ searchNewItemCode = "", searchSourceItemCode = "", ...paging } = {}) { const rows = records.map(r => ({ ...r, newItemCodes: [...new Set(r.groups.flatMap(g => g.resultConfigs.map(c => c.itemCode)))], newBatchCodes: [...new Set(r.groups.flatMap(g => g.resultConfigs.map(c => c.batchCode)))], sourceItemCodes: [...new Set(r.groups.map(g => g.sourceItem.itemCode))] })).filter(r => (!searchNewItemCode || r.newItemCodes.some(c => c.toLowerCase().startsWith(searchNewItemCode.toLowerCase()))) && (!searchSourceItemCode || r.sourceItemCodes.some(c => c.toLowerCase().startsWith(searchSourceItemCode.toLowerCase())))); return delay(paginate(rows, paging)); },
+  list({ searchNewItemCode = "", searchSourceItemCode = "", searchReason = "", ...paging } = {}) {
+    const reasonNeedle = searchReason.trim().toLowerCase();
+    const rows = records.map(r => ({
+      ...r,
+      newItemCodes: [...new Set(r.groups.flatMap(g => g.resultConfigs.map(c => c.itemCode)))],
+      newBatchCodes: [...new Set(r.groups.flatMap(g => g.resultConfigs.map(c => c.batchCode)))],
+      sourceItemCodes: [...new Set(r.groups.map(g => g.sourceItem.itemCode))],
+      reasons: [...new Set(r.groups.map(g => g.reason).filter(Boolean))],
+    })).filter(r =>
+      (!searchNewItemCode || r.newItemCodes.some(c => c.toLowerCase().startsWith(searchNewItemCode.toLowerCase())))
+      && (!searchSourceItemCode || r.sourceItemCodes.some(c => c.toLowerCase().startsWith(searchSourceItemCode.toLowerCase())))
+      && (!reasonNeedle || r.reasons.some(reason => reason.toLowerCase().includes(reasonNeedle)))
+    );
+    return delay(paginate(rows, paging));
+  },
   get(id) {
     const row = records.find(record => record.id === id);
     if (!row) return fail("Adjustment not found");

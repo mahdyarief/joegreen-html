@@ -9,8 +9,9 @@ New menu item under **Inventory Management**. Requirement: INV-06 (and §7.1) in
   Where: new `js/pages/inventories/qr-authorization.js`, `js/routes.js`, menu (MENU.4).
   Done when: the list matches the roles' permissions.~~ Struck 2026-12-05: Q10 decided, QR access stays in Role
   Management; no new page.
-- [ ] **INV-06.2** Only users with the adjust permission can change a QR quantity or repack (checks in INV-02.4 and
-  Adjustment). Done when: actions hidden without the permission.
+- [x] **INV-06.2** (2026-12-09) Only users with the adjust permission (`inventory.repacking.create`) can change a QR
+  quantity or repack (`canChangeBundleQuantity` in `js/api/stock-bundle-quantity.js`, `+ Add Adjustment` in
+  `adjustment-list.js` and `mobile/screens/adjustments.js`). Verified in browser by `scripts/access-check.mjs`.
 
 ## Requirement changes — 2026-12-05 (SYNC: web ↔ mobile)
 
@@ -21,10 +22,12 @@ never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
 
 ### SYNC-09 Same users and permissions — Verify
 
-- [ ] **SYNC-09.1** Mobile login uses the web mock users and roles (already: `mobile/data.js` → `js/mock/users.js`);
+- [x] **SYNC-09.1** (2026-12-09) Mobile login uses the web mock users and roles (`mobile/data.js` → `js/mock/users.js`);
   tabs and actions follow the same codes (`inventory.qr_batch.*`, `inventory.stock_movement.*`,
-  `inventory.repacking.*`). Done when: a role edited in Role Management changes the app's tabs after re-login.
-- [ ] **SYNC-09.2** QR Authorization (INV-06.1) lists who can use each app action. Done when: list matches the app.
+  `inventory.repacking.*`). Verified in browser by `scripts/access-check.mjs`: granting Stock In shows only Stock In on
+  Mobile, and revoking Stock In in Role Management removes access (`No active scanner permissions assigned.`) on re-login.
+- [ ] ~~**SYNC-09.2** QR Authorization (INV-06.1) lists who can use each app action. Done when: list matches the app.~~
+  Struck 2026-12-09: `INV-06.1` was struck on 2026-12-05 (Q10 decided QR access stays in Role Management; no separate page).
 
 ### Decision 2026-12-05 (open question 10): Role Management + Warehouse role
 

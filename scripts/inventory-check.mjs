@@ -78,13 +78,17 @@ await assert.rejects(brokenProduct.create({bundleCode:stocked.bundleCode,brokenQ
 await assert.rejects(brokenProduct.create({bundleCode:stocked.bundleCode,brokenQuantity:1,reason:"TOO_COARSE"}),/Please select reason/);
 await brokenProduct.create({bundleCode:stocked.bundleCode,brokenQuantity:1,reason:"CRACK_BROKEN_PANEL",remarks:"QA"});
 assert.equal((await brokenProduct.list({status:"Reported",pageSize:100})).data.length,1);
+assert.equal(stockedItem.stockPcs,initialStock-1,"INV-04.2: one broken piece deducts one from stock");
+stockedItem.stockPcs=initialStock;
 
 assert.equal((await adjustments.list({pageSize:100})).data.length,0);
-const adjustment=await adjustments.create({groups:[{ProductMasterId:stocked.ProductMaster.id,sourceLengthMm:stocked.Item.lengthMm,sourceBundleIds:[stocked.id],results:[{lengthMm:1500,bundles:[{qty:1,piecesCount:stocked.piecesCount}]}]}]});
+const adjustment=await adjustments.create({groups:[{ProductMasterId:stocked.ProductMaster.id,sourceLengthMm:stocked.Item.lengthMm,sourceBundleIds:[stocked.id],reason:"Replacement at loading — damaged edge",results:[{lengthMm:1500,bundles:[{qty:1,piecesCount:stocked.piecesCount}]}]}]});
 const detail=await adjustments.get(adjustment.id);
 assert.equal(detail.generatedBundles.length,1);
 assert.equal(detail.groups[0].summary.offcutLengthMm,stocked.piecesCount*1500);
 assert.equal(stocked.status,"INVALID");
+assert.equal((await adjustments.list({searchReason:"Replacement",pageSize:100})).data.length,1,"INV-04.6: searching by reason finds replacement adjustment");
+assert.equal((await adjustments.list({searchReason:"Unrelated",pageSize:100})).data.length,0);
 await assert.rejects(adjustments.create({groups:[{ProductMasterId:stocked.ProductMaster.id,sourceLengthMm:stocked.Item.lengthMm,sourceBundleIds:[stocked.id],results:[]}]}),/QR Generated/);
 console.log("PASS: staged stock, closed-lane validation, empty broken/repacking history, and local scan/repacking actions");
 
