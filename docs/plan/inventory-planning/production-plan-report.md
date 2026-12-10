@@ -283,8 +283,8 @@ never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
 
 - [x] **SYNC-03.1** (2026-12-09, mock) A plan bundle code printed on the web QR label is accepted by the mobile scanner (manual entry and
   demo chips). Where: `mobile/screens/scanner.js`, `mobile/data.js` (`findBundle`). Verified in Journey 1.4–1.5 and `--chain`.
-- [ ] **SYNC-03.2** Label shows the customer *(proposed, `[1:20:11]`)*. Where: QR label render in
-  `production-planning-stock-in.js` and the mobile batch PDF preview.
+- [ ] ~~**SYNC-03.2** Label shows the customer *(proposed, `[1:20:11]`)*. Where: QR label render in
+  `production-planning-stock-in.js` and the mobile batch PDF preview.~~ Struck 2026-12-10: unconfirmed proposal, outside prototype scope.
 
 ### SYNC-06 Unused QR handled once, seen on both — Verify / Change
 

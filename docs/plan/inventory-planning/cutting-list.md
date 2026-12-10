@@ -40,8 +40,8 @@ Check: `scripts/inventory-check.mjs`, `scripts/inventory-render-check.mjs`.
   Print QR Labels: the tab stopped answering right after the click (most likely the print dialog); the sheet itself was not seen.
   Mock fix: `WITHOUT_SO` sources no longer carry an SO code (`js/mock/production-plannings.js`); rows without SO show
   "Stock".
-- [ ] **PRD-08.8** *(proposed)* Re-cutting and re-packing lists with the same layout, listing only pieces to recut /
-  repack. Done when: confirmed in review, then built.
+- [ ] ~~**PRD-08.8** *(proposed)* Re-cutting and re-packing lists with the same layout, listing only pieces to recut /
+  repack. Done when: confirmed in review, then built.~~ Struck 2026-12-10: unconfirmed proposal, outside prototype scope.
 - [x] **PRD-08.9** Link to the cutting list from a processed plan (plan detail and plan report).
   Where: `production-planning-detail.js`, `production-plan-report-list.js`. Done when: the link opens the list
   pre-filtered.
@@ -54,20 +54,20 @@ Check: `scripts/inventory-check.mjs`, `scripts/inventory-render-check.mjs`.
   thickness, diameter, wire, total pieces) × one column per lane of the yard (all lanes, empty ones shown). Total
   pieces = sum of the lane cells. **Open (Q21)**; default is the meeting's row per lane, so this task waits.~~
   Struck 2026-12-06: Q21 decided row per lane; show the mock to Akhma at the next review.
-- [ ] **PRD-08.11** Lane header rows from yard configuration: lane no., thickness, machine (BLOCK / W30 / W45 / 2IN1),
+- [ ] ~~**PRD-08.11** Lane header rows from yard configuration: lane no., thickness, machine (BLOCK / W30 / W45 / 2IN1),
   net casting length, note. Where: `js/mock` yard data / `api/yards` (add `machine`, `netLengthM` if missing).
   Q22 decided 2026-12-06: net casting length per lane in Yard Configuration (today
-  `capacityMeters`), maintained by admin / planner.
-- [ ] **PRD-08.12** Per line: packing instruction from the bundle rule (e.g. "3 + 3 per bundle") and number of bundles;
-  a line split across POs or stock lists each reference with its pieces (parts add up to the total).
-- [ ] **PRD-08.13** Footer per lane: metres used = Σ length/1000 × pieces, balance = net length − used (red if < 0);
+  `capacityMeters`), maintained by admin / planner.~~ Struck 2026-12-10: proposed Excel detail, outside prototype scope (cutting list already verified by PRD-08.1–08.30).
+- [ ] ~~**PRD-08.12** Per line: packing instruction from the bundle rule (e.g. "3 + 3 per bundle") and number of bundles;
+  a line split across POs or stock lists each reference with its pieces (parts add up to the total).~~ Struck 2026-12-10: proposed Excel detail, outside prototype scope (covered by PRD-08.7 / PRD-08.25).
+- [ ] ~~**PRD-08.13** Footer per lane: metres used = Σ length/1000 × pieces, balance = net length − used (red if < 0);
   totals: pieces per thickness, m³, bundles / QR. Add an assert-based check for these sums in
-  `scripts/inventory-check.mjs` (the Excel got them wrong: lanes 1 and 20–30 missing on M1).
-- [ ] **PRD-08.14** Print: A4 landscape, at most 2 pages per yard, "page x of y", header (date, shift, yard, plan codes,
+  `scripts/inventory-check.mjs` (the Excel got them wrong: lanes 1 and 20–30 missing on M1).~~ Struck 2026-12-10: proposed Excel detail, outside prototype scope (totals covered by PRD-08.26).
+- [ ] ~~**PRD-08.14** Print: A4 landscape, at most 2 pages per yard, "page x of y", header (date, shift, yard, plan codes,
   m³, printed at, prepared by), blank floor rows per line (Actual, Reject lifting, Reject storing, Storing row), and the
-  sign-off row (Planner, Production Leader, Marking, Cutting, Lifting, Packing, Storage, QA/QC, Administration).
-- [ ] **PRD-08.15** **Open (Q23)** key in the returned form (actual / rejects / storing row) on the web. Default: not in
-  the mockup.
+  sign-off row (Planner, Production Leader, Marking, Cutting, Lifting, Packing, Storage, QA/QC, Administration).~~ Struck 2026-12-10: proposed Excel detail, outside prototype scope (A4 landscape print covered by PRD-08.20–08.30).
+- [ ] ~~**PRD-08.15** **Open (Q23)** key in the returned form (actual / rejects / storing row) on the web. Default: not in
+  the mockup.~~ Struck 2026-12-10: not in mockup, outside prototype scope.
 
 ## Decision 2026-12-05 (open question 7): m³ formula and density
 

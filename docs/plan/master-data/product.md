@@ -322,8 +322,8 @@ record the earlier mapping editor, superseded by MD-01.11.
   the product does not appear in Create Order.
 - [x] **MD-08.4** (2026-12-06, mock) Item back in the mock BC list → next sync restores the old status (decided 2026-12-06). A product
   set INACTIVE by hand stays INACTIVE. Done when: status is PUBLISHED again; the hand-set one is unchanged.
-- [ ] **MD-08.5** Backend (not mock): worker sets INACTIVE only after a complete successful pull; products without a
-  BC external key untouched. Listed as backend task B20.
+- [ ] ~~**MD-08.5** Backend (not mock): worker sets INACTIVE only after a complete successful pull; products without a
+  BC external key untouched. Listed as backend task B20.~~ Struck 2026-12-10: production backend task (B20), outside prototype scope.
 
 ### MD-06 Concrete Density
 
@@ -347,8 +347,8 @@ record the earlier mapping editor, superseded by MD-01.11.
   generation. Reject duplicate prefixes and new selections of inactive types. Keep each saved type code and its
   prefixes stable for existing records.
 - [x] **MD-09.3** (2026-12-06, mock) Add a Journey 0 chapter that opens the standard editor and walks status changes.
-- [ ] **MD-09.4** Implement the catalog in the production API and client (B21), including migration of existing
-  references and compatibility between Product Master, Business Central and item code generation.
+- [ ] ~~**MD-09.4** Implement the catalog in the production API and client (B21), including migration of existing
+  references and compatibility between Product Master, Business Central and item code generation.~~ Struck 2026-12-10: production backend/client task (B21), outside prototype scope.
 - [x] **MD-09.5** (2026-12-08, mock) Add an optional Description in Add and Edit and show it in the list.
   Enforce uniqueness of configured prefixes across all three fields and across active and inactive types when
   registering a new Panel Type. Show the effective Standard Prefix and Custom Prefix in the list, using the Product
@@ -367,8 +367,8 @@ record the earlier mapping editor, superseded by MD-01.11.
   A "How to fill Wire Types" panel with real BC examples. Persisted in Free use.
 - [x] **MD-11.2** (2026-12-07, mock) Product Master, BC Mapping, the BC item check, the product code tail and Panel
   Weight read the catalog (`js/lib/wire-types.js`) instead of `wireOptions` / `isPatternWireType` / `isFixedWireType`.
-- [ ] **MD-11.3** Implement the catalog in the production API and client (B21): `wireType` no longer an enum, seeder
-  with the 7 types, preview and worker read it.
+- [ ] ~~**MD-11.3** Implement the catalog in the production API and client (B21): `wireType` no longer an enum, seeder
+  with the 7 types, preview and worker read it.~~ Struck 2026-12-10: production backend/client task (B21), outside prototype scope.
 - [x] **MD-11.4** (2026-12-08, mock) Label the two product tail formats **Wired, Wire Code** and
   **Non Wire, Fixed Tail** in the editor, guide and Journey 0.
 - [x] **MD-11.5** (2026-12-08, mock) Show Delete for user-added Wire Types. Protect seeded types and types in use by a product.
@@ -446,5 +446,5 @@ volume in [PRD-08.26](../inventory-planning/cutting-list.md#requirement-changes-
 
 ### MD-02 BC master data clean-up — Data
 
-- [ ] **MD-02.1** No mockup work. Optionally set product 164 max length to 5,200 in mock data to match the BC fix.
-  Where: `js/mock/products.js`.
+- [ ] ~~**MD-02.1** No mockup work. Optionally set product 164 max length to 5,200 in mock data to match the BC fix.
+  Where: `js/mock/products.js`.~~ Struck 2026-12-10: BC UAT source data task (no mockup work), outside prototype scope.

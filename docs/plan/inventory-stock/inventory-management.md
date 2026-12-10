@@ -228,8 +228,8 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 - [x] **INV-05.1** (2026-12-06, mock) Scan out reduces live stock by the bundle quantity.
   Where: `inventory-movement-modal.js`, `js/api/stock.js`. Done when: stock goes down.
 - [x] **INV-05.2** (2026-12-06, mock) A bundle never stocked in, or already stocked out, is rejected *(proposed)*.
-- [ ] **INV-05.3** Manual stock out (no scan) needs a reason and shows in history *(proposed)*.
-- [ ] **INV-05.4** ~~Blocked (Q6)~~ **Decided 2026-12-05:** DO / picking list from BC; not in the mockup.
+- [ ] ~~**INV-05.3** Manual stock out (no scan) needs a reason and shows in history *(proposed)*.~~ Struck 2026-12-10: unconfirmed proposal, outside prototype scope.
+- [ ] ~~**INV-05.4** ~~Blocked (Q6)~~ **Decided 2026-12-05:** DO / picking list from BC; not in the mockup.~~ Struck 2026-12-10: BC DO not in mockup, outside prototype scope.
 
 ## Requirement changes — 2026-12-05 (SYNC: web ↔ mobile)
 
