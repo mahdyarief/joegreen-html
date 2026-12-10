@@ -11,6 +11,8 @@ import { mountRoleSwitcher } from "./role-switcher.js";
 export default function LoginPage(el, { navigate }) {
   document.title = "Login | JOE Green";
   const version = document.querySelector('meta[name="app-version"]')?.content ?? "local";
+  const revision = document.querySelector('meta[name="app-revision"]')?.content;
+  const versionLabel = revision ? `${version} (${revision})` : version;
   el.innerHTML = html`
     <a href="#/journeys" class="btn fixed right-6 top-6 z-10" data-variant="outline" data-size="sm" aria-label="Guided journeys" title="Guided journeys">${icon("map", 'class="size-4"')}Guided journeys</a>
     <div class="flex min-h-0 flex-col justify-center gap-8 sm:gap-14 px-4 py-6 sm:px-6 lg:px-8">
@@ -35,7 +37,7 @@ export default function LoginPage(el, { navigate }) {
       </form>
       <div data-role-switcher></div>
     </div>
-    <footer class="mt-4 text-center text-xs text-muted-foreground">Web app version <code>${version}</code></footer>`;
+    <footer class="mt-4 text-center text-xs text-muted-foreground">Web app version <code>${versionLabel}</code></footer>`;
 
   const signIn = (user) => {
     auth.save(user);
