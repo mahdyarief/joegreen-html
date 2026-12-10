@@ -700,6 +700,8 @@ Acceptance: close a test SO in BC (UAT), run the sync → it is no longer listed
 selection; the order shows status Closed in the order list and its detail and history are still readable. Confirm a
 plan → its SO lines show as closed in BC.
 
+**EO implementation blocker (2026-12-10):** Deferred pending Business Central APIs (`B4`, `B17`). EO currently supports SO Staging push only; no BC endpoint is available yet to pull Closed SO status or close SO lines on plan Process. Because confirmed orders in EO cannot be cancelled or item-edited and delivery transitions are disabled, EO Monitor retains its existing `firstConfirmedAt IS NOT NULL` filter until `order_closed` and BC sync ship together.
+
 ### PRD-03 Bundling rule: one Product ID per lane — Change
 
 Source: notes, `[48:20]–[51:33]`, client feedback `feedback/client#1.md` 12:03 ("Product ID must match under same lanes - except length"). Implements the lane rules in §4.
