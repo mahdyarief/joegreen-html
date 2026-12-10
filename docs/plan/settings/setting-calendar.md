@@ -1,4 +1,4 @@
-# Delivery Calendar
+# System Settings (ex-Delivery Calendar)
 
 | | |
 |---|---|
@@ -18,7 +18,7 @@
 ## Screens
 
 ### `/settings/setting-calendar`
-- `document.title = "Delivery Calendar | JOE Green"`. `pageTitle({ title: "Delivery Calendar", description: "Manage lead time and blackout dates for order deliveries." })` (`route.tsx:9-17`). No back link, no header action.
+- `document.title = "System Settings | JOE Green"`. `pageTitle({ title: "System Settings", description: "Manage lead time, blackout dates and the planning auto-save interval." })`. No back link, no header action.
 - Body: column of two cards, `gap-8`, `py-6` (`blackout-list.tsx:357`).
 
 #### Card 1 — Lead Time Settings (`blackout-list.tsx:358-440`)
@@ -28,7 +28,7 @@
 | Column label (bold) | Setting key | Input | Helper text (muted, xs) |
 |---|---|---|---|
 | `Delivery` | `delivery.leadTimeDays` | `input type=number min=0`, required, error `Required` | `Minimum number of days required between order date and delivery date` |
-| `Self Collection` | `collection.leadTimeDays` | same | `Minimum number of days required between order date and collection date` |
+| ~~`Self Collection`~~ | `collection.leadTimeDays` | *(hidden from UI post-ORD-07 — panels follow delivery lead time + blackout, accessories allow today; DB/mock row kept for backward compatibility)* | — |
 
 - Input + `SAVE` button (primary, uppercase text exactly `SAVE`) on one row (`flex items-start gap-3`, input `flex-1`).
 - Initial value = `Number(setting.value)` from lead-times query (`:57-78`).
@@ -126,8 +126,9 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
   planning auto-save cadence (PRD-06.4).
 - Result 2026-12-05 (MD-05): mock setting `planning.autoSaveMinutes` = 1 (`js/mock/settings.js`, source: requirement MD-05;
   not in the backend yet, see backend item B6). New card **Production Planning → Draft auto-save (minutes)** on this
-  page, edit needs `settings.system_setting.manage`, minimum 1. The lead-time forms now share one renderer with it
+  page, edit needs `settings.system_setting.manage`, allowed integer range **1–60** minutes. The lead-time form now shares one renderer with it
   (same labels and messages as before).
+- Alignment update (2026-12-10): renamed menu & page title from **Delivery Calendar** to **System Settings** (route `/settings/setting-calendar` unchanged), hid `Self Collection` lead time input from UI post-`ORD-07` (keeping `collection.leadTimeDays` in data/API for backward compatibility), and bounded `planning.autoSaveMinutes` to `1–60` minutes.
 - Verified 2026-12-08 in [planning-draft-check.mjs](../../../scripts/planning-draft-check.mjs). Changing the setting
   from 1 to 2 minutes changes the timer on the next planning wizard. The draft is absent at the old interval and
   saved at the configured one.

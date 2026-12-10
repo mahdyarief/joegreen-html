@@ -64,7 +64,7 @@ const adminMenus = [
     item("Customer Complaint / Panel Replacement", "/reports/broken-products", "reports.customer_complaint.read", "alert"),
   ]),
   item("Settings", "/settings", null, "settings", [
-    item("Delivery Calendar", "/settings/setting-calendar", "settings.system_setting.read", "calendar"),
+    item("System Settings", "/settings/setting-calendar", "settings.system_setting.read", "calendar"),
     item("BC Integration Logs", "/settings/bc-integration-logs", "settings.system_setting.manage", "clock"),
     item("User Guide", "/settings/user-guide", "settings.user_guide.read", "note"),
   ]),

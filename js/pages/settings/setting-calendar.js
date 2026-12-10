@@ -10,12 +10,12 @@ import { ask, loading, queryState } from "./settings-ui.js";
 
 const date = v => new Date(`${v}T00:00:00`).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
 export default async function Calendar(el, ctx) {
-  document.title = "Delivery Calendar | JOE Green";
+  document.title = "System Settings | JOE Green";
   const state = queryState(ctx);
   if (state.normalize()) return;
   let modal, rows = [], disposed = false, statusSaving = false;
   const can = action => auth.has(`settings.delivery_blackout.${action}`);
-  el.innerHTML = html`${pageTitle({ title: "Delivery Calendar", description: "Manage lead time, blackout dates and the planning auto-save interval." })}<div class="flex min-w-0 flex-col gap-8 p-4 lg:px-6 py-6"><div class="card"><header><h2>Lead Time Settings</h2></header><section id="lead-times">${loading()}</section></div><div class="card"><header><h2>Production Planning</h2></header><section id="planning-settings">${loading()}</section></div>${can("read") ? html`<div class="card min-w-0"><header class="flex flex-wrap items-center justify-between gap-3"><div><h2>Blackout Dates</h2><p>Dates when delivery is not available</p></div>${can("create") ? html`<button class="btn" id="add-blackout">${icon("plus")}Add Blackout Date</button>` : ""}</header><section id="blackouts" class="min-w-0">${loading()}</section></div>` : ""}</div>`;
+  el.innerHTML = html`${pageTitle({ title: "System Settings", description: "Manage lead time, blackout dates and the planning auto-save interval." })}<div class="flex min-w-0 flex-col gap-8 p-4 lg:px-6 py-6"><div class="card"><header><h2>Lead Time Settings</h2></header><section id="lead-times">${loading()}</section></div><div class="card"><header><h2>Production Planning</h2></header><section id="planning-settings">${loading()}</section></div>${can("read") ? html`<div class="card min-w-0"><header class="flex flex-wrap items-center justify-between gap-3"><div><h2>Blackout Dates</h2><p>Dates when delivery is not available</p></div>${can("create") ? html`<button class="btn" id="add-blackout">${icon("plus")}Add Blackout Date</button>` : ""}</header><section id="blackouts" class="min-w-0">${loading()}</section></div>` : ""}</div>`;
   const table = el.querySelector("#blackouts");
   function renderRows() {
     if (disposed || !table) return;
@@ -74,14 +74,14 @@ export default async function Calendar(el, ctx) {
     }
     b.disabled = false;
   });
-  // One form per system setting; the lead times and the planning auto-save interval (MD-05) share this renderer.
+  // One form per system setting; the delivery lead time and the planning auto-save interval (MD-05) share this renderer.
+  // Self Collection lead time (collection.leadTimeDays) is hidden from UI post-ORD-07 (panels follow delivery lead time + blackout; accessories allow today).
   const SETTING_FIELDS = {
     "#lead-times": [
       { key: "delivery.leadTimeDays", label: "Delivery", min: 0, hint: "Enter the minimum lead time in whole days and save. Order entry uses it to calculate the earliest delivery date.", ok: "Leadtime updated successfully", fail: "Failed to update leadtime", missing: "Leadtime not found" },
-      { key: "collection.leadTimeDays", label: "Self Collection", min: 0, hint: "Enter the minimum lead time in whole days and save. Order entry uses it to calculate the earliest collection date.", ok: "Leadtime updated successfully", fail: "Failed to update leadtime", missing: "Collection leadtime not found" },
     ],
     "#planning-settings": [
-      { key: "planning.autoSaveMinutes", label: "Draft auto-save (minutes)", min: 1, hint: "Enter a whole number of minutes, then save. Create or reopen a planning draft to use the new interval.", ok: "Auto-save interval updated successfully", fail: "Failed to update auto-save interval", missing: "Auto-save setting not found" },
+      { key: "planning.autoSaveMinutes", label: "Draft auto-save (minutes)", min: 1, max: 60, hint: "Enter a whole number of minutes (1–60), then save. Create or reopen a planning draft to use the new interval.", ok: "Auto-save interval updated successfully", fail: "Failed to update auto-save interval", missing: "Auto-save setting not found" },
     ],
   };
   async function loadLeadTimes() {
@@ -90,7 +90,7 @@ export default async function Calendar(el, ctx) {
       const manage = auth.has("settings.system_setting.manage");
       for (const [selector, fields] of Object.entries(SETTING_FIELDS)) {
         const target = el.querySelector(selector);
-        target.innerHTML = html`<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">${fields.map((f, i) => html`<form data-field="${i}" class="flex flex-col gap-3" novalidate><label class="font-semibold" for="${f.key}">${f.label}</label><div class="flex items-start gap-3"><div class="field flex-1 min-w-0"><input id="${f.key}" aria-label="${f.label}" name="value" type="number" min="${f.min}" step="1" required data-required="Required" value="${settings.find(r => r.key === f.key)?.value ?? ""}" ${manage ? "" : "disabled"}></div>${manage ? html`<button class="btn" type="submit">SAVE</button>` : ""}</div><p class="text-xs text-muted-foreground">${f.hint}</p></form>`)}</div>`;
+        target.innerHTML = html`<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">${fields.map((f, i) => html`<form data-field="${i}" class="flex flex-col gap-3" novalidate><label class="font-semibold" for="${f.key}">${f.label}</label><div class="flex items-start gap-3"><div class="field flex-1 min-w-0"><input id="${f.key}" aria-label="${f.label}" name="value" type="number" min="${f.min}" ${f.max != null ? html`max="${f.max}"` : ""} step="1" required data-required="Required" value="${settings.find(r => r.key === f.key)?.value ?? ""}" ${manage ? "" : "disabled"}></div>${manage ? html`<button class="btn" type="submit">SAVE</button>` : ""}</div><p class="text-xs text-muted-foreground">${f.hint}</p></form>`)}</div>`;
         target.querySelectorAll("form").forEach(form => form.addEventListener("submit", async e => {
           e.preventDefault(); if (!manage || !validate(form)) return;
           const f = fields[form.dataset.field], setting = settings.find(r => r.key === f.key);
