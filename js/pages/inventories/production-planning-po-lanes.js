@@ -11,6 +11,16 @@ const creationStatus = {
   4: { tone: "FAILED", label: "Business Central creation failed" },
 };
 
+// PRD-11.1 (Q9 decided 2026-12-06): Under < 95%, Optimal 95–100%, Over > 100%.
+export function laneUtilization(usedMm, capacityMm) {
+  if (!(capacityMm > 0)) return null;
+  const ratio = usedMm / capacityMm;
+  const pct = Math.round(ratio * 1000) / 10;
+  if (usedMm > capacityMm) return { pct, state: "Over", tone: "FAILED", bar: "bg-destructive" };
+  if (ratio >= 0.95) return { pct, state: "Optimal", tone: "ACTIVE", bar: "bg-primary" };
+  return { pct, state: "Under", tone: "WARNING", bar: "bg-amber-500" };
+}
+
 export function planningLaneRows(detail) {
   const sources = new Map(detail.sources.map(source => [source.id, source]));
   const orders = new Map(detail.pos.map(order => [order.id, order]));
@@ -78,8 +88,14 @@ export function renderPlanningPoLanes(detail) {
     { title: "TOTAL PCS / BUNDLES", className: "text-right whitespace-nowrap", render: lane => html`<strong>${formatPlanningCount(lane.pcs)} / ${formatPlanningCount(lane.bundles)}</strong>` },
     { title: "USED / CAPACITY (m)", className: "text-right whitespace-nowrap", render: lane => {
       const remaining = lane.capacityMm - lane.usedMm;
-      return html`${formatPlanningMeters(lane.usedMm)} / ${formatPlanningMeters(lane.capacityMm)}
-        ${lane.capacityMm == null ? "" : html`<p class="text-xs ${remaining < 0 ? "text-destructive" : "text-muted-foreground"}">
+      const util = laneUtilization(lane.usedMm, lane.capacityMm);
+      const fill = util ? Math.min(100, Math.max(0, util.pct)) : 0;
+      return html`<div>${formatPlanningMeters(lane.usedMm)} / ${formatPlanningMeters(lane.capacityMm)}</div>
+        ${util ? html`<div class="mt-1 flex items-center justify-end gap-2">
+          <div class="h-1.5 w-24 overflow-hidden rounded-full bg-muted" aria-hidden="true"><div class="h-full ${util.bar}" style="width:${fill}%"></div></div>
+          ${statusBadge(util.tone, { label: `${util.state} (${util.pct}%)` })}
+        </div>` : ""}
+        ${lane.capacityMm == null ? "" : html`<p class="mt-0.5 text-xs ${remaining < 0 ? "text-destructive" : "text-muted-foreground"}">
           ${remaining < 0 ? "Over by" : "Remaining"} ${formatPlanningMeters(Math.abs(remaining))} m
         </p>`}`;
     } },

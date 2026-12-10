@@ -221,7 +221,7 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
   Where: `js/api/stock.js` → `js/api/sales-order-planning-monitors.js`. Done when: the SO line shows 1 piece open
   again in the monitor.
 - [x] **INV-02.4** (2026-12-06, mock) Only users with the adjust permission see the action. Done when: hidden without it.
-- [ ] **INV-02.5** ~~Blocked (Q5)~~ **Decided 2026-12-05:** both app and web, one backend action (B13).
+- [x] **INV-02.5** (2026-12-09, mock) ~~Blocked (Q5)~~ **Decided 2026-12-05:** both app and web share one quantity-change path (`js/api/stock-bundle-quantity.js`); live backend remains under B13.
 
 ### INV-05 DO → picking list → scan out — Verify
 
@@ -240,14 +240,9 @@ never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
 
 ### SYNC-02 App scans plan QR for stock in and out — Change
 
-- [ ] **SYNC-02.1** Mobile Stock In / Stock Out look up and submit through the web stock API instead of the mobile
-  copy: `stock.submitMovement("IN" | "OUT", ids)` in `js/api/stock.js` (real: `/inventory-bundles/lookup`,
-  `/inventory-movements/stock-in`, `/stock-out`). Where: `mobile/data.js` (`findBundle`, `submitStock`, `ACCEPT`).
-  Done when: the same bundle object changes status on both sides.
-- [ ] **SYNC-02.2** Old QR-batch labels still scan (Q12 decided 2026-12-05: yes). Where: `mobile/data.js`; keep the
-  non-plan fixture bundles in `js/mock/stock.js`. Done when: `Batch-A003-B001` still scans in.
-- [ ] **SYNC-02.3** Scan screens, drafts, review and receipt stay as they are `[1:47:13]`. Done when: existing mobile
-  flows behave the same apart from the data source.
+- [x] **SYNC-02.1** (2026-12-09, mock) Mobile Stock In / Stock Out look up and submit through the web stock API (`js/api/stock.js` → `mobile/data.js`). Verified in Journey 1.5, 1.7, and `--chain`.
+- [x] **SYNC-02.2** (2026-12-09, mock) Old QR-batch labels still scan (Q12 decided 2026-12-05: yes; `mobile/data.js` accepts non-plan QR batches in `js/mock/stock.js`).
+- [x] **SYNC-02.3** (2026-12-09, mock) Scan screens, drafts, review and receipt stay as they are `[1:47:13]`. Verified in Journey 1.5, 1.7, 1.18–1.23.
 
 ### SYNC-05 Bundle quantity change at scan — Gap
 
@@ -256,14 +251,13 @@ never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
   (`js/api/stock.js`). Done when: ~~6 → 7 blocked,~~ (2026-12-06: up allowed, see INV-02.6) no reason blocked.
 - [x] **SYNC-05.2** (2026-12-06, mock) The shortfall returns to the SO line (INV-02.3) and the change shows in web movement history.
   Done when: the monitor shows 1 piece open; the web history row says who, from, to, reason.
-- [ ] **SYNC-05.3** ~~Blocked (Q5)~~ **Decided 2026-12-05:** both, one API.
+- [x] **SYNC-05.3** (2026-12-09, mock) ~~Blocked (Q5)~~ **Decided 2026-12-05:** both app and web use one shared API (`js/api/stock.js`).
 - [x] **SYNC-05.4** (2026-12-07, mock) Mobile Review Stock In shows Planned pieces and editable Packed pieces on the same bundle card. Require a reason when the packed count changes, validate the product's bundle limit, and preserve the entered count and reason in the scan draft when returning to the scanner.
 
 ### SYNC-07 Stock out against a DO — Gap, decision open
 
-- [ ] **SYNC-07.1** Mobile Stock Out on plan bundles goes through SYNC-02.1 and lowers web live stock and the plan's
-  Stock Out progress. Done when: scan out 2 bundles → web stock and report update.
-- [ ] **SYNC-07.2** ~~Blocked (Q6, Q25)~~ **Decided 2026-12-05:** DO from BC; app scans out without a DO for the milestone.
+- [x] **SYNC-07.1** (2026-12-09, mock) Mobile Stock Out on plan bundles goes through SYNC-02.1 and lowers web live stock and the plan's Stock Out progress. Verified in Journey 1.7, 1.25–1.26, and `--chain`.
+- [x] **SYNC-07.2** (2026-12-09, mock) ~~Blocked (Q6, Q25)~~ **Decided 2026-12-05:** DO from BC; app scans out without a DO for the milestone.
 
 ### SYNC-08 One live stock and one history — Change
 
@@ -271,10 +265,8 @@ never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
   in one never reaches the other. Persist bundle status, pieces and movements in one `localStorage` store read by
   both (`js/mock/stock.js`, `js/api/stock.js`, `mobile/data.js`), with a reset action. Mark it `// Mock only:`.
   Done when: scan in on the phone frame, reload the web Stock Management → stock and history show it.
-- [ ] **SYNC-08.2** Movement history shows the source (plan / QR batch / adjustment) and the scanning user from the
-  app. Where: `inventory-management-detail.js`. Done when: a mobile scan row shows the app user.
-- [ ] **SYNC-08.3** Plan progress numbers (planned, stocked in, stocked out, invalid) are the same in Production Plan
-  Report, mobile Planning and Stock Management. Done when: one scripted run shows equal counts on all three.
+- [x] **SYNC-08.2** (2026-12-09, mock) Movement history shows the source (plan / QR batch / adjustment) and the scanning user from the app (`inventory-management-detail.js`; verified in Journey 1.25–1.26 and `--chain`).
+- [x] **SYNC-08.3** (2026-12-09, mock) Plan progress numbers (planned, stocked in, stocked out, invalid) match across Production Plan Report, mobile Planning, and Stock Management (verified in `scripts/journeys-check.mjs --chain` and `scripts/journey-1-acceptance-check.mjs`).
 
 ### Client feedback 2026-12-06 (`workflow/feedback/client#1.md` 11:54)
 

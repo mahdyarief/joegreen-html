@@ -404,10 +404,10 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 
 ### PRD-11 Lane utilization — Later
 
-- [ ] **PRD-11.1** Lane bar shows metres used / left and a state: Under, Optimal, Over. Q9 decided 2026-12-06: Under < 95 %,
-  Optimal 95–100 %, Over > 100 %; lane length = net casting length from Yard Configuration (PRD-08.11).
-  Where: lane cards in `production-planning-po-lanes.js`. Done when: an over-length lane shows Over and blocks
-  submit or offers reduce.
+- [x] **PRD-11.1** (2026-12-09, mock) Lane bar shows metres used / left and a state: Under (< 95%), Optimal (95–100%),
+  Over (> 100%) per Q9 (2026-12-06); lane length = net casting length from Yard Configuration. Implemented in
+  `js/pages/inventories/production-planning-po-lanes.js` (`laneUtilization` + bar/badge) and verified in
+  `scripts/inventory-render-check.mjs`; wizard blocks over-length allocation and offers Reduce Plan Qty to Fit (`prd05-planning-check.mjs`).
 
 ### Integrated staging samples (2026-12-07)
 

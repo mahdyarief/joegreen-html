@@ -71,8 +71,9 @@ Check: `scripts/inventory-check.mjs`, `scripts/inventory-render-check.mjs`.
 
 ## Decision 2026-12-05 (open question 7): m³ formula and density
 
-- [ ] **PRD-08.16** m³ = Σ (dry weight per m² × width × length × pieces) ÷ density of the panel type, density read from
-  the MD-06 setting, not from code. Where: `production-planning-volume.js` takes density from the settings mock
+- [x] **PRD-08.16** (2026-12-09, mock) m³ = Σ (dry weight per m² × width × length × pieces) ÷ density of the panel type,
+  density read from the MD-06 setting, not from code. Implemented in `js/pages/inventories/production-planning-volume.js`
+  and verified in `scripts/journey-0-integration-check.mjs` and `scripts/inventory-render-check.mjs`.
   (`js/api/settings.js`) instead of `concreteDensityKgPerM3` on the product. Done when: changing a density in Settings
   changes the m³ of a new plan and its cutting list.
 

@@ -272,23 +272,17 @@ never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
 
 ### SYNC-01 One QR source: the web plan — Change
 
-- [ ] **SYNC-01.1** Mobile Planning tab lists **web plans**, not "BATCH-…" QR batches: plan code, production date,
-  yard, shift, lanes, bundles, Stock In / Stock Out progress.
-  Where: `mobile/data.js` (`batches`, `batchView`, `listBatches`), `mobile/screens/planning.js`. Today the mock
-  renames each processed plan `BATCH-<plan code>` and drops yard / shift / lane. Done when: the plan code and yard
-  match Production Plan Report.
-- [ ] **SYNC-01.2** Mobile plan detail groups bundles by lane (lane code, product, length, bundles, stocked in), with
-  the QR image and PDF actions kept. Where: `mobile/screens/batch.js`. Done when: lane totals equal the web report.
-- [ ] **SYNC-01.3** "Create Production Plan" in the app hidden from planners and packers; kept behind
-  `inventory.qr_batch.create` for admins as "plan B". ~~Blocked (Q16, Q24)~~ **Decided 2026-12-05:** hidden, admin-only plan B.
-  Where: `mobile/screens/planning.js`, `mobile/screens/create-plan.js`. Done when: the demo planner / packer login
-  sees no create button.
+- [x] **SYNC-01.1** (2026-12-09, mock) Mobile Planning tab lists **web plans**, not "BATCH-…" QR batches: plan code, production date,
+  yard, shift, lanes, bundles, Stock In / Stock Out progress (`mobile/data.js`, `mobile/screens/planning.js`; verified in Journey 1.5).
+- [x] **SYNC-01.2** (2026-12-09, mock) Mobile plan detail groups bundles by lane (lane code, product, length, bundles, stocked in), with
+  the QR image and PDF actions kept (`mobile/screens/batch.js`; verified in Journey 1.5 & `--chain`).
+- [x] **SYNC-01.3** (2026-12-09, mock) "Create Production Plan" in the app hidden from planners and packers; kept behind
+  `inventory.qr_batch.create` for admins as "plan B". ~~Blocked (Q16, Q24)~~ **Decided 2026-12-05:** hidden, admin-only plan B (`mobile/screens/planning.js`).
 
 ### SYNC-03 Same label on web and app — Verify
 
-- [ ] **SYNC-03.1** A plan bundle code printed on the web QR label is accepted by the mobile scanner (manual entry and
-  demo chips). Where: `mobile/screens/scanner.js`, `mobile/data.js` (`findBundle`). Done when: every processed-plan
-  bundle code scans.
+- [x] **SYNC-03.1** (2026-12-09, mock) A plan bundle code printed on the web QR label is accepted by the mobile scanner (manual entry and
+  demo chips). Where: `mobile/screens/scanner.js`, `mobile/data.js` (`findBundle`). Verified in Journey 1.4–1.5 and `--chain`.
 - [ ] **SYNC-03.2** Label shows the customer *(proposed, `[1:20:11]`)*. Where: QR label render in
   `production-planning-stock-in.js` and the mobile batch PDF preview.
 
@@ -305,9 +299,8 @@ never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
 
 ### SYNC-10 BC from one path — Verify (backend)
 
-- [ ] **SYNC-10.1** Stock in of a plan bundle shows the lane's BC Production Order and a BC output status (posted /
-  failed + retry), same as the QR-batch path. Where: `mobile/data.js` (`submitStock` uses `bcPo`), web Stock
-  Management detail. Backend B14. Done when: a failed post can be retried from the web. The mock covers this in 1.21 and checks that retry leaves stock unchanged (2026-12-06).
+- [x] **SYNC-10.1** (2026-12-09, mock) Stock in of a plan bundle shows the lane's BC Production Order and a BC output status (posted /
+  failed + retry), same as the QR-batch path (`mobile/data.js`, web Stock Management detail). Mock covers this in Journey 1.21 and `scripts/journey-1-acceptance-check.mjs` (idempotent retry); live backend remains under B14.
 
 ### Decisions 2026-12-05 (open questions 16, 24, 28)
 
