@@ -66,6 +66,10 @@ sent to the client.
 - The card waits for the target to become visible, scrolls it into view and follows layout changes. Auto starts its
   delay when the control is available. Users can still complete the step through the highlighted control while the
   timer is running.
+- The card never cuts through a table header row. Inside a page it sits below the header it would cross when it still
+  clears the target from there (2026-12-09: chapter 1.3's Confirm bar sits under the Accessories List, so the card now
+  rests between the header and the bar instead of clipping the QUANTITY / WEIGHT labels). Its spacing is compact for
+  the same reason.
 - The dim layer does not block clicks on the target; other clicks are allowed too (the user is never trapped).
 - Overlay element `<jg-tour>` with `all:unset`: inside an open dialog Basecoat styles the dialog's children as its
   panel (white 28rem box with a transform), which showed as a white box and shifted the spotlight (2026-12-06).

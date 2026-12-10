@@ -36,6 +36,12 @@ Part of [Guided journeys](README.md). The [workflow](#end-to-end-workflow) maps 
 | 1.30 | Approve or reject replacement claims | Admin | Web | Approve the two missing pieces and reject the damage claim with a reason | ORD-09 |
 | 1.31 | Trace the replacement claims in the complaint report | Admin | Web | Find both claim IDs, quantities and statuses under the same order | ORD-09 |
 
+The `#/journeys` list groups these chapters by the five stages of the [workflow](#end-to-end-workflow): **Create order**
+(1.1, 1.8–1.11), **Approval and Sales Order confirmation** (1.2, 1.12–1.16, 1.24), **Production planning** (1.3, 1.4,
+1.17, 1.27), **Stock In and monitoring** (1.5, 1.18–1.23, 1.25, 1.26) and **Lane validation to Stock Out** (1.6, 1.7,
+1.28–1.31). Each chapter is listed once, in the stage where most of its walkthrough runs; the list follows the stage
+order, so chapter numbers are not sequential down the page. The table above keeps chapter order.
+
 Use **Next chapter** through 1.1–1.7 and 1.28–1.31 to carry the same order, plan and stock movements in one browser tab across roles and apps. Continue from 1.18 to 1.23 to trace the actual shortfall from Mobile to Web. **Start** opens each chapter independently and prepares its prerequisites through the mock APIs. The walkthrough uses the Free Use screens and validation.
 
 ## End-to-end workflow
@@ -287,3 +293,7 @@ connection and staging BC acceptance are outside the prototype acceptance criter
   the web and scanner handoff.
 - [x] 1-11 (2026-12-08) Map transaction branches and existing or external coverage, audit 1.1–1.26, link
   the actual Stock In shortfall from 1.18 to 1.23, and add the BC Production reference review as 1.27.
+- [x] 1-12 (2026-12-09) Group the `#/journeys` list by the five workflow stages (`orderToDeliveryStages` in
+  `js/tour/journeys.js`, shown with the same `phase` row as Journey 0), one stage per chapter, in the stage where most
+  of its walkthrough runs. Module load fails if a stage omits or repeats a chapter. Check: `journeys-check` filter
+  assertions (31 chapters, five stages in workflow order) and the `#/journeys?journey=1` render at 1440×900.

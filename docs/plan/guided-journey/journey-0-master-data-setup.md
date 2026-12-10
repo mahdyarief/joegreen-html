@@ -3,6 +3,8 @@
 Part of [Guided journeys](README.md). Added 2026-12-06 (user: start from master data setup: what is synced from BC
 and what is configured when BC changes). Runs before Journey 1: orders need customers, projects, products and yards.
 
+### Catalog setup and item review · 0.1–0.5
+
 | # | Chapter | Signed in as | Ends when |
 |---|---|---|---|
 | 0.1 | Manage the panel type catalog | Admin | Admin walks through Add panel type (verifying duplicate `XS` is blocked without saving), then deactivates and reactivates built-in X2. Delete applies to user-added, unused types (MD-09) |
@@ -10,18 +12,30 @@ and what is configured when BC changes). Runs before Journey 1: orders need cust
 | 0.3 | Set standard item lengths | Admin | 4300 mm is added to the standard lengths (MD-01) |
 | 0.4 | Review a BC groove variant | Admin | `PC10040046000100N0B` is reviewed in BC import (MD-01) |
 | 0.5 | Set concrete density for planning | Admin | XS Waterproof, X2 and the fallback values are saved (MD-06) |
+
+### Product import and sync · 0.6–0.9
+
+| # | Chapter | Signed in as | Ends when |
+|---|---|---|---|
 | 0.6 | Find and link a T45 BC variant | Admin | `PX` returns both `PS` and `PC`. Admin links `PS20000006003000T45` to its existing Product Master and verifies Imported after re-search (MD-01) |
 | 0.7 | Investigate a skipped BC item | Admin | Admin follows R1 to Panel Types, reactivates G2R1 and verifies the PG item now shows New (MD-01, MD-02) |
 | 0.8 | Recover a skipped wire type and publish | Admin | Admin follows the R2 skip for `PC20040042000700F45` to Wire Types, reactivates Rear, re-syncs and publishes the Draft F45 product (MD-01) |
 | 0.9 | Check product removal, failed pulls, and return | Admin | Failed pull keeps `PX1004002200XXXXF30` Published; omitted pull marks it Inactive; return restores Published (MD-08) |
+
+### Customer, project and yard · 0.10–0.12
+
+| # | Chapter | Signed in as | Ends when |
+|---|---|---|---|
 | 0.10 | Review a BC customer, users, and projects | Admin | Admin opens the customer linked to the staged order, checks Customer Users, and opens its Projects tab |
 | 0.11 | Inspect a project, allowed products, and users | Admin | Admin checks the staged project's BSO overview, Allowed Products (Self Collection), and assigned Customer Users |
 | 0.12 | Inspect a configured yard and lane capacity | Admin | Admin opens Edit on the staged yard, reviews net lane capacity (m), and hands off to Journey 1 (`order-create`) |
-| ~~—~~ | ~~Configure dry weight for a panel profile~~ | Admin | Removed 2026-12-07 with Panel Weight (MD-10.4) |
 
-All chapters are Web. Starting a chapter from the list loads its staging sample. **Next chapter** carries the current session settings and imports forward, including the handoff to Journey 1.1. The chapters follow
-the setup order: **Catalog settings and item review** (`0.1`–`0.5`) → **Product import, sync & lifecycle** (`0.6`–`0.9`) → **Customer,
-Project & Yard** (`0.10`–`0.12`). Use the same Panel Types, Wire Types, Import From BC and BC Integration Logs controls in guided and Free use sessions.
+~~Configure dry weight for a panel profile~~ was removed 2026-12-07 with Panel Weight (MD-10.4).
+
+All chapters are Web. Starting a chapter from the list loads its staging sample. **Next chapter** carries the current session settings and imports forward, including the handoff to Journey 1.1. The chapters follow the three
+setup phases above: **Catalog setup and item review** (`0.1`–`0.5`) → **Product import and sync** (`0.6`–`0.9`) → **Customer, project and
+yard** (`0.10`–`0.12`). The `#/journeys` list shows the same three phase groups above the chapters, and searching a phase name
+such as "catalog" keeps that group. Use the same Panel Types, Wire Types, Import From BC and BC Integration Logs controls in guided and Free use sessions.
 
 Chapter 0.6 uses the settings already in the session to find and link a verified BC variant. Chapters 0.7 and 0.8 demonstrate how inactive catalog entries cause BC skips and how to reactivate the type. Chapter 0.9 simulates an interrupted pull, an omitted `PC10040022000100F30` item and its return.
 
@@ -110,7 +124,7 @@ flowchart TD
         YARD["0.12 Open Yard Configuration"]
         LANE{"Active yard and configured BC lanes?"}
         CAPACITY["Set net casting capacity on available lanes\nLanes missing from BC are excluded"]
-        OPS["Truck and Delivery Calendar settings"]
+        OPS["Truck and Delivery Calendar settings\nLocal settings · no guided chapter"]
     end
     START --> CUSTOMER & YARD & OPS
     CUSTOMER --> PROJECT --> BSO
@@ -208,3 +222,10 @@ selected imports against local fixtures.
   flows, and connected `0.12` `next: "order-create"` to hand off cleanly into Journey 1.
 
 - [x] **0-23** (2026-12-08) Align the chapters and workflow with seeded type protection, Standard lengths in Panel Types, direct BC prefix search and item linking, and catalog recovery with a verified retry. Keep the Journey 1.1 handoff. Run `node scripts/journeys-check.mjs --master-data-chain` with the web server on port 5599.
+- [x] **0-24** (2026-12-09) Show the setup phases as groups in the `#/journeys` list: a `phase` on each chapter
+  (`js/tour/journeys.js`), one group row per phase (`js/pages/journeys.js`), and the phase name in the list search
+  (`js/tour/filter-chapters.js`), so the 12 chapters read as catalog → import/sync → customer/project/yard. Split the
+  chapter table below into the same three groups and re-checked every chapter number and branch of
+  `journey-0-workflow.mmd` against `js/tour/journeys.js` (chained `next` 0.1 → … → 0.12 → `order-create`, and local
+  settings marked as not a chapter). Check: `node scripts/journeys-check.mjs` filter assertions and the
+  `#/journeys?journey=0` render at 1440×900.

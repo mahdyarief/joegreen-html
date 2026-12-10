@@ -18,6 +18,15 @@ assert(ids(filterChapters(journeys, { search: stagingOrder.Project.code.toLowerC
 assert(ids(filterChapters(journeys, { search: deliveryExample.productCode.toLowerCase() })).includes("order-create"));
 assert.deepEqual(ids(filterChapters(journeys, { search: "packing expand" })), ["print", "production-reference-t45", "repack-short", "repack-review"]);
 assert.deepEqual(ids(filterChapters(journeys, { journey: "0" })), journeys[0].chapters.map((c) => c.id), "journey filter");
+const masterChapters = journeys.find((j) => j.no === 0).chapters;
+assert.deepEqual([...new Set(masterChapters.map((c) => c.phase))],
+  ["Catalog setup and item review", "Product import and sync", "Customer, project and yard"], "Journey 0 phases in setup order");
+const orderChapters = journeys.find((j) => j.no === 1).chapters;
+assert.deepEqual([...new Set(orderChapters.map((c) => c.phase))],
+  ["Create order", "Approval and Sales Order confirmation", "Production planning", "Stock In and monitoring", "Lane validation to Stock Out"],
+  "Journey 1 stages in workflow order");
+assert.equal(orderChapters.length, 31, "Journey 1 keeps all 31 chapters after grouping");
+assert.equal(new Set(orderChapters.map((c) => c.id)).size, orderChapters.length, "Journey 1 lists no chapter twice");
 assert.ok(ids(filterChapters(journeys, { app: "Mobile" })).every((id) => /mobile/i.test(journeys.flatMap((j) => j.chapters).find((c) => c.id === id).app)), "app filter");
 const ready = ids(filterChapters(journeys, { status: "READY" })), planned = ids(filterChapters(journeys, { status: "PLANNED" }));
 assert.equal(ready.length + planned.length, all.length, "ready + planned = all");

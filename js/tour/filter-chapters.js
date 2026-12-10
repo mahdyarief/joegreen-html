@@ -5,7 +5,7 @@ export function filterChapters(list, { search = "", journey = "", app = "", stat
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
   return list
     .map((j) => ({ ...j, chapters: j.chapters.filter((c) => {
-      const text = [`journey ${j.no}`, j.title, c.no, c.title, c.persona, c.role, c.app, c.goal, ...(c.steps ?? []).map((s) => s.text)].join(" ").toLowerCase();
+      const text = [`journey ${j.no}`, j.title, c.no, c.title, c.persona, c.role, c.app, c.goal, c.phase, ...(c.steps ?? []).map((s) => s.text)].join(" ").toLowerCase();
       return (!journey || String(j.no) === journey)
         && (!app || c.app.toLowerCase().includes(app.toLowerCase()))
         && (!status || (status === "READY") === Boolean(c.steps?.length))

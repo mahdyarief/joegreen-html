@@ -23,6 +23,10 @@ const row = (c) => html`<tr>
     : html`<span class="badge" data-variant="outline">${c.unavailable ? "No staging example" : "Planned"}</span>`}</td>
 </tr>`;
 
+// A journey with phases (Journey 0) shows one row per phase above its first chapter.
+const phaseRow = (label) => html`<tr class="bg-muted/30"><td colspan="7" class="py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">${label}</td></tr>`;
+const chapterRows = (chapters) => chapters.map((c, i) => html`${c.phase && c.phase !== chapters[i - 1]?.phase ? phaseRow(c.phase) : ""}${row(c)}`);
+
 export default function JourneysPage(el, ctx) {
   document.title = "Guided journeys | JOE Green";
   const q = queryTools(ctx), get = (k) => ctx.query.get(k) ?? "";
@@ -39,7 +43,7 @@ export default function JourneysPage(el, ctx) {
       <p class="mb-2 text-sm text-muted-foreground">${count} of ${total} chapters</p>
       ${count ? html`<div class="table-container"><table class="table w-full">
         <thead><tr><th class="w-14">#</th><th>CHAPTER</th><th>PERSONA</th><th>SIGNED IN AS</th><th>APP</th><th class="w-16">STEPS</th><th class="w-28"><span class="sr-only">Start</span></th></tr></thead>
-        <tbody>${shown.map((j) => html`<tr class="bg-muted/50"><th colspan="7" class="text-left">Journey ${j.no} · ${j.title} <span class="ml-2 text-xs font-normal text-muted-foreground">${j.goal}</span></th></tr>${j.chapters.map(row)}`)}</tbody>
+        <tbody>${shown.map((j) => html`<tr class="bg-muted/50"><th colspan="7" class="text-left">Journey ${j.no} · ${j.title} <span class="ml-2 text-xs font-normal text-muted-foreground">${j.goal}</span></th></tr>${chapterRows(j.chapters)}`)}</tbody>
       </table></div>`
       : html`<div class="empty p-10"><h2>No chapter matches</h2><p>Change the search or filters.</p><a class="btn" data-variant="outline" href="#/journeys">Clear filters</a></div>`}
     </div>`;

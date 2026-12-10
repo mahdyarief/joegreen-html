@@ -75,7 +75,8 @@ scanner and Admin for internal Web actions. Journey 2 also uses Repacking Team.
   Done 2026-12-05: page + map icon on login, top right. Done 2026-12-06: Start enabled for chapters with steps
   (full load with `?scenario=`); `/journeys` stays reachable while signed in so Exit works. 2026-12-06 (user: many
   scenarios, searchable, no picture; a source for tutorials and for the client to evaluate workflows): own `plain`
-  layout (no sign-in picture), one table of all chapters grouped by journey, search over number, title, persona,
+  layout (no sign-in picture), one table of all chapters grouped by journey and, for a journey with phases
+  (Journey 0), by phase, search over number, title, phase, persona,
   role, app, goal and step text (finds "C-00015"), filters Ready / Planned, journey, app; filters in the URL so a
   filtered list can be sent. Map icon in the app header on every page (opens the list; a running chapter is left as
   with Exit). Default when signed out (`#/` → `#/journeys`), Reset data button added, and login link labelled "Guided journeys".

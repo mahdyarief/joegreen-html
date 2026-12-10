@@ -8,6 +8,25 @@ import { stockCorrection } from "./stock-correction.js";
 import { accessJourney } from "./access.js";
 import { bcMappingChapter, bcMappingGrooveTailChapter, bcMappingRecoveryChapter, bcMappingSkipChapter, productLifecycleChapter } from "./bc-mapping-chapters.js";
 
+// Journey 1 stages follow journey-1-workflow.mmd. Each chapter is listed once, in the stage where most of its
+// walkthrough runs; 1.3 confirms the Sales Order and then plans it, so it sits in Production planning.
+const orderToDeliveryStages = [
+  ["Create order", ["order-create", "order-bulk-week", "order-duplicate-loads", "order-individual-loads", "order-collection-dates"]],
+  ["Approval and Sales Order confirmation", ["order-approve", "order-revision-request", "order-bc-shortage", "order-bc-line-mapping", "order-bc-unavailable", "order-bc-failed", "order-closed-audit"]],
+  ["Production planning", ["plan", "print", "planning-draft-resume", "production-reference-t45"]],
+  ["Stock In and monitoring", ["stock-in", "stock-short-quantity", "stock-extra-quantity", "stock-scan-validation", "stock-production-output-retry", "stock-movement-undo", "planning-shortfall-monitor", "stock-scan-history", "stock-web-quantity"]],
+  ["Lane validation to Stock Out", ["plan-report", "stock-out", "replacement-damaged-panel", "replacement-short-delivery", "replacement-review", "replacement-report"]],
+];
+const orderToDeliveryChapters = [...orderToDelivery, ...orderToDeliveryScenarios, productionReferenceReview, ...replacementJourney];
+const orderToDeliveryById = new Map(orderToDeliveryChapters.map(chapter => [chapter.id, chapter]));
+const orderToDeliveryByStage = orderToDeliveryStages.flatMap(([phase, ids]) => ids.map(id => {
+  const chapter = orderToDeliveryById.get(id);
+  if (!chapter) throw new Error(`Journey 1 stage lists an unknown chapter: ${id}`);
+  return { ...chapter, phase };
+}));
+if (orderToDeliveryByStage.length !== orderToDeliveryChapters.length)
+  throw new Error("Journey 1 stages must list every chapter exactly once");
+
 const order = orderData.orders[0];
 const plan = production.plannings.find(row => row.status === "PROCESSED");
 const yard = master.yards.find(row => row.id === plan?.YardConfigurationId);
@@ -15,6 +34,21 @@ const review = (route, text, target) => ({ route, text, target });
 const unavailable = (id, no, title, role = "Admin", app = "Web") => ({
   id, no, title, persona: role, role, app, unavailable: true,
 });
+// Journey 0 setup phases, in setup order (docs/plan/guided-journey/journey-0-master-data-setup.md).
+const masterDataPhase = Object.fromEntries([
+  ["panel-types", "Catalog setup and item review"],
+  ["wire-types", "Catalog setup and item review"],
+  ["bc-mapping", "Catalog setup and item review"],
+  ["bc-mapping-groove-tail", "Catalog setup and item review"],
+  ["concrete-density", "Catalog setup and item review"],
+  ["product-settings-e2e", "Product import and sync"],
+  ["product-sync", "Product import and sync"],
+  ["bc-mapping-recovery", "Product import and sync"],
+  ["product-lifecycle", "Product import and sync"],
+  ["customer-sync", "Customer, project and yard"],
+  ["project-setup", "Customer, project and yard"],
+  ["yard-setup", "Customer, project and yard"],
+]);
 
 export const journeys = [
   {
@@ -79,11 +113,11 @@ export const journeys = [
             act: ["click"], done: { route: "/master-data/yard-configuration" } },
         ] : [],
       },
-    ].map(chapter => ({ ...chapter, carryState: true })),
+    ].map(chapter => ({ ...chapter, phase: masterDataPhase[chapter.id], carryState: true })),
   },
   {
     no: 1, title: "Order to delivery", goal: "Follow an order through Stock Out and customer replacement claims.",
-    chapters: [...orderToDelivery, ...orderToDeliveryScenarios, productionReferenceReview, ...replacementJourney],
+    chapters: orderToDeliveryByStage,
   },
   {
     no: 2, title: "Stock correction", goal: "Fix stock when bundles are recut or broken.", chapters: stockCorrection,

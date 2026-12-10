@@ -93,7 +93,8 @@ export function startChapter(chapter) {
   card.tabIndex = -1;
   // A Next click can open an app menu. Keep the original card click out of outside-click handlers.
   card.addEventListener("click", event => event.stopPropagation());
-  card.style.cssText = `position:${frameEl ? "absolute" : "fixed"};z-index:2;width:${frameEl ? "calc(100% - 24px)" : "min(360px,calc(100vw - 24px))"};max-width:360px;background:var(--background,#ffffff);color:var(--foreground,#0c0c26);border:1px solid var(--border,#ebebeb);border-radius:12px;box-shadow:0 18px 40px rgba(15,23,42,.28);padding:16px;pointer-events:auto;`;
+  // Compact spacing keeps the card short enough to sit between a table header and a bottom action bar.
+  card.style.cssText = `position:${frameEl ? "absolute" : "fixed"};z-index:2;width:${frameEl ? "calc(100% - 24px)" : "min(360px,calc(100vw - 24px))"};max-width:360px;background:var(--background,#ffffff);color:var(--foreground,#0c0c26);border:1px solid var(--border,#ebebeb);border-radius:12px;box-shadow:0 18px 40px rgba(15,23,42,.28);padding:14px;pointer-events:auto;`;
   host.append(spot, card);
   (frameEl ?? document.body).append(host);
 
@@ -200,6 +201,14 @@ export function startChapter(chapter) {
     if (top < bounds.top + margin) top = rect.top + 8;
     top = Math.max(bounds.top + margin, Math.min(top, bounds.top + vh - height - margin));
     const left = Math.min(Math.max(bounds.left + margin, rect.left + rect.width / 2 - width / 2), bounds.left + vw - width - margin);
+    // A card that cuts a table header in half reads as a broken layout: sit just below that header row when the
+    // card still clears the target from there (a Confirm bar at the bottom of an order page, for example).
+    if (!surface) {
+      const header = [...document.querySelectorAll("thead")].map(thead => thead.getBoundingClientRect())
+        .find(row => row.top < top + height && row.bottom > top && row.left < left + width && row.right > left);
+      const below = header ? header.bottom + 8 : 0;
+      if (header && below + height <= Math.min(rect.top, bounds.top + vh - margin) - 8) top = Math.max(bounds.top + margin, below);
+    }
     card.style.left = x(left);
     card.style.top = y(top);
   }
@@ -219,9 +228,9 @@ export function startChapter(chapter) {
     const value = step.value?.();
     card.dataset.tourValue = value ?? "";
     card.dataset.tourTarget = targetName(step) ?? "";
-    card.innerHTML = `<p style="margin:0 0 6px;font-size:12px;color:var(--muted-foreground,#777682)">Chapter ${chapter.no} · Step ${state.index + 1} of ${steps.length}${nextChapter ? ` · next: chapter ${nextChapter.no}` : ""}</p>
-      <h2 style="margin:0 0 6px;font-size:16px;font-weight:700">${chapter.title}</h2>
-      <p data-step-text style="margin:0 0 14px;font-size:14px;line-height:1.45"></p>
+    card.innerHTML = `<p style="margin:0 0 4px;font-size:12px;color:var(--muted-foreground,#777682)">Chapter ${chapter.no} · Step ${state.index + 1} of ${steps.length}${nextChapter ? ` · next: chapter ${nextChapter.no}` : ""}</p>
+      <h2 style="margin:0 0 4px;font-size:16px;font-weight:700;line-height:1.25">${chapter.title}</h2>
+      <p data-step-text style="margin:0 0 8px;font-size:14px;line-height:1.4"></p>
       ${playbackButtons(`<button class="btn" data-size="sm" type="button" data-tour-step-next${btnStyle()}>Next</button>`,
         `<button class="btn" data-variant="ghost" data-size="sm" type="button" data-tour-exit${btnStyle("ghost")}>Exit</button>`)}`;
     card.querySelector("[data-step-text]").textContent = step.text.replace("{value}", value ?? "");

@@ -18,6 +18,21 @@ How to record a change:
 - Applied the existing 36 px control standard to report filters, report grouping buttons, User Guide search and
   format controls, and the search inputs inside both shared dropdowns. [Report filters](reports/order-trend.md#filter-bar-order-trend-list-filtertsx117-166) · [User Guide filters](settings/user-guide.md#filters-filter9-61-url-sp30-109)
 
+### 2026-12-09 — Journey phases in the journey list
+
+- The `#/journeys` list now groups Journey 0 by its setup phase: **Catalog setup and item review** (0.1–0.5),
+  **Product import and sync** (0.6–0.9) and **Customer, project and yard** (0.10–0.12). A phase name is searchable,
+  and the chapter table in the plan uses the same three groups. No requirement changed.
+  [Journey 0](guided-journey/journey-0-master-data-setup.md)
+- Journey 1 is grouped by the five workflow stages: **Create order** (1.1, 1.8–1.11), **Approval and Sales Order
+  confirmation** (1.2, 1.12–1.16, 1.24), **Production planning** (1.3, 1.4, 1.17, 1.27), **Stock In and monitoring**
+  (1.5, 1.18–1.23, 1.25, 1.26) and **Lane validation to Stock Out** (1.6, 1.7, 1.28–1.31). The list follows the stage
+  order; the plan table keeps chapter order. [Journey 1](guided-journey/journey-1-order-to-delivery.md)
+- Re-checked `journey-0-workflow.mmd` against `js/tour/journeys.js`: chapter numbers, chained `next` and the Journey 1
+  handoff match; Truck and Delivery Calendar settings are marked as local settings, not a chapter.
+- Journey 1 stage membership comes from `journey-1-workflow.mmd`; each chapter is listed in the stage where most of its
+  walkthrough runs, so 1.3 (confirm, then plan) sits under Production planning and 1.24 under Sales Order confirmation.
+
 ### 2026-12-08 — Create and Edit Order browser verification
 
 - Completed ORD-04.4, ORD-06.1 and ORD-08.1–08.3 in the prototype. The order-type cards, Review order count and
