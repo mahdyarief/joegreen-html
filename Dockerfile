@@ -11,6 +11,10 @@ COPY css ./css
 COPY js ./js
 COPY mobile ./mobile
 
+ARG APP_VERSION=local
+COPY scripts/stamp-app-version.sh /tmp/stamp-app-version.sh
+RUN sh /tmp/stamp-app-version.sh "$APP_VERSION" index.html && rm /tmp/stamp-app-version.sh
+
 # COPY preserves host modes; some checkout files are 0600 and would 403 under nginx.
 RUN find . -type d -exec chmod a+rx {} + && find . -type f -exec chmod a+r {} +
 

@@ -8,7 +8,8 @@
 app-source/
 docs/
 journal/
-scripts/
+scripts/*
+!scripts/stamp-app-version.sh
 workflow/
 node_modules/
 Dockerfile

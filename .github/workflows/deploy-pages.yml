@@ -23,6 +23,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Stamp app version
+        run: sh scripts/stamp-app-version.sh "$GITHUB_SHA" index.html
+
       - uses: actions/configure-pages@v5
 
       # No build step: plain HTML/JS with native ES modules, all paths relative.

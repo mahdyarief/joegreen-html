@@ -4,7 +4,7 @@ build:
   before_script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" "$CI_REGISTRY" --password-stdin
   script:
-    - docker build -t "$CI_REGISTRY/$CI_PROJECT_PATH:latest" .
+    - docker build --build-arg APP_VERSION="$CI_COMMIT_SHA" -t "$CI_REGISTRY/$CI_PROJECT_PATH:latest" .
     - docker push "$CI_REGISTRY/$CI_PROJECT_PATH:latest"
   only:
     - main
@@ -15,6 +15,7 @@ pages:
   script:
     - mkdir -p public
     - cp -R index.html assets css js mobile public/
+    - sh scripts/stamp-app-version.sh "$CI_COMMIT_SHA" public/index.html
     - find public -type d -exec chmod a+rx {} +
     - find public -type f -exec chmod a+r {} +
   artifacts:
