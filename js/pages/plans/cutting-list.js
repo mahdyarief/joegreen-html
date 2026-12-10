@@ -19,7 +19,7 @@ const printTimestamp = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", t
 
 export default async function CuttingList(el, ctx) {
   if (auth.user?.permissionType !== "INTERNAL") return ctx.navigate("/403", { replace: true });
-  document.title = "Cutting List | JOE Green";
+  document.title = "Production List | JOE Green";
   const yards = await api.productionPlannings.yards();
   if (!el.isConnected) return;
   const latest = ctx.query.has("date") ? null : api.productionPlannings.latestProcessedSlot();
@@ -36,9 +36,9 @@ export default async function CuttingList(el, ctx) {
     <div class="field min-w-0"><label>Yard</label>${select(q, "yard", "Yard", yards.map(yard => [yard.id, `${yard.code} - ${yard.name}`]))}</div>
     <button type="button" class="btn justify-self-end" data-print>${icon("printer")}Print</button>
   </div>`;
-  el.innerHTML = html`<div class="print:hidden">${pageTitle({ title: "Cutting List", action })}</div><section class="cutting-list p-4 lg:px-6 min-w-0" aria-label="${view === "packing" ? "Packing list" : "Cutting list"}">
+  el.innerHTML = html`<div class="print:hidden">${pageTitle({ title: "Production List", action })}</div><section class="cutting-list p-4 lg:px-6 min-w-0" aria-label="${view === "packing" ? "Packing list" : "Production list"}">
     <div class="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
-      <div class="button-group w-fit" role="tablist">${[["cutting", "Cutting List"], ["packing", "Packing List"]].map(([value, label]) => html`<button type="button" class="btn" data-variant="${view === value ? "primary" : "outline"}" role="tab" aria-selected="${String(view === value)}" data-view="${value}" data-tour="planning-view-${value}">${label}</button>`)}</div>
+      <div class="button-group w-fit" role="tablist">${[["cutting", "Production List"], ["packing", "Packing List"]].map(([value, label]) => html`<button type="button" class="btn" data-variant="${view === value ? "primary" : "outline"}" role="tab" aria-selected="${String(view === value)}" data-view="${value}" data-tour="planning-view-${value}">${label}</button>`)}</div>
       ${yardId ? html`<a class="btn" data-variant="outline" data-tour="cutting-plan-report" href="#/inventories/production-plan-report?${reportQuery}">Production Plan Report</a>` : ""}
     </div>
     <div id="cutting-list">${loading()}</div></section>`;

@@ -180,7 +180,7 @@ const productReader = { permissionType: "INTERNAL", permissions: ["master_data.p
 const settingsItems = user => menus(null, user).flatMap(item => item.children ?? []).map(item => item.path);
 assert.ok(settingsItems(settingsReader).includes(PRODUCT_SETTINGS_PATH));
 assert.ok(!settingsItems(productReader).includes(PRODUCT_SETTINGS_PATH));
-assert.deepEqual(visibleProductSettingsLinks(settingsReader).map(link => link.slug), ["panel-types", "wire-types"]);
+assert.deepEqual(visibleProductSettingsLinks(settingsReader).map(link => link.slug), ["panel-types", "wire-types", "packing-options"]);
 assert.equal(activeMenuPath("/master-data/product/panel-types", settingsReader), PRODUCT_SETTINGS_PATH);
 assert.deepEqual(visibleProductSettingsLinks(productReader), []);
 console.log("PASS master data: permissions, roles, accounts, Product Settings navigation, BC mapping and import, customer/project assignments, yards and 36 route imports.");

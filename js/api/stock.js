@@ -14,7 +14,7 @@ export const stock = {
     const row = bundles.find(bundle => [bundle.bundleCode, bundle.id, bundle.Batch?.batchCode].some(value => value?.toUpperCase() === key));
     if (!row) return fail("Bundle not found");
     const source = planSourceForBundle(row);
-    const packingInstruction = source ? formatPackingInstruction(source.packingInstruction, `${plannedBundlePieces(row)} pcs / bundle`) : null;
+    const packingInstruction = source ? formatPackingInstruction(source.packingInstruction) : null;
     return delay({ ...row, canChangeQuantity: canChangeBundleQuantity(row, actor), maxPackedPieces: maxPackedPieces(source), packingInstruction });
   },
   qrBundle: code => stock.lookupBundle(code),

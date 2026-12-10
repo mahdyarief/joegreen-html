@@ -13,6 +13,7 @@ import { projects } from "./projects.js";
 import { products } from "./products.js";
 import { panelTypes } from "./panel-types.js";
 import { wireTypes } from "./wire-types.js";
+import { packingOptions } from "./packing-options.js";
 import { trucks } from "./trucks.js";
 import { yards } from "./yards.js";
 import { itemLengthSettings } from "./bc-mapping.js";
@@ -27,19 +28,21 @@ import { groupSingleOrderPlans } from "./staging-grouped-plans.js";
 import { addProductionProgress } from "./staging-production-progress.js";
 import { addVariedOrderPlan } from "./staging-varied-order-plan.js";
 import { addBcProductionOrderSample } from "./bc-production-order-sample.js";
+import { addFullYardPlan, addLaneLengthPlan, addMixedTypePlan } from "./staging-lane-length-plan.js";
 import { sampleCustomerPo } from "./staging-order-po.js";
 import { reconcileConfirmedOrders } from "../lib/sales-order-source.js";
 import { applyPanelProductNames } from "../lib/panel-types.js";
+import { applyDefaultPacking } from "../lib/packing-instruction.js";
 
 export const STATE_KEY = "jg-proto-staging-2026-12-07";
 export const MODE_KEY = "jg-mode";
-export const SEED_VERSION = 19; // 19: consolidate the PG catalogue under G2R1.
+export const SEED_VERSION = 22; // 20: one product on 4 lanes x 10 lengths; 21: 10 lanes, 5 panel types; 22: full 32-lane M2 shift (Production List samples).
 const planningSeedVersions = new Set([11, 12]);
 
 const ARRAYS = {
   orders, orderLogs, replacementClaims, plannings, salesOrders,
   items, bundles, inventoryMovements, mobileBatches, adjustments,
-  brokenProducts, roles, accounts, customers, projects, products, panelTypes, wireTypes,
+  brokenProducts, roles, accounts, customers, projects, products, panelTypes, wireTypes, packingOptions,
   trucks, yards, systemSettings, deliveryBlackouts, userGuides,
   bcIntegrationLogs, notifications,
 };
@@ -66,6 +69,9 @@ const formats = new Map([
   [14, earlierFormat(ungroupedPlanningSeed)], [15, unscannedChanges], [16, previousChanges],
   [17, snapshotChanges({ ...mockSnapshot(), arrays: beforeBc })],
   [18, snapshotChanges({ ...mockSnapshot(), arrays: { ...ARRAYS, panelTypes: legacyPanelTypes } })],
+  [19, changes],
+  [20, changes],
+  [21, changes],
   [SEED_VERSION, changes],
 ]);
 
@@ -194,7 +200,17 @@ export function restoreMockSnapshot(snapshot) {
     addBcProductionOrderSample(master, { orders, salesOrders, orderLogs }, { plannings, items, bundles }, yards);
   }
   if (snapshot.seed < 19) upgradeLegacyPanelTypes();
+  if (formats.has(snapshot.seed) && snapshot.seed < 20) {
+    addLaneLengthPlan(master, { orders, salesOrders, orderLogs }, { plannings, items, bundles }, yards);
+  }
+  if (formats.has(snapshot.seed) && snapshot.seed < 21) {
+    addMixedTypePlan(master, { orders, salesOrders, orderLogs }, { plannings, items, bundles }, yards);
+  }
+  if (formats.has(snapshot.seed) && snapshot.seed < 22) {
+    addFullYardPlan(master, { orders, salesOrders, orderLogs }, { plannings, items, bundles }, yards);
+  }
   restorePanelDescriptions();
+  applyDefaultPacking(plannings);
   return true;
 }
 

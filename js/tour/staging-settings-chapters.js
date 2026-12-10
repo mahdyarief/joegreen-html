@@ -66,7 +66,7 @@ export const concreteDensityChapter = {
     { target: "panel-type-save", text: "Save X2.", act: ["click"], done: { event: "panel-type:saved", match: { code: "X2" } } },
     { target: "density-defaults", text: "Open Planning defaults.", act: ["click"], done: { event: "density:defaults-opened" } },
     { target: "density-fallback", text: "Enter 1100 kg/m³ as the fallback. Planning still shows an estimate warning for types without a row.", act: ["type", "1100"], done: { input: "1100" } },
-    { target: "concrete-shift-limit", text: "Cutting List uses this limit to flag a shift that may need overtime. Click Next to continue." },
+    { target: "concrete-shift-limit", text: "Production List uses this limit to flag a shift that may need overtime. Click Next to continue." },
     { target: "density-save", text: "Click Save planning defaults.", act: ["click"], done: { event: "density:saved" } },
   ],
 };

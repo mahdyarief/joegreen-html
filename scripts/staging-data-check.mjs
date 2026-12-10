@@ -1,3 +1,4 @@
+import { defaultPackingOption } from "../js/lib/packing-instruction.js";
 import assert from "node:assert/strict";
 import { auth } from "../js/auth.js";
 import { api } from "../js/api.js";
@@ -31,6 +32,33 @@ const varied = simulatedPlans.find(row => row.code === "PP-20261229-009");
 const bcProductionPlan = simulatedPlans.find(row => row.code === "PP-20261230-010");
 const fromStaging = row => row.sourceEnvironment !== "Production";
 const variedOrderIds = new Set(varied.sources.map(source => source.OrderId));
+// Production List sample: one product on 4 lanes, 10 custom lengths per lane, 8 orders of 8 customers.
+const lanePlan = simulatedPlans.find(row => row.code === "PP-20261228-011");
+const mixedPlan = simulatedPlans.find(row => row.code === "PP-20261226-012");
+const yardPlan = simulatedPlans.find(row => row.code === "PP-20261227-013");
+const laneOrderIds = new Set([...lanePlan.sources, ...mixedPlan.sources, ...yardPlan.sources].map(source => source.OrderId).filter(Boolean));
+// Full M2 shift like the client's 05 Dec form: all 32 lanes, one product per lane, within the 80 m³ shift limit.
+assert.equal(yardPlan.lanes.length, 32);
+assert.equal(new Set(yardPlan.lanes.map(lane => lane.BcResourceId)).size, 32);
+assert(yardPlan.volume?.totalM3 == null || yardPlan.volume.totalM3 <= 80);
+// 10 lanes, one product per lane, 4 to 10 lengths per lane, five panel types, orders plus one stock lane.
+assert.equal(mixedPlan.lanes.length, 10);
+assert.equal(new Set(mixedPlan.sources.map(source => source.panelType)).size, 5);
+assert(mixedPlan.sources.some(source => source.sourceType === "WITHOUT_SO"));
+for (const lane of mixedPlan.lanes) {
+  const laneSources = mixedPlan.poLines.filter(line => line.ProductionPlanningLaneId === lane.id)
+    .map(line => mixedPlan.sources.find(source => source.id === line.ProductionPlanningSourceId));
+  const lengths = new Set(laneSources.map(source => source.lengthMm)).size;
+  assert(new Set(laneSources.map(source => source.ProductMasterId)).size === 1 && lengths >= 4 && lengths <= 10, lane.laneCode);
+}
+assert.equal(lanePlan.lanes.length, 4);
+assert.equal(new Set(lanePlan.sources.map(source => source.ProductMasterId)).size, 1);
+assert.equal(new Set(lanePlan.sources.map(source => source.OrderId)).size, 8);
+for (const lane of lanePlan.lanes) {
+  const lengths = lanePlan.poLines.filter(line => line.ProductionPlanningLaneId === lane.id)
+    .map(line => lanePlan.sources.find(source => source.id === line.ProductionPlanningSourceId).lengthMm);
+  assert.equal(new Set(lengths).size, 10, lane.laneCode);
+}
 const simulatedPlanIds = new Set(simulatedPlans.map(row => row.id));
 const simulatedItemIds = new Set(simulatedPlans.filter(row => row.status === "PROCESSED")
   .flatMap(row => row.bundles.map(bundle => bundle.Item.id)));
@@ -52,7 +80,7 @@ for (const [rows, table, key] of [
 assert.equal(master.products.filter(fromStaging).length, read("tb_product_master").filter(row => !row.deletedAt).length);
 // Sample orders: every item is a staging BSO line with delivered quantity, never more than BC delivered, all in December.
 const deliveredLines = new Map(read("bsoDeliveredLines").map(line => [line.id, line]));
-const samples = orderData.orders.filter(row => row.Items.every(item => item.id.startsWith("vol-")));
+const samples = orderData.orders.filter(row => row.Items.every(item => item.id.startsWith("vol-")) && !laneOrderIds.has(row.id));
 const originalSamples = samples.filter(row => !variedOrderIds.has(row.id));
 assert(originalSamples.length === 62 && new Set(originalSamples.map(row => row.Project.Customer.id)).size === 62);
 assert.equal(samples.length, 67);
@@ -120,7 +148,7 @@ assert.equal(monitor.meta.total, confirmedPanelOrders.length);
 assert.equal((await api.salesOrderPlanningMonitors.list({ page: 2 })).data.length, 10);
 assert.deepEqual(new Set(monitor.data.map(row => row.id)), new Set(confirmedPanelOrders.map(row => row.id)));
 assert.equal((await api.salesOrderPlanningMonitors.get(order.id)).planningStatus, "NOT_PLANNED");
-assert.equal(simulatedPlans.length, 9);
+assert.equal(simulatedPlans.length, 12);
 for (const [projectCode, status] of [["C031/03", "PARTIAL"], ["A021/01", "FULL"]]) {
   const sample = samples.find(row => row.Project.code === projectCode);
   const [orderView, monitorResult, lines, available] = await Promise.all([
@@ -160,7 +188,7 @@ const draftSlot = { date: draft.productionDueDate, shift: draft.shift, yardId: d
 assert.equal((await api.productionPlannings.cuttingList(draftSlot)).totalPcs, 0);
 assert.equal((await api.productionPlannings.packingList(draftSlot)).totalBundles, 0);
 
-const grouped = simulatedPlans.filter(row => row.salesOrderCount !== 5);
+const grouped = simulatedPlans.filter(row => row.salesOrderCount !== 5 && row !== lanePlan && row !== mixedPlan && row !== yardPlan);
 assert.deepEqual(grouped.map(row => row.salesOrderCount), [3, 4, 4, 4, 3, 4]);
 for (const sample of grouped) {
   const linesByOrder = new Map();
@@ -269,7 +297,7 @@ const bcCutting = await api.productionPlannings.cuttingList(bcSlot);
 assert.equal(bcCutting.rows.filter(row => row.itemCode.endsWith("T45")).reduce((sum, row) => sum + row.pcs, 0), 19);
 const bcPacking = await api.productionPlannings.packingList(bcSlot);
 const specialT45 = "PC20000006004600T45", standardT45 = "PC20000006005500T45";
-const doublePack = "Double-pack each bundle.";
+const doublePack = "3+3 per bundle";
 assert.deepEqual(bcCutting.rows.filter(row => row.itemCode === specialT45).map(row =>
   [row.laneCode, row.packingNotes.map(note => [note.instruction, note.pcs]), row.standardPackingPcs]),
   [["M2-01", [[doublePack, 9]], 0], ["M2-02", [[doublePack, 9]], 0]]);
@@ -278,8 +306,12 @@ assert.deepEqual(bcPacking.rows.filter(row => row.itemCode === specialT45).map(r
   ["M2-01", doublePack, [{ pieces: 3, count: 3 }]],
   ["M2-02", doublePack, [{ pieces: 3, count: 3 }]],
 ]);
-assert.equal(bcCutting.rows.find(row => row.itemCode === standardT45).standardPackingPcs, 1);
-assert.equal(bcPacking.rows.find(row => row.itemCode === standardT45).instruction, "");
+// No Standard packing since 2026-12-10: a line saved without an option gets the default for its bundle size.
+const defaultT45 = bcProductionPlan.sources.find(source => source.itemCodeSnapshot === standardT45).packingInstruction;
+assert.equal(defaultT45, defaultPackingOption(bcProductionPlan.sources.find(source => source.itemCodeSnapshot === standardT45).maxPcsPerBundle));
+assert.equal(bcCutting.rows.find(row => row.itemCode === standardT45).standardPackingPcs, 0);
+assert.equal(bcPacking.rows.find(row => row.itemCode === standardT45).instruction, defaultT45);
+assert(production.plannings.every(plan => plan.sources.every(source => source.packingInstruction?.trim())));
 
 for (const sample of production.plannings.filter(row => row.status === "PROCESSED")) {
   const slot = { date: sample.productionDueDate, yardId: sample.YardConfigurationId, shift: sample.shift };
@@ -332,7 +364,10 @@ assert.equal((await api.projects.get(project.id)).selfCollectionMode, "BOTH");
 const sampleProducts = (await api.orders.availableProducts({ projectId: project.id, fulfillmentMethod: "SELF_COLLECTION" })).data;
 assert.deepEqual(new Set(sampleProducts.map(row => row.category)), new Set(["PANEL", "ACCESSORY"]));
 assert(sampleProducts.every(row => project.allowedProducts.some(entry => entry.ProductMasterId === row.id)));
-assert(Buffer.byteLength(JSON.stringify(mockSnapshot())) < 2_350_000, "the staged and Production references stay bounded when expanded");
+// 4.9 MB since 2026-12-10: the three Production List samples add 292 bundles (~2.4 MB; the 32-lane shift alone 188).
+// Saves keep only changes against the seed, so this is memory, not storage; the full snapshot is now close to the
+// ~5M-character localStorage quota, so a further sample should trim, not raise this.
+assert(Buffer.byteLength(JSON.stringify(mockSnapshot())) < 4_900_000, "the staged and Production references stay bounded when expanded");
 
 // Simulate an older Free Use save containing a project edit and a customer with no project.
 const savedProject = { ...master.projects.find(row => row.id === order.ProjectId), maxLoadsPerOrder: 12 };
@@ -439,7 +474,7 @@ assert.equal((await api.orders.get(editedOrderId)).orderCode, localOrder.orderCo
 assert.equal((await api.productionPlannings.get(varied.id)).salesOrderCount, 5);
 assert(restoreState());
 assert.equal(production.plannings.filter(row => row.id === varied.id).length, 1);
-assert.equal(orderData.orders.filter(row => row.id > editedOrderId).length, 10);
+assert.equal(orderData.orders.filter(row => row.id > editedOrderId).length, 53); // 5 varied + 5 BC Production + 8 + 11 + 24 Production List sample orders
 
 const oldProjects = beforeBcProductionSeed.arrays.projects;
 const retainedProject = { ...oldProjects[0], maxLoadsPerOrder: 13 };

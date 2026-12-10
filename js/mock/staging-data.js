@@ -8,8 +8,10 @@ import { groupSingleOrderPlans } from "./staging-grouped-plans.js";
 import { addProductionProgress } from "./staging-production-progress.js";
 import { addVariedOrderPlan } from "./staging-varied-order-plan.js";
 import { addBcProductionOrderSample } from "./bc-production-order-sample.js";
+import { addFullYardPlan, addLaneLengthPlan, addMixedTypePlan } from "./staging-lane-length-plan.js";
 import { reconcileConfirmedOrders } from "../lib/sales-order-source.js";
 import { applyPanelProductNames } from "../lib/panel-types.js";
+import { applyDefaultPacking } from "../lib/packing-instruction.js";
 
 export { master };
 export const orderData = stagingOrders(master);
@@ -44,6 +46,11 @@ export const beforeBcProductionSeed = {
     customers: master.customers, orderLogs: orderData.orderLogs }) },
 };
 addBcProductionOrderSample(master, orderData, production, yards);
+// Appended last: saves from seed 19 keep their array positions and gain this plan through the upgrade below.
+addLaneLengthPlan(master, orderData, production, yards);
+addMixedTypePlan(master, orderData, production, yards);
+addFullYardPlan(master, orderData, production, yards);
+applyDefaultPacking(production.plannings);
 export const activity = stagingActivity(master.projects, orderData.orders);
 applyPanelProductNames(master.products);
 // Source: staging tb_system_setting.

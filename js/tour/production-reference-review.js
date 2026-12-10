@@ -22,7 +22,7 @@ export const productionReferenceReview = {
     if (packingIndex < 0) throw new Error("The Production reference T45 item is missing from the Packing List.");
   },
   steps: plan && source && t45Lanes.length > 1 ? [
-    { target: "planning-cutting-list", text: "Open the Cutting List for this Production reference shift.",
+    { target: "planning-cutting-list", text: "Open the Production List for this Production reference shift.",
       act: ["click"], done: { appear: "cutting-results" } },
     { target: "cutting-results", text: `Find ${source.itemCodeSnapshot} at ${source.lengthMm} mm on lanes ${t45Lanes.map(lane => formatLaneLabel(lane.laneCode, plan.yardCode)).join(" and ")}. Together they account for ${source.plannedQty} pieces for ${source.Customer.company}.` },
     { target: "cutting-plan-report", text: "Open Production Plan Report for the selected date, yard and shift.",
@@ -32,7 +32,7 @@ export const productionReferenceReview = {
       act: ["click"], done: { appear: "plan-report-lane-close" } },
     { target: "plan-report-lane-close", text: "Close the lane after checking its Sales Order, pieces and metres.",
       act: ["click"], done: { event: "plan-report:lane-closed" } },
-    { target: "plan-report-cutting-list", text: "Return to the same Cutting List slot.",
+    { target: "plan-report-cutting-list", text: "Return to the same Production List slot.",
       act: ["click"], done: { appear: "cutting-results" } },
     { target: "planning-view-packing", text: "Open Packing List to trace the allocation to its bundle QR codes.",
       act: ["click"], done: { appear: "packing-results" } },

@@ -21,9 +21,30 @@
 @keyframes page-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .page-spinner { animation-duration: 2s; } }
 
+/* Solid write-in line (Production List, wa-feedback#2). */
+.cutting-blank { display: inline-block; width: 3rem; height: 1em; vertical-align: baseline; border-bottom: 1px solid currentColor; }
+.cutting-time-fields, .cutting-batch-field { display: grid; align-items: baseline; column-gap: 0.375rem; }
+.cutting-time-fields { grid-template-columns: max-content minmax(0, 1fr); row-gap: 0.75rem; }
+.cutting-batch-field { grid-template-columns: minmax(0, max-content) max-content; }
+.cutting-batch-field .cutting-unit { font-size: inherit; }
+.cutting-time-fields .cutting-blank, .cutting-batch-field .cutting-blank { max-width: 100%; }
+.cutting-hand-line { width: 100%; min-width: 2.5rem; color: var(--muted-foreground); }
+/* Production List tag colours (user, 2026-12-10): shift, X2 / G40 and SOLID / X2 SOLID each read apart. */
+.tag-day { --tag: #facc15; --tag-ink: #000; } .tag-night { --tag: #000; } .tag-x2 { --tag: #be123c; } .tag-g40 { --tag: #0f766e; } .tag-solid { --tag: #475569; }
+.cutting-block.tag-x2, .cutting-block.tag-solid { color: var(--tag); }
+.cutting-strip { margin-bottom: 1rem; } .cutting-strip td { border-left: 1px solid var(--border); }
+.cutting-block { display: inline-block; margin-top: 0.25rem; padding: 0 0.25rem; border: 1.5px solid currentColor; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.05em; }
+
 @media screen {
-  .cutting-masthead, .cutting-print-cell, .cutting-write-in, .cutting-compact-product { display: none; }
+  .cutting-masthead, .cutting-write-in { display: none; }
+  .cutting-time-fields, .cutting-batch-field { font-size: 0.875rem; line-height: 1.5; }
+  .cutting-batch .cutting-blank { width: 4rem; }
+  .cutting-times .cutting-blank { width: 7rem; }
   .cutting-sheet table { min-width: 48rem; }
+  .cutting-table td { border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .cutting-table td[rowspan] { border-inline-end: 1px solid var(--border); background: var(--card); }
+  .cutting-lane-total td { background: var(--muted); }
+  .cutting-lane-block { border-bottom: 2px solid var(--table-header-foreground); }
   .cutting-header { container-type: inline-size; margin-bottom: 0.75rem; }
   .cutting-summary {
     display: grid;
@@ -35,11 +56,12 @@
   .cutting-summary > div { min-width: 0; padding: 0.5rem 0.875rem; }
   .cutting-summary-label { display: block; margin-bottom: 0.25rem; color: var(--table-header-foreground); font-size: 0.75rem; font-weight: 600; line-height: 1.2; }
   .cutting-slot h2 { font-size: 1rem; font-weight: 750; }
+  .cutting-shift { display: inline-block; margin: 0.25rem 0.5rem 0.125rem 0; padding: 0.125rem 0.5rem; border-radius: 0.25rem; background: var(--tag, var(--foreground)); color: var(--tag-ink, #fff); font-size: 0.875rem; font-weight: 800; letter-spacing: 0.06em; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .cutting-slot time { display: block; margin-top: 0.125rem; line-height: 1.2; }
   .cutting-slot time, .cutting-unit { color: var(--muted-foreground); font-size: 0.75rem; }
-  .cutting-pcs-summary { border-inline-start: 1px solid var(--border); }
+  .cutting-pcs-summary, .cutting-batch { border-inline-start: 1px solid var(--border); }
   .cutting-summary strong { font-size: 1.25rem; line-height: 1.2; font-weight: 750; }
-  .cutting-capacity, .cutting-types { grid-column: 1 / -1; border-top: 1px solid var(--border); }
+  .cutting-capacity, .cutting-batch, .cutting-types { grid-column: 1 / -1; border-top: 1px solid var(--border); }
   .cutting-capacity meter { display: block; width: 100%; height: 0.25rem; margin-top: 0.375rem; appearance: none; }
   .cutting-capacity meter::-webkit-meter-bar { background: var(--muted); border: 0; border-radius: 0.25rem; }
   .cutting-capacity meter::-webkit-meter-optimum-value { background: var(--table-header-foreground); border-radius: 0.25rem; }
@@ -54,7 +76,8 @@
   .cutting-summary strong, .cutting-types dd { font-variant-numeric: tabular-nums; }
 
   @container (min-width: 50rem) {
-    .cutting-summary { grid-template-columns: minmax(9rem, 1fr) minmax(6rem, 0.6fr) minmax(11rem, 1.15fr) minmax(19rem, 2fr); }
-    .cutting-capacity, .cutting-types { grid-column: auto; border-top: 0; border-inline-start: 1px solid var(--border); }
+    .cutting-summary { grid-template-columns: minmax(9rem, 1fr) minmax(11rem, 1.1fr) minmax(8rem, 0.75fr) minmax(7rem, 0.7fr) minmax(16rem, 2fr); }
+    .cutting-capacity, .cutting-batch, .cutting-types { grid-column: auto; border-top: 0; border-inline-start: 1px solid var(--border); }
+    .cutting-batch-field { padding-block-start: 1lh; } /* Align with End. */
   }
 }

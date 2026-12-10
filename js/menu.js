@@ -8,6 +8,7 @@ const productSettings = item("Product Settings", "/master-data/product-settings"
 const productSettingsLinks = [
   { slug: "panel-types", label: "Panel Types", permission: "settings.system_setting.read", description: "Manage item prefixes, standard lengths, product names, dry weight and concrete density." },
   { slug: "wire-types", label: "Wire Types", permission: "settings.system_setting.read", description: "Manage wire types and the tail each writes in product codes." },
+  { slug: "packing-options", label: "Packing Options", permission: "settings.system_setting.read", description: "Manage the special packing choices offered in Production Planning (e.g. 3+3 per bundle)." },
 ].map(link => ({ ...link, path: `/master-data/product/${link.slug}` }));
 export const PRODUCT_SETTINGS_PATH = productSettings.path;
 export const PRODUCT_SETTINGS_PERMISSION = productSettings.permission;
@@ -37,7 +38,7 @@ const adminMenus = [
     item("Sales Order Planning Monitor", "/inventories/sales-order-planning-monitor", "inventory.sales_order_planning_monitor.read", "trend"),
     item("Production Planning", "/inventories/production-planning", "inventory.production_planning.read", "calendarPlus"),
     item("Production Plan Report", "/inventories/production-plan-report", "inventory.production_plan_report.read", "chart"),
-    item("Cutting List", "/plans/cutting-list", "inventory.production_plan_report.read", "printer"),
+    item("Production List", "/plans/cutting-list", "inventory.production_plan_report.read", "printer"),
   ]),
   // Legacy QR Generator + Stock Management (Legacy) are intentionally not ported (owner decision 2026-11-30).
   item("Inventory Management", "/inventories", null, "warehouse", [

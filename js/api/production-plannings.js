@@ -172,6 +172,13 @@ function bundleQrPreview(bundle) {
 const slotPlans = (plans, yardId, dueDate, shift) => plans.filter(plan => plan.status === "PROCESSED" && plan.YardConfigurationId === yardId && plan.productionDueDate === dueDate && (plan.shift ?? "DAY") === shift);
 
 // Cutting List (PRD-08): one row per lane x product x length for one yard + date + shift, longest length first.
+// Production List (wa-feedback#2, user 2026-12-10): panel type, thickness, hollow diameter and wire code (last 3
+// item-code chars, W30 / W45 / N00) replace the product name and item code.
+function floorSpec(source, panelType) {
+  return { panelTypeLabel: findPanelType(panelType)?.label ?? panelType ?? null, thicknessMm: source.thicknessMm ?? null,
+    diameterMm: stockProduct(source.ProductMasterId)?.diameterMm ?? null, wireCode: source.itemCodeSnapshot?.slice(-3) ?? null };
+}
+
 export function buildCuttingList(plans, yardId, dueDate, shift) {
   const rows = new Map();
   for (const plan of slotPlans(plans, yardId, dueDate, shift)) {
@@ -185,7 +192,7 @@ export function buildCuttingList(plans, yardId, dueDate, shift) {
       const row = rows.get(key) ?? {
         laneCode: lane.laneCode, ProductMasterId: source.ProductMasterId, productCode: productCodeOf(source),
         itemCode: source.itemCodeSnapshot, productName: source.productNameSnapshot, lengthMm: source.lengthMm, panelType,
-        pcs: 0, bundles: 0, volumeM3: 0, volumeMissing: false, customers: new Set(), plans: new Set(),
+        ...floorSpec(source, panelType), pcs: 0, bundles: 0, volumeM3: 0, volumeMissing: false, customers: new Set(), projects: new Map(), plans: new Set(),
         packingNotes: new Map(), standardPackingPcs: 0,
       };
       const volume = calculateLineVolume({ ...planningVolumeLine(source), quantity: line.allocatedQty }).volumeM3;
@@ -193,6 +200,8 @@ export function buildCuttingList(plans, yardId, dueDate, shift) {
       row.bundles += line.bundleCount;
       if (volume == null) row.volumeMissing = true; else row.volumeM3 += volume;
       if (source.Customer?.company) row.customers.add(source.Customer.company);
+      // Customer + project per row (user, 2026-12-10): the floor tells same-customer orders apart by project.
+      if (source.Customer?.company) row.projects.set(`${source.Customer.company}|${source.Project?.id}`, { customer: source.Customer.company, project: source.Project?.name ?? null });
       row.plans.add(plan.code);
       const instruction = source.packingInstruction?.trim();
       if (instruction) {
@@ -208,7 +217,7 @@ export function buildCuttingList(plans, yardId, dueDate, shift) {
     }
   }
   const list = [...rows.values()].map(row => ({
-    ...row, customers: [...row.customers], plans: [...row.plans], packingNotes: [...row.packingNotes.values()],
+    ...row, customers: [...row.customers], projects: [...row.projects.values()], plans: [...row.plans], packingNotes: [...row.packingNotes.values()],
   }))
     .sort((a, b) => a.laneCode.localeCompare(b.laneCode) || b.lengthMm - a.lengthMm);
   const volumes = new Map();

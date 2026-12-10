@@ -108,7 +108,7 @@ export const orderToDelivery = [
       click("planning-apply-lanes", "Apply the selected lane.", event("planning:lanes-selected")),
       click("planning-auto-lane", `Allocate both lengths in the same lane. The ${longPanel.lengthMm} mm bundle goes first.`, event("planning:allocated")),
       click("planning-next", "Continue to the Summary and review pieces, bundles and concrete volume.", event("planning:step", { step: 3 })),
-      { target: "planning-packing-instruction", text: `Leave the packing instruction blank for Standard. Check ${shortPanel.quantity} pcs at ${shortPanel.lengthMm} mm and ${longPanel.quantity} pcs at ${longPanel.lengthMm} mm. Each bundle gets its own QR.` },
+      { target: "planning-packing-instruction", text: `Check the packing option for each line (it starts with the one that fits the bundle size). Check ${shortPanel.quantity} pcs at ${shortPanel.lengthMm} mm and ${longPanel.quantity} pcs at ${longPanel.lengthMm} mm. Each bundle gets its own QR.` },
       click("planning-submit", "Open the submission dialog.", appear("planning-process")),
       { ...click("planning-process", "Process the plan to generate one QR per bundle.", event("planning:processed")),
         prepare: () => on("planning:processed", plan => { delivery.planId = plan.id; delivery.planCode = plan.code; }) },
@@ -117,7 +117,7 @@ export const orderToDelivery = [
     goal: "Check the two lengths and their bundle codes for the processed local Sales Order plan.",
     next: "stock-in", setup: setupDelivery("plan"), start: () => `${planning}/${delivery.planId}`, handoff: saveProgress,
     steps: [
-      click("planning-cutting-list", "Open the Cutting List for this yard and shift.", appear("cutting-results")),
+      click("planning-cutting-list", "Open the Production List for this yard and shift.", appear("cutting-results")),
       { target: "cutting-results", text: `Find ${longPanel.lengthMm} mm before ${shortPanel.lengthMm} mm on lane ${formatLaneLabel(example.laneCode, example.yardCode)}.` },
       click("planning-view-packing", "Open Packing List for the same yard and shift.", appear("packing-results")),
       click("packing-view-bundles-0", `Expand View bundles for the ${longPanel.lengthMm} mm panel. Check the QR and its ${longPanel.quantity} planned pieces.`, event("packing:bundles-expanded", { index: 0 })),

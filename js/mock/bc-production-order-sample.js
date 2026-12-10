@@ -129,8 +129,8 @@ export function addBcProductionOrderSample(master, orderData, production, yards)
   const salesOrders = orders.map(releasedSalesOrder);
   const sources = salesOrders.flatMap(order => order.lines.map(line => planningSampleSource(order, line, line.quantity)));
   const specialPacking = sources.find(source => source.itemCodeSnapshot === "PC20000006004600T45");
-  // Mock only: workflow/feedback/wa-feedback.md gives double packing per bundle as an example of a special instruction.
-  if (specialPacking) specialPacking.packingInstruction = "Double-pack each bundle.";
+  // Mock only: a special instruction from the Packing Options catalog (js/mock/packing-options.js, wa-feedback#2).
+  if (specialPacking) specialPacking.packingInstruction = "3+3 per bundle";
   const lanes = availableSampleLanes(production.plannings, yard, productionDueDate, shift);
   const allocation = planningSampleAllocation(sources, lanes);
   if (!allocation) return;

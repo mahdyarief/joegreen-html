@@ -90,7 +90,7 @@ export default async function mount(root) {
 
   root.innerHTML = html`
     <aside class="sidebar border-0 bg-background p-2" data-side="left" data-breakpoint="768" data-initial-open="true" data-initial-mobile-open="false">
-      <nav aria-label="Sidebar navigation" class="h-full rounded-xl bg-sidebar text-sidebar-foreground">
+      <nav aria-label="Sidebar navigation" class="h-full bg-sidebar text-sidebar-foreground">
         <header class="flex justify-center py-6"><a href="#/"><img src="assets/logo.png" alt="JOE Green" class="h-10 w-auto"></a></header>
         <section class="scrollbar scrollbar-thin">
           <div role="group"><ul>${menus(active).map(sidebarItem)}</ul></div>
