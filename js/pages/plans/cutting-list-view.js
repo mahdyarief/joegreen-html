@@ -127,7 +127,7 @@ function laneTable(rows, yardCode) {
           ${["cutting-location", "cutting-actual", "cutting-short", "cutting-packed", "cutting-remark"].map(name => html`<td class="px-3 py-2 ${name} cutting-hand">${handCell()}</td>`)}
         </tr>`)}
         <tr class="cutting-lane-total">
-          <td class="px-3 py-1.5"></td>
+          <td class="px-3 py-1.5 text-right text-xs font-semibold tabular-nums">${count(items.reduce((sum, row) => sum + row.lengthMm * row.pcs, 0))}</td>
           <td class="px-3 py-1.5 text-right font-bold tabular-nums">${count(total)}</td>
           <td colspan="3"></td>
           ${["cutting-actual", "cutting-short", "cutting-packed", "cutting-remark"].map(name => html`<td class="px-3 py-1.5 ${name} cutting-hand">${handCell()}</td>`)}
