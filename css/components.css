@@ -33,11 +33,11 @@
 /* Production List tag colours (user, 2026-12-10): shift, X2 / G40 and SOLID / X2 SOLID each read apart. */
 .tag-day { --tag: #facc15; --tag-ink: #000; } .tag-night { --tag: #000; } .tag-x2 { --tag: #be123c; } .tag-g40 { --tag: #0f766e; } .tag-solid { --tag: #475569; }
 .cutting-block.tag-x2, .cutting-block.tag-solid { color: var(--tag); }
-.cutting-strip { margin-bottom: 1rem; } .cutting-strip td { border-left: 1px solid var(--border); }
+.cutting-strip td { border-left: 1px solid var(--border); }
 .cutting-block { display: inline-block; margin-top: 0.25rem; padding: 0 0.25rem; border: 1.5px solid currentColor; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.05em; }
 
 @media screen {
-  .cutting-masthead, .cutting-write-in { display: none; }
+  .cutting-masthead, .cutting-strip, .cutting-write-in { display: none; }
   .cutting-time-fields, .cutting-batch-field { font-size: 0.875rem; line-height: 1.5; }
   .cutting-batch .cutting-blank { width: 4rem; }
   .cutting-times .cutting-blank { width: 7rem; }

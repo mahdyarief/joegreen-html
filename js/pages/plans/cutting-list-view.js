@@ -85,7 +85,7 @@ const wireCell = items => {
   const block = items.some(item => item.lengthMm <= 500) ? html`<div><span class="cutting-block">BLOCK</span></div>` : "";
   return html`${codes.length ? codes.map(code => html`<div class="font-bold">${code}</div>${wireNames[code] ? html`<div class="text-[10px] text-muted-foreground print:text-[6pt]">${wireNames[code]}</div>` : ""}`) : block ? "" : "—"}${block}`;
 };
-// so lane, thickness, wire, machine no. / operator (the casting block), panel type and diameter are merged down the lane; each item row is a
+// so lane, thickness, diameter, machine no. / operator (the casting block), panel type and wire are merged down the lane; each item row is a
 // length and customer; the lane total closes the block. No product name or item code (user, 2026-12-10).
 const customerEntry = ({ customer, project }) => html`${fourWords(customer)}${project ? html`<p class="cutting-project text-xs text-muted-foreground">${fourWords(project)}</p>` : ""}`;
 const customerCell = row => !row.projects.length ? "Stock" : row.projects.length === 1 ? customerEntry(row.projects[0])
@@ -103,8 +103,8 @@ function laneTable(rows, yardCode) {
   return html`<div class="card p-0"><div class="table-container scrollbar scrollbar-thin overflow-x-auto">
     <table class="table text-sm leading-5 cutting-table">
       <thead><tr>
-        ${th("LANE", "cutting-lane")}${th("THICK (mm)", "cutting-thick text-right")}${th("WIRE / NON", "cutting-wire")}
-        ${th("MACHINE NO. / OPERATOR", "cutting-machine")}${th("PANEL TYPE", "cutting-panel")}${th("DIA (mm)", "cutting-dia text-right")}
+        ${th("LANE", "cutting-lane")}${th("THICK (mm)", "cutting-thick text-right")}${th("DIA (mm)", "cutting-dia text-right")}
+        ${th("MACHINE NO. / OPERATOR", "cutting-machine")}${th("PANEL TYPE", "cutting-panel")}${th("WIRE / NON", "cutting-wire")}
         ${th("LENGTH (mm)", "cutting-length text-right")}${th("PCS", "cutting-pieces text-right")}${th("CUSTOMER", "cutting-customer")}
         ${th("PACKING", "cutting-packing")}${th("LOCATION", "cutting-location")}${th("ACTUAL CUT", "cutting-actual")}${th(html`SHORT <span class="cutting-column-unit">Uncut pcs</span>`, "cutting-short")}
         ${th("FINAL PCS PACKED", "cutting-packed")}${th("REMARK", "cutting-remark")}
@@ -116,10 +116,10 @@ function laneTable(rows, yardCode) {
           ${index ? "" : html`
             <td rowspan="${span}" class="px-3 py-2 cutting-lane font-bold whitespace-nowrap">${formatLaneLabel(laneCode, yardCode)}${solidFlag(items)}</td>
             <td rowspan="${span}" class="px-3 py-2 cutting-thick text-right tabular-nums">${merged(items, "thicknessMm")}</td>
-            <td rowspan="${span}" class="px-3 py-2 cutting-wire whitespace-nowrap">${wireCell(items)}</td>
+            <td rowspan="${span}" class="px-3 py-2 cutting-dia text-right tabular-nums">${merged(items, "diameterMm")}</td>
             <td rowspan="${span}" class="px-3 py-2 cutting-machine cutting-hand">${handCell()}</td>
             <td rowspan="${span}" class="px-3 py-2 cutting-panel font-bold whitespace-nowrap print:whitespace-normal">${uniq(items.map(item => item.thicknessMm == null ? item.panelTypeLabel : `${item.panelTypeLabel} (${item.thicknessMm})`)).join(" / ") || "—"}</td>
-            <td rowspan="${span}" class="px-3 py-2 cutting-dia text-right tabular-nums">${merged(items, "diameterMm")}</td>`}
+            <td rowspan="${span}" class="px-3 py-2 cutting-wire whitespace-nowrap">${wireCell(items)}</td>`}
           <td class="px-3 py-2 cutting-length text-right tabular-nums">${count(row.lengthMm)}</td>
           <td class="px-3 py-2 cutting-pieces text-right font-bold tabular-nums">${count(row.pcs)}</td>
           <td class="px-3 py-2 cutting-customer min-w-44 print:min-w-0">${customerCell(row)}</td>
