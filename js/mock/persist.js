@@ -22,7 +22,8 @@ import { systemSettings, deliveryBlackouts, userGuides, bcIntegrationLogs, bcDet
 import { notifications } from "./notifications.js";
 import { snapshotChanges } from "./persist-changes.js";
 import { addPlanningSamples } from "./staging-planning-sample.js";
-import { beforeBcProductionSeed, beforeWireBlockSeed, earlierPlanningSeed, master, previousProductionSeed, singleOrderPlanningSeed, stockHistorySeed, ungroupedPlanningSeed, unscannedPlanningSeed } from "./staging-data.js";
+import { beforeBcProductionSeed, beforeReplacementSeed, beforeWireBlockSeed, earlierPlanningSeed, master, previousProductionSeed, singleOrderPlanningSeed, stockHistorySeed, ungroupedPlanningSeed, unscannedPlanningSeed } from "./staging-data.js";
+import { addReplacementClaimSample, addSelfCollectionOrder } from "./staging-replacement-claims.js";
 import { addMultiOrderPlan } from "./staging-multi-order-plan.js";
 import { groupSingleOrderPlans } from "./staging-grouped-plans.js";
 import { addProductionProgress } from "./staging-production-progress.js";
@@ -36,7 +37,7 @@ import { applyDefaultPacking } from "../lib/packing-instruction.js";
 
 export const STATE_KEY = "jg-proto-staging-2026-12-07";
 export const MODE_KEY = "jg-mode";
-export const SEED_VERSION = 25; // Short wired stock bundle and cement types for the full M2 shift.
+export const SEED_VERSION = 26; // Seed 25 shipped the M2 sample without the pending replacement and self-collection samples.
 const planningSeedVersions = new Set([11, 12]);
 
 const ARRAYS = {
@@ -51,6 +52,13 @@ const OBJECTS = { bcMapping: itemLengthSettings, bcDetails, concreteDensity };
 const MAPS = { validations };
 const changes = snapshotChanges(mockSnapshot());
 const beforeWireBlockChanges = snapshotChanges({ ...mockSnapshot(), arrays: { ...ARRAYS, ...beforeWireBlockSeed } });
+// Mock only: seeds 22 and 25 reference the orders and claims before the replacement sample.
+const beforeReplacementArrays = { ...beforeReplacementSeed.arrays, replacementClaims: beforeReplacementSeed.replacementClaims };
+const beforeReplacementChanges = snapshotChanges({ ...mockSnapshot(), arrays: { ...ARRAYS,
+  ...beforeWireBlockSeed, ...beforeReplacementArrays } });
+const beforeReplacementWithWireBlockChanges = snapshotChanges({
+  ...mockSnapshot(), arrays: { ...ARRAYS, ...beforeReplacementArrays },
+});
 const defaultPanelDescriptions = new Map(panelTypes.filter(row => row.description).map(row => [row.code, row.description]));
 // Mock only: older compact saves encode unchanged rows by their position in the original seed.
 const retiredType = { code: "G8T10", label: "G8T10 Lintel & Stiffener", productPrefix: "PG", active: true };
@@ -69,11 +77,14 @@ const formats = new Map([
   [11, earlierChanges], [12, earlierChanges], [13, earlierFormat(singleOrderPlanningSeed)],
   [14, earlierFormat(ungroupedPlanningSeed)], [15, unscannedChanges], [16, previousChanges],
   [17, snapshotChanges({ ...mockSnapshot(), arrays: beforeBc })],
-  [18, snapshotChanges({ ...mockSnapshot(), arrays: { ...ARRAYS, ...beforeWireBlockSeed, panelTypes: legacyPanelTypes } })],
+  [18, snapshotChanges({ ...mockSnapshot(), arrays: { ...ARRAYS, panelTypes: legacyPanelTypes } })],
   [19, beforeWireBlockChanges],
   [20, beforeWireBlockChanges],
   [21, beforeWireBlockChanges],
-  [22, beforeWireBlockChanges],
+  [22, beforeReplacementChanges],
+  [23, beforeWireBlockChanges],
+  [24, changes],
+  [25, beforeReplacementWithWireBlockChanges],
   [SEED_VERSION, changes],
 ]);
 
@@ -211,7 +222,12 @@ export function restoreMockSnapshot(snapshot) {
   if (formats.has(snapshot.seed) && snapshot.seed < 22) {
     addFullYardPlan(master, { orders, salesOrders, orderLogs }, { plannings, items, bundles }, yards);
   }
-  if (formats.has(snapshot.seed) && snapshot.seed < SEED_VERSION) addFullYardWireBlock(master, { plannings, items, bundles });
+  if (formats.has(snapshot.seed) && (snapshot.seed < 23 || snapshot.seed === 25)) {
+    addSelfCollectionOrder(master, { orders, salesOrders, orderLogs });
+    replacementClaims.splice(0, replacementClaims.length);
+    addReplacementClaimSample(master, { orders, salesOrders, orderLogs }, replacementClaims);
+  }
+  if (formats.has(snapshot.seed) && snapshot.seed < 24) addFullYardWireBlock(master, { plannings, items, bundles });
   applyFullYardCementTypes(plannings);
   restorePanelDescriptions();
   applyDefaultPacking(plannings);

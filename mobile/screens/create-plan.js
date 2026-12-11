@@ -1,4 +1,7 @@
-// app/create-qr/index.tsx: Create Production Plan (product, length, BC due date + resource, bundle rows).
+// @deprecated Since 2026-12-11 (SYNC-01.4, workflow/requirement.md §SYNC-01): Production Plan creation is
+// web-only. Mobile Planning lists and prints web plans; it does not create them. This screen is not routed
+// (mobile/app.js redirects #/planning/new) and must not be wired up or extended. Kept only as a reference to
+// the former app Planning flow (app/create-qr/index.tsx: product, length, BC due date + resource, bundle rows).
 import { html, icon, button, bottomBar, sectionTitle, sheet, toast, dialog, fmt } from "../ui.js";
 import { planProducts, resources, previewItemCode, createBatch } from "../data.js";
 
@@ -8,6 +11,7 @@ const fieldLabel = t => html`<p class="mb-1.5 text-sm font-semibold text-neutral
 const readOnly = (v, placeholder) => html`<div class="rounded-xl bg-neutral-10 px-4 py-3.5 ${v ? "text-neutral-90" : "text-neutral-40"}">${v || placeholder}</div>`;
 const picker = (v, placeholder, attr, disabled = false) => html`<button type="button" class="flex w-full items-center justify-between rounded-xl border border-neutral-20 px-4 py-3.5 text-left disabled:bg-neutral-10" ${attr} ${disabled ? "disabled" : ""}><span class="${v ? "" : "text-neutral-40"}">${v || placeholder}</span>${icon("chevron-down", "text-lg text-neutral-50")}</button>`;
 
+/** @deprecated Superseded by SYNC-01.4 (2026-12-11); create production plans on the web. Do not use. */
 export default function CreatePlan(ctx) {
   const s = { product: null, length: "", dueDate: yesterday(), resource: null, rows: [], touched: false, busy: false };
   const maxPcs = () => s.product?.maxPcsPerBundle ?? null;
@@ -56,7 +60,7 @@ export default function CreatePlan(ctx) {
       };
       root.addEventListener("click", async e => {
         const t = e.target;
-        if (t.closest("[data-pick-product]")) pick("Select Product", "Search product...", planProducts, p => html`<span class="block font-medium">${p.code}</span><span class="block text-sm text-neutral-50">${p.name}</span><span class="block text-xs text-neutral-40">${p.displaySpecification}</span>`, p => { s.product = p; s.touched = true; s.rows = s.rows.map(v => Math.min(v, p.maxPcsPerBundle)); paint(); }, "No products found");
+        if (t.closest("[data-pick-product]")) pick("Select Product", "Search product...", planProducts, p => html`<span class="block font-semibold">${p.name || p.code}</span><span class="block text-sm text-neutral-70">${p.displaySpecification || p.description}</span><span class="block text-xs text-neutral-50">${p.code}</span>`, p => { s.product = p; s.touched = true; s.rows = s.rows.map(v => Math.min(v, p.maxPcsPerBundle)); paint(); }, "No products found");
         if (t.closest("[data-pick-resource]")) pick("Select BC Resource", "Search resource code or name", resources, r => html`<span class="block font-medium">${r.code}</span><span class="block text-sm text-neutral-50">${r.name}</span>`, r => { s.resource = r; s.touched = true; paint(); }, "No resources found");
         if (t.closest("[data-dup]")) { const i = Number(t.closest("[data-dup]").dataset.dup); if (rowError(s.rows[i])) return toast("error", "Invalid bundle PCS", "Correct the PCS in this bundle before duplicating it"); if (s.rows.length >= MAX_ROWS) return toast("error", "Can only add 0 more bundles", "Maximum is 1000 bundles"); s.rows.splice(i + 1, 0, s.rows[i]); paint(); }
         if (t.closest("[data-del]")) { s.rows.splice(Number(t.closest("[data-del]").dataset.del), 1); paint(); }

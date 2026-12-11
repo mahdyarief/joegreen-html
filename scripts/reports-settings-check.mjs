@@ -45,14 +45,21 @@ assert.equal(readFilters(new URLSearchParams("dateFrom=2026-02-30")).validationE
 const written = writeFilters(new URLSearchParams("dateRange=x&status=FAILED&pageSize=50&page=2&reasonCode=CRACK_BROKEN_PANEL"), { category: "ACCESSORY", reasonCode: undefined }, true);
 assert.equal(written.get("page"), "1"); assert(!written.has("reasonCode") && !written.has("status") && !written.has("pageSize") && written.has("dateFrom"));
 const complaintF = readFilters(new URLSearchParams());
+const { orderData: complaintSeed } = await import("../js/mock/staging-data.js");
+const complaintsSeedTotal = complaintSeed.replacementClaims.flatMap(c => c.items.filter(i => ["UNDER_REVIEW", "APPROVED", "REJECTED", "CANCELLED"].includes(c.status)
+  && complaintSeed.orders.find(o => o.id === c.OrderId)?.Items.find(x => x.id === i.OrderItemId)?.category === "PANEL"
+  && c.createdAt.slice(0, 7) === complaintF.dateFrom.slice(0, 7))).length;
 const [complaintSummary, complaintTrend, details, ranking] = await Promise.all([reports.complaintSummary(complaintF), reports.complaintTrend(complaintF), reports.complaintDetails(complaintF), reports.complaintTopProducts(complaintF)]);
-assert.equal(complaintSummary.totalComplaints, 0); assert.equal(details.records.length, 0);
+// Seeded claims (staging-replacement-claims.js): 7 counted PANEL rows in the default current-month window.
+assert.equal(complaintSummary.totalComplaints, complaintsSeedTotal);
+assert.equal(details.count, complaintsSeedTotal);
+assert.equal(details.records.length, Math.min(10, complaintsSeedTotal));
 assert.equal(Object.values(complaintSummary.statusCounts).reduce((a,b) => a+b, 0), complaintSummary.totalComplaints);
 assert.equal(complaintSummary.reasonDistribution.reduce((s,r) => s + r.count, 0), complaintSummary.totalComplaints);
 assert.equal(complaintTrend.reduce((s,r) => s + r.complaintsReceived, 0), complaintSummary.totalComplaints);
 assert(ranking.every((r,i) => i === 0 || r.totalQuantity <= ranking[i-1].totalQuantity));
 const [reason] = complaintSummary.reasonDistribution;
-assert.equal((await reports.complaintDetails({ ...complaintF, reasonCode: reason.reasonCode })).count, 0);
+assert.equal((await reports.complaintDetails({ ...complaintF, reasonCode: reason.reasonCode })).count, reason.count);
 const empty = await reports.complaintSummary({ ...complaintF, dateFrom: "1001-01-01", dateTo: "1001-01-31" }); assert.equal(empty.totalComplaints, 0); assert(empty.reasonDistribution.every(r => r.count === 0));
 console.log("PASS: report filters, aggregates, pages, Others, customer filter in all sections, complaint totals/reasons/rank/trend, four date validation errors + month-end clamp");
 

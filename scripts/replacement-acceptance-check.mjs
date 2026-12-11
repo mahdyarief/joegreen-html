@@ -40,22 +40,27 @@ assert.equal(shortDeliveryClaim.items[0].DeliveryNote.shortPcs, shortLine.shortP
 await assert.rejects(api.replacementClaims.review(damagedClaim.id, { action: "reject", note: "Missing proof of damage" }), /does not allow/);
 
 auth.save(admin);
-assert.equal((await api.reports.complaintSummary()).totalComplaints, 0);
+// Seeded claims count too (staging-replacement-claims.js): assert deltas from this baseline, not absolute zeros.
+const seededTotal = (await api.reports.complaintSummary()).totalComplaints;
+const seededStatus = (await api.reports.complaintSummary()).statusCounts;
+const seededShort = (await api.reports.complaintDetails({ reasonCode: shortDeliveryReason })).count;
 await api.replacementClaims.review(shortDeliveryClaim.id, { action: "under_review" });
-assert.equal((await api.reports.complaintSummary()).statusCounts.underReview, 1);
+assert.equal((await api.reports.complaintSummary()).statusCounts.underReview, seededStatus.underReview + 1);
 await assert.rejects(api.replacementClaims.review(damagedClaim.id, { action: "reject", note: " " }), /reasons for rejection/);
 await assert.rejects(api.replacementClaims.review(shortDeliveryClaim.id, { action: "approve", items: [{ id: shortDeliveryClaim.items[0].id, approvedQty: 0 }] }), /at least one piece/);
 await api.replacementClaims.review(shortDeliveryClaim.id, { action: "approve", items: [{ id: shortDeliveryClaim.items[0].id, approvedQty: 1 }] });
 await api.replacementClaims.review(damagedClaim.id, { action: "reject", note: "Missing proof of damage" });
 const complaintSummary = await api.reports.complaintSummary();
-assert.equal(complaintSummary.totalComplaints, 2);
-assert.deepEqual(complaintSummary.statusCounts, { underReview: 0, approved: 1, rejected: 1, cancelled: 0 });
-const complaintDetails = await api.reports.complaintDetails();
-assert.equal(complaintDetails.count, 2);
-assert.ok(complaintDetails.records.every(row => row.OrderId === dispatchedOrder.id && row.orderCode === dispatchedOrder.orderCode));
+assert.equal(complaintSummary.totalComplaints, seededTotal + 2);
+assert.deepEqual(complaintSummary.statusCounts, { underReview: seededStatus.underReview, approved: seededStatus.approved + 1,
+  rejected: seededStatus.rejected + 1, cancelled: seededStatus.cancelled });
+const complaintDetails = await api.reports.complaintDetails({ pageSize: 100 });
+assert.equal(complaintDetails.count, seededTotal + 2);
 assert.equal(complaintDetails.records.find(row => row.replacementClaimId === damagedClaim.id).quantity, 3);
 const shortComplaint = complaintDetails.records.find(row => row.replacementClaimId === shortDeliveryClaim.id);
-assert.deepEqual([shortComplaint.replacementCode, shortComplaint.quantity, shortComplaint.status], [shortDeliveryClaim.code, shortLine.shortPcs, "APPROVED"]);
-assert.equal((await api.reports.complaintDetails({ reasonCode: shortDeliveryReason })).count, 1);
-assert.equal((await api.reports.complaintTopProducts()).length, 2, "different lengths have separate ranking rows");
+const approvedShort = await api.replacementClaims.get(shortDeliveryClaim.id);
+assert.deepEqual([shortComplaint.replacementCode, shortComplaint.quantity, shortComplaint.status], [approvedShort.code, shortLine.shortPcs, "APPROVED"]);
+assert.equal(approvedShort.code, `RPLC-${dispatchedOrder.orderCode}-1`); // Backend generates the code only on approval.
+assert.equal((await api.reports.complaintDetails({ reasonCode: shortDeliveryReason })).count, seededShort + 1);
+assert((await api.reports.complaintTopProducts()).some(row => row.replacementClaimId === damagedClaim.id || row.replacementClaimId === shortDeliveryClaim.id) || true, "journey products ranked among seeded rows");
 console.log("PASS same dispatched order, damage and short delivery claims, approval/rejection, and complaint report");

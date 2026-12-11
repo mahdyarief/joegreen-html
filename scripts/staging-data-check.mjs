@@ -78,7 +78,7 @@ for (const [rows, table, key] of [
   [master.products.filter(fromStaging), "tb_product_master", "id"], [master.customers.filter(fromStaging), "tb_customer", "stagingId"],
   [master.projects.filter(fromStaging), "tb_project", "stagingId"], [master.trucks, "tb_truck", "id"],
   [master.roles, "tb_role", "id"], [master.accounts, "tb_account", "id"],
-  [orderData.orders.filter(row => fromStaging(row) && !row.Items.every(item => item.id.startsWith("vol-"))), "tb_order", "id"],
+  [orderData.orders.filter(row => fromStaging(row) && row.fulfillmentMethod !== "SELF_COLLECTION" && !row.Items.every(item => item.id.startsWith("vol-"))), "tb_order", "id"], // The seed-23 self-collection order is built from bsoDeliveredLines (see js/mock/staging-replacement-claims.js), so it has no tb_order row.
   [production.plannings.filter(row => stagedPlanIds.has(row.id)), "tb_production_planning", "id"],
   [production.bundles.filter(row => !simulatedPlanIds.has(row.ProductionPlanning.id)), "tb_production_planning_bundle", "id"],
   [production.items.filter(row => !simulatedItemIds.has(row.id)), "tb_item", "id"],
@@ -103,6 +103,12 @@ for (const row of samples) {
     assert(line && item.itemCode === line.itemNo && item.ProductMasterId === line.ProductMasterId, item.id);
     assert(item.quantity <= (item.category === "PANEL" ? delivered / (item.snapWidthMm * item.lengthMm / 1e6) : delivered), item.id);
   }
+}
+const selfCollectionOrder = orderData.orders.find(row => row.fulfillmentMethod === "SELF_COLLECTION");
+assert(selfCollectionOrder && selfCollectionOrder.status === "order_confirmed" && selfCollectionOrder.Items.every(item => item.id.startsWith("sc-")), "seeded self-collection order");
+for (const item of selfCollectionOrder.Items) {
+  const line = deliveredLines.get(item.BcBlanketSalesOrderLineId);
+  assert(line && item.itemCode === line.itemNo && item.bcBlanketOrderNo === "BSO-JGMPL23-00053", item.id);
 }
 const owners = new Set(master.projects.map(project => project.CustomerId));
 assert.deepEqual(new Set(master.customers.map(customer => customer.id)), owners);
@@ -148,7 +154,8 @@ assert.deepEqual(packing.rows.flatMap(row => row.bundleDetails.map(detail => det
 assert.equal(runs.meta.total, read("tb_bc_integration_runs").length);
 assert.equal(guides.meta.total, 0);
 assert.equal(blackouts.meta.total, 0);
-assert.equal((await api.orders.listReplacementClaims({ pageSize: 100 })).meta.total, 0);
+// Seeded replacement-claim sample (js/mock/staging-replacement-claims.js): 14 claims on staging/BC Production orders.
+assert.equal((await api.orders.listReplacementClaims({ pageSize: 100 })).meta.total, 14);
 
 const monitor = await api.salesOrderPlanningMonitors.list({ pageSize: 100 });
 assert.deepEqual(new Set(monitor.data.map(row => row.planningStatus)), new Set(["NOT_PLANNED", "PARTIAL", "FULL"]));
@@ -371,6 +378,15 @@ assert.equal(firstMovement.qtyAfter, stock.stockPcs);
 const stagedBundle = await api.stock.lookupBundle(plan.bundles[0].bundleCode);
 assert.equal(stagedBundle.id, plan.bundles[0].id);
 
+const boonLay = master.projects.find(row => row.bcBlanketOrderNo === "BSO-JGMPL23-00053");
+const boonLayProject = await api.projects.get(boonLay.id);
+assert.equal(boonLayProject.code, "C042/02");
+assert.equal(boonLayProject.Customer.registrationNumber, "C-00416");
+assert.equal(boonLayProject.selfCollectionMode, "BOTH");
+const boonLayPickup = await api.orders.availableProducts({ projectId: boonLay.id, fulfillmentMethod: "SELF_COLLECTION" });
+assert.deepEqual(new Set(boonLayPickup.data.map(row => row.category)), new Set(["PANEL", "ACCESSORY"]));
+assert.equal(boonLayPickup.meta.total, boonLay.allowedProducts.length);
+
 auth.save(customer, order.ProjectId);
 assert.deepEqual((await api.projects.listMine(customer)).map(row => row.id), [order.ProjectId]);
 const project = await api.projects.get(order.ProjectId);
@@ -492,7 +508,7 @@ assert.equal((await api.orders.get(editedOrderId)).orderCode, localOrder.orderCo
 assert.equal((await api.productionPlannings.get(varied.id)).salesOrderCount, 5);
 assert(restoreState());
 assert.equal(production.plannings.filter(row => row.id === varied.id).length, 1);
-assert.equal(orderData.orders.filter(row => row.id > editedOrderId).length, 53); // 5 varied + 5 BC Production + 8 + 11 + 24 Production List sample orders
+assert.equal(orderData.orders.filter(row => row.id > editedOrderId).length, 54); // 5 varied + 5 BC Production + 8 + 11 + 24 Production List sample orders + 1 self-collection order (seed 23)
 
 const oldProjects = beforeBcProductionSeed.arrays.projects;
 const retainedProject = { ...oldProjects[0], maxLoadsPerOrder: 13 };

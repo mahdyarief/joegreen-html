@@ -136,7 +136,6 @@ G40 selain panel X
 ijo OPC
 orange GGBS
 NON G40
-X
 X1 X2 X3
 XC YC ZC
 
@@ -149,9 +148,30 @@ W45 - Besar
 
 di lane kalo length 500 kebawah = di beri indicator Block
 
+on mobile app, production plan , Same would need Description of product as worker not familar with ID code.
+
 WhatsApp Image 2026-12-05 at 11.23.47.jpeg
 WhatsApp Image 2026-12-05 at 11.25.01.jpeg
 WhatsApp Image 2026-12-05 at 11.26.48.jpeg
 WhatsApp Image 2026-12-05 at 11.46.26.jpeg
 WhatsApp Image 2026-12-05 at 11.50.47.jpeg
+
+
+adjustment new qr will be in the same section with generate qr right
+i also request to insert history of user in mobile apps
+sorry, what history bu? stockin history? can explain more?
+[12:17, 12/11/2026] @AkhmaFarzana: ya..so when worker stock in/out..they can check they already stock in how many pcs
+[12:17, 12/11/2026] @AkhmaFarzana: and what panel the stock in
+[12:26, 12/11/2026] mahdyarief: ok got it, for panel what we use? product id? product name? desc?
+[12:32, 12/11/2026] @AkhmaFarzana: better use desc
+[12:32, 12/11/2026] @AkhmaFarzana: so the info should have desc length qty time date
+print qr from planning is still happen on mobile
+The volume need by clear calculation, I can provide detail Surface Area every type of panel, so the volume is Surface Area x Casting Length.
+
+divide into 3 segments - Top ( Supervisor ) - allocation of Machines / Operator to planned schedule of the lanes.   When selected Yard - nos of lanes changes to reflect as per parameter settings.  Left Bottom - For Panel Marker - To draw cutting lines as per production planned pieces according to dimensions and target pieces.  Shift the Actual Cut / Short under same grouping for cutting.  Remove Thickness column, Shift  Panel Type and DIa to the front column instead.  Right Bottom - For Packing Team - Bundle Instruction, Actual Packing achieved and QR labelling purpose.
+
+Enable Printing in A3 to show entire full yard lanes - Esp M2  >32 Lanes at the TOP Segment - compress spacing where necessary.
+di production plan report have feedback, What this visualisation for ?  Table is much better for easy reading.  Can Planner - click on the item to row back to planning to add on the remaining length for optimisation ?
+[17:04, 12/11/2026] +65 9618 2648: Bigger font for this marking / Cutting , Packing & QR Labelling - same size as Supervisor
+[17:04, 12/11/2026] +65 9618 2648: Thicken the frame for easy differential both table
 ```

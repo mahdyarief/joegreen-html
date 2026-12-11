@@ -1,7 +1,7 @@
 import { emit } from "../../../tour/events.js";
 import { html, toast } from "../../../lib/dom.js";
 import { icon } from "../../../lib/icons.js";
-import { validate, values } from "../../../lib/form.js";
+import { focusInvalid, refreshFieldError, validate, values } from "../../../lib/form.js";
 import { formatNumber, formatDate } from "../../../lib/format.js";
 import { api } from "../../../api.js";
 import { orderSteps } from "./order-steps.js";
@@ -260,6 +260,7 @@ export async function mountOrderForm(el, opts) {
     form.querySelector("[data-back]")?.addEventListener("click", () => { current--; browse = false; render(); });
     if (key === "information") {
       opts.onInformationMount?.(form);
+      form.addEventListener("input", e => refreshFieldError(e.target));
       if (form.elements.customerPO) form.elements.customerPO.oninput = e => {
         info.customerPO = e.target.value;
         const preview = form.querySelector("[data-po-preview]");
@@ -284,6 +285,7 @@ export async function mountOrderForm(el, opts) {
         const target = e.target, row = [...panels, ...accessories].find(r => r.key === (target.dataset.length || target.dataset.qty)); if (!row) return;
         if (target.dataset.length) { row.length = target.value === "" ? null : Number(target.value); target.setCustomValidity(getPanelLengthError(row.length, row, savedLengths.get(row.id)) ?? ""); }
         else row.quantity = Number(target.value);
+        refreshFieldError(target);
         updateWeights(); form.querySelectorAll("[data-weight]").forEach(t => { t.textContent = formatNumber([...panels, ...accessories].find(r => r.key === t.dataset.weight)?.totalWeight); }); form.querySelectorAll("[data-code]").forEach(t => { t.textContent = [...panels, ...accessories].find(r => r.key === t.dataset.code)?.code; }); form.querySelectorAll('[data-step-qty="-1"]').forEach(button => { const row = [...panels, ...accessories].find(r => r.key === button.dataset.key); button.disabled = bcReadOnly || row.quantity <= 1; });
         form.querySelector("#group-total").textContent = `Total ${category === "PANEL" ? "Panel" : "Accessories"} Weight: ${formatNumber(group(category === "PANEL" ? panels : accessories).totalWeight)} KG`; form.querySelector("#load-hint").innerHTML = loadHint();
       });
@@ -376,6 +378,7 @@ export async function mountOrderForm(el, opts) {
         const dateNotice = form.querySelector("[data-collection-required]");
         if (dateNotice) dateNotice.hidden = !needsCollectionDate;
         if (!validate(form) || needsCollectionDate) {
+          focusInvalid(form, needsCollectionDate ? start : undefined);
           if (form.elements.numberOfTrucks?.validity.rangeOverflow) emit("order:load-cap-hit");
           if (form.elements.customerPO?.validity.valueMissing) emit("order:validation", { field: "customerPO" });
           if (errors.start || errors.end || errors.accessory || needsCollectionDate) emit("order:validation", { field: "date" });
@@ -384,6 +387,7 @@ export async function mountOrderForm(el, opts) {
       } else if (["product", "accessories"].includes(key)) {
         if (!bcReadOnly) form.querySelectorAll("[data-length]").forEach(input => { const row = panels.find(r => r.key === input.dataset.length); input.setCustomValidity(getPanelLengthError(row.length, row, savedLengths.get(row.id)) ?? ""); });
         if (!validate(form)) {
+          focusInvalid(form);
           if ([...form.querySelectorAll("[data-length]")].some(input => !input.validity.valid)) emit("order:validation", { field: "length" });
           return;
         }
@@ -392,7 +396,10 @@ export async function mountOrderForm(el, opts) {
           return toast("error", "Truck capacity exceeded", "Reduce the quantity or select a larger truck before continuing.");
         }
         if (totalRows() > 50) return toast("error", "Item Limit Exceeded", "An order can contain at most 50 panel and accessory rows combined.");
-        if (current === stepList().length - 2 && !totalRows()) return toast("error", "Selection Required", "Please add at least one Panel or Accessory to continue.");
+        if (current === stepList().length - 2 && !totalRows()) {
+          focusInvalid(form, form.querySelector("#catalog-search, [data-set-collection]"));
+          return toast("error", "Selection Required", "Please add at least one Panel or Accessory to continue.");
+        }
       } else {
         if (!info.selfCollection && !shipping.postalCode) return toast("error", "Postal Code is required", "Please enter postal code");
         const b = bounds(getOrderReviewProjection(info, group(panels), group(accessories), edit).totalWeight, info.orderCreationMode !== "SPLIT");

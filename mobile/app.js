@@ -72,7 +72,8 @@ async function render() {
   }
   const user = session.user;
   // SYNC-01.4: Production Plan creation is web-only. An old #/planning/new hash goes back to Planning
-  // for users who can read plans, otherwise to Home (or Login when signed out).
+  // for users who can read plans, otherwise to Home (or Login when signed out). The former screen
+  // (mobile/screens/create-plan.js) is @deprecated and intentionally unrouted.
   if (path === "/planning/new") {
     if (!user) return go("/login", { replace: true });
     return go(hasPermission(user, "inventory.qr_batch.read") ? "/planning" : "/home", { replace: true });

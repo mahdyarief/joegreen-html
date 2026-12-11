@@ -216,9 +216,17 @@ export const orders = {
       if (r.items.some(item => !Number.isInteger(approved.get(item.id)) || approved.get(item.id) < 0 || approved.get(item.id) > item.claimQty)) return error("Approved quantity cannot exceed claimed quantity");
       if (![...approved.values()].some(quantity => quantity > 0)) return error("Approve at least one piece to complete the claim.");
       r.items.forEach(item => item.approvedQty = approved.get(item.id));
+      // Source: backend-feat-166 ApproveOrderReplacementClaimUseCase.ts:235-243 (code on approval, per-order sequence).
+      const order = find(r.OrderId);
+      r.approvalSequence = Math.max(0, ...replacementClaims.filter(c => c.OrderId === r.OrderId && c.status === "APPROVED").map(c => c.approvalSequence ?? 0)) + 1;
+      r.code = `RPLC-${order.orderCode}-${r.approvalSequence}`;
     }
-    if (body.action === "reject" && !body.note?.trim()) return error("Please provide reasons for rejection");
+    if (body.action === "reject") {
+      if (!body.note?.trim()) return error("Please provide reasons for rejection");
+      r.items.forEach(item => item.approvedQty = 0); // Backend rejectClaim resets every approvedQty.
+    }
     r.status = body.action === "approve" ? "APPROVED" : body.action === "reject" ? "REJECTED" : "UNDER_REVIEW"; r.reviewedAt = body.action === "under_review" ? null : now(); r.rejectReason = body.action === "reject" ? body.note : null;
+    if (body.action !== "under_review") r.ReviewedByAccountId = auth.user?.id;
     const o = find(r.OrderId); log(o, o.status, body.note ?? `Replacement claim ${r.code}: ${r.status}`, `REPLACEMENT_CLAIM_${r.status}`); return delay(claim(r));
   },
   createReplacementClaim(body) {
@@ -243,7 +251,8 @@ export const orders = {
       items.push({ ...fields, id: crypto.randomUUID(), approvedQty: 0, displayOrder: index + 1, Photos: item.Photos ?? [],
         DeliveryNote: useDeliveryNote ? { ...deliveryLine, salesOrderNo: order.sampleDelivery.salesOrderNo, planCode: order.sampleDelivery.planCode } : null });
     }
-    const n = replacementClaims.length + 1, row = { id: crypto.randomUUID(), OrderId: order.id, code: `RPLC${String(n).padStart(6, "0")}`, type: body.type, status: "SUBMITTED", createdAt: now(), reviewedAt: null, rejectReason: null, items };
+    // Source: backend-feat-166 CreateOrderReplacementClaimUseCase.ts (code is generated only on approval).
+    const row = { id: crypto.randomUUID(), OrderId: order.id, code: null, approvalSequence: null, type: body.type, status: "SUBMITTED", createdAt: now(), reviewedAt: null, rejectReason: null, CreatedByAccountId: auth.user?.id, ReviewedByAccountId: null, items };
     replacementClaims.push(row); return delay(claim(row));
   },
 };

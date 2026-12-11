@@ -75,12 +75,16 @@ export function stagingMasterData() {
   const membersFor = group(members, "ProjectId");
   const projectsFor = group(members, "AccountId");
   const projectByKey = localIds(read("tb_project").filter(row => !row.deletedAt));
+  // Mock only: user enabled pickup for C-00416 / C042/02 (staging BSO-JGMPL23-00053).
+  const pickupProject = [...projectByKey.values()].find(row => row.code === "C042/02" &&
+    customerByKey.get(row.CustomerId)?.registrationNumber === "C-00416");
   const projects = [...projectByKey.values()].map(row => ({
     ...row,
     customerId: customerByKey.get(row.CustomerId)?.id, CustomerId: customerByKey.get(row.CustomerId)?.id,
     accountIds: membersFor(row.stagingId).map(member => member.AccountId),
     allowedProducts: allowedFor(row.stagingId).map(allowed => ({
-      ProductMasterId: allowed.ProductMasterId, selfCollectionEnabled: boolean(allowed.selfCollectionEnabled),
+      ProductMasterId: allowed.ProductMasterId,
+      selfCollectionEnabled: row === pickupProject || boolean(allowed.selfCollectionEnabled),
       bsoLineSummary: lineProductsFor(row.stagingId).filter(line => line.ProductMasterId === allowed.ProductMasterId).map(line => ({
         id: line.BcBlanketSalesOrderLineId, bsoNo: line.bcBlanketOrderNo, bsoLineNo: Number(line.bcBlanketOrderLineNo),
         bcItemNo: line.bcBlanketOrderLineItemNo, lengthMm: line.lengthMm == null ? null : Number(line.lengthMm),

@@ -1,5 +1,5 @@
 import { html } from "../../lib/dom.js";
-import { validate } from "../../lib/form.js";
+import { focusInvalid, refreshFieldError, validate } from "../../lib/form.js";
 import { api } from "../../api.js";
 import { mountSearchSelect } from "../../components/async-search-select.js";
 export const formatCodeName = ({ code, name }) => [code, name].filter(Boolean).join(" - ");
@@ -10,13 +10,19 @@ export async function mountCustomerProjectSection(el, onChanged) {
   const project = mountSearchSelect(el.querySelector("#project-select"), {
     id: "order-project", name: "ProjectId", label: "Project", placeholder: "Select Customer First", requiredMessage: "Please select project", disabled: true,
     getText: formatCodeName, load: ({ search }) => api.projects.dropdown({ customerId, search, bsoStatus: "IN_PROGRESS" }),
-    emptyText: "No projects found", loadingText: "Loading projects...", onChange: row => { projectId = row ? String(row.id) : ""; loadProject(); },
+    emptyText: "No projects found", loadingText: "Loading projects...", onChange: row => {
+      projectId = row ? String(row.id) : "";
+      refreshFieldError(project.valueInput);
+      loadProject();
+    },
   });
   const customer = mountSearchSelect(el.querySelector("#customer-select"), {
     id: "order-customer", name: "CustomerId", label: "Customer", placeholder: "Select Customer", required: true, requiredMessage: "Please select customer",
     getText: row => formatCodeName({ code: row.registrationNumber, name: row.company ?? row.name }), load: ({ search }) => api.customers.dropdown({ search }),
     emptyText: "No customers found", loadingText: "Loading customers...", onChange: async row => {
       customerId = row ? String(row.id) : ""; projectId = ""; project.select(null); project.setDisabled(!customerId); project.setRequired(Boolean(customerId));
+      refreshFieldError(customer.valueInput);
+      refreshFieldError(project.valueInput);
       // Placeholder follows the source's disabled and enabled states.
       project.setPlaceholder(customerId ? "Select Project" : "Select Customer First");
       loadProject(); if (customerId) await project.reload();
@@ -30,5 +36,13 @@ export async function mountCustomerProjectSection(el, onChanged) {
     catch (err) { if (disposed || request !== current) return; target.innerHTML = html`<p>Failed to load project detail. Please retry or select another project.</p><button class="btn" data-variant="link" type="button" id="retry-project">Retry</button>`; target.querySelector("button").onclick = loadProject; onChanged({ customerId, projectId, loading: false, error: err, project: null }); }
   }
   await customer.ready;
-  return { validate() { return validate(el.querySelector("form")); }, destroy() { disposed = true; ++request; customer.destroy(); project.destroy(); } };
+  return {
+    validate() {
+      const form = el.querySelector("form");
+      const valid = validate(form);
+      if (!valid) focusInvalid(form);
+      return valid;
+    },
+    destroy() { disposed = true; ++request; customer.destroy(); project.destroy(); },
+  };
 }

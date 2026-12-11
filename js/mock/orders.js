@@ -3,8 +3,8 @@ import { orderData } from "./staging-data.js";
 
 // Source: staging tb_order, tb_order_item and tb_order_status_log.
 export const { orders, orderLogs } = orderData;
-// Source: staging tb_order_replacement_claim has no records.
-export const replacementClaims = [];
+// Source: seeded on staging / BC Production orders in staging-replacement-claims.js (staging claim tables are empty).
+export const replacementClaims = orderData.replacementClaims;
 
 export function snapshotItem(product, quantity, lengthMm, orderId, index = 0) {
   const weight = product.category === "PANEL" ? product.dryWeightPerM2 * product.widthMm / 1000 * Number(lengthMm) / 1000 * quantity : product.unitWeightKg * quantity;

@@ -10,6 +10,24 @@ const length = tour("order-panel-length");
 const highlights = "[data-load-highlight]";
 const oldTitles = /List of Panel|Chosen of Panel|List of Accessories|Choose Accessories/;
 
+async function assertInvalidFocus(selector) {
+  await next();
+  await page.waitFor(`(() => {
+    const field = document.activeElement;
+    const { top, bottom } = field.getBoundingClientRect();
+    return field.matches(${JSON.stringify(selector)}) && top >= 0 && bottom <= innerHeight;
+  })()`);
+}
+
+async function assertFieldErrorCleared(selector) {
+  await page.waitFor(`(() => {
+    const control = document.querySelector(${JSON.stringify(selector)});
+    const field = control?.closest(".field");
+    return field && control.getAttribute("aria-invalid") !== "true" &&
+      !field.hasAttribute("data-invalid") && !field.querySelector('[role="alert"]:not([hidden])');
+  })()`);
+}
+
 async function assertSelection(title, emptyText) {
   await page.waitFor(`[...document.querySelectorAll("main form .card h2")].some(heading => heading.textContent.trim() === ${JSON.stringify(title)})`);
   const headings = await page.evaluate(() => [...document.querySelectorAll("main form .card h2")].map(heading => heading.textContent.trim()));
@@ -71,11 +89,12 @@ async function verifyLength(product) {
     [min + 1, `Length must increase by ${step} mm from ${min} mm`],
   ]) {
     await page.fill(length, invalid);
-    await next();
+    await assertInvalidFocus(length);
     assert.match(await page.text("#chosen"), new RegExp(message));
     assert.equal(Number(await page.value(length)), invalid);
   }
   await page.fill(length, min);
+  await assertFieldErrorCleared(length);
   await page.click('#chosen [data-step-length="1"]');
   assert.equal(Number(await page.value(length)), min + step);
   await page.fill(length, max);
@@ -88,11 +107,14 @@ async function selectAdminProject(sample) {
   ]) {
     const picker = `[data-search-select="order-${type}"]`;
     await page.waitForSelector(`#order-${type}:enabled`);
+    await page.waitForSelector(`${tour("order-information-next")}:enabled`);
+    await assertInvalidFocus(`#order-${type}`);
     await page.click(`#order-${type}`);
     await page.fill(`${picker} [data-search]`, search);
     const option = `${picker} [data-option="${id}"]`;
     await page.waitForSelector(option);
     await page.click(option);
+    await assertFieldErrorCleared(`#order-${type}`);
   }
   await page.waitForSelector(`${tour("order-information-next")}:enabled`);
 }
@@ -133,8 +155,11 @@ try {
     assert.equal(await page.text("h1"), "Create Order");
     if (role === "Admin") await selectAdminProject(sample);
     await page.check(tour(`order-truck-${sample.truckId}`));
+    await assertInvalidFocus(tour("order-delivery-date"));
     await page.fill(tour("order-delivery-date"), sample.date);
+    await assertInvalidFocus(tour("order-customer-po"));
     await page.fill(tour("order-customer-po"), sample.projectCode);
+    await assertFieldErrorCleared(tour("order-customer-po"));
     assert.equal(await page.count(highlights), 0);
     await page.fill(tour("order-load-count"), 3);
     await assertNotice();
