@@ -16,14 +16,21 @@ import { generateItemCode } from "./item-code-logic.js";
 import { renderAutoBundleResults, renderSelectedSources,renderSummaryExtraItems } from "./production-planning-summary.js";
 import { planningVolumeLine, summarizeConcreteVolume } from "./production-planning-volume.js";
 import { planningBadge,formatPlanningVolume,formatPlanningMeters,sourceColorIndex } from "./planning-shared.js";
+
+const laneCustomisationKey = lane => JSON.stringify([lane.BcResourceId ?? lane.id, lane.productKey ?? null]);
+
 export default async function PlanningForm(el,ctx){
   let draftId=ctx.params.id,lastSaved=null,draftStatus="",autoSaveTimer,step=0,sources=[],selectedOrders=[],bundleResult=null,allocation=null,yardId="",laneAssignments=new Map(),laneOptions=[],dueDate=planningToday(),shift="DAY",version,code="",requiresReset=false,busy=false,modal,disposed=false,editSeed,issues=[];
   let saveRequest, confirmingLeave = false;
   const sourcePagination = new Map();
   const products=await api.productionPlannings.products(),yards=await api.productionPlannings.yards();
   if(ctx.params.id){if(!isUuid(ctx.params.id)){el.innerHTML=html`<div class="p-8">Invalid Draft link.</div>`;return;}el.innerHTML=loading();try{const data=await api.productionPlannings.editData(ctx.params.id),p=data.draft;editSeed=p;issues=data.validation.issues??[];code=p.code;version=p.version;dueDate=p.productionDueDate;shift=p.shift??"DAY";yardId=p.YardConfigurationId??"";sources=p.sources.map(currentPlanDensity).map(s=>({...s,remaining:data.current.salesOrders.flatMap(o=>o.lines).find(l=>l.id===s.OrderItemId)?.qtyRemainingToPlan,orderedQuantity:data.current.salesOrders.flatMap(o=>o.lines).find(l=>l.id===s.OrderItemId)?.quantity,minPcsPerBundle:products.find(p=>p.id===s.ProductMasterId)?.minPcsPerBundle??4,maxPcsPerBundle:products.find(p=>p.id===s.ProductMasterId)?.maxPcsPerBundle??6}));requiresReset=data.validation.requiresReset;selectedOrders=[...new Set(sources.filter(s=>s.sourceType==="SO").map(s=>s.OrderId))];}catch(err){el.innerHTML=html`<div class="alert" data-variant="destructive">${err.message}<button class="btn" data-retry-draft>Retry</button><a class="btn" href="#/inventories/production-planning">Back to list</a></div>`;el.querySelector("[data-retry-draft]").onclick=async()=>{const {refresh}=await import("../../router.js");refresh();};return;}}
-  const back=backSearch("planning-list-search","/inventories/production-planning");
+  const reportLane = editSeed ? ctx.query?.get("reportLane") : null;
+  const back = reportLane
+    ? `/inventories/production-plan-report?${new URLSearchParams({ productionDueDate: dueDate, shift, yard: yardId })}`
+    : backSearch("planning-list-search", "/inventories/production-planning");
   const planningTitle = () => draftId ? `Edit Production Planning - ${code}` : "Create Production Planning";
+  const laneCustomisations = new Map(editSeed?.lanes.map(lane => [laneCustomisationKey(lane), lane.customisation ?? ""]));
   const selectedYardCode = () => yards.find(yard => yard.id === yardId)?.code;
   const laneLabel = code => formatLaneLabel(code, selectedYardCode()) ?? "-";
   const invalidate=()=>{resetLaneAllocation();bundleResult=null;};
@@ -86,16 +93,32 @@ export default async function PlanningForm(el,ctx){
       group.requiredMm += bundleCount * pcsPerBundle * line.lengthMm;
     }
     const assigned = selectedLanes();
+    const assignedById = new Map(assigned.map(lane => [lane.id, lane]));
     const host = document.createElement("div");
     host.className = "my-4 min-w-0";
     host.innerHTML = table({ rows: [...groups.values()], columns: [
       { title: "Product", render: group => html`<strong>${group.name ?? group.code}</strong><p class="text-xs text-muted-foreground">${group.code}</p>` },
       { title: "Bundles", render: group => group.bundles },
       { title: "Required (m)", render: group => formatPlanningMeters(group.requiredMm) },
-      { title: "Lanes", render: group => assigned.filter(lane => lane.productKey === group.key).map(lane => laneLabel(lane.laneCode)).join(", ") || "-" },
+      { title: "Lane / Customisation", render: group => {
+        const groupLanes = assigned.filter(lane => lane.productKey === group.key);
+        return groupLanes.length ? html`<div class="space-y-2">${groupLanes.map(lane => html`
+          <label class="flex items-center gap-2">
+            <span class="shrink-0">Lane ${laneLabel(lane.laneCode)}</span>
+            <input type="text" class="input min-w-0 w-full" data-lane-customisation="${lane.id}"
+              aria-label="Customisation for lane ${laneLabel(lane.laneCode)}"
+              placeholder="Optional" value="${laneCustomisations.get(laneCustomisationKey(lane)) ?? ""}">
+          </label>`)}</div>` : "—";
+      } },
       { title: "Action", render: group => html`<button class="btn" data-variant="outline" data-select-lanes="${group.key}" data-tour="planning-select-lanes" ${yardId && !loadingLanes ? "" : "disabled"}>Select Lanes</button>` },
     ] });
     body.querySelector("#auto-lane").parentElement.after(host);
+    host.querySelectorAll("[data-lane-customisation]").forEach(input => {
+      input.oninput = () => {
+        const lane = assignedById.get(input.dataset.laneCustomisation);
+        laneCustomisations.set(laneCustomisationKey(lane), input.value);
+      };
+    });
     host.querySelectorAll("[data-select-lanes]").forEach(button => button.onclick = () => {
       const group = groups.get(button.dataset.selectLanes);
       const pending = new Set(assigned.filter(lane => lane.productKey === group.key).map(lane => lane.id));
@@ -169,6 +192,7 @@ export default async function PlanningForm(el,ctx){
       });
       body.querySelector("#planning-shift").onchange = async event => {
         shift = event.target.value;
+        laneCustomisations.clear();
         resetLaneAllocation();
         await loadLaneOptions();
         render();
@@ -176,6 +200,7 @@ export default async function PlanningForm(el,ctx){
       };
       body.querySelector("#selection-date").onchange = async event => {
         dueDate = event.target.value;
+        laneCustomisations.clear();
         sources = sources.filter(source => source.sourceType === "WITHOUT_SO");
         selectedOrders = [];
         invalidate();
@@ -185,8 +210,11 @@ export default async function PlanningForm(el,ctx){
       };body.querySelectorAll("[data-picker]").forEach(b=>b.onclick=()=>pickOrders(b.dataset.picker));body.querySelector("#add-product").onclick=()=>addProduct();body.querySelector("#toggle-so").onclick=e=>{const expanded=e.target.textContent==="Expand All";body.querySelectorAll("details").forEach(d=>d.open=expanded);e.target.textContent=expanded?"Collapse All":"Expand All";};body.querySelector("#clear-so").onclick=async()=>{if(await confirm({title:"Clear Selected Sales Orders?",description:"Remove all selected SOs and their requested quantities?",action:"Clear All SO"})){sources=sources.filter(s=>s.sourceType!=="SO");selectedOrders=[];invalidate();render();}};
       body.querySelectorAll("[data-check-source]").forEach(input=>input.onchange=()=>{sources.find(s=>s.id===input.dataset.checkSource).checked=input.checked;invalidate();render();});body.querySelectorAll("[data-refresh-order]").forEach(b=>b.onclick=async()=>{try{const lines=await api.productionPlannings.salesOrderLines(Number(b.dataset.refreshOrder));for(const source of sources.filter(s=>s.OrderId===Number(b.dataset.refreshOrder))){const current=lines.find(l=>l.id===source.OrderItemId);source.sourceUnavailable=!current;if(current){source.remaining=current.qtyRemainingToPlan;source.orderedQuantity=current.quantity;source.displaySpecification=current.snapDisplaySpecification;}}invalidate();render();}catch(err){toast("error","Unable to load order lines",err.message);}});body.querySelectorAll("[data-remove-order]").forEach(b=>b.onclick=async()=>{if(await confirm({title:"Remove Sales Order?",description:"Remove this Sales Order and its requested quantities?",action:"Remove SO"})){sources=sources.filter(s=>s.OrderId!==Number(b.dataset.removeOrder));selectedOrders=selectedOrders.filter(id=>id!==Number(b.dataset.removeOrder));invalidate();render();}});body.querySelectorAll("[data-qty]").forEach(input=>input.oninput=()=>{sources.find(s=>s.id===input.dataset.qty).plannedQty=Number(input.value);invalidate();el.querySelector("#planning-error").textContent=sourceError();});body.querySelectorAll("[data-remove-source]").forEach(b=>b.onclick=()=>{sources=sources.filter(s=>s.id!==b.dataset.removeSource);selectedOrders=[...new Set(sources.filter(s=>s.sourceType==="SO").map(s=>s.OrderId))];invalidate();render();});
     }else if(step===1){body.innerHTML=html`${card("Auto Bundle",html`<button class="btn mb-4" id="auto-bundle" data-tour="planning-auto-bundle">Process Auto Bundle</button>${renderAutoBundleResults(bundleResult)}`)}`;body.querySelector("#auto-bundle").onclick=()=>{try{const error=sourceError();if(error)throw new Error(error);bundleResult=processAutoBundles(regular.map(sourceLine));allocation=null;render();emit("planning:bundled");}catch(err){el.querySelector("#planning-error").textContent=err.message;}};
-    }else if(step===2){body.innerHTML=html`${card("Products",html`<div class="field mb-4"><label for="yard">Yard *</label><input class="input mb-2 w-full sm:w-72" id="yard-search" aria-label="Search yard" placeholder="Search yard"><select class="select w-full sm:w-72" id="yard" data-tour="planning-yard"><option value="">Select yard</option>${yards.map(y=>html`<option value="${y.id}" ${yardId===y.id?"selected":""}>${y.code} - ${y.name}</option>`)}</select></div><div class="flex flex-wrap gap-2 mb-4"><button class="btn" data-variant="outline" id="reset-lanes">Reset</button><button class="btn" id="auto-lane" data-tour="planning-auto-lane" ${loadingLanes?"disabled":""}>Process Auto Lane</button></div>`)}${card("Lane Visualization",allocation?html`<p class="mb-3">${allocation.unallocated.length?"Incomplete":"All Bundles Allocated"}</p><h3 class="font-semibold mb-3">Lane Configuration</h3>${table({rows:allocation.lanes,columns:[{title:"Lane",render:r=>laneLabel(r.laneCode)},{title:"Size (mm)",render:r=>r.thicknessMm!=null&&r.diameterMm!=null?`${r.thicknessMm} × ${r.diameterMm}`:"—"},{title:"Capacity (m)",render:r=>formatPlanningMeters(r.capacityMm)},{title:"Other plans (m)",render:r=>formatPlanningMeters(r.otherUsedMm)},{title:"Bundles",render:r=>r.bundles.length},{title:"PCS",render:r=>r.bundles.reduce((n,b)=>n+b.pcsPerBundle,0)},{title:"This plan (m)",render:r=>formatPlanningMeters(r.usedMm)},{title:"Balance (m)",render:r=>html`<span class="${r.balanceMm<0?"text-destructive":""}">${formatPlanningMeters(r.balanceMm)}</span>`}]})}${allocation.unallocated.length?html`<div class="alert mt-4" data-variant="destructive">${allocation.unallocated.length} bundle(s) unallocated<button class="btn mt-2" id="reduce">Reduce Plan Qty to Fit</button></div>`:""}<h3 class="font-semibold mt-5 mb-3">Lane Usage</h3><div class="grid grid-cols-1 lg:grid-cols-2 gap-4">${allocation.lanes.map(l=>html`<div class="border rounded-lg p-3"><strong>${laneLabel(l.laneCode)}${l.thicknessMm!=null&&l.diameterMm!=null?` [${l.thicknessMm} × ${l.diameterMm} mm]`:""}</strong><p>${formatPlanningMeters(l.otherUsedMm)} m other plans + ${formatPlanningMeters(l.usedMm)} / ${formatPlanningMeters(l.capacityMm)} m</p><div class="flex h-6 w-full overflow-hidden rounded bg-muted" role="img" aria-label="Lane ${laneLabel(l.laneCode)} usage"><span class="bg-muted-foreground/50" title="Other plans" style="width:${(l.otherUsedMm??0)/l.capacityMm*100}%"></span>${l.bundles.map(b=>html`<span class="${b.line.sourceType==="EXTRA"?"opacity-60 border border-dashed":""}" style="width:${b.usedMm/l.capacityMm*100}%;background:var(--chart-${sourceColorIndex(b.line.id)})" title="${b.line.orderCode??(b.line.sourceType==="EXTRA"?"Extra":"Product Without SO")} / ${b.line.itemCodeSnapshot??b.line.itemCode} / ${b.line.lengthMm} mm / ${b.pcsPerBundle} PCS / ${formatPlanningMeters(b.usedMm)} m"></span>`)}</div><p>Balance: ${formatPlanningMeters(l.balanceMm)} m · ${l.bundles.length} bundles / ${l.bundles.reduce((n,b)=>n+b.pcsPerBundle,0)} PCS</p>${l.bundles.some(b=>b.line.sourceType==="EXTRA")?html`<p class="text-xs">Regular: ${formatPlanningMeters(l.bundles.filter(b=>b.line.sourceType!=="EXTRA").reduce((n,b)=>n+b.usedMm,0))} m / Extra: ${formatPlanningMeters(l.bundles.filter(b=>b.line.sourceType==="EXTRA").reduce((n,b)=>n+b.usedMm,0))} m</p>`:""}${l.bundles.length&&l.balanceMm>0?html`<button class="btn mt-3" data-extra="${l.id}">+ Add Extra</button>`:""}</div>`)}</div>`:html`<p>No lane allocation results</p>`)}`;
-      const legend=document.createElement("details");legend.innerHTML=html`<summary class="font-semibold cursor-pointer">Source Lines</summary><ul class="flex flex-col gap-2 mt-3">${sources.filter(s=>s.checked!==false).map(s=>html`<li class="flex gap-2 items-center text-sm"><span class="size-3 shrink-0 rounded" style="background:var(--chart-${sourceColorIndex(s.id)})"></span>${s.orderCode??(s.sourceType==="EXTRA"?"Extra":"Product Without SO")} / ${s.itemCodeSnapshot}</li>`)}</ul>`;body.append(legend);installLaneSelectors(body);body.querySelector("#yard-search").oninput=e=>{const term=e.target.value.toLowerCase();for(const option of body.querySelector("#yard").options)option.hidden=!!option.value&&!option.textContent.toLowerCase().includes(term);};body.querySelector("#yard").onchange=async e=>{yardId=e.target.value;laneAssignments.clear();sources=sources.filter(s=>s.sourceType!=="EXTRA");if(bundleResult)bundleResult=processAutoBundles(sources.filter(s=>s.checked!==false).map(sourceLine));allocation=null;const loading = loadLaneOptions();render();await loading;render();};body.querySelector("#auto-lane").onclick=()=>{try{if(!bundleResult)throw new Error("Bundle results are no longer available");if(!yardId||!laneAssignments.size)throw new Error("Review the selected Yard and lanes");allocation=allocateLanes(bundleResult,selectedLanes());/* PRD-04: selection order */render();emit("planning:allocated");}catch(err){el.querySelector("#planning-error").textContent=err.message;}};body.querySelector("#reset-lanes").onclick=()=>{allocation=null;sources=sources.filter(s=>s.sourceType!=="EXTRA");if(bundleResult)bundleResult=processAutoBundles(sources.filter(s=>s.checked!==false).map(sourceLine));render();};body.querySelectorAll("[data-extra]").forEach(b=>b.onclick=()=>addProduct(allocation.lanes.find(l=>l.id===b.dataset.extra)));body.querySelector("#reduce")?.addEventListener("click",()=>{const allocated=new Map();allocation.lanes.flatMap(l=>l.bundles).forEach(b=>allocated.set(b.line.id,(allocated.get(b.line.id)??0)+b.pcsPerBundle));const reduction=openModal({title:"Reduce Plan Qty to Fit",size:"lg",body:table({rows:sources,columns:[{title:"Source / Item",render:r=>r.itemCodeSnapshot},{title:"Current Qty (PCS)",render:r=>r.plannedQty},{title:"New Qty (PCS)",render:r=>html`${allocated.get(r.id)??0}${!allocated.get(r.id)?html`<span class="badge ml-1" data-variant="outline">Excluded on Apply</span>`:""}`},{title:"Reduction (PCS)",render:r=>r.plannedQty-(allocated.get(r.id)??0)}]}),footer:html`<button class="btn" data-variant="outline" data-cancel>Cancel</button><button class="btn" data-apply data-tour="planning-apply-lanes">Apply</button>`});reduction.footer.querySelector("[data-cancel]").onclick=()=>reduction.close();reduction.footer.querySelector("[data-apply]").onclick=()=>{sources=sources.map(s=>({...s,plannedQty:allocated.get(s.id)??0})).filter(s=>s.plannedQty>0);
+    }else if(step===2){body.innerHTML=html`${card("Products",html`<div class="field mb-4"><label for="yard">Yard *</label><input class="input mb-2 w-full sm:w-72" id="yard-search" aria-label="Search yard" placeholder="Search yard"><select class="select w-full sm:w-72" id="yard" data-tour="planning-yard"><option value="">Select yard</option>${yards.map(y=>html`<option value="${y.id}" ${yardId===y.id?"selected":""}>${y.code} - ${y.name}</option>`)}</select></div><div class="flex flex-wrap gap-2 mb-4"><button class="btn" data-variant="outline" id="reset-lanes">Reset</button><button class="btn" id="auto-lane" data-tour="planning-auto-lane" ${loadingLanes?"disabled":""}>Process Auto Lane</button></div>`)}${card("Lane Visualization",allocation?html`<p class="mb-3">${allocation.unallocated.length?"Incomplete":"All Bundles Allocated"}</p><h3 class="font-semibold mb-3">Lane Configuration</h3>${table({rows:allocation.lanes,columns:[{title:"Lane",render:r=>laneLabel(r.laneCode)},{title:"Size (mm)",render:r=>r.thicknessMm!=null&&r.diameterMm!=null?`${r.thicknessMm} × ${r.diameterMm}`:"—"},{title:"Capacity (m)",render:r=>formatPlanningMeters(r.capacityMm)},{title:"Other plans (m)",render:r=>formatPlanningMeters(r.otherUsedMm)},{title:"Bundles",render:r=>r.bundles.length},{title:"PCS",render:r=>r.bundles.reduce((n,b)=>n+b.pcsPerBundle,0)},{title:"This plan (m)",render:r=>formatPlanningMeters(r.usedMm)},{title:"Balance (m)",render:r=>html`<span class="${r.balanceMm<0?"text-destructive":""}">${formatPlanningMeters(r.balanceMm)}</span>`}]})}${allocation.unallocated.length?html`<div class="alert mt-4" data-variant="destructive">${allocation.unallocated.length} bundle(s) unallocated<button class="btn mt-2" id="reduce">Reduce Plan Qty to Fit</button></div>`:""}<h3 class="font-semibold mt-5 mb-3">Lane Usage</h3><div class="grid grid-cols-1 lg:grid-cols-2 gap-4">${allocation.lanes.map(l=>html`<div
+      class="border rounded-lg p-3 ${reportLane === (l.BcResourceId ?? l.id) ? "border-primary" : ""}"
+      data-allocation-lane="${l.BcResourceId ?? l.id}" tabindex="-1"><strong>${laneLabel(l.laneCode)}${l.thicknessMm!=null&&l.diameterMm!=null?` [${l.thicknessMm} × ${l.diameterMm} mm]`:""}</strong><p>${formatPlanningMeters(l.otherUsedMm)} m other plans + ${formatPlanningMeters(l.usedMm)} / ${formatPlanningMeters(l.capacityMm)} m</p><div class="flex h-6 w-full overflow-hidden rounded bg-muted" role="img" aria-label="Lane ${laneLabel(l.laneCode)} usage"><span class="bg-muted-foreground/50" title="Other plans" style="width:${(l.otherUsedMm??0)/l.capacityMm*100}%"></span>${l.bundles.map(b=>html`<span class="${b.line.sourceType==="EXTRA"?"opacity-60 border border-dashed":""}" style="width:${b.usedMm/l.capacityMm*100}%;background:var(--chart-${sourceColorIndex(b.line.id)})" title="${b.line.orderCode??(b.line.sourceType==="EXTRA"?"Extra":"Product Without SO")} / ${b.line.itemCodeSnapshot??b.line.itemCode} / ${b.line.lengthMm} mm / ${b.pcsPerBundle} PCS / ${formatPlanningMeters(b.usedMm)} m"></span>`)}</div><p>Balance: ${formatPlanningMeters(l.balanceMm)} m · ${l.bundles.length} bundles / ${l.bundles.reduce((n,b)=>n+b.pcsPerBundle,0)} PCS</p>${l.bundles.some(b=>b.line.sourceType==="EXTRA")?html`<p class="text-xs">Regular: ${formatPlanningMeters(l.bundles.filter(b=>b.line.sourceType!=="EXTRA").reduce((n,b)=>n+b.usedMm,0))} m / Extra: ${formatPlanningMeters(l.bundles.filter(b=>b.line.sourceType==="EXTRA").reduce((n,b)=>n+b.usedMm,0))} m</p>`:""}${l.bundles.length&&l.balanceMm>0?html`<button class="btn mt-3" data-extra="${l.id}">+ Add Extra</button>`:""}</div>`)}</div>`:html`<p>No lane allocation results</p>`)}`;
+      const legend=document.createElement("details");legend.innerHTML=html`<summary class="font-semibold cursor-pointer">Source Lines</summary><ul class="flex flex-col gap-2 mt-3">${sources.filter(s=>s.checked!==false).map(s=>html`<li class="flex gap-2 items-center text-sm"><span class="size-3 shrink-0 rounded" style="background:var(--chart-${sourceColorIndex(s.id)})"></span>${s.orderCode??(s.sourceType==="EXTRA"?"Extra":"Product Without SO")} / ${s.itemCodeSnapshot}</li>`)}</ul>`;body.append(legend);installLaneSelectors(body);body.querySelector("#yard-search").oninput=e=>{const term=e.target.value.toLowerCase();for(const option of body.querySelector("#yard").options)option.hidden=!!option.value&&!option.textContent.toLowerCase().includes(term);};body.querySelector("#yard").onchange=async e=>{
+        yardId=e.target.value;laneAssignments.clear();laneCustomisations.clear();sources=sources.filter(s=>s.sourceType!=="EXTRA");if(bundleResult)bundleResult=processAutoBundles(sources.filter(s=>s.checked!==false).map(sourceLine));allocation=null;const loading = loadLaneOptions();render();await loading;render();};body.querySelector("#auto-lane").onclick=()=>{try{if(!bundleResult)throw new Error("Bundle results are no longer available");if(!yardId||!laneAssignments.size)throw new Error("Review the selected Yard and lanes");allocation=allocateLanes(bundleResult,selectedLanes());/* PRD-04: selection order */render();emit("planning:allocated");}catch(err){el.querySelector("#planning-error").textContent=err.message;}};body.querySelector("#reset-lanes").onclick=()=>{allocation=null;sources=sources.filter(s=>s.sourceType!=="EXTRA");if(bundleResult)bundleResult=processAutoBundles(sources.filter(s=>s.checked!==false).map(sourceLine));render();};body.querySelectorAll("[data-extra]").forEach(b=>b.onclick=()=>addProduct(allocation.lanes.find(l=>l.id===b.dataset.extra)));body.querySelector("#reduce")?.addEventListener("click",()=>{const allocated=new Map();allocation.lanes.flatMap(l=>l.bundles).forEach(b=>allocated.set(b.line.id,(allocated.get(b.line.id)??0)+b.pcsPerBundle));const reduction=openModal({title:"Reduce Plan Qty to Fit",size:"lg",body:table({rows:sources,columns:[{title:"Source / Item",render:r=>r.itemCodeSnapshot},{title:"Current Qty (PCS)",render:r=>r.plannedQty},{title:"New Qty (PCS)",render:r=>html`${allocated.get(r.id)??0}${!allocated.get(r.id)?html`<span class="badge ml-1" data-variant="outline">Excluded on Apply</span>`:""}`},{title:"Reduction (PCS)",render:r=>r.plannedQty-(allocated.get(r.id)??0)}]}),footer:html`<button class="btn" data-variant="outline" data-cancel>Cancel</button><button class="btn" data-apply data-tour="planning-apply-lanes">Apply</button>`});reduction.footer.querySelector("[data-cancel]").onclick=()=>reduction.close();reduction.footer.querySelector("[data-apply]").onclick=()=>{sources=sources.map(s=>({...s,plannedQty:allocated.get(s.id)??0})).filter(s=>s.plannedQty>0);
         const remainingProducts = new Set(sources.map(productKeyOf));
         for (const [id, key] of laneAssignments) if (!remainingProducts.has(key)) laneAssignments.delete(id);
         bundleResult=processAutoBundles(sources.map(sourceLine));allocation=allocateLanes(bundleResult,selectedLanes());/* PRD-04: selection order */reduction.close();render();};});
@@ -265,7 +293,13 @@ export default async function PlanningForm(el,ctx){
   }
   // PRD-06: Save Draft on any step and auto-save keep the planner on the page. The first save creates the draft and
   // moves the URL to its edit link, later saves update it. Auto-save skips when nothing changed since the last save.
-  function draftInput(){return{productionDueDate:dueDate,shift,status:"DRAFT",YardConfigurationId:yardId,sources:sources.filter(s=>s.checked!==false),lanes:allocation?.lanes??selectedLanes(),unallocated:allocation?.unallocated.length??0};}
+  function draftInput() {
+    const lanes = (allocation?.lanes ?? selectedLanes()).map(lane => ({
+      ...lane, customisation: laneCustomisations.get(laneCustomisationKey(lane))?.trim() ?? "",
+    }));
+    return { productionDueDate: dueDate, shift, status: "DRAFT", YardConfigurationId: yardId,
+      sources: sources.filter(source => source.checked !== false), lanes, unallocated: allocation?.unallocated.length ?? 0 };
+  }
   const changed=()=>JSON.stringify(draftInput())!==lastSaved;
   function setDraftStatus(text){draftStatus=text;const status=el.querySelector("#draft-status");if(status)status.textContent=text;}
   function saveDraftInPlace(auto){
@@ -279,7 +313,8 @@ export default async function PlanningForm(el,ctx){
         const response = draftId ? await api.productionPlannings.update(draftId, input) : await api.productionPlannings.create(input);
         draftId = response.id; version = response.version; code = response.code; lastSaved = JSON.stringify(draft);
         if (disposed || !el.isConnected) return;
-        ctx.replaceCurrentUrl(`/inventories/production-planning/${draftId}/edit`);
+        const reportQuery = reportLane ? `?${new URLSearchParams({ reportLane })}` : "";
+        ctx.replaceCurrentUrl(`/inventories/production-planning/${draftId}/edit${reportQuery}`);
         const title = planningTitle();
         el.querySelector("h1").textContent = title;
         document.title = `${title} | JOE Green`;
@@ -320,9 +355,16 @@ export default async function PlanningForm(el,ctx){
       issues.push({ message: error.message });
     }
   }
+  const openedLane = reportLane && allocation?.lanes.find(lane => (lane.BcResourceId ?? lane.id) === reportLane);
+  if (openedLane) step = 2;
   lastSaved = JSON.stringify(draftInput());
   render();
   if (!el.isConnected) return;
+  if (openedLane) {
+    const card = [...el.querySelectorAll("[data-allocation-lane]")].find(node => node.dataset.allocationLane === reportLane);
+    (card?.querySelector("[data-extra]") ?? card)?.focus({ preventScroll: true });
+    card?.scrollIntoView({ block: "center" });
+  }
   const stopGuard = ctx.beforeLeave(async () => {
     await saveRequest;
     if (!changed()) return true;

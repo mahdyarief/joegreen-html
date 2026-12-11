@@ -105,7 +105,7 @@ export const productionPlanReports = {
   laneUsage({ productionDueDate, shift, yardId }) {
     const yard = planningYards({ historical: true }).find(yard => yard.id === yardId);
     if (!yard) return fail("Select a valid yard.");
-    return delay(laneUsageForSlot(yard, productionDueDate, shift, { yardOnly: true }));
+    return delay(laneUsageForSlot(yard, productionDueDate, shift, { yardOnly: true, includeDraft: true }));
   },
   list: (f = {}) => delay(paginate(filtered(f), f)),
   summary(f) { const rows = filtered(f), sum = key => rows.reduce((n,r) => n + r[key], 0), plannedBundles = sum("plannedBundles"), stockInBundles = sum("stockInBundles"); return delay({ plannedBundles, stockInBundles, gapBundles: sum("gapBundles"), percentageStockIn: plannedBundles ? stockInBundles / plannedBundles * 100 : null }); },

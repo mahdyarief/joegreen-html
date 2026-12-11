@@ -294,6 +294,10 @@ for (const ref of productionOrderReferences) {
   }
 }
 const bcCutting = await api.productionPlannings.cuttingList(bcSlot);
+assert.deepEqual(Object.fromEntries(bcCutting.rows.filter(row => row.customisation).map(row => [row.laneCode, row.customisation])), {
+  "M2-01": "Flat Edge", "M2-02": "V Edge", "M2-03": "Wash Surface", "M2-04": "Colored",
+});
+assert(bcCutting.rows.some(row => !row.customisation));
 assert.equal(bcCutting.rows.filter(row => row.itemCode.endsWith("T45")).reduce((sum, row) => sum + row.pcs, 0), 19);
 const bcPacking = await api.productionPlannings.packingList(bcSlot);
 const specialT45 = "PC20000006004600T45", standardT45 = "PC20000006005500T45";

@@ -16,7 +16,7 @@ assert.deepEqual(ids(filterChapters(journeys)), all, "no filter keeps every chap
 const [stagingOrder] = orderData.orders;
 assert(ids(filterChapters(journeys, { search: stagingOrder.Project.code.toLowerCase() })).includes("order-create"));
 assert(ids(filterChapters(journeys, { search: deliveryExample.productCode.toLowerCase() })).includes("order-create"));
-assert.deepEqual(ids(filterChapters(journeys, { search: "packing expand" })), ["print", "production-reference-t45", "repack-short", "repack-review"]);
+assert.deepEqual(ids(filterChapters(journeys, { search: "packing expand" })), ["repack-short", "repack-review"]);
 assert.deepEqual(ids(filterChapters(journeys, { journey: "0" })), journeys[0].chapters.map((c) => c.id), "journey filter");
 const masterChapters = journeys.find((j) => j.no === 0).chapters;
 assert.deepEqual([...new Set(masterChapters.map((c) => c.phase))],

@@ -105,7 +105,7 @@ export default async function PlanningDetail(el, ctx) {
     <div class="p-4 lg:px-6 flex min-w-0 flex-col gap-4">
       ${planOverview(data, p)}
       <div class="button-group w-fit flex flex-wrap" role="tablist" aria-label="Production plan detail">
-        ${visibleTabs.map(([value, label]) => html`<button type="button" class="btn" data-variant="${tab === value ? "primary" : "outline"}" role="tab" aria-controls="planning-tab" aria-selected="${tab === value}" data-tab="${value}">${label}</button>`)}
+        ${visibleTabs.map(([value, label]) => html`<button type="button" class="btn" data-variant="${tab === value ? "primary" : "outline"}" role="tab" aria-controls="planning-tab" aria-selected="${tab === value}" data-tab="${value}" data-tour="planning-detail-tab-${value}">${label}</button>`)}
       </div>
       <div id="planning-tab" role="tabpanel" aria-label="${visibleTabs.find(([value]) => value === tab)?.[1]}" class="min-w-0"></div>
     </div>`;
@@ -148,6 +148,7 @@ export default async function PlanningDetail(el, ctx) {
             { title: "BUNDLE STATUS", render: row => planningBadge(row.status) },
           ],
         });
+        outlet.dataset.tour = "planning-bundle-results";
       }catch(err){outlet.innerHTML=html`<div class="alert" data-variant="destructive"><p>${err.message}</p><p>Bundles could not be loaded. Your filters are retained.</p><button class="btn" data-retry-bundles>Retry Bundles</button></div>`;outlet.querySelector("[data-retry-bundles]").onclick=loadBundles;}
     }
     stopImageZooms=initImageZooms(target);await loadBundles();

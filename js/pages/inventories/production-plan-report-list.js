@@ -8,25 +8,19 @@ import { auth } from "../../auth.js";
 import { pageTitle } from "../../components/page-title.js";
 import { openModal } from "../../components/modal.js";
 import { controls, input, select, table, loading, errorBlock, saveSearch } from "./inventory-ui.js";
-import { formatPlanningCount, formatPlanningMeters, sourceColorIndex } from "./planning-shared.js";
+import { formatPlanningCount, formatPlanningMeters, planningBadge } from "./planning-shared.js";
+import { laneUtilization } from "./production-planning-po-lanes.js";
 import { getStockReportPeriodError } from "./stock-logic.js";
 
 const meter = value => value == null ? "N/A" : formatPlanningMeters(value);
-const barWidth = (length, capacity) => Math.min(100, Math.max(0, length / capacity * 100));
 
-const percent = (length, capacity) => capacity > 0 ? Math.round(length / capacity * 100) : null;
-
-function usageCell(lane) {
-  const { capacityMm, plannedMm, plans } = lane;
-  if (!(capacityMm > 0)) return html`<span class="text-muted-foreground">Capacity not configured</span>`;
-  const pct = percent(plannedMm, capacityMm);
-  return html`<div class="flex min-w-44 items-center gap-2">
-    <div class="flex h-2.5 w-32 shrink-0 overflow-hidden rounded bg-muted" aria-hidden="true">
-      ${plans.map(plan => html`<span class="shrink-0" title="${plan.code} · ${meter(plan.plannedMm)} m" style="width:${barWidth(plan.plannedMm, capacityMm)}%;background:var(--chart-${sourceColorIndex(plan.id)})"></span>`)}
-    </div>
-    <span class="tabular-nums">${pct}%</span>
-    ${pct > 100 ? html`<span class="badge" data-variant="destructive">Over</span>` : ""}
-  </div>`;
+function usageCell(plannedMm, capacityMm) {
+  const usage = laneUtilization(plannedMm, capacityMm);
+  if (!usage) return "N/A";
+  const pct = Math.round(plannedMm / capacityMm * 100);
+  return statusBadge(plannedMm === 0 ? "INACTIVE" : usage.tone, {
+    label: usage.state === "Over" ? `${pct}% · Over` : `${pct}%`,
+  });
 }
 
 const laneButton = (lane, yardCode) => {
@@ -35,7 +29,7 @@ const laneButton = (lane, yardCode) => {
 };
 
 const laneAvailability = lane => {
-  if (lane.ready && lane.plans.length) return statusBadge("INACTIVE", { label: "Used this shift" });
+  if (lane.ready && lane.plans.some(plan => plan.status === "PROCESSED")) return statusBadge("INACTIVE", { label: "Used this shift" });
   return statusBadge(lane.ready ? "ACTIVE" : "INACTIVE", {
     label: lane.ready ? "Available" : lane.status === "MISSING_FROM_BC" ? "Missing from BC" : "Unavailable",
   });
@@ -48,7 +42,11 @@ function stockInHref(path, planId, lane, filters) {
   return `#${path}/${planId}?${query}`;
 }
 
-function showLaneDetail(lane, { path, filters, yard }) {
+function draftLaneHref(plan, lane) {
+  return `#/inventories/production-planning/${plan.id}/edit?${new URLSearchParams({ reportLane: lane.BcResourceId })}`;
+}
+
+function showLaneDetail(lane, { path, filters, yard, canEditDraft }) {
   return openModal({
     title: `${yard.code} / ${formatLaneLabel(lane.laneCode, yard.code)}`,
     description: `${filters.get("productionDueDate")} · ${filters.get("shift") === "NIGHT" ? "Night" : "Day"} shift`,
@@ -56,9 +54,9 @@ function showLaneDetail(lane, { path, filters, yard }) {
     onClose: () => emit("plan-report:lane-closed"),
     footer: html`<button type="button" class="btn" data-variant="outline" data-tour="plan-report-lane-close">Close</button>`,
     body: html`<div class="min-w-0">
-      <p class="mb-4 text-sm">Used ${meter(lane.plannedMm)} m · Capacity ${lane.capacityMm > 0 ? `${meter(lane.capacityMm)} m` : "N/A"} · ${laneAvailability(lane)}</p>
+      <p class="mb-4 text-sm">Processed ${meter(lane.plannedMm)} m · Capacity ${lane.capacityMm > 0 ? `${meter(lane.capacityMm)} m` : "N/A"} · ${laneAvailability(lane)}</p>
       ${lane.plans.length ? lane.plans.map(plan => html`<details class="mb-3 rounded-lg border p-3" open>
-        <summary class="cursor-pointer font-semibold">${plan.code} · ${meter(plan.plannedMm)} m</summary>
+        <summary class="cursor-pointer font-semibold">${plan.code} · ${meter(plan.plannedMm)} m ${planningBadge(plan.status)}</summary>
         <div class="mt-3">${table({ rows: plan.orders, columns: [
           { title: "SALES ORDER / SOURCE", render: row => row.type === "SO" ? row.code ?? "—" : row.type === "EXTRA" ? "Extra" : "Product Without Sales Order" },
           { title: "CUSTOMER PO", render: row => row.customerPO ?? "—" },
@@ -68,7 +66,9 @@ function showLaneDetail(lane, { path, filters, yard }) {
           { title: "BUNDLES", render: row => row.bundles },
           { title: "PLANNED (m)", render: row => meter(row.plannedMm) },
         ] })}</div>
-        <a class="mt-3 inline-block text-sm text-primary underline" href="${stockInHref(path, plan.id, lane, filters)}">Stock In &amp; Validation</a>
+        ${plan.status === "PROCESSED"
+          ? html`<a class="mt-3 inline-block text-sm text-primary underline" href="${stockInHref(path, plan.id, lane, filters)}">Stock In &amp; Validation</a>`
+          : canEditDraft ? html`<a class="mt-3 inline-block text-sm text-primary underline" href="${draftLaneHref(plan, lane)}">Edit Draft Lane</a>` : ""}
       </details>`) : html`<p class="text-muted-foreground">No production plans use this lane for the selected date and shift.</p>`}
     </div>`,
   });
@@ -123,80 +123,71 @@ export default async function PlanReports(el, ctx) {
     const byLane = new Map();
     for (const row of cutting.rows) byLane.set(row.laneCode, [...(byLane.get(row.laneCode) ?? []), row]);
     const laneM3 = lane => { const items = byLane.get(lane.laneCode) ?? []; return items.length ? items.some(row => row.volumeMissing) ? "—" : items.reduce((sum, row) => sum + row.volumeM3, 0).toFixed(2) : "—"; };
-    const view = ctx.query.get("view") === "table" ? "table" : "visualization";
-    const used = rows.filter(lane => lane.plannedMm > 0).length, over = rows.filter(lane => percent(lane.plannedMm, lane.capacityMm) > 100).length;
-    const totalPlannedMm = rows.reduce((total, lane) => total + lane.plannedMm, 0);
+    const canEditDraft = auth.has("inventory.production_planning.update");
+    // Drafts are alternate plans. Comparing each plan to capacity avoids adding drafts together.
+    const allocations = rows.flatMap(lane => lane.plans.length
+      ? [...lane.plans].sort((a, b) => b.status.localeCompare(a.status) || a.code.localeCompare(b.code))
+        .map(plan => ({ lane, plan, plannedMm: plan.plannedMm }))
+      : [{ lane, plan: null, plannedMm: 0 }]);
+    const used = rows.filter(lane => lane.plannedMm > 0).length;
+    const processedMm = rows.reduce((total, lane) => total + lane.plannedMm, 0);
+    const drafts = allocations.filter(({ plan }) => plan?.status === "DRAFT");
+    const draftMm = drafts.reduce((total, row) => total + row.plannedMm, 0);
+    const over = allocations.filter(({ lane, plannedMm }) => lane.capacityMm > 0 && plannedMm > lane.capacityMm).length;
     const cuttingHref = `#/plans/cutting-list?${new URLSearchParams({ date: productionDueDate, shift, yard: yardId })}`;
     const summary = html`<div class="mb-3 flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm">
       <strong class="text-base">${yard.code} · ${shift === "NIGHT" ? "Night" : "Day"} shift</strong>
-      <span><strong class="tabular-nums">${used}</strong> / ${rows.length} lanes used</span>
-      <span>Total planned length <strong class="tabular-nums">${meter(totalPlannedMm)} m</strong></span>
-      <span>Concrete <strong class="tabular-nums">${cutting.totalM3 == null ? "—" : cutting.totalM3.toFixed(2)} m³</strong></span>
-      ${over ? html`<span class="badge" data-variant="destructive">${over} lane${over > 1 ? "s" : ""} over capacity</span>` : ""}
-      <a class="text-primary underline underline-offset-4" data-tour="plan-report-cutting-list" href="${cuttingHref}">Open cutting list</a>
-    </div>`;
-    const tabs = html`<div class="mb-4 flex gap-2" role="tablist" aria-label="Lane usage view">
-      <button type="button" class="btn" data-variant="${view === "visualization" ? "primary" : "outline"}" data-view="visualization" role="tab" aria-selected="${String(view === "visualization")}">Visualization</button>
-      <button type="button" class="btn" data-variant="${view === "table" ? "primary" : "outline"}" data-view="table" role="tab" aria-selected="${String(view === "table")}">Table</button>
-    </div>`;
-    const visualization = html`<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      ${rows.map(lane => html`<article class="min-w-0 rounded-lg border p-4">
-        <div class="mb-2 flex items-center justify-between gap-2">
-          <div class="font-semibold">${laneButton(lane, yard.code)}</div>
-          ${laneAvailability(lane)}
-        </div>
-        <p class="mb-3 text-xs text-muted-foreground">${lane.thicknessMm != null && lane.diameterMm != null ? `${lane.thicknessMm} × ${lane.diameterMm} mm` : "—"}</p>
-        ${lane.capacityMm > 0 ? html`
-          <div class="flex h-2.5 w-full overflow-hidden rounded border border-border bg-muted" role="img" aria-label="${formatLaneLabel(lane.laneCode, yard.code)} usage">
-            ${lane.plans.map(plan => html`<span class="shrink-0 border-r border-white/70 last:border-r-0" title="${plan.code} · ${meter(plan.plannedMm)} m" style="width:${barWidth(plan.plannedMm, lane.capacityMm)}%;background:var(--chart-${sourceColorIndex(plan.id)})"></span>`)}
-          </div>
-          <p class="mt-2 text-xs tabular-nums">${meter(lane.plannedMm)} / ${meter(lane.capacityMm)} m · ${percent(lane.plannedMm, lane.capacityMm)}%</p>
-          ${percent(lane.plannedMm, lane.capacityMm) > 100 ? html`<span class="badge" data-variant="destructive">Over</span>` : ""}
-          <p class="mt-1 text-xs text-muted-foreground">Balance ${meter(Math.max(0, lane.capacityMm - lane.plannedMm))} m · ${lane.plans.length} plan${lane.plans.length === 1 ? "" : "s"}</p>
-          ${lane.plans.length ? html`<div class="mt-2 flex flex-wrap gap-2 text-xs">
-            ${lane.plans.map(plan => html`<a class="text-primary underline" href="${stockInHref(ctx.path, plan.id, lane, q)}" data-tour="plan-report-plan-${plan.id}-${lane.laneCode}">${plan.code}</a>`)}
-          </div>` : ""}`
-        : html`<p class="text-muted-foreground">Capacity not configured</p>`}
-      </article>`)}
+      <span><strong class="tabular-nums">${used}</strong> / ${rows.length} lanes used by Processed plans</span>
+      <span>Processed length <strong class="tabular-nums">${meter(processedMm)} m</strong></span>
+      ${drafts.length ? html`<span>Draft length <strong class="tabular-nums">${meter(draftMm)} m</strong></span>` : ""}
+      <span>Processed concrete <strong class="tabular-nums">${cutting.totalM3 == null ? "—" : cutting.totalM3.toFixed(2)} m³</strong></span>
+      ${over ? html`<span class="badge" data-variant="destructive">${over} allocation${over === 1 ? "" : "s"} over capacity</span>` : ""}
+      <a class="text-primary underline underline-offset-4" data-tour="plan-report-cutting-list" href="${cuttingHref}">Open Production List</a>
     </div>`;
     const tableContent = table({
-      rows,
+      rows: allocations,
       empty: "No lanes configured for this yard.",
       columns: [
-        { title: "LANE", className: "whitespace-nowrap", render: lane => laneButton(lane, yard.code) },
-        { title: "AVAILABILITY", render: laneAvailability },
-        { title: "SIZE (mm)", className: "whitespace-nowrap tabular-nums", render: lane => lane.thicknessMm != null && lane.diameterMm != null ? `${lane.thicknessMm} × ${lane.diameterMm}` : "—" },
-        { title: "PRODUCT · LENGTH · PCS", render: lane => {
-          const items = byLane.get(lane.laneCode);
-          return items?.length ? html`<ul class="list-disc space-y-0.5 pl-4 text-xs tabular-nums">
-            ${items.map(row => html`<li>${row.itemCode} · <span class="whitespace-nowrap">(${formatPlanningCount(row.lengthMm)} mm × ${formatPlanningCount(row.pcs)} pcs)</span></li>`)}
-          </ul>` : "—";
+        { title: "LANE", className: "whitespace-nowrap", render: ({ lane, _index }) => {
+          const duplicate = allocations[_index - 1]?.lane === lane;
+          return html`${duplicate ? formatLaneLabel(lane.laneCode, yard.code) : laneButton(lane, yard.code)}
+            <div class="mt-1">${laneAvailability(lane)}</div>`;
         } },
-        { title: "USED / CAP (m)", className: "whitespace-nowrap text-right tabular-nums", render: lane => `${meter(lane.plannedMm)} / ${meter(lane.capacityMm > 0 ? lane.capacityMm : null)}` },
-        { title: "USAGE", render: usageCell },
-        { title: "m³", className: "text-right tabular-nums", render: laneM3 },
-        { title: "PLANS", render: lane => lane.plans.length ? html`<div class="flex flex-wrap gap-2">
-          ${lane.plans.map(plan => html`<a class="text-primary underline" href="${stockInHref(ctx.path, plan.id, lane, q)}"
-            data-tour="plan-report-plan-${plan.id}-${lane.laneCode}">${plan.code}</a>`)}
-        </div>` : "—" },
+        { title: "SIZE (mm)", className: "whitespace-nowrap tabular-nums", render: ({ plan }) =>
+          plan?.thicknessMm != null && plan.diameterMm != null ? `${plan.thicknessMm} × ${plan.diameterMm}` : "—" },
+        { title: "ITEM · LENGTH · PCS", render: ({ lane, plan }) => plan?.items.length ? html`<ul class="space-y-0.5 text-xs tabular-nums">
+          ${plan.items.map(item => html`<li>
+            ${plan.status === "DRAFT" && canEditDraft
+              ? html`<a class="text-primary underline" href="${draftLaneHref(plan, lane)}" title="Edit Draft Lane" data-report-draft-item>
+                ${item.itemCode ?? item.productName}</a>` : item.itemCode ?? item.productName}
+            <span class="whitespace-nowrap">· ${formatPlanningCount(item.lengthMm)} mm × ${formatPlanningCount(item.pcs)} pcs</span>
+          </li>`)}
+        </ul>` : "—" },
+        { title: "USED / CAP (m)", className: "whitespace-nowrap text-right tabular-nums", render: ({ lane, plannedMm }) =>
+          `${meter(plannedMm)} / ${meter(lane.capacityMm > 0 ? lane.capacityMm : null)}` },
+        { title: "REMAINING (m)", className: "whitespace-nowrap text-right tabular-nums", render: ({ lane, plannedMm }) =>
+          lane.capacityMm > 0 ? meter(Math.max(0, lane.capacityMm - plannedMm)) : "N/A" },
+        { title: "USAGE", className: "whitespace-nowrap text-right tabular-nums", render: ({ lane, plannedMm }) => usageCell(plannedMm, lane.capacityMm) },
+        { title: "m³", className: "text-right tabular-nums", render: ({ lane, plan }) => plan?.status === "PROCESSED" ? laneM3(lane) : "—" },
+        { title: "PLAN / STATUS", render: ({ lane, plan }) => {
+          if (!plan) return "—";
+          const link = plan.status === "PROCESSED" ? stockInHref(ctx.path, plan.id, lane, q)
+            : canEditDraft ? draftLaneHref(plan, lane) : "";
+          return html`<div class="space-y-1 whitespace-nowrap">
+            ${link ? html`<a class="block text-primary underline" href="${link}" data-tour="plan-report-plan-${plan.id}-${lane.laneCode}">${plan.code}</a>` : html`<div>${plan.code}</div>`}
+            ${planningBadge(plan.status)}
+          </div>`;
+        } },
       ],
     });
-    const details = html`${tabs}${summary}${view === "table" ? tableContent : visualization}`;
-    target.innerHTML = details;
-    target.querySelectorAll("[data-view]").forEach(button => {
-      button.onclick = () => {
-        const next = new URLSearchParams(ctx.query);
-        if (button.dataset.view === "table") next.set("view", "table"); else next.delete("view");
-        ctx.navigate(`${ctx.path}${next.size ? `?${next}` : ""}`);
-      };
-    });
+    target.innerHTML = html`${summary}${tableContent}`;
     const byId = new Map(rows.map(lane => [lane.BcResourceId, lane]));
     let modal;
     target.onclick = event => {
       const trigger = event.target.closest("[data-lane-detail]");
       const lane = byId.get(trigger?.dataset.laneDetail);
       if (!lane) return;
-      modal = showLaneDetail(lane, { path: ctx.path, filters: q, yard });
+      modal = showLaneDetail(lane, { path: ctx.path, filters: q, yard, canEditDraft });
       const current = modal;
       current.footer.querySelector("button").onclick = () => current.close();
       emit("plan-report:lane-opened", { laneCode: lane.laneCode, ready: lane.ready });

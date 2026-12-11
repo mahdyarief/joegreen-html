@@ -20,13 +20,14 @@ const activeOrderLines = order => order.lines.filter(line => !inactiveProduct(li
 const contains = (v, s) => String(v ?? "").toLowerCase().includes((s ?? "").toLowerCase());
 export { planningToday };
 
-export function laneUsageForSlot(yard, dueDate, shift, { yardOnly = false } = {}) {
+export function laneUsageForSlot(yard, dueDate, shift, { yardOnly = false, includeDraft = false } = {}) {
   const lanes = new Map(yard.lanes.map(lane => [lane.BcResourceId, {
     ...lane, plannedMm: 0, otherUsedMm: 0, plans: [],
   }]));
   const active = dueDate >= planningToday();
   for (const plan of plannings) {
-    if (plan.status !== "PROCESSED" || plan.productionDueDate !== dueDate || (plan.shift ?? "DAY") !== shift) continue;
+    const processed = plan.status === "PROCESSED";
+    if ((!processed && !(includeDraft && plan.status === "DRAFT")) || plan.productionDueDate !== dueDate || (plan.shift ?? "DAY") !== shift) continue;
     if (yardOnly && plan.YardConfigurationId !== yard.id) continue;
     const savedLanes = new Map(plan.lanes.map(lane => [lane.id, lane.BcResourceId ?? lane.id]));
     const sources = new Map(plan.sources.map(source => [source.id, source]));
@@ -38,14 +39,25 @@ export function laneUsageForSlot(yard, dueDate, shift, { yardOnly = false } = {}
       const lane = lanes.get(savedLanes.get(line.ProductionPlanningLaneId));
       const source = sources.get(line.ProductionPlanningSourceId);
       if (!lane || !Number.isFinite(source?.lengthMm)) continue;
-      const usedMm = plannedBundlePieces(bundle) * source.lengthMm;
-      lane.plannedMm += usedMm;
-      if (active && ["QR_GENERATED", "PENDING_QR"].includes(bundle.status) && !bundle.validationLocked) lane.otherUsedMm += usedMm;
-      const allocation = usedLanes.get(lane) ?? { plannedMm: 0, orders: new Map() };
+      const plannedPcs = plannedBundlePieces(bundle);
+      const usedMm = plannedPcs * source.lengthMm;
+      if (processed) {
+        lane.plannedMm += usedMm;
+        if (active && ["QR_GENERATED", "PENDING_QR"].includes(bundle.status) && !bundle.validationLocked) lane.otherUsedMm += usedMm;
+      }
+      const allocation = usedLanes.get(lane) ?? {
+        plannedMm: 0, orders: new Map(), items: new Map(), thicknessMm: source.thicknessMm, diameterMm: source.diameterMm,
+      };
       allocation.plannedMm += usedMm;
       if (yardOnly) {
-        lane.thicknessMm ??= source.thicknessMm;
-        lane.diameterMm ??= source.diameterMm;
+        allocation.thicknessMm ??= source.thicknessMm;
+        allocation.diameterMm ??= source.diameterMm;
+        const itemKey = JSON.stringify([source.ProductMasterId, source.itemCodeSnapshot, source.lengthMm]);
+        const item = allocation.items.get(itemKey) ?? {
+          itemCode: source.itemCodeSnapshot, productName: source.productNameSnapshot, lengthMm: source.lengthMm, pcs: 0,
+        };
+        item.pcs += plannedPcs;
+        allocation.items.set(itemKey, item);
         const fromOrder = source.sourceType === "SO";
         const key = fromOrder ? source.OrderId ?? source.orderCode : source.sourceType;
         const order = allocation.orders.get(key) ?? {
@@ -65,9 +77,15 @@ export function laneUsageForSlot(yard, dueDate, shift, { yardOnly = false } = {}
       }
       usedLanes.set(lane, allocation);
     }
-    usedLanes.forEach(({ plannedMm, orders }, lane) => lane.plans.push({
-      id: plan.id, code: plan.code, plannedMm, orders: [...orders.values()],
+    usedLanes.forEach(({ plannedMm, orders, items, thicknessMm, diameterMm }, lane) => lane.plans.push({
+      id: plan.id, code: plan.code, status: plan.status, plannedMm, thicknessMm, diameterMm, orders: [...orders.values()],
+      items: [...items.values()].sort((a, b) => b.lengthMm - a.lengthMm),
     }));
+  }
+  if (yardOnly) for (const lane of lanes.values()) {
+    const allocation = lane.plans.find(plan => plan.status === "PROCESSED") ?? lane.plans[0];
+    lane.thicknessMm = allocation?.thicknessMm;
+    lane.diameterMm = allocation?.diameterMm;
   }
   return [...lanes.values()];
 }
@@ -124,7 +142,10 @@ function plannedProducts(plan) {
 }
 
 function save(input, existing) {
-  const status = input.status ?? "DRAFT", sources = (input.sources ?? []).map(currentPlanDensity), laneRows = input.lanes ?? [];
+  const status = input.status ?? "DRAFT", sources = (input.sources ?? []).map(currentPlanDensity);
+  const laneRows = (input.lanes ?? []).map(lane => ({
+    ...lane, customisation: typeof lane.customisation === "string" ? lane.customisation.trim() : "",
+  }));
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.productionDueDate) || sources.length === 0 || sources.length > 100) throw new Error("Review the due date and selected sources.");
   if (sources.some(s => !Number.isInteger(s.plannedQty) || s.plannedQty < 1)) throw new Error("Enter a positive whole quantity.");
   const shift = input.shift ?? existing?.shift ?? "DAY";
@@ -192,6 +213,7 @@ export function buildCuttingList(plans, yardId, dueDate, shift) {
       const row = rows.get(key) ?? {
         laneCode: lane.laneCode, ProductMasterId: source.ProductMasterId, productCode: productCodeOf(source),
         itemCode: source.itemCodeSnapshot, productName: source.productNameSnapshot, lengthMm: source.lengthMm, panelType,
+        customisation: lane.customisation || null,
         ...floorSpec(source, panelType), pcs: 0, bundles: 0, volumeM3: 0, volumeMissing: false, customers: new Set(), projects: new Map(), plans: new Set(),
         packingNotes: new Map(), standardPackingPcs: 0,
       };

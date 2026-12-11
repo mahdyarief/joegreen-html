@@ -27,7 +27,7 @@ import { addMultiOrderPlan } from "./staging-multi-order-plan.js";
 import { groupSingleOrderPlans } from "./staging-grouped-plans.js";
 import { addProductionProgress } from "./staging-production-progress.js";
 import { addVariedOrderPlan } from "./staging-varied-order-plan.js";
-import { addBcProductionOrderSample } from "./bc-production-order-sample.js";
+import { addBcProductionOrderSample, applyBcProductionCustomisations } from "./bc-production-order-sample.js";
 import { addFullYardPlan, addLaneLengthPlan, addMixedTypePlan } from "./staging-lane-length-plan.js";
 import { sampleCustomerPo } from "./staging-order-po.js";
 import { reconcileConfirmedOrders } from "../lib/sales-order-source.js";
@@ -211,6 +211,7 @@ export function restoreMockSnapshot(snapshot) {
   }
   restorePanelDescriptions();
   applyDefaultPacking(plannings);
+  applyBcProductionCustomisations(plannings);
   return true;
 }
 

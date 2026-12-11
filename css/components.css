@@ -34,10 +34,19 @@
 .tag-day { --tag: #facc15; --tag-ink: #000; } .tag-night { --tag: #000; } .tag-x2 { --tag: #be123c; } .tag-g40 { --tag: #0f766e; } .tag-solid { --tag: #475569; }
 .cutting-block.tag-x2, .cutting-block.tag-solid { color: var(--tag); }
 .cutting-strip td { border-left: 1px solid var(--border); }
+.cutting-customisation { display: block; max-inline-size: 12rem; margin-inline: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cutting-strip-full { display: none; }
+.cutting-section-heading { margin-bottom: 0.375rem; font-size: 1rem; font-weight: 700; }
+.cutting-sheet .cutting-packing-start { border-inline-start: 2px solid var(--border); }
+.cutting-team-groups th { background: var(--table-header); color: var(--table-header-foreground); font-weight: 700; }
 .cutting-block { display: inline-block; margin-top: 0.25rem; padding: 0 0.25rem; border: 1.5px solid currentColor; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.05em; }
 
 @media screen {
-  .cutting-masthead, .cutting-strip, .cutting-write-in { display: none; }
+  .cutting-masthead, .cutting-write-in { display: none; }
+  .cutting-strip { margin-bottom: 0.75rem; }
+  .cutting-strip .cutting-strip-head { width: 7rem; }
+  .cutting-strip th, .cutting-strip td { height: 2rem; padding-block: 0.25rem; }
+  .cutting-table .cutting-team-groups th { height: 2rem; padding: 0.25rem 0.75rem; }
   .cutting-time-fields, .cutting-batch-field { font-size: 0.875rem; line-height: 1.5; }
   .cutting-batch .cutting-blank { width: 4rem; }
   .cutting-times .cutting-blank { width: 7rem; }

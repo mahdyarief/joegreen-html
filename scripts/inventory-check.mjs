@@ -98,11 +98,27 @@ const planningSlot = { productionDueDate: new Date().toISOString().slice(0, 10),
 const laneOptions = await productionPlannings.yardLanes(stagedPlan.YardConfigurationId, planningSlot);
 const auto = processAutoBundles([{ ...inputSource, quantity: planned }]);
 const lanes = allocateLanes(auto, laneOptions.lanes.filter(lane => lane.ready)).lanes.filter(lane => lane.bundles.length);
-const initialRemaining=planLine.qtyRemainingToPlan,inputPlan={status:"DRAFT",...planningSlot,YardConfigurationId:stagedPlan.YardConfigurationId,sources:[inputSource],lanes};
+const laneNote = "Mark end A & keep face clear";
+const initialRemaining=planLine.qtyRemainingToPlan,inputPlan={status:"DRAFT",...planningSlot,YardConfigurationId:stagedPlan.YardConfigurationId,sources:[inputSource],
+  lanes: lanes.map((lane, index) => index === 0 ? { ...lane, customisation: `  ${laneNote}  ` } : lane)};
 const draft2=await productionPlannings.create(inputPlan);await productionPlannings.remove(draft2.id,draft2.version);await assert.rejects(productionPlannings.get(draft2.id),/not found/);
 const draft=await productionPlannings.create(inputPlan);assert.equal(planLine.qtyRemainingToPlan,initialRemaining);assert.equal((await productionPlannings.editData(draft.id)).draft.status,"DRAFT");
+assert.equal((await productionPlannings.editData(draft.id)).draft.lanes[0].customisation, laneNote);
+const reportSlot = { productionDueDate: inputPlan.productionDueDate, shift: inputPlan.shift, yardId: inputPlan.YardConfigurationId };
+const draftLaneUsage = (await productionPlanReports.laneUsage(reportSlot)).find(lane => lane.plans.some(plan => plan.id === draft.id));
+const draftUsage = draftLaneUsage.plans.find(plan => plan.id === draft.id);
+assert.equal(draftUsage.status, "DRAFT");
+assert.equal(draftUsage.plannedMm, planned * inputSource.lengthMm);
+assert.equal(draftUsage.items[0].pcs, planned);
+assert.equal(draftLaneUsage.plannedMm, 0, "draft allocation does not consume processed length");
+assert((await productionPlannings.yardLanes(reportSlot.yardId, reportSlot)).lanes.find(lane => lane.BcResourceId === draftLaneUsage.BcResourceId).ready);
 await assert.rejects(productionPlannings.update(draft.id,{...inputPlan,status:"PROCESSED",version:99}),/changed/);
 await productionPlannings.update(draft.id,{...inputPlan,status:"PROCESSED",version:draft.version});assert.equal(planLine.qtyRemainingToPlan,initialRemaining-planned);
+const processedUsage = (await productionPlanReports.laneUsage(reportSlot)).find(lane => lane.BcResourceId === draftLaneUsage.BcResourceId);
+assert.equal(processedUsage.plans.find(plan => plan.id === draft.id).status, "PROCESSED");
+assert.equal(processedUsage.plannedMm, draftUsage.plannedMm);
+const cutWithCustomisation = await productionPlannings.cuttingList({ date: reportSlot.productionDueDate, shift: reportSlot.shift, yardId: reportSlot.yardId });
+assert.equal(cutWithCustomisation.rows.find(row => row.laneCode === lanes[0].laneCode)?.customisation, laneNote);
 { // SYNC-10 mock: each Production Order of a processed plan is logged as an E-Ordering → BC push, then settles.
   const { bcIntegrationLogs } = await import("../js/mock/settings.js");
   const pos = (await productionPlannings.get(draft.id)).pos, runs = bcIntegrationLogs.filter(r => r.domain === "PRODUCTION_ORDER" && r.sourceId === String(draft.id));

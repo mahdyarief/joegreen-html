@@ -11,6 +11,24 @@ const sourceEnvironment = "Production";
 const createdAt = "2026-12-30T02:00:00Z", confirmedAt = "2026-12-30T05:00:00Z";
 const productionDueDate = "2026-12-31", shift = "NIGHT";
 export const bcProductionPlanCode = mockPlanningCode(confirmedAt, 10);
+// Mock only: the user's Customisation examples for the existing M2 Night reference lanes.
+const laneCustomisations = new Map([
+  ["M2-01", "Flat Edge"],
+  ["M2-02", "V Edge"],
+  ["M2-03", "Wash Surface"],
+  ["M2-04", "Colored"],
+]);
+
+export function applyBcProductionCustomisations(plans) {
+  const planId = sampleIds(0, shift, 0x0500)();
+  const plan = plans.find(row => row.id === planId);
+  for (const lane of plan?.lanes ?? []) {
+    if (laneCustomisations.has(lane.laneCode) && !Object.hasOwn(lane, "customisation")) {
+      lane.customisation = laneCustomisations.get(lane.laneCode);
+    }
+  }
+}
+
 const history = ["order_created", "order_sent", "order_confirmed"];
 const nextNumber = rows => Math.max(0, ...rows.map(row => Number(row.id) || 0)) + 1;
 const roundKg = kg => Math.round(kg * 100) / 100;
@@ -157,4 +175,5 @@ export function addBcProductionOrderSample(master, orderData, production, yards)
     }));
   }
   storePlanningSample(plan, orderData, production);
+  applyBcProductionCustomisations(production.plannings);
 }

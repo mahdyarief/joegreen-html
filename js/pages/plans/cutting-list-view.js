@@ -85,8 +85,8 @@ const wireCell = items => {
   const block = items.some(item => item.lengthMm <= 500) ? html`<div><span class="cutting-block">BLOCK</span></div>` : "";
   return html`${codes.length ? codes.map(code => html`<div class="font-bold">${code}</div>${wireNames[code] ? html`<div class="text-[10px] text-muted-foreground print:text-[6pt]">${wireNames[code]}</div>` : ""}`) : block ? "" : "—"}${block}`;
 };
-// so lane, thickness, diameter, machine no. / operator (the casting block), panel type and wire are merged down the lane; each item row is a
-// length and customer; the lane total closes the block. No product name or item code (user, 2026-12-10).
+// Lane specifications and the machine field are merged down each lane. Each item row
+// records a length and customer, followed by a lane total. No product name or item code (user, 2026-12-10).
 const customerEntry = ({ customer, project }) => html`${fourWords(customer)}${project ? html`<p class="cutting-project text-xs text-muted-foreground">${fourWords(project)}</p>` : ""}`;
 const customerCell = row => !row.projects.length ? "Stock" : row.projects.length === 1 ? customerEntry(row.projects[0])
   : html`<ul class="list-disc space-y-0.5 pl-4">${row.projects.map(entry => html`<li>${customerEntry(entry)}</li>`)}</ul>`;
@@ -98,16 +98,28 @@ const solidFlag = items => {
   return html`<div><span class="cutting-block ${x2 ? "tag-x2" : "tag-solid"}">${x2 ? "X2 SOLID" : "SOLID"}</span></div>`;
 };
 const merged = (items, key) => uniq(items.map(item => item[key])).join(" / ") || "—";
+const handFields = (columns, padding = "py-2") => columns.map(column => html`<td class="px-3 ${padding} ${column} cutting-hand">${handCell()}</td>`);
+const cutResultFields = ["cutting-actual", "cutting-short"];
+const markingColumns = ["lane", "panel", "dia", "wire", "machine", "length", "pieces", "actual", "short"];
+const packingColumns = ["customer", "packing", "location", "packed", "remark"];
+const columnGroup = names => html`<colgroup>${names.map(name => html`<col class="cutting-${name}">`)}</colgroup>`;
+
 function laneTable(rows, yardCode) {
   const lanes = [...Map.groupBy(rows, row => row.laneCode)];
   return html`<div class="card p-0"><div class="table-container scrollbar scrollbar-thin overflow-x-auto">
     <table class="table text-sm leading-5 cutting-table">
-      <thead><tr>
-        ${th("LANE", "cutting-lane")}${th("THICK (mm)", "cutting-thick text-right")}${th("DIA (mm)", "cutting-dia text-right")}
-        ${th("MACHINE NO. / OPERATOR", "cutting-machine")}${th("PANEL TYPE", "cutting-panel")}${th("WIRE / NON", "cutting-wire")}
-        ${th("LENGTH (mm)", "cutting-length text-right")}${th("PCS", "cutting-pieces text-right")}${th("CUSTOMER", "cutting-customer")}
-        ${th("PACKING", "cutting-packing")}${th("LOCATION", "cutting-location")}${th("ACTUAL CUT", "cutting-actual")}${th(html`SHORT <span class="cutting-column-unit">Uncut pcs</span>`, "cutting-short")}
-        ${th("FINAL PCS PACKED", "cutting-packed")}${th("REMARK", "cutting-remark")}
+      ${columnGroup(markingColumns)}${columnGroup(packingColumns)}
+      <thead>
+        <tr class="cutting-team-groups">
+          <th scope="colgroup" colspan="${markingColumns.length}">Marking &amp; Cutting</th>
+          <th scope="colgroup" colspan="${packingColumns.length}" class="cutting-packing-start">Packing &amp; QR Labelling</th>
+        </tr>
+        <tr>
+          ${th("LANE", "cutting-lane")}${th("PANEL TYPE", "cutting-panel")}${th("DIA (mm)", "cutting-dia text-right")}${th("WIRE / NON", "cutting-wire")}
+          ${th("MACHINE NO. / OPERATOR", "cutting-machine")}${th("LENGTH (mm)", "cutting-length text-right")}${th("PCS", "cutting-pieces text-right")}
+          ${th("ACTUAL CUT", "cutting-actual")}${th(html`SHORT <span class="cutting-column-unit">Uncut pcs</span>`, "cutting-short")}
+          ${th("CUSTOMER", "cutting-customer cutting-packing-start")}${th("PACKING", "cutting-packing")}${th("LOCATION", "cutting-location")}
+          ${th("FINAL PCS PACKED", "cutting-packed")}${th("REMARK", "cutting-remark")}
       </tr></thead>
       ${lanes.map(([laneCode, items]) => {
         const span = items.length + 1;
@@ -115,44 +127,60 @@ function laneTable(rows, yardCode) {
         return html`<tbody class="cutting-lane-block">${items.map((row, index) => html`<tr>
           ${index ? "" : html`
             <td rowspan="${span}" class="px-3 py-2 cutting-lane font-bold whitespace-nowrap">${formatLaneLabel(laneCode, yardCode)}${solidFlag(items)}</td>
-            <td rowspan="${span}" class="px-3 py-2 cutting-thick text-right tabular-nums">${merged(items, "thicknessMm")}</td>
-            <td rowspan="${span}" class="px-3 py-2 cutting-dia text-right tabular-nums">${merged(items, "diameterMm")}</td>
-            <td rowspan="${span}" class="px-3 py-2 cutting-machine cutting-hand">${handCell()}</td>
             <td rowspan="${span}" class="px-3 py-2 cutting-panel font-bold whitespace-nowrap print:whitespace-normal">${uniq(items.map(item => item.thicknessMm == null ? item.panelTypeLabel : `${item.panelTypeLabel} (${item.thicknessMm})`)).join(" / ") || "—"}</td>
-            <td rowspan="${span}" class="px-3 py-2 cutting-wire whitespace-nowrap">${wireCell(items)}</td>`}
+            <td rowspan="${span}" class="px-3 py-2 cutting-dia text-right tabular-nums">${merged(items, "diameterMm")}</td>
+            <td rowspan="${span}" class="px-3 py-2 cutting-wire whitespace-nowrap">${wireCell(items)}</td>
+            <td rowspan="${span}" class="px-3 py-2 cutting-machine cutting-hand">${handCell()}</td>`}
           <td class="px-3 py-2 cutting-length text-right tabular-nums">${count(row.lengthMm)}</td>
           <td class="px-3 py-2 cutting-pieces text-right font-bold tabular-nums">${count(row.pcs)}</td>
-          <td class="px-3 py-2 cutting-customer min-w-44 print:min-w-0">${customerCell(row)}</td>
+          ${handFields(cutResultFields)}
+          <td class="px-3 py-2 cutting-customer cutting-packing-start min-w-44 print:min-w-0">${customerCell(row)}</td>
           <td class="px-3 py-2 cutting-packing min-w-24 wrap-anywhere print:min-w-0">${packing(row)}</td>
-          ${["cutting-location", "cutting-actual", "cutting-short", "cutting-packed", "cutting-remark"].map(name => html`<td class="px-3 py-2 ${name} cutting-hand">${handCell()}</td>`)}
+          ${handFields(["cutting-location", "cutting-packed", "cutting-remark"])}
         </tr>`)}
         <tr class="cutting-lane-total">
           <td class="px-3 py-1.5 text-right text-xs font-semibold tabular-nums">${count(items.reduce((sum, row) => sum + row.lengthMm * row.pcs, 0))}</td>
           <td class="px-3 py-1.5 text-right font-bold tabular-nums">${count(total)}</td>
-          <td colspan="3"></td>
-          ${["cutting-actual", "cutting-short", "cutting-packed", "cutting-remark"].map(name => html`<td class="px-3 py-1.5 ${name} cutting-hand">${handCell()}</td>`)}
+          ${handFields(cutResultFields, "py-1.5")}
+          <td colspan="3" class="cutting-packing-start"></td>
+          ${handFields(["cutting-packed", "cutting-remark"], "py-1.5")}
         </tr></tbody>`;
       })}
     </table></div></div>`;
 }
 
-// Casting overview above the table (user, 2026-12-10): one column per lane with lane, thickness and wire only.
-function laneStrip(rows, yardCode) {
-  const lanes = [...Map.groupBy(rows, row => row.laneCode)];
-  const line = (title, cell) => html`<tr>${th(title, "cutting-strip-head whitespace-nowrap")}${lanes.map(([laneCode, items]) => html`<td class="px-2 py-1.5 text-center">${cell(laneCode, items)}</td>`)}</tr>`;
-  return html`<div class="card p-0 cutting-strip"><div class="table-container scrollbar scrollbar-thin overflow-x-auto">
-    <table class="table text-sm leading-5">
+function laneStrip(lanes, yardCode, { fullYard = false } = {}) {
+  const titleId = fullYard ? "cutting-supervisor-full" : "cutting-supervisor";
+  const line = (title, cell, rowClass = "") => html`<tr class="${rowClass}">
+    ${th(title, "cutting-strip-head whitespace-nowrap")}
+    ${lanes.map(([laneCode, items]) => html`<td class="px-2 py-1.5 text-center">${cell(laneCode, items)}</td>`)}
+  </tr>`;
+  return html`<section class="cutting-strip ${fullYard ? "cutting-strip-full" : "cutting-strip-planned"}"
+    aria-labelledby="${titleId}" style="--cutting-lane-count: ${lanes.length}">
+    <h2 id="${titleId}" class="cutting-section-heading">Supervisor · Lane Summary</h2>
+    <div class="card p-0"><div class="table-container scrollbar scrollbar-thin overflow-x-auto">
+    <table class="table text-sm leading-5" aria-labelledby="${titleId}">
       ${line("LANE", (laneCode, items) => html`<strong>${formatLaneLabel(laneCode, yardCode)}</strong>${solidFlag(items)}`)}
+      ${line("DIA (mm)", (_, items) => html`<span class="tabular-nums">${merged(items, "diameterMm")}</span>`)}
       ${line("THICK (mm)", (_, items) => html`<span class="tabular-nums">${merged(items, "thicknessMm")}</span>`)}
       ${line("WIRE / NON", (_, items) => wireCell(items))}
-    </table></div></div>`;
+      ${line("CUSTOMISATION", (_, items) => html`<span class="cutting-customisation">${merged(items, "customisation")}</span>`, "cutting-customisation-row")}
+    </table></div></div>
+  </section>`;
 }
 
 export function renderCuttingSheet(data, { date, shift }) {
   const shiftLabel = shift === "NIGHT" ? "Night" : "Day";
+  const plannedLanes = Map.groupBy(data.rows, row => row.laneCode);
+  const configuredLanes = data.yard.lanes.filter(lane => lane.status !== "MISSING_FROM_BC").map(lane => lane.laneCode);
+  const fullLanes = [...new Set([...configuredLanes, ...plannedLanes.keys()])]
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+    .map(code => [code, plannedLanes.get(code) ?? []]);
   return html`<div class="cutting-sheet">
     ${cuttingSummary(data, date, shiftLabel)}
-    ${data.rows.length ? html`${laneStrip(data.rows, data.yard.code)}${laneTable(data.rows, data.yard.code)}`
+    ${plannedLanes.size ? laneStrip([...plannedLanes], data.yard.code) : ""}
+    ${fullLanes.length ? laneStrip(fullLanes, data.yard.code, { fullYard: true }) : ""}
+    ${data.rows.length ? laneTable(data.rows, data.yard.code)
       : html`<p class="text-muted-foreground">No processed production plan for ${data.yard.code}, ${shiftLabel.toLowerCase()} shift on ${date}. Pick another date, shift or yard.</p>`}
   </div>`;
 }

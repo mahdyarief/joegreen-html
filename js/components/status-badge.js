@@ -75,6 +75,7 @@ const MAP = {
   STALE: AMBER,
   PROCESSING: BLUE,
   PENDING: AMBER,
+  WARNING: AMBER,
 };
 
 
