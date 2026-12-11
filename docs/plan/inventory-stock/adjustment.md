@@ -226,12 +226,15 @@ original SO. The production backend and native Adjustment integration remain ope
   Verified 2026-12-11 in `scripts/mobile-acceptance-check.mjs` and `--repack-chain`: Repacking and Recutting created
   separate adjustments (RPK-2612-0001, RPK-2612-0002); each result QR is listed in its own mobile Adjustment detail
   and completes Stock In; the INVALID source QR is rejected.
-- [ ] **SYNC-04.5** (added 2026-12-11, user decision) Mobile Stock In scanned list (scissors button per row): "Adjust this bundle" (needs
+- [x] **SYNC-04.5** (added 2026-12-11, user decision; prototype 2026-12-11) Mobile Stock In scanned list (scissors button per row): "Adjust this bundle" (needs
   `inventory.repacking.create`) confirms, removes the bundle from the Stock In draft and opens Create Adjustment with
   it as the source; Save returns to the Stock In scanner with a link to the new QR. Review Stock In stays a review (quantity change
   only). Designed in Penpot (06, 06c, 06d).
   Done when: scan 2 bundles for Stock In, adjust one from the scanned list, Save, then Confirm Stock In completes with 1 bundle
   and no failed row.
+  Verified 2026-12-11 in `scripts/mobile-acceptance-check.mjs`: two bundles scanned, the scissors dialog removed one to its own
+  `adjustment-stock-in` draft (D4), the banner named the remaining bundle, Save returned to the scanner with a *Print new QR*
+  toast, and Confirm Stock In completed 1 bundle with 0 failed.
 
 ### Decision 2026-12-06 (open question 1): Repacking / Recutting by name
 

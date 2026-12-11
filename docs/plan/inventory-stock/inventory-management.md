@@ -273,14 +273,19 @@ never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
   and sign in as another worker to verify that each worker sees their own transactions.
   Verified 2026-12-11 in `scripts/mobile-acceptance-check.mjs`: Admin's Stock In (4 pcs) and Stock Out (3 pcs) rows
   survive reload; a second account in the same profile sees none of them; a failed duplicate scan adds no row.
-- [ ] **SYNC-08.5** (added 2026-12-11, user request) Mobile Stock History date filter: Today (default), Yesterday,
+- [x] **SYNC-08.5** (added 2026-12-11, user request; prototype 2026-12-11) Mobile Stock History date filter: Today (default), Yesterday,
   Last 7 days, All, and a From–To range, with the transaction count and Stock In / Stock Out pieces for the chosen
-  dates. Designed in Penpot (board 11); not yet in `mobile/screens/stock-history.js`.
+  dates. Designed in Penpot (board 11); implemented in `mobile/screens/stock-history.js` with the range applied in
+  `listStockHistory` (`mobile/data.js`) and kept in the hash query like Planning.
   Done when: a movement from yesterday is hidden under Today and shown under Yesterday and Last 7 days.
-- [ ] **SYNC-08.6** (added 2026-12-11, user request) Mobile Home **Recent activity**: the signed-in worker's last 3
+  Verified 2026-12-11 in `scripts/mobile-acceptance-check.mjs` (yesterday-dated movement): Today hides it, Yesterday shows
+  1 transaction, Last 7 days shows it with today's rows; the summary line counts transactions and pieces.
+- [x] **SYNC-08.6** (added 2026-12-11, user request; prototype 2026-12-11) Mobile Home **Recent activity**: the signed-in worker's last 3
   Stock In / Stock Out entries (type, length, panel description, date and time, pcs) with a link to Stock History.
-  Designed in Penpot (board 02); not yet in `mobile/screens/home.js`.
+  Designed in Penpot (board 02); implemented in `mobile/screens/home.js` (full-width Stock In / Stock Out tiles above it).
   Done when: after one Stock In the entry appears on Home and matches the first row of Stock History.
+  Verified 2026-12-11 in `scripts/mobile-acceptance-check.mjs`: Home lists 2 own entries, the first equals Stock History
+  row 0 (type, pcs, panel description); the empty state reuses the Stock History wording.
 
 ### Client feedback 2026-12-06 (`workflow/feedback/client#1.md` 11:54)
 

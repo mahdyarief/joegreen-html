@@ -150,6 +150,7 @@ function quantityCase(id, no, actual) {
       : `Stock ${extraPieces} pieces from a ${adjustableBundle.planned}-piece QR. The extra piece affects stock only.`,
     steps: [
       ...mobileStockIn(() => delivery.adjustableCode), mobileReview,
+      click("stock-change-quantity", "Open Change quantity to compare planned and packed pieces.", { toggle: { open: true } }),
       input("stock-actual-pcs", `Compare the ${adjustableBundle.planned} planned pieces with the actual bundle. Enter ${actual} packed pieces.`, actual),
       input("stock-quantity-reason", "Record the reason for the corrected count.", isShort ? shortReason : "One extra piece packed"),
       ...mobileSubmit,

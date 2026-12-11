@@ -13,6 +13,10 @@ Cakupan halaman ini adalah prototipe Web dan Mobile. Data staging dan BC Product
 | 1 | SYNC-01.4, SYNC-03.4 | **Lolos 11 Des 2026.** Pembuatan Production Plan hanya di Web; tombol dan route mobile dicabut, `#/planning/new` kembali ke Planning. Plan web PP-20261218-008 dibuka dari Mobile Planning, lembar cetak memuat bundle yang sama, dan bundle itu menyelesaikan Stock In. Bukti: `scripts/mobile-acceptance-check.mjs`. |
 | 2 | SYNC-08.4 | **Lolos 11 Des 2026.** Layar **Stock History** pribadi dari Home: Stock In 4 pcs dan Stock Out 3 pcs tampil dengan deskripsi panel, panjang mm, tanggal dan jam; bertahan setelah reload; akun kedua di profil yang sama tidak melihat transaksi Admin; scan gagal tidak membuat baris. Bukti: `scripts/mobile-acceptance-check.mjs`. |
 | 3 | SYNC-04.4 | **Lolos 11 Des 2026.** QR hasil Repacking (RPK-2612-0001) dan Recutting (RPK-2612-0002) tampil di detail Adjustment masing-masing dan diterima Stock In; QR sumber INVALID ditolak. Bukti: `scripts/mobile-acceptance-check.mjs` dan `scripts/journeys-check.mjs --repack-chain`. |
+| 4 | SYNC-01.5 | **Lolos 11 Des 2026.** Mobile Planning memakai chip status Stock In satu baris, filter Date / Yard / Shift dari data plan, baris "n plan · n bundles", tombol **Print QR labels** di kartu, dan **Clear filters** pada hasil kosong. Date 31/12/2026 + Yard M2 → PP-20261230-010 (1 plan · 20 bundles); Shift Day → 0 plan dengan alasan. Bukti: `scripts/mobile-acceptance-check.mjs`. |
+| 5 | SYNC-04.5 | **Lolos 11 Des 2026.** Scissors per baris Stock In membuka dialog "Adjust this bundle?", mengeluarkan bundle ke draft `adjustment-stock-in` (D4), banner konteks, Save kembali ke scanner dengan tautan **Print new QR**, lalu Confirm Stock In selesai 1 bundle tanpa baris gagal. Bukti: `scripts/mobile-acceptance-check.mjs`. |
+| 6 | SYNC-08.5 | **Lolos 11 Des 2026.** Stock History punya chip Today (default) / Yesterday / Last 7 days / All, From–To, ringkasan "n transactions · Stock In n pcs · Stock Out n pcs", dan filter di `listStockHistory`; pergerakan kemarin disembunyikan Today dan tampil di Yesterday dan Last 7 days. Bukti: `scripts/mobile-acceptance-check.mjs`. |
+| 7 | SYNC-08.6 | **Lolos 11 Des 2026.** Home menampilkan tile Stock In / Stock Out selebar layar dan **Recent activity** 3 entri terakhir dari histori pribadi; entri pertama sama dengan baris pertama Stock History. Bukti: `scripts/mobile-acceptance-check.mjs`. |
 
 ## Handoff implementasi redesign Mobile Scanner (Penpot, 11 Des 2026)
 
@@ -123,6 +127,39 @@ git diff --check
 
 **Di luar cakupan:** backend nyata, uji NIIMBOT fisik, cetak ulang label setelah ubah jumlah (pertanyaan terbuka,
 belum ke klien), alur Stock Out terkait DO (INV-05).
+
+## Hasil implementasi redesign Mobile Scanner — 11 Desember 2026
+
+**Selesai 11 Desember 2026.** Kesembilan langkah handoff dikerjakan di checkout `main` yang sama; perubahan lokal
+Order Replacement, Self Collection dan staging data tidak disentuh. Diff: `mobile/` (UI, layar, data),
+`js/components/bundle-quantity-editor.js` (D2), satu langkah tour, dan `scripts/mobile-acceptance-check.mjs`.
+
+| Keputusan / langkah | Hasil dan bukti |
+|---|---|
+| D1 Stock Out di Plan Detail | Baris baca-saja **Stock Out n/n** di bawah Stock In memakai `progressRow`; selalu tampil. |
+| D2 label alasan | Mobile memakai "Reason for quantity change"; web tetap "Reason for adjustment" (`bundle-quantity-editor.js`, flag `mobile`). |
+| D3 flag hasil adjustment | Baris hasil menampilkan Repacking / Recutting (aturan yang sama dengan `classification` di `js/api/adjustments.js`); Crushing tetap lewat keadaan "Crushing only". Bukti: acceptance Repacking dan Recutting. |
+| D4 draft Adjust dari Stock In | Draft terpisah `adjustment-stock-in`; draft tab Adjustment tidak disentuh. Bukti: acceptance SYNC-04.5. |
+| 1 Baris scan ringkas | `bundleRow` di `mobile/ui.js`: nomor (terbaru di atas), kode, "Packing: ..." untuk Stock In, item code, pcs, hapus dan (Stock In) scissors; pil "n / 100 scanned" di header; total "n bundles · n pcs" di atas Review. PP-20261218-008: 37 baris, 156 pcs, tertinggi 91 px. |
+| 2–3 Review | Kartu total gelap (Total Bundles / Total Planned / Total Packed), Summary Breakdown dengan packing instruction, baris bundle dengan "Planned n pcs · packed n pcs" (kuning bila beda) dan **Change quantity** per bundle. Stock Out tanpa Planned, packing, BC dan tanpa Adjust. |
+| 4 Struk dan scan ditolak | Kotak hasil berwarna, tiga angka Total / Completed / Failed untuk kedua flow, daftar bernomor, alasan gagal di bawah baris; dialog scan memakai kotak merah / kuning / hijau. Teks tidak berubah. |
+| 5–6 Home dan Stock History | Lihat SYNC-08.6 dan SYNC-08.5 di tabel di atas. |
+| 7 Planning | Lihat SYNC-01.5 di tabel di atas. |
+| 8 Plan Detail | Ringkasan Lanes / Bundles / Pieces, progress Stock In + Stock Out, tabel lane (lane, produk, panjang · packing, bundles, in) yang menggulir ke kartu QR lane itu, tombol utama **Print to NIIMBOT · n labels**, lalu Print / Download / Share; field BC di **More details**. Mode pilih tetap per kartu QR; sheet NIIMBOT tidak berubah. |
+| 9 Create Adjustment | Flag jenis per baris hasil; daftar kosong, scan sumber, Add New Bundle, Crushing dan dialog Confirm yang ada tetap dipakai. |
+
+Perintah verifikasi (11 Des 2026, port 5599): `node scripts/check-modules.mjs --complete` PASS; `node scripts/inventory-check.mjs`
+PASS; `node scripts/smoke.mjs` PASS (exit 0); `JG_BASE_URL=http://127.0.0.1:5599/ node scripts/mobile-acceptance-check.mjs`
+PASS (termasuk SYNC-01.5, langkah 1 dan 8 handoff, SYNC-04.5, SYNC-08.5, SYNC-08.6); `access-check.mjs` PASS (1440×900);
+`journeys-check.mjs --repack-chain` PASS; `journeys-check.mjs 1.18 1.19` PASS (langkah **Change quantity** baru);
+`git diff --check` PASS. Tampilan diperiksa 390 px (Home, Planning, Plan Detail, scanner, Review, struk, dialog scan,
+Stock History, Create Adjustment) dan 1440×900 (Home dan scanner di dalam frame ponsel).
+
+**Catatan.** (a) Filter Stock History default **Today** mengikuti keputusan desain; data seed untuk akun login tidak
+memuat movement, jadi Today kosong sebelum scan pertama — bukan filter yang salah, dan default tidak diubah.
+(b) Markup Review yang baru menyembunyikan editor jumlah di balik **Change quantity**, jadi satu langkah tour
+(1.18/1.19, `js/tour/order-to-delivery-scenarios.js`) ditambahkan untuk membukanya; selector tour mobile yang dilindungi
+tidak berubah. (c) Belum dirilis: belum ada commit/push dari sesi ini dan uji NIIMBOT fisik di luar cakupan.
 
 ## Handoff lanjutan Mobile Prototype
 

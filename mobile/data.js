@@ -1,6 +1,6 @@
 // Mock backend for the scanner app. Reuses the web mock (plans, bundles, adjustments, products) so the same
 // bundle codes and batches appear on web and mobile. Free-use mutations persist via js/mock/persist.js.
-import { bundles as stockBundles, mobileBatches } from "../js/mock/stock.js";
+import { bundles as stockBundles, mobileBatches, items as stockItems, inventoryMovements } from "../js/mock/stock.js";
 import { plannings, products } from "../js/mock/production-plannings.js";
 import { generateItemCode } from "../js/pages/inventories/item-code-logic.js";
 import { yards } from "../js/mock/yards.js";
@@ -9,6 +9,7 @@ import { users } from "../js/mock/users.js";
 import { stock } from "../js/api/stock.js";
 import { adjustments as adjustmentApi } from "../js/api/adjustments.js";
 import { scheduleSave, isJourneyMode } from "../js/mock/persist.js";
+import { formatPackingInstruction } from "../js/lib/packing-instruction.js";
 import { emit } from "../js/tour/events.js";
 
 const wait = (ms = 250) => new Promise(r => setTimeout(r, ms));
@@ -26,6 +27,7 @@ export function rebuildMobileData() {
   stockBundleById.clear();
   batches.length = 0;
   const plans = new Map(plannings.map(plan => [plan.id, plan]));
+  const productsById = new Map(products.map(product => [product.id, product]));
   const adjustmentByBundle = new Map(webAdjustments.flatMap(adjustment =>
     (adjustment.generatedBundles ?? []).map(bundle => [bundle.id, adjustment.id])));
   for (const b of stockBundles) {
@@ -37,6 +39,7 @@ export function rebuildMobileData() {
       id: b.id, bundleCode: b.bundleCode, piecesCount: b.piecesCount, status: b.status,
       itemCode: b.Item?.itemCode ?? null, lengthMm: b.Item?.lengthMm ?? null,
       productName: b.ProductMaster?.name ?? null, spec: b.ProductMaster?.displaySpecification ?? null,
+      packingInstruction: source ? formatPackingInstruction(source.packingInstruction) : null,
       // BC prod. line "10000": inventory-scanner src/dev/stockInFixtures.ts (bcProdOrderLineNo).
       batchId: b.Batch?.id ?? b.QrBatchId, batchCode: b.Batch?.batchCode ?? b.batchCode, bcPo: b.bcProdOrderNo ?? null, bcLine: b.bcProdOrderLineNo ?? null,
       planId: plan?.id, laneCode: b.Lane?.laneCode, customer: source?.Customer?.company, validationLocked: b.validationLocked,
@@ -47,9 +50,16 @@ export function rebuildMobileData() {
     byCode.set(row.bundleCode.toUpperCase(), row);
   }
   for (const p of plannings.filter(p => p.status === "PROCESSED")) {
+    const sourcesByProduct = new Map(p.sources.map(source => [source.ProductMasterId ?? source.itemCodeSnapshot, source]));
+    const productLabels = [...sourcesByProduct.values()].map(source => {
+      const product = productsById.get(source.ProductMasterId);
+      return { name: product?.name || source.productNameSnapshot,
+        description: product?.displaySpecification || product?.description };
+    }).filter(product => product.name || product.description);
     batches.push({
       id: p.id, batchCode: p.code, planCode: p.code, yardCode: p.yardCode, shift: p.shift ?? "DAY",
       itemCode: p.sources[0]?.itemCodeSnapshot ?? "-", productName: p.sources[0]?.productNameSnapshot ?? "-",
+      productLabels,
       lengthMm: p.sources[0]?.lengthMm ?? null, spec: p.sources[0] ? `${p.sources[0].thicknessMm} mm thickness / ${p.sources[0].widthMm} mm width / ${p.sources[0].lengthMm} mm length` : "-",
       createdBy: p.CreatedByAccount?.fullName ?? "-", createdAt: p.createdAt,
       bcPo: BC(p).bcProdOrderNo ?? null, bcLine: BC(p).bcProdOrderLineNo ?? null, bcStatus: BC(p).bcProductionOrderCreateStatus ?? null,
@@ -72,8 +82,12 @@ const progress = (list, done) => {
 const stockedIn = b => ["IN_STOCK", "STOCK_OUT"].includes(b.status) || b.stockedIn;
 function batchView(batch) {
   const list = batchBundles(batch);
+  const productLabels = batch.productLabels ?? (batch.productName && batch.productName !== "-"
+    ? [{ name: batch.productName, description: batch.spec }] : []);
   return {
-    ...batch, bundles: list, bundleCount: list.length, totalPcs: list.reduce((s, b) => s + b.piecesCount, 0),
+    ...batch, productLabels, bundles: list, bundleCount: list.length, totalPcs: list.reduce((s, b) => s + b.piecesCount, 0),
+    laneCount: new Set(list.map(b => b.laneCode).filter(Boolean)).size,
+    dueDate: batch.bcDueDate ?? null, yard: batch.yardCode ?? null,
     validCount: list.filter(b => b.status !== "INVALID").length, invalidCount: list.filter(b => b.status === "INVALID").length,
     stockIn: progress(list, stockedIn), stockOut: progress(list, b => b.status === "STOCK_OUT"),
     bcLabel: BC_LABEL[batch.bcStatus] ?? null,
@@ -134,11 +148,44 @@ export async function submitStock(flow, codes, edits) {
   return results;
 }
 
-export async function listBatches({ search = "", stockIn = "" } = {}) {
+// Local calendar date (YYYY-MM-DD) of a movement, so the page filters agree with the chip labels.
+const dayKey = iso => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+export async function listStockHistory(user = session.user, { from = "", to = "" } = {}) {
+  await wait();
+  if (!user?.id) return [];
+  const itemById = new Map(stockItems.map(item => [item.id, item]));
+  return inventoryMovements
+    .filter(row => row.BundleId && !row.undoOf && ["IN", "OUT"].includes(row.movementType)
+      && String(row.CreatedByAccount?.id) === String(user.id)
+      && (!from || dayKey(row.createdAt) >= from) && (!to || dayKey(row.createdAt) <= to))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .map(row => {
+      const item = itemById.get(row.ItemId);
+      const bundle = stockBundleById.get(row.BundleId);
+      return {
+        id: row.id, type: row.movementType === "IN" ? "Stock In" : "Stock Out",
+        panelDescription: item?.ProductMaster?.name ?? bundle?.ProductMaster?.name ?? item?.itemCode ?? row.refCode,
+        lengthMm: item?.lengthMm ?? bundle?.Item?.lengthMm ?? null,
+        qty: row.qty, createdAt: row.createdAt,
+        bundleCode: bundle?.bundleCode ?? null,
+      };
+    });
+}
+export async function listBatches({ search = "", stockIn = "", dueDate = "", yard = "", shift = "" } = {}) {
   await wait();
   const q = search.trim().toLowerCase();
-  return batches.map(batchView).filter(b => (!q || `${b.batchCode} ${b.itemCode} ${b.productName}`.toLowerCase().includes(q)) && (!stockIn || b.stockIn.status === stockIn))
+  return batches.map(batchView).filter(b => {
+    const labels = b.productLabels.flatMap(product => [product.name, product.description]);
+    return (!q || [b.batchCode, b.itemCode, b.productName, ...labels].join(" ").toLowerCase().includes(q))
+      && (!stockIn || b.stockIn.status === stockIn)
+      && (!dueDate || b.dueDate === dueDate) && (!yard || b.yard === yard) && (!shift || b.shift === shift);
+  })
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+// SYNC-01.5: filter options come from the plans themselves, never a fixed list.
+export function planningFilterOptions() {
+  const values = key => [...new Set(batches.map(b => b[key]).filter(Boolean))].sort();
+  return { dates: values("bcDueDate"), yards: values("yardCode"), shifts: values("shift") };
 }
 export const getBatch = async id => { await wait(); const b = batches.find(x => x.id === id); return b ? batchView(b) : null; };
 export const planProducts = products.filter(p => p.category === "PANEL");

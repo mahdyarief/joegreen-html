@@ -29,14 +29,15 @@ How to record a change:
   scanned list (not from Review Stock In, corrected 2026-12-11); it leaves the Stock In list and is not scanned again. Source: user decision 2026-12-11 after checking
   `inventory-scanner` (separate drafts per flow; the adjusted source stays in the Stock In draft and fails at
   Confirm). Requirement: SYNC-04. Task: SYNC-04.5 in [Adjustment](inventory-stock/adjustment.md). Designed in
-  Penpot (boards 06, 06c, 06d, 09b); not yet in `mobile/`.
+  Penpot (boards 06, 06c, 06d, 09b). Implemented in `mobile/` 2026-12-11; verified by
+  `scripts/mobile-acceptance-check.mjs`.
 
 ### 2026-12-11 — Mobile Planning filters: date, yard, shift
 
 - Mobile Planning list gains Date (production due date), Yard and Shift filters next to search and Stock In status.
   Source: user request 2026-12-11 during the Penpot mobile redesign. Requirement: SYNC-01. Task: SYNC-01.5 in
-  [Production Plan Report](inventory-planning/production-plan-report.md). Designed in Penpot (board 03); not yet in
-  `mobile/screens/planning.js`.
+  [Production Plan Report](inventory-planning/production-plan-report.md). Designed in Penpot (board 03); implemented in
+  `mobile/screens/planning.js` 2026-12-11 and verified by `scripts/mobile-acceptance-check.mjs`.
 
 ### 2026-12-11 — Clarified: quantity change vs Adjustment, and what "manual" stock out means
 
@@ -49,10 +50,11 @@ How to record a change:
 
 - Mobile Stock In / Stock Out History gains a transaction-date filter (Today by default, Yesterday, Last 7 days, All,
   From–To) with a count and Stock In / Stock Out pieces for the chosen dates. Source: user request 2026-12-11 during
-  the Penpot mobile redesign. Requirement: SYNC-08. Designed in Penpot (board 11); `mobile/screens/stock-history.js`
-  does not have the filter yet.
+  the Penpot mobile redesign. Requirement: SYNC-08. Designed in Penpot (board 11); implemented in
+  `mobile/screens/stock-history.js` 2026-12-11 and verified by `scripts/mobile-acceptance-check.mjs`.
 - Mobile Home gains **Recent activity** (the worker's last 3 history entries, link to Stock History), replacing the
-  Stock History row. Same source and requirement (SYNC-08); Penpot board 02, not yet in `mobile/screens/home.js`.
+  Stock History row. Same source and requirement (SYNC-08); Penpot board 02, implemented in `mobile/screens/home.js`
+  2026-12-11 and verified by the same check.
 
 ### 2026-12-11 — Lane cement selection and worksheet totals
 

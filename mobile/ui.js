@@ -46,6 +46,24 @@ const BC = { 1: "bg-amber-50 border-amber-500 text-amber-800", 2: "bg-blue-50 bo
 export const bcPill = (code, text) => text ? html`<span class="inline-flex rounded-full border px-2 py-0.5 text-sm font-semibold ${BC[code] ?? "bg-neutral-10 border-neutral-30 text-neutral-70"}">${text}</span>` : "-";
 export const pcsBadge = n => html`<span class="inline-flex items-center gap-1 rounded-full border border-blue-600/20 bg-blue-50 px-2 py-0.5 text-xs font-bold text-blue-800">${icon("cube-outline", "text-sm")}${fmt(n)} pcs</span>`;
 
+// Compact scanned-bundle row (Penpot boards 06, 08, 12, 13): scan number, code, packing instruction for Stock In,
+// item code, pieces and remove; the details slot holds Review extras such as the quantity editor.
+export const bundleRow = (b, n, { adjust = false, packing = false, details = "" } = {}) => html`<article data-bundle-row="${b.bundleCode}" class="border-b border-neutral-20 bg-white px-4 py-3 last:border-0">
+  <div class="flex items-start gap-3">
+    <span class="w-6 shrink-0 pt-0.5 text-right text-sm font-bold tabular-nums text-neutral-50">${n}</span>
+    <div class="min-w-0 flex-1">
+      <p class="font-bold wrap-anywhere">${b.bundleCode}</p>
+      ${packing && b.packingInstruction ? html`<p class="text-sm font-semibold">Packing: ${b.packingInstruction}</p>` : ""}
+      <p class="mt-0.5 flex items-baseline gap-1 text-sm text-neutral-60"><span class="min-w-0 truncate uppercase">${b.itemCode ?? "No Code"}</span><span class="shrink-0 tabular-nums">· ${fmt(b.piecesCount)} pcs</span></p>
+    </div>
+    <div class="flex shrink-0 items-center gap-1">
+      ${adjust ? html`<button type="button" class="flex size-9 items-center justify-center rounded-full bg-neutral-10 text-neutral-70" aria-label="Adjust ${b.bundleCode}" data-adjust="${b.bundleCode}">${icon("cut-outline", "text-lg")}</button>` : ""}
+      <button type="button" class="flex size-9 items-center justify-center rounded-full bg-red-50 text-red-600" aria-label="Remove ${b.bundleCode}" data-remove="${b.bundleCode}">${icon("trash-outline", "text-lg")}</button>
+    </div>
+  </div>
+  ${details}
+</article>`;
+
 // BundleItemCard.tsx
 export const bundleItemCard = (b, { bc = false, removable = true, quantityEditor = "" } = {}) => html`<article class="mb-2 rounded-xl border border-neutral-20 bg-white p-4">
   <div class="flex gap-3">
@@ -77,13 +95,15 @@ export const qrCard = (b, { selectable = false, selected = false } = {}) => html
 // InlineErrorBanner / SearchBar
 export const searchBar = (placeholder, value, key) => html`<label class="flex items-center gap-2 rounded-xl border border-neutral-20 bg-white px-4 py-2.5">${icon("search-outline", "text-xl text-neutral-40")}<input class="min-w-0 flex-1 bg-transparent text-base text-neutral-80 outline-none placeholder:text-neutral-40" type="search" placeholder="${placeholder}" value="${value ?? ""}" data-search="${key}" data-tour="mobile-plan-search" aria-label="${placeholder}"></label>`;
 
-// Native Alert.alert → centred dialog. Resolves with the pressed button's value.
-export function dialog(title, message, buttons = [{ label: "OK", value: true }]) {
+// Native Alert.alert → centred dialog. Resolves with the pressed button's value. `tone` colours the result box.
+const TONE = { success: "border-green-200 bg-green-50", warning: "border-amber-500/40 bg-amber-50", error: "border-red-200 bg-red-50" };
+export function dialog(title, message, buttons = [{ label: "OK", value: true }], { tone = "" } = {}) {
   return new Promise(resolve => {
     const el = document.createElement("div");
     el.className = "absolute inset-0 z-50 flex items-center justify-center bg-black/40 p-8";
+    const messageClass = TONE[tone] ? `rounded-lg border p-3 ${TONE[tone]}` : "";
     el.innerHTML = html`<div role="alertdialog" aria-modal="true" aria-labelledby="dlg-t" class="w-full max-w-xs rounded-2xl bg-white p-5 shadow-xl">
-      <h2 id="dlg-t" class="text-lg font-bold">${title}</h2>${message ? html`<p class="mt-2 whitespace-pre-line text-sm text-neutral-70">${message}</p>` : ""}
+      <h2 id="dlg-t" class="text-lg font-bold">${title}</h2>${message ? html`<p class="mt-2 whitespace-pre-line text-sm text-neutral-70 ${messageClass}">${message}</p>` : ""}
       <div class="mt-5 flex justify-end gap-1">${buttons.map((b, i) => html`<button type="button" class="rounded-lg px-3 py-2 text-sm font-bold uppercase tracking-wide ${b.destructive ? "text-red-600" : "text-green-700"}" data-i="${i}" data-tour="mobile-alert-${i}">${b.label}</button>`)}</div></div>`;
     el.onclick = e => { const b = e.target.closest("[data-i]"); if (b) { el.remove(); resolve(buttons[b.dataset.i].value); emit("mobile:alert-closed", { title }); } };
     frame().append(el); el.querySelector(`[data-i="${buttons.length - 1}"]`).focus();
@@ -91,11 +111,11 @@ export function dialog(title, message, buttons = [{ label: "OK", value: true }])
 }
 
 // react-native-toast-message: white card with a 4px coloured edge at the top of the screen.
-export function toast(type, title, message) {
+export function toast(type, title, message, action) {
   const el = document.createElement("div");
   el.setAttribute("role", "status");
   el.className = `absolute inset-x-4 top-4 z-[60] rounded-xl border-l-4 bg-white px-4 py-3 shadow-lg transition ${type === "success" ? "border-green-600" : type === "error" ? "border-red-500" : "border-neutral-60"}`;
-  el.innerHTML = html`<p class="font-bold">${title}</p>${message ? html`<p class="text-sm text-neutral-70">${message}</p>` : ""}`;
+  el.innerHTML = html`<p class="font-bold">${title}</p>${message ? html`<p class="text-sm text-neutral-70">${message}</p>` : ""}${action ? html`<a class="mt-1 inline-block text-sm font-bold text-green-600 underline" href="${action.href}">${action.label}</a>` : ""}`;
   frame().append(el); setTimeout(() => el.remove(), 3200);
 }
 

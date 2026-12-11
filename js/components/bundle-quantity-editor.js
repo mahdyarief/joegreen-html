@@ -9,7 +9,8 @@ export function bundleQuantityEditor(bundle, edit, { mobile = false } = {}) {
     <input class="${control}" type="number" inputmode="numeric" step="1" min="1" ${hasMax ? html`max="${bundle.maxPackedPieces}"` : ""}
       required data-actual-pcs data-tour="stock-actual-pcs" value="${actual}">
   </label>`;
-  const reason = html`<label class="block space-y-1 text-sm font-medium" ${mobile ? html`data-packed-reason ${edit ? "" : "hidden"}` : ""}>Reason for adjustment
+  // D2: the mobile redesign calls it "Reason for quantity change"; the web keeps "Reason for adjustment".
+  const reason = html`<label class="block space-y-1 text-sm font-medium" ${mobile ? html`data-packed-reason ${edit ? "" : "hidden"}` : ""}>${mobile ? "Reason for quantity change" : "Reason for adjustment"}
       <input class="${control}" type="text" data-quantity-reason data-tour="stock-quantity-reason" value="${edit?.reason ?? ""}">
     </label>`;
   if (mobile) return html`<div class="mt-3 space-y-3 border-t border-neutral-20 pt-3"

@@ -291,10 +291,13 @@ never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
   Verified 2026-12-11 in `scripts/mobile-acceptance-check.mjs`: Admin and Loading Team (the seeded scanner role;
   'Warehouse' is only `ROLE_ID.WAREHOUSE` in `js/mock/roles.js`) see no create button, list 13 web plans, and
   `#/planning/new` redirects to `#/planning`.
-- [ ] **SYNC-01.5** (added 2026-12-11, user request) Mobile Planning list filters by Date (production due date),
-  Yard and Shift, next to search and the Stock In status filter. Designed in Penpot (board 03); not yet in
-  `mobile/screens/planning.js`.
+- [x] **SYNC-01.5** (added 2026-12-11, user request; prototype 2026-12-11) Mobile Planning list filters by Date (production due date),
+  Yard and Shift, next to search and the Stock In status filter. Designed in Penpot (board 03); implemented in
+  `mobile/screens/planning.js` with the Stock In status as one chip row, options from the plans (`planningFilterOptions`)
+  and the filters in `listBatches` (`mobile/data.js`).
   Done when: Date 31/12/2026 + Yard M2 lists only PP-20261230-010; changing Shift to Day lists none and says why.
+  Verified 2026-12-11 in `scripts/mobile-acceptance-check.mjs`: the pair lists 1 plan · 20 bundles (PP-20261230-010);
+  Shift Day lists 0 with "No production plans found" and **Clear filters** returns the full list.
 
 ### SYNC-03 Same label on web and app — Verify
 
