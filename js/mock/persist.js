@@ -22,13 +22,13 @@ import { systemSettings, deliveryBlackouts, userGuides, bcIntegrationLogs, bcDet
 import { notifications } from "./notifications.js";
 import { snapshotChanges } from "./persist-changes.js";
 import { addPlanningSamples } from "./staging-planning-sample.js";
-import { beforeBcProductionSeed, earlierPlanningSeed, master, previousProductionSeed, singleOrderPlanningSeed, stockHistorySeed, ungroupedPlanningSeed, unscannedPlanningSeed } from "./staging-data.js";
+import { beforeBcProductionSeed, beforeWireBlockSeed, earlierPlanningSeed, master, previousProductionSeed, singleOrderPlanningSeed, stockHistorySeed, ungroupedPlanningSeed, unscannedPlanningSeed } from "./staging-data.js";
 import { addMultiOrderPlan } from "./staging-multi-order-plan.js";
 import { groupSingleOrderPlans } from "./staging-grouped-plans.js";
 import { addProductionProgress } from "./staging-production-progress.js";
 import { addVariedOrderPlan } from "./staging-varied-order-plan.js";
 import { addBcProductionOrderSample, applyBcProductionCustomisations } from "./bc-production-order-sample.js";
-import { addFullYardPlan, addLaneLengthPlan, addMixedTypePlan } from "./staging-lane-length-plan.js";
+import { addFullYardPlan, addFullYardWireBlock, addLaneLengthPlan, addMixedTypePlan, applyFullYardCementTypes } from "./staging-lane-length-plan.js";
 import { sampleCustomerPo } from "./staging-order-po.js";
 import { reconcileConfirmedOrders } from "../lib/sales-order-source.js";
 import { applyPanelProductNames } from "../lib/panel-types.js";
@@ -36,7 +36,7 @@ import { applyDefaultPacking } from "../lib/packing-instruction.js";
 
 export const STATE_KEY = "jg-proto-staging-2026-12-07";
 export const MODE_KEY = "jg-mode";
-export const SEED_VERSION = 22; // 20: one product on 4 lanes x 10 lengths; 21: 10 lanes, 5 panel types; 22: full 32-lane M2 shift (Production List samples).
+export const SEED_VERSION = 25; // Short wired stock bundle and cement types for the full M2 shift.
 const planningSeedVersions = new Set([11, 12]);
 
 const ARRAYS = {
@@ -50,6 +50,7 @@ const ARRAYS = {
 const OBJECTS = { bcMapping: itemLengthSettings, bcDetails, concreteDensity };
 const MAPS = { validations };
 const changes = snapshotChanges(mockSnapshot());
+const beforeWireBlockChanges = snapshotChanges({ ...mockSnapshot(), arrays: { ...ARRAYS, ...beforeWireBlockSeed } });
 const defaultPanelDescriptions = new Map(panelTypes.filter(row => row.description).map(row => [row.code, row.description]));
 // Mock only: older compact saves encode unchanged rows by their position in the original seed.
 const retiredType = { code: "G8T10", label: "G8T10 Lintel & Stiffener", productPrefix: "PG", active: true };
@@ -68,10 +69,11 @@ const formats = new Map([
   [11, earlierChanges], [12, earlierChanges], [13, earlierFormat(singleOrderPlanningSeed)],
   [14, earlierFormat(ungroupedPlanningSeed)], [15, unscannedChanges], [16, previousChanges],
   [17, snapshotChanges({ ...mockSnapshot(), arrays: beforeBc })],
-  [18, snapshotChanges({ ...mockSnapshot(), arrays: { ...ARRAYS, panelTypes: legacyPanelTypes } })],
-  [19, changes],
-  [20, changes],
-  [21, changes],
+  [18, snapshotChanges({ ...mockSnapshot(), arrays: { ...ARRAYS, ...beforeWireBlockSeed, panelTypes: legacyPanelTypes } })],
+  [19, beforeWireBlockChanges],
+  [20, beforeWireBlockChanges],
+  [21, beforeWireBlockChanges],
+  [22, beforeWireBlockChanges],
   [SEED_VERSION, changes],
 ]);
 
@@ -209,6 +211,8 @@ export function restoreMockSnapshot(snapshot) {
   if (formats.has(snapshot.seed) && snapshot.seed < 22) {
     addFullYardPlan(master, { orders, salesOrders, orderLogs }, { plannings, items, bundles }, yards);
   }
+  if (formats.has(snapshot.seed) && snapshot.seed < SEED_VERSION) addFullYardWireBlock(master, { plannings, items, bundles });
+  applyFullYardCementTypes(plannings);
   restorePanelDescriptions();
   applyDefaultPacking(plannings);
   applyBcProductionCustomisations(plannings);

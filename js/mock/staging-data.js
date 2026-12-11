@@ -8,7 +8,7 @@ import { groupSingleOrderPlans } from "./staging-grouped-plans.js";
 import { addProductionProgress } from "./staging-production-progress.js";
 import { addVariedOrderPlan } from "./staging-varied-order-plan.js";
 import { addBcProductionOrderSample } from "./bc-production-order-sample.js";
-import { addFullYardPlan, addLaneLengthPlan, addMixedTypePlan } from "./staging-lane-length-plan.js";
+import { addFullYardPlan, addFullYardWireBlock, addLaneLengthPlan, addMixedTypePlan, applyFullYardCementTypes, fullYardSampleCode } from "./staging-lane-length-plan.js";
 import { reconcileConfirmedOrders } from "../lib/sales-order-source.js";
 import { applyPanelProductNames } from "../lib/panel-types.js";
 import { applyDefaultPacking } from "../lib/packing-instruction.js";
@@ -50,6 +50,14 @@ addBcProductionOrderSample(master, orderData, production, yards);
 addLaneLengthPlan(master, orderData, production, yards);
 addMixedTypePlan(master, orderData, production, yards);
 addFullYardPlan(master, orderData, production, yards);
+applyDefaultPacking(production.plannings);
+// Mock only: older compact saves reference the M2 plan before the short wired stock bundle was appended.
+export const beforeWireBlockSeed = {
+  plannings: production.plannings.map(plan => plan.code === fullYardSampleCode ? structuredClone(plan) : plan),
+  items: [...production.items], bundles: [...production.bundles],
+};
+addFullYardWireBlock(master, production);
+applyFullYardCementTypes(production.plannings);
 applyDefaultPacking(production.plannings);
 export const activity = stagingActivity(master.projects, orderData.orders);
 applyPanelProductNames(master.products);

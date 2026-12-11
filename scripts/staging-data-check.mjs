@@ -41,6 +41,16 @@ const laneOrderIds = new Set([...lanePlan.sources, ...mixedPlan.sources, ...yard
 assert.equal(yardPlan.lanes.length, 32);
 assert.equal(new Set(yardPlan.lanes.map(lane => lane.BcResourceId)).size, 32);
 assert(yardPlan.volume?.totalM3 == null || yardPlan.volume.totalM3 <= 80);
+for (const lane of yardPlan.lanes) {
+  assert.equal(lane.cementType, Number(lane.laneCode.split("-").at(-1)) <= 14 ? "OPC" : "GGBS", lane.laneCode);
+}
+const blockSource = yardPlan.sources.find(source => source.itemCodeSnapshot === "PC20064146000500W30");
+assert.equal(blockSource?.sourceType, "WITHOUT_SO");
+const blockLine = yardPlan.poLines.find(line => line.ProductionPlanningSourceId === blockSource.id);
+assert.equal(blockLine.allocatedQty, 3);
+assert.equal(yardPlan.lanes.find(lane => lane.id === blockLine.ProductionPlanningLaneId).laneCode, "M2-02");
+assert(yardPlan.bundles.some(bundle => bundle.ProductionPlanningPoLineId === blockLine.id
+  && bundle.Item.itemCode === blockSource.itemCodeSnapshot && bundle.piecesCount === blockLine.allocatedQty));
 // 10 lanes, one product per lane, 4 to 10 lengths per lane, five panel types, orders plus one stock lane.
 assert.equal(mixedPlan.lanes.length, 10);
 assert.equal(new Set(mixedPlan.sources.map(source => source.panelType)).size, 5);

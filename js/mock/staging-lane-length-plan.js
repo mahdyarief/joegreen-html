@@ -2,6 +2,7 @@ import { concreteDensity } from "./concrete-density.js";
 import { buildPlanningDetail, mockPlanningCode } from "../lib/production-plan-record.js";
 import { mockBcSalesOrderNo, releasedSalesOrder } from "../lib/sales-order-source.js";
 import { generateItemCode } from "../pages/inventories/item-code-logic.js";
+import { getPanelLengthError } from "../pages/inventories/production-planning-logic.js";
 import { planningVolumeLine, summarizeConcreteVolume } from "../pages/inventories/production-planning-volume.js";
 import { sampleCustomerPo } from "./staging-order-po.js";
 import { availableSampleLanes, planningSampleAllocation, planningSampleSource, sampleIds, storePlanningSample } from "./staging-planning-sample.js";
@@ -73,6 +74,64 @@ export const addFullYardPlan = (...args) => addLaneSample({
     });
   },
 }, ...args);
+
+function laneStockSource(product, id, lengthMm, plannedQty) {
+  return { id, sourceType: "WITHOUT_SO", OrderId: null, OrderItemId: null, ProductMasterId: product.id,
+    productCodeSnapshot: product.code, itemCodeSnapshot: generateItemCode(product.code, lengthMm),
+    productNameSnapshot: product.name, displaySpecification: product.displaySpecification, lengthMm, plannedQty,
+    thicknessMm: product.thicknessMm, diameterMm: product.diameterMm,
+    minPcsPerBundle: product.minPcsPerBundle, maxPcsPerBundle: product.maxPcsPerBundle, widthMm: product.widthMm,
+    dryWeightPerM2: product.dryWeightPerM2, panelType: product.panelType,
+    concreteDensityKgPerM3: concreteDensity.byPanelType[product.panelType] ?? null, fallbackDensityKgPerM3: concreteDensity.fallback };
+}
+
+// Mock only: extend M2-02 with one short stock bundle within the staging W30 product's length and bundle rules
+// (tb_product_master PX2006414600XXXXW30). Keep the lane's existing sales order and QR references.
+export const fullYardSampleCode = "PP-20261227-013";
+// Mock only: user decision 2026-12-11 for the 28 December M2 Day sample (1–14 OPC, 15–32 GGBS).
+export function applyFullYardCementTypes(plans) {
+  const plan = plans.find(row => row.code === fullYardSampleCode);
+  for (const lane of plan?.lanes ?? []) {
+    if (Object.hasOwn(lane, "cementType")) continue;
+    const number = Number(lane.laneCode.split("-").at(-1));
+    lane.cementType = number <= 14 ? "OPC" : "GGBS";
+  }
+}
+
+export function addFullYardWireBlock({ products }, { plannings, items, bundles }) {
+  const plan = plannings.find(row => row.code === fullYardSampleCode && row.status === "PROCESSED");
+  const lane = plan?.lanes.find(row => row.laneCode === "M2-02");
+  const product = products.find(row => row.code === "PX2006414600XXXXW30" && row.id === lane?.productKey);
+  const po = plan?.pos.find(row => row.ProductionPlanningLaneId === lane?.id && row.poType === "REGULAR");
+  const lengthMm = 500;
+  const makeId = sampleIds(0, "DAY", 0x0c00);
+  const sourceId = makeId();
+  if (!lane || !product || !po || plan.sources.some(row => row.id === sourceId) || getPanelLengthError(product, lengthMm)) return;
+
+  const source = laneStockSource(product, sourceId, lengthMm, product.maxPcsPerBundle);
+  const allocation = planningSampleAllocation([source], [{ ...lane, otherUsedMm: lane.capacityMm - lane.balanceMm }]);
+  if (!allocation) return;
+  const extra = buildPlanningDetail({ id: plan.id, code: plan.code, status: plan.status }, {
+    sources: [source], ...allocation, items, findProduct: () => product, makeId,
+  });
+  const [extraLane] = extra.lanes;
+  extra.poLines[0].ProductionPlanningPoId = po.id;
+  for (const [index, bundle] of extra.bundles.entries()) {
+    bundle.bundleCode = `${plan.code}-B${plan.bundles.length + index + 1}`;
+    bundle.bcProdOrderNo = po.bcProdOrderNo;
+  }
+  lane.bundles.push(...extraLane.bundles);
+  lane.usedMm += extraLane.usedMm;
+  lane.balanceMm -= extraLane.usedMm;
+  plan.sources.push(...extra.sources);
+  plan.poLines.push(...extra.poLines);
+  plan.bundles.push(...extra.bundles);
+  bundles.push(...extra.bundles);
+  plan.totalPcs += extra.totalPcs;
+  plan.totalPanelLengthMm += extra.totalPanelLengthMm;
+  plan.totalBundles = plan.bundles.length;
+  plan.concreteVolumeM3 = Number((plan.concreteVolumeM3 + extra.concreteVolumeM3).toFixed(6));
+}
 
 function addLaneSample(config, { products, projects, accounts }, orderData, production, yards) {
   const { productionDueDate, shift, createdAt, confirmedAt } = config;
@@ -146,13 +205,7 @@ function addLaneSample(config, { products, projects, accounts }, orderData, prod
   const stockSources = lines.filter(line => config.lanes[line.lane].stock).map(line => {
     const product = laneProducts[line.lane], id = makeId();
     laneOfSource.set(id, line.lane);
-    return { id, sourceType: "WITHOUT_SO", OrderId: null, OrderItemId: null, ProductMasterId: product.id,
-      productCodeSnapshot: product.code, itemCodeSnapshot: generateItemCode(product.code, line.lengthMm),
-      productNameSnapshot: product.name, displaySpecification: product.displaySpecification, lengthMm: line.lengthMm,
-      plannedQty: line.quantity, thicknessMm: product.thicknessMm, diameterMm: product.diameterMm,
-      minPcsPerBundle: product.minPcsPerBundle, maxPcsPerBundle: product.maxPcsPerBundle, widthMm: product.widthMm,
-      dryWeightPerM2: product.dryWeightPerM2, panelType: product.panelType,
-      concreteDensityKgPerM3: concreteDensity.byPanelType[product.panelType] ?? null, fallbackDensityKgPerM3: concreteDensity.fallback };
+    return laneStockSource(product, id, line.lengthMm, line.quantity);
   });
   const sources = [...orderSources, ...stockSources];
   const lanes = availableSampleLanes(production.plannings, yard, productionDueDate, shift).slice(0, config.lanes.length);
