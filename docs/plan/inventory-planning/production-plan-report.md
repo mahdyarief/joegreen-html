@@ -213,7 +213,9 @@ Summary and table reads preserve independent error states. Period inputs expose 
 
 ## Requirement changes — 2026-12-07
 
-- [x] (2026-12-07) **PRD-09.6** Both production routes render one plan detail. Clicking a plan in the report table or lane dialog opens Stock In & Validation and highlights that lane. Back restores the report filters. Report-only users see the stock-in tab, and validation requires its existing permission. Journey 1.6 follows the report link and validates the lane.
+- [x] (2026-12-07) **PRD-09.6** Both production routes render one plan detail. Clicking a Processed plan in the report table or lane dialog opens Stock In & Validation and highlights that lane. Back restores the report filters. Report-only users see the stock-in tab, and validation requires its existing permission. Journey 1.6 follows the report link and validates the lane.
+- [x] **PRD-09.7** (2026-12-11) Show saved Draft allocations in the table with used length, balance, utilisation and Draft status. A planner can click a Draft item to reopen the exact lane in Auto Lane, add panel pieces, save, and see the updated figures when returning to the report. Draft allocations do not reserve lanes. A Processed plan keeps its flag and Stock In & Validation link.
+  Verified in Chrome 1440×900. For M2-01 on 7 Dec Day, adding one 4,300 mm panel to the Draft changed used length from 17.2 to 21.5 m, balance from 32.8 to 28.5 m, and utilisation from 34% to 43%. The Processed plan still opened Stock In & Validation for the selected lane.
 
 ## Requirement changes — 2026-12-05
 
@@ -234,17 +236,19 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 
 ### PRD-09 Production Plan Report: summary first — Change
 
-- [x] **PRD-09.1** (2026-12-05, already in the code) Default view shows all lanes of the yard as bars (occupied % / remaining), not one lane at a time.
+- [x] **PRD-09.1** (updated 2026-12-11) The table lists all lanes for the yard with usage and remaining length.
   Where: `production-plan-report-list.js`. Done when: lanes 1–20 show on one screen.
+  Usage uses the PRD-11 thresholds. Allocated capacity below 95% is amber, 95–100% is green, and above 100%
+  is red with an Over label. Empty lanes use a neutral 0% badge.
 - [x] **PRD-09.2** (2026-12-05, already in the code) Add the yard's concrete m³ to the summary.
   Where: same file, volume from `production-planning-volume.js`. Done when: m³ equals the cutting list total for the
   same yard / shift.
 - [x] **PRD-09.3** (2026-12-05, already in the code) Lane detail opens on click (not the first thing shown).
-  Done when: clicking a bar shows that lane's bundles.
+  Done when: clicking the lane opens its details.
 - [x] **PRD-09.4** (2026-12-05, already in the code) Add a link to the Cutting List (task PRD-08.9). Done when: the link works.
 - [x] **PRD-09.5** (2026-12-05, already in the code) Planned vs scanned QR count per plan (shared with INV-03.1). Done when: both numbers show.
 
-- Result 2026-12-05 (PRD-09): no code change needed; verified on :54316. The report list
+- Historical result 2026-12-05 (PRD-09): verified on :54316. The report list at the time
   (`production-plan-report-list.js`) shows every lane of the yard with a usage bar (YARD-1, 5 Dec, Day: 9 lanes,
   6 used), concrete 6.72 m³ (taken from `cuttingList`, so it always equals the Cutting List), lane detail in a dialog
   on click, and an "Open cutting list" link. Plan detail shows planned vs stock-in (scanned) bundles, one QR per

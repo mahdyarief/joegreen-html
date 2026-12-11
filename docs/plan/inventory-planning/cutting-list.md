@@ -14,7 +14,7 @@ Check: `scripts/inventory-check.mjs`, `scripts/inventory-render-check.mjs`.
 - [x] **PRD-08.3** Table: lane, Product ID / type, length (mm), pieces, customer (optional), and blank columns
   "Actual cut" and "Shortfall" for handwriting.
   Show the lane within the selected yard as `L03`. The note under the table explains SHORT as the planned pieces still uncut.
-  The Cutting List displays pieces in the rows and summary. The Packing List shows bundle counts and QR quantities.
+  The Production List displays pieces. Bundle counts and QR quantities are visible in the production plan.
   Show multiple customers on one cutting row as a bulleted list in the Customer column.
   Done when: all lanes of the yard / shift show on one page.
   ~~Struck 2026-12-05~~ Restored 2026-12-05: the Excel is reference only; the meeting's row-per-lane layout stands.
@@ -28,10 +28,9 @@ Check: `scripts/inventory-check.mjs`, `scripts/inventory-render-check.mjs`.
 - [x] **PRD-08.6** Print stylesheet: one A4 page, large readable text, no sidebar or buttons.
   Where: `css/` print rules. Done when: browser print preview fits lanes 1–20 on one A4 page.
   ~~Struck 2026-12-05~~ Restored 2026-12-05: the Excel is reference only.
-- [x] **PRD-08.7** (2026-12-05) Packing list tab: per lane, number of bundles / QR and customer name; prints on A4 with the QR
-  labels.
-  Where: same page; reuse `lib/bundleQrSheet` / `downloadBundleQrSheet`. Done when: counts match the plan's QR.
-- Result 2026-12-05 (PRD-08.7): same page, tabs **Cutting List | Packing List** (`?view=packing`). Packing rows per
+- [x] ~~**PRD-08.7** (2026-12-05) Packing list tab with bundle counts, QR, customer and A4 printing.~~
+  Struck 2026-12-11 when the user removed the tab. The production plan retains bundle details and QR actions.
+- Historical result 2026-12-05 (PRD-08.7): the former tabs were **Cutting List | Packing List** (`?view=packing`). Packing rows per
   lane x customer x product: sales order, length, bundles, PCS, packing (e.g. `7 × 6 pcs`), QR ready / bundles, blank
   PACKED column. Header: bundles, QR ready, printed time, **Print QR Labels** (reuses `lib/bundle-qr-sheet.js`, all
   ready QR of the slot grouped by lane). Data: `buildPackingList` in `js/api/production-plannings.js`, same slot rule
@@ -79,22 +78,23 @@ Check: `scripts/inventory-check.mjs`, `scripts/inventory-render-check.mjs`.
 
 ## Client feedback 2026-12-06 (packing instruction)
 
-- [x] **PRD-08.17** (2026-12-06, mock) Packing list shows the **packing instruction** per line: **Standard** (pieces per bundle from the
-  bundle rule) or **Special** (a note entered by the planner). Q29 decided 2026-12-06: the planner enters Special on the plan
-  line. Where: packing list render in `js/pages/plans/cutting-list.js`, plan line field in
-  `js/mock/production-plannings.js` + planning wizard. Done when: a Special line prints its text; others print
-  "Standard: N pcs / bundle".
-- [x] **PRD-08.18** (2026-12-07, mock) Show the number of bundles at each planned size in Packing Plan, with total
+- [x] **PRD-08.17** (2026-12-06, mock) Show the packing instruction per line. Q29 decided 2026-12-06 that the
+  planner enters it on the plan line. Updated 2026-12-11. The Production List shows the saved
+  Packing Option text on screen and in print.
+- [x] ~~**PRD-08.18** (2026-12-07, mock) Show the number of bundles at each planned size in Packing Plan, with total
   pieces and the Standard or Special instruction. Different item codes or lengths stay on separate rows.
-  View bundles shows each QR and its planned pieces. The printed list includes the grouped packing plan.
-- [x] **PRD-08.19** (2026-12-07) In Journey 1.4, show both lengths of `PX1006407600XXXXV30` under the same Product ID and lane, with the 550 mm row before the 500 mm row. The Packing List shows a separate bundle and item code for each length.
+  View bundles shows each QR and its planned pieces. The printed list includes the grouped packing plan.~~
+  Struck 2026-12-11 when the user removed the tab.
+- [x] **PRD-08.19** (2026-12-07) In Journey 1.4, show both lengths under the same Product ID and lane, longest first.
+  The plan's Bundles tab shows a separate bundle and item code for each length.
 - [x] **PRD-08.20** (2026-12-07) Journey 1.4 shows 13 bundles across seven lanes. The 500 mm `ZX1006407600XXXXN00` row shows two 12-piece bundles and one 4-piece bundle with individual QR codes.
 - [x] **PRD-08.21** (2026-12-07) Cutting List reads the saved concrete volume limit from Concrete Density and flags overtime when the yard's planned volume for that shift exceeds it. Default 80 m³.
 - [x] **PRD-08.22** (2026-12-07) The `PX1006407600XXXXV30` rows in Journey 1.4 use Standard, with one bundle of 12 pieces and one QR per length. The plan note field is available for actual special instructions.
 - [x] **PRD-08.23** (2026-12-07) Journey 1.4 shows a Special instruction to set aside a four-piece stock bundle for replacement of broken panels. The example follows the spare stock case in §4 of the requirements and uses one QR.
-- [x] **PRD-08.24** (2026-12-07) View bundles expands a table directly below the packing row. It shows the QR code,
+- [x] ~~**PRD-08.24** (2026-12-07) View bundles expands a table directly below the packing row. It shows the QR code,
   customer and Sales Order when assigned, planned pieces, and QR status for each bundle. Hide bundles collapses
-  the table. The parent row gives the lane, product, length, item code, and packing instruction. Source: [transcript at 1:20:11](../../../workflow/transcript.md#L62)
+  the table. The parent row gives the lane, product, length, item code, and packing instruction.~~
+  Struck 2026-12-11 when the user removed the tab. Source: [transcript at 1:20:11](../../../workflow/transcript.md#L62)
   and [client feedback at 11:54](../../../workflow/feedback/client%231.md#L6).
 
 ### Requirement changes — 2026-12-07 WhatsApp PDF review
@@ -111,9 +111,18 @@ Check: `scripts/inventory-check.mjs`, `scripts/inventory-render-check.mjs`.
 
 - [x] **PRD-08.28** (2026-12-08) Show Machine No. beside Lane in the web table and group the shift, planned cut,
   concrete volume against the limit and concrete volume by panel type in a compact summary.
+  Updated 2026-12-11. The horizontal summary is visible on screen and in print with Lane, DIA (mm), Thick (mm),
+  and Wire / Non as rows. The detail starts with Lane, Panel Type, DIA (mm), Wire / Non, and Machine No. / Operator.
+  Thick (mm) is available in the summary. Actual Cut and Short follow PCS on detail rows and lane totals.
+  The team layout labels the existing lane summary **Supervisor**, and groups the existing detail columns under
+  **Marking & Cutting** and **Packing & QR Labelling**. Packing shows the saved option text. Bundle previews
+  are available in the production plan's Bundles tab.
+  The **Customisation** row below Wire / Non shows each lane's optional note from Production Planning.
 - [x] **PRD-08.29** (2026-12-08) Format the Cutting List as an A4 landscape worksheet with a print timestamp,
   a shaded table header, page numbers and writing lines for Machine No., Actual Cut and Short. Repeat the header
   when the rows span multiple pages. Source: [WhatsApp feedback](../../../workflow/feedback/wa-feedback.md).
+  **Print A3** also produces a landscape worksheet. Its Supervisor summary uses every configured yard lane,
+  including lanes without planned cuts, and compacts the grid for wide yards.
 - [x] **PRD-08.30** (2026-12-08, mock) Compact the floor sheet for 11 or more rows. Verified one A4 PDF with 20 sample
   lanes, including long customer names and shared lanes, with write-in columns retained.
 - [x] Show Standard and Special Instruction in both lists for `PP-20261230-010`, M2 Night on 31 December.

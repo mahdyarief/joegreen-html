@@ -382,6 +382,10 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
   other app links show **Keep Editing** and **Leave Page**. Reloading or closing the tab uses the browser warning.
   **Keep Editing** preserves the current step, selections and allocations. Leaving restores the last saved draft
   when reopened. After Save Draft or auto-save, navigation proceeds for a clean form.
+- [x] **PRD-06.6** (2026-12-11) Show an optional Customisation input for each selected lane in Auto Lane. The
+  note survives saving and reopening the draft and processing it. Processed notes show on the assigned lanes
+  in the Production List summary.
+  Verified in Chrome 1440×900 on M2-01, including saving before Auto Lane allocation and checking both PDF sizes.
 
 - Result 2026-12-05 (PRD-06): footer has **Save Draft** on every step plus a "Draft saved / Auto-saved hh:mm" status.
   The first save creates the draft and switches the URL to its edit link; later saves (button or auto) update the

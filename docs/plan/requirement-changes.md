@@ -13,6 +13,42 @@ How to record a change:
 
 ## Log
 
+### 2026-12-11 — Lane customisation
+
+- Added optional free text per selected Auto Lane assignment and a **Customisation** row below **Wire / Non**
+  in the Production List Supervisor summary. The note is stored with the plan lane.
+  [Production Planning](inventory-planning/production-planning.md#prd-06-save-draft-and-auto-save--change) · [Production List](inventory-planning/cutting-list.md)
+
+### 2026-12-11 — Draft lane utilisation in Production Plan Report
+
+- Replaced the lane visualisation with a table. Saved Draft allocations have their own used length, balance,
+  utilisation and status. For planners with update access, the Draft item opens its lane in Auto Lane. A
+  Processed plan opens the existing Stock In & Validation flow. [PRD-09](inventory-planning/production-plan-report.md)
+
+### 2026-12-11 — Single Production List worksheet
+
+- The user removed the Packing List tab. Production List opens directly with its filters and A4/A3 print actions.
+  Journey 1.4 and 1.27 now reach QR codes through the plan's Bundles tab. [PRD-08](inventory-planning/cutting-list.md)
+
+### 2026-12-11 — Production List A3 printing
+
+- Added A3 Landscape for Production List. The A3 Supervisor summary shows all configured lanes across the top,
+  with compact spacing for yards such as M2 or layouts with more than 32 lanes.
+  [PRD-08.29](inventory-planning/cutting-list.md#requirement-changes--2026-12-08-cutting-list-review)
+
+### 2026-12-11 — Production List team layout
+
+- The user clarified that the Production List only needs visual segmentation. Add **Supervisor** to the
+  existing lane summary and group the existing detail columns under **Marking & Cutting** and **Packing &
+  QR Labelling**. Machine No. / Operator stays below, Packing shows the saved option, and Bundle QR stays in
+  the Packing List tab. [PRD-08.28–08.29](inventory-planning/cutting-list.md#requirement-changes--2026-12-08-cutting-list-review)
+
+### 2026-12-11 — Production List lane layout
+
+- The user restored the horizontal lane summary on screen and added **DIA (mm)** above **THICK (mm)**.
+  The detail table starts with Lane, Panel Type, DIA, and Wire / Non, with Actual Cut and Short after PCS.
+  Updated the screen and print layouts under [PRD-08.28–08.29](inventory-planning/cutting-list.md#requirement-changes--2026-12-08-cutting-list-review).
+
 ### 2026-12-10 — EO blocker & alignment note for PRD-02 (Sales Order Planning Monitor)
 
 - Recorded EO implementation blocker for **PRD-02** (`B4`, `B17`): BC APIs for pulling closed Sales Order status from BC and closing SO lines in BC on plan confirmation are not yet available, so `order_closed` and the sync worker are deferred.

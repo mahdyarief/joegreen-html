@@ -7,7 +7,7 @@ Part of [Guided journeys](README.md). The [workflow](#end-to-end-workflow) maps 
 | 1.1 | Customer creates an order | Customer Creator | Web | Day delivery for project H038/04 is submitted with its ship-to details, 500 and 3,300 mm panels, a BSO accessory, and the under-load confirmation | ORD-01–06, ORD-08 |
 | 1.2 | Customer approver reviews the order | Customer Approver | Web | Approved order is sent to Sales/Admin | §3 step 1, Order History |
 | 1.3 | Confirm the order and plan its released lines | Sales / Planner · Admin | Web | Confirm the submitted order, then allocate its 3,300 mm and 500 mm panels to A1 lane 00 on the Day shift, with one QR per length | PRD-01–08, SYNC-01 |
-| 1.4 | Review the cutting and packing lists | Planner · Admin | Web | Check that the Cutting and Packing lists show six pieces in two lengths, and expand both bundle rows | PRD-03, PRD-08 |
+| 1.4 | Review the Production List and bundle QR codes | Planner · Admin | Web | Review the two lengths in Production List, then find their QR codes in the plan's Bundles tab | PRD-03, PRD-08 |
 | 1.5 | Scan a plan bundle into stock | Packer · Loading Team | Mobile | Find the web plan, scan one bundle, then close its completed receipt | INV-01, SYNC-01, SYNC-02 |
 | 1.6 | Validate the lane and return unused pieces | Planner · Admin | Web | Review the stock-in count, invalidate the other QR and return its pieces to the SO | PRD-09, INV-03, SYNC-06 |
 | 1.7 | Scan the plan bundle out for delivery | Picker · Loading Team | Mobile | The cancelled QR is declined and the stocked bundle has a completed Stock Out receipt | INV-05, SYNC-07, SYNC-08 |
@@ -30,7 +30,7 @@ Part of [Guided journeys](README.md). The [workflow](#end-to-end-workflow) maps 
 | 1.24 | Review a closed SO audit record | Admin | Web | Find the order under Closed and open its audit history | PRD-02 |
 | 1.25 | Trace a bundle in Scan History | Admin | Web | Find the exact bundle, actor, quantity and plan reference. Date and user filters are available | INV-01 |
 | 1.26 | Reject a web Stock In adjustment without a reason | Admin | Web | Confirm two packed pieces without a reason and inspect the failed receipt. Stock and SO quantities are unchanged | INV-02, SYNC-05 |
-| 1.27 | Review a multi-customer production plan with T45 | Planner · Admin | Web | Trace a T45 line split across two lanes, open the report for the same shift, and return to expand the packing bundles | PRD-02, PRD-03, PRD-08, PRD-09 |
+| 1.27 | Review a multi-customer production plan with T45 | Planner · Admin | Web | Trace a T45 line split across two lanes from the Production List through the report and the plan's Bundles tab | PRD-02, PRD-03, PRD-08, PRD-09 |
 | 1.28 | Submit a claim for damaged delivered panels | Customer Creator | Web | Submit a three-piece damage claim on one of the dispatched order's two panel lines | ORD-09 |
 | 1.29 | Claim the missing panels from a short delivery | Customer Creator | Web | Submit the two missing pieces recorded on the sample delivery note | ORD-09, INV-04 S8 |
 | 1.30 | Approve or reject replacement claims | Admin | Web | Approve the two missing pieces and reject the damage claim with a reason | ORD-09 |
@@ -142,8 +142,8 @@ flowchart TD
         CAP{"Yard aktif, lane tersedia, kapasitas dan density cukup?"}
         REPLAN["Pilih lane atau yard lain, lengkapi Concrete Density,<br/>kurangi kuantitas, atau buat plan untuk saldo"]
         PROCESS["Process plan · alokasi SO tersimpan<br/>satu QR per bundle dan BC PO per lane"]
-        SHEET["1.4 · Cutting List dan Packing List<br/>1.27 · BSO Production T45, split lane, report usage"]
-        PDF["Cutting List A4 / Packing List<br/>untuk cutter dan packer"]
+        SHEET["1.4 · Production List dan bundle QR<br/>1.27 · BSO Production T45, split lane, report usage"]
+        PDF["Production List A4 / A3<br/>untuk supervisor dan cutter"]
         PRINT{"Cetak label QR?<br/>PDF atau NIIMBOT di Mobile"}
         PRINTED["Tandai QR Printed<br/>status terlihat di Web dan Mobile"]
         FLOOR["Cast, cut, pack · gunakan QR yang sama"]
@@ -264,7 +264,7 @@ Chapter 1.27 uses the simulated plan `PP-20261230-010` for M2 Night on 31 Decemb
 | Self Collection | 1.11 uses different dates for panel and accessory and checks the panel date gate | Order checks cover None, Panel only, Accessory only and Both |
 | Approval and Sales Order release | 1.2–1.3, 1.12–1.16 and 1.24 cover approve, revise, release, three pre-check failures, asynchronous failure and Closed audit | Free Use has Admin create, edit and pre-confirmation cancellation. Order checks cover rejection of cancellation after confirmation. Acceptance checks cover Closed SOs leaving planning and audit idempotency |
 | Planning sources and allocation | 1.3, 1.17 and 1.23 cover released SO balance, draft reopen and the returned shortfall | Free Use has Urgent and stale draft recalculation. Inventory and acceptance checks cover Without SO, Extra, lane reuse across slots, capacity, density estimates and exclusion of fully planned SOs from source selection |
-| Cutting, packing, printing and report | 1.4 expands the current order's two bundles. 1.27 follows a split line across lanes and back from the report | Inventory checks compare list totals. A4 and QR PDFs are available in Free Use. NIIMBOT printing requires the physical printer |
+| Production List, bundle QR, printing and report | 1.4 reviews both bundle QR codes in the plan. 1.27 follows a split line across the worksheet, report and Bundles tab | Inventory checks compare allocation totals. A4 and A3 worksheets and QR label PDFs are available in Free Use. NIIMBOT printing requires the physical printer |
 | Stock In, retry, undo and audit | 1.5 and 1.18–1.23, 1.25–1.26 cover expected, short, excess, unknown and duplicate QR, missing reason, BC output retry, undo, the SO shortfall and scan history | Acceptance checks cover quantity permission, upper limit, failure without stock mutation, a single movement after output retry, and role-scoped history. Cancelling and reissuing the label when quantity adjustment is unavailable is a requirement fallback |
 | Lane completion and Stock Out | 1.6–1.7 validate a partly stocked lane, return unused pieces, reject its invalid QR and stock out an eligible bundle | Free Use shows both the pre-scan and fully stocked lane states. Acceptance checks cover Stock Out of an unstocked bundle and repeat Stock Out |
 | Order Replacement | 1.28–1.31 cover damage, short delivery, approval, rejection and complaint reporting on the same order from 1.7 | The simulated delivery note reflects the actual mock Stock Out. The 3,300 mm line ships four pcs and the 500 mm line is short by two pcs. |

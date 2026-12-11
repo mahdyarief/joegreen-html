@@ -822,15 +822,31 @@ Problems in the Excel that the web version removes:
 - Rows, by lane: lane, Product ID / product type, length, pieces to cut, customer (optional, for special customers).
   When a row serves multiple customers, show each customer on its own bullet in the Customer column.
 - Blank columns for the cutter to write actual pieces cut / shortfall (paper feedback to the planner).
-- The Cutting List shows quantities in pieces. Bundle and QR counts are shown on the Packing List.
+- The Production List shows quantities in pieces. Bundle and QR counts are available on the production plan.
 - **WhatsApp feedback on the Cutting List PDF (2026-12-07).** In the Product column, show the product name and label
   the item code. Add a blank **Machine No.** column to the PDF so the yard supervisor can write the machine used.
   Show **Packing** on each cutting row with the planner's special instruction or Standard. When the row combines
   allocations, show how many pieces each special instruction covers and the remaining Standard pieces.
-- **Cutting List review (2026-12-08).** Show **Machine No.** beside Lane on screen. Use a compact shift summary
+- **Cutting List review (2026-12-08).** Show **Machine No.** on screen. Use a compact shift summary
   with the yard, date, planned pieces, concrete volume against the shift limit, and concrete volume by panel type.
   Print the Cutting List in A4 landscape with space for handwritten Machine No., Actual Cut and Short.
   Repeat the table headers and show page numbers if a shift needs a continuation page.
+- **Production List layout (2026-12-11, user).** Show the horizontal lane summary on screen and in print, with
+  **LANE**, **DIA (mm)**, **THICK (mm)** and **WIRE / NON** in that order. Start the detail table with **LANE**,
+  **PANEL TYPE**, **DIA (mm)** and **WIRE / NON**, followed by **MACHINE NO. / OPERATOR**. Keep the separate
+  thickness field in the summary and position **ACTUAL CUT** and **SHORT** immediately after **PCS**.
+- **Lane customisation (2026-12-11, user).** After selecting a lane in Auto Lane, the planner can enter
+  optional free text for that lane. Save it with the Draft and Processed plan. In the Production List,
+  display **CUSTOMISATION** directly below **WIRE / NON** in the Supervisor lane summary on screen and in print.
+- **Production List team layout (2026-12-11, user).** Label the existing horizontal lane summary **Supervisor**.
+  Group the existing detail columns under **Marking & Cutting** and **Packing & QR Labelling**. Keep
+  **Machine No. / Operator** in the detail table and show the saved Packing Option text in **Packing**.
+  Production List is a single worksheet. The user removed the Packing List tab on 2026-12-11.
+  Bundle QR details remain in the plan's **Bundles** tab. Generated labels can be printed from **Stock In &
+  Validation** or Mobile Planning.
+- **Production List wide-yard print (user).** Offer **A3 Landscape** in addition to **A4 Landscape**. The A3
+  Supervisor summary shows every configured lane across the top, including lanes with no planned cuts. Tighten
+  the lane spacing for wide yards, including M2 and configurations with more than 32 lanes.
 - The user clarified on 2026-12-08 that the [WhatsApp feedback](feedback/wa-feedback.md) refers to the different types
   of panel products. Show one concrete volume subtotal per recorded panel type for the selected shift. Use the plan's
   saved density for each allocation.
@@ -839,16 +855,16 @@ Problems in the Excel that the web version removes:
 - **Decided 2026-12-07 (user):** Keep the editable concrete volume limit per shift beside Fallback density. Both are under
   **Panel Types → Planning defaults** as of 2026-12-08. Seed 80 m³ from the meeting. Cutting List displays the saved
   limit and flags overtime when the planned volume exceeds it.
-- The **packing list** is the QR side: how many bundles/QR per lane, with customer name, and the **packing
+- The **former Packing List tab** covered bundles and QR by lane, with customer name and the **packing
   instruction** per line: **Standard** (pieces per bundle from the bundle rule) or **Special** (a note entered by the
   planner). **Decided 2026-12-06 (user, following client feedback):** (client feedback `feedback/client#1.md` 11:54: "pack according to Standard or Special Instruction").
   Where the Special instruction is entered: **Decided 2026-12-06 (user, recommendation):** by the **planner on the plan line**; Standard is filled from the
   bundle rule (open question 29).
   The allocation determines the bundle quantities and QR codes displayed with the note.
-- The packing list states how many bundles to make at each planned size. For example, show `2 bundles × 12 pcs each`
+- The former tab showed how many bundles to make at each planned size. For example, `2 bundles × 12 pcs each`
   for 24 pieces in equal bundles. Show each size separately when the sizes vary, and keep different item codes or
   lengths on separate rows.
-- **View bundles** expands a table directly below the selected Packing List row. **Hide bundles** collapses it.
+- The former tab expanded bundle details directly below each row.
   Each planned bundle shows its bundle/QR code, customer (or Stock for stock bundles), Sales Order when assigned,
   planned pieces, and QR status. The packing row and list header give the production date, yard, shift, lane, product,
   item code, length, Standard or Special packing instruction, and totals. The customer and issued QR count come from
@@ -889,7 +905,12 @@ Acceptance:
 
 Source: `[1:01:41]–[1:20:11]`. The current report is "too messy" and shows one lane at a time.
 
-- Show all lanes (1–20) of a yard on one page as the bar summary (occupied % / remaining).
+- Show the selected yard's lanes in a table with used length, capacity, remaining length, and utilisation.
+- **Decided 2026-12-11 (user):** Include saved Draft allocations alongside Processed plans, with a status
+  flag on each plan's rows. Calculate each draft's utilisation from its saved allocation. Multiple drafts can
+  use the same lane as separate proposals. Show each proposal's balance independently.
+- A planner with update permission can click a Draft item to open its draft at the selected lane in Auto Lane
+  and use Add Extra within the remaining capacity. The saved draft does not reserve the lane or change stock.
 - Add **concrete volume (m³) per yard** to the summary.
 - Show **total planned length (m)** across the lanes for the selected yard, date and shift.
 - Remove jargon-heavy detail from the default view; detail stays reachable but is not the first thing.
@@ -899,14 +920,15 @@ Source: `[1:01:41]–[1:20:11]`. The current report is "too messy" and shows one
 - **Decided 2026-12-07 (user):** In the Production Planning list, each plan opens with its products visible, including
   item codes, lengths and pieces. The planner can collapse the products for an individual plan.
 - **Decided 2026-12-07 (user):** Both menus open the same plan detail. Production Planning opens **Lanes** by
-  default. A plan link in Production Plan Report opens **Stock In & Validation** and highlights the selected lane.
+  default. A Processed plan link in Production Plan Report opens **Stock In & Validation** and highlights the selected lane.
   Returning to the report preserves the date, shift and yard. Planning, report and validation permissions still
   control access to their respective tabs and actions. The report menu keeps the yard and shift summary.
 
 This is the planner's view; the shop-floor view is PRD-08.
 
-Acceptance: one page shows all lanes of the yard with occupied % / remaining and the yard's m³; the m³ matches the
-Cutting List for the same yard and shift; lane-by-lane detail is reached by a click, not shown first.
+Acceptance: the table shows all yard lanes, each plan's used length, remaining length, utilisation and status.
+Processed concrete matches the Production List for the selected yard and shift. A Draft item opens its lane in
+Auto Lane for editing. A Processed plan opens Stock In & Validation for its lane.
 
 ### PRD-10 Debug / plan generator tools hidden — Change
 
