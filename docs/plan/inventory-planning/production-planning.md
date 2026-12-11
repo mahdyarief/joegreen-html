@@ -386,6 +386,8 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
   note survives saving and reopening the draft and processing it. Processed notes show on the assigned lanes
   in the Production List summary.
   Verified in Chrome 1440×900 on M2-01, including saving before Auto Lane allocation and checking both PDF sizes.
+- [x] **PRD-06.7** (2026-12-11) Let the planner select OPC or GGBS per assigned lane in Auto Lane. Save the choice
+  with the draft and processed plan. An unselected lane shows a neutral column in the Production List.
 
 - Result 2026-12-05 (PRD-06): footer has **Save Draft** on every step plus a "Draft saved / Auto-saved hh:mm" status.
   The first save creates the draft and switches the URL to its edit link; later saves (button or auto) update the

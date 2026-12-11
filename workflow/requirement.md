@@ -816,8 +816,8 @@ Problems in the Excel that the web version removes:
 #### Required (meeting and notes)
 
 - One cutting list **per yard per shift** (M1 day, M1 night, M2 day, …), generated from processed plans.
-- Simple printable table on **A4**, large enough to read on the floor. No planner jargon.
-- Header: yard, shift, production date, **total concrete volume (m³)** for the yard/shift.
+- Simple printable table on **A3 landscape**, large enough to read on the floor. No planner jargon.
+- Header: yard, shift, production date in **Start / End**, and **total concrete volume (m³)** for the yard/shift.
 - Open Production Plan Report from the Cutting List with the selected production date, yard and shift.
 - Rows, by lane: lane, Product ID / product type, length, pieces to cut, customer (optional, for special customers).
   When a row serves multiple customers, show each customer on its own bullet in the Customer column.
@@ -829,22 +829,35 @@ Problems in the Excel that the web version removes:
   allocations, show how many pieces each special instruction covers and the remaining Standard pieces.
 - **Cutting List review (2026-12-08).** Show **Machine No.** on screen. Use a compact shift summary
   with the yard, date, planned pieces, concrete volume against the shift limit, and concrete volume by panel type.
-  Print the Cutting List in A4 landscape with space for handwritten Machine No., Actual Cut and Short.
+  Leave space for handwritten Machine No., Actual Cut and Short.
   Repeat the table headers and show page numbers if a shift needs a continuation page.
 - **Production List layout (2026-12-11, user).** Show the horizontal lane summary on screen and in print, with
-  **LANE**, **DIA (mm)**, **THICK (mm)** and **WIRE / NON** in that order. Start the detail table with **LANE**,
+  **LANE**, **DIA (mm)**, **THICK (mm)** and **WIRE** in that order. Start the detail table with **LANE**,
   **PANEL TYPE**, **DIA (mm)** and **WIRE / NON**, followed by **MACHINE NO. / OPERATOR**. Keep the separate
   thickness field in the summary and position **ACTUAL CUT** and **SHORT** immediately after **PCS**.
+  In both tables, represent a diameter of 0 mm with the **SOLID** or **X2 SOLID** flag in **DIA (mm)**.
+- **Panel flags (2026-12-11, user).** Flag each X-series panel type present in the shift as **X1**, **X2** or **X3**.
+  Show **G40** when any other panel type is present.
 - **Lane customisation (2026-12-11, user).** After selecting a lane in Auto Lane, the planner can enter
   optional free text for that lane. Save it with the Draft and Processed plan. In the Production List,
-  display **CUSTOMISATION** directly below **WIRE / NON** in the Supervisor lane summary on screen and in print.
+  display **CUSTOMISATION** below **WIRE** in the Supervisor lane summary on screen and in print.
+- **Lane cement type (2026-12-11, user).** After selecting a lane in Auto Lane, the planner can manually choose
+  **OPC** or **GGBS**. Save it with the Draft and Processed plan. The Supervisor lane summary colours the whole
+  lane column green for OPC or orange for GGBS and shows the two names in a legend, on screen and in print.
+- **Block flag (2026-12-11, user).** A planned panel length of 500 mm or less is **BLOCK**. In the Supervisor
+  lane summary and detail table, show a small **BLOCK** label under the lane number when any cut is a block.
+  The wire field shows the wire code or a dash for non-wired panels. This applies on screen and in print.
 - **Production List team layout (2026-12-11, user).** Label the existing horizontal lane summary **Supervisor**.
-  Group the existing detail columns under **Marking & Cutting** and **Packing & QR Labelling**. Keep
+  Group the existing detail columns under **Marking & Cutting** and **Packing & QR Labelling**. Use the same
+  heading size for all three sections and thicker frames to distinguish the two tables on screen and in print. Keep
   **Machine No. / Operator** in the detail table and show the saved Packing Option text in **Packing**.
+  Show length, pcs and the result fields on cutting rows. Omit the lane subtotal row.
+  Centre the detail columns except Customer and Packing, which align left.
+  Set the wire descriptions **wire kecil** and **WIRE BESAR** in bold.
   Production List is a single worksheet. The user removed the Packing List tab on 2026-12-11.
   Bundle QR details remain in the plan's **Bundles** tab. Generated labels can be printed from **Stock In &
   Validation** or Mobile Planning.
-- **Production List wide-yard print (user).** Offer **A3 Landscape** in addition to **A4 Landscape**. The A3
+- **Production List wide-yard print (user).** Offer **A3 Landscape** as the Production List format. The
   Supervisor summary shows every configured lane across the top, including lanes with no planned cuts. Tighten
   the lane spacing for wide yards, including M2 and configurations with more than 32 lanes.
 - The user clarified on 2026-12-08 that the [WhatsApp feedback](feedback/wa-feedback.md) refers to the different types
@@ -886,8 +899,8 @@ The Excel is not a template to copy. These ideas could make the hand-over to pro
 Acceptance:
 
 - From a processed plan the planner opens Cutting List, picks date + yard + shift, and sees all lanes on one page.
-- It prints on one A4 page (print stylesheet) with the columns above, including the blank actual/shortfall columns.
-  The compact floor layout uses A4 landscape with room for 20 typical lanes and repeats the table header if the
+- It prints in A3 landscape with the columns above, including blank actual and shortfall columns.
+  The compact floor layout fits the configured lanes across the page and repeats the table header if the
   content needs a continuation page.
 - The m³ total equals the plan's volume (reuse the existing `concreteVolumeCell` / `planningVolumeLine`
   calculation, `pages/inventories`). **Decided 2026-12-05 (user):** formula (open question 7): weight (kg) = dry weight per m² ×

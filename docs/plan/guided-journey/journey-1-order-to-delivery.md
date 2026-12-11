@@ -143,7 +143,7 @@ flowchart TD
         REPLAN["Pilih lane atau yard lain, lengkapi Concrete Density,<br/>kurangi kuantitas, atau buat plan untuk saldo"]
         PROCESS["Process plan · alokasi SO tersimpan<br/>satu QR per bundle dan BC PO per lane"]
         SHEET["1.4 · Production List dan bundle QR<br/>1.27 · BSO Production T45, split lane, report usage"]
-        PDF["Production List A4 / A3<br/>untuk supervisor dan cutter"]
+        PDF["Production List A3<br/>untuk supervisor dan cutter"]
         PRINT{"Cetak label QR?<br/>PDF atau NIIMBOT di Mobile"}
         PRINTED["Tandai QR Printed<br/>status terlihat di Web dan Mobile"]
         FLOOR["Cast, cut, pack · gunakan QR yang sama"]
@@ -264,7 +264,7 @@ Chapter 1.27 uses the simulated plan `PP-20261230-010` for M2 Night on 31 Decemb
 | Self Collection | 1.11 uses different dates for panel and accessory and checks the panel date gate | Order checks cover None, Panel only, Accessory only and Both |
 | Approval and Sales Order release | 1.2–1.3, 1.12–1.16 and 1.24 cover approve, revise, release, three pre-check failures, asynchronous failure and Closed audit | Free Use has Admin create, edit and pre-confirmation cancellation. Order checks cover rejection of cancellation after confirmation. Acceptance checks cover Closed SOs leaving planning and audit idempotency |
 | Planning sources and allocation | 1.3, 1.17 and 1.23 cover released SO balance, draft reopen and the returned shortfall | Free Use has Urgent and stale draft recalculation. Inventory and acceptance checks cover Without SO, Extra, lane reuse across slots, capacity, density estimates and exclusion of fully planned SOs from source selection |
-| Production List, bundle QR, printing and report | 1.4 reviews both bundle QR codes in the plan. 1.27 follows a split line across the worksheet, report and Bundles tab | Inventory checks compare allocation totals. A4 and A3 worksheets and QR label PDFs are available in Free Use. NIIMBOT printing requires the physical printer |
+| Production List, bundle QR, printing and report | 1.4 reviews both bundle QR codes in the plan. 1.27 follows a split line across the worksheet, report and Bundles tab | Inventory checks compare allocation totals. A3 worksheets and QR label PDFs are available in Free Use. NIIMBOT printing requires the physical printer |
 | Stock In, retry, undo and audit | 1.5 and 1.18–1.23, 1.25–1.26 cover expected, short, excess, unknown and duplicate QR, missing reason, BC output retry, undo, the SO shortfall and scan history | Acceptance checks cover quantity permission, upper limit, failure without stock mutation, a single movement after output retry, and role-scoped history. Cancelling and reissuing the label when quantity adjustment is unavailable is a requirement fallback |
 | Lane completion and Stock Out | 1.6–1.7 validate a partly stocked lane, return unused pieces, reject its invalid QR and stock out an eligible bundle | Free Use shows both the pre-scan and fully stocked lane states. Acceptance checks cover Stock Out of an unstocked bundle and repeat Stock Out |
 | Order Replacement | 1.28–1.31 cover damage, short delivery, approval, rejection and complaint reporting on the same order from 1.7 | The simulated delivery note reflects the actual mock Stock Out. The 3,300 mm line ships four pcs and the 500 mm line is short by two pcs. |

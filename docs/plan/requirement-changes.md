@@ -13,6 +13,46 @@ How to record a change:
 
 ## Log
 
+### 2026-12-11 — Lane cement selection and worksheet totals
+
+- Added optional OPC or GGBS selection to each lane in Auto Lane and carried the saved choice to the Supervisor
+  summary as a column colour with a legend. The user selected OPC for lanes 01–14 and GGBS for lanes 15–32
+  in the 28 December M2 Day sample. The colour scheme comes from the client Excel lane header.
+  [WhatsApp feedback](../../workflow/feedback/wa-feedback%232.md#item-10-the-lane-header-client-excel)
+- Removed the subtotal row from each lane and bolded the wire size descriptions. Both tables show BLOCK below
+  the lane number. Centred the detail columns except Customer and Packing.
+- Set **Print A3** as the Production List print action. Browser print also uses A3 landscape and the full lane summary.
+  [PRD-06.7](inventory-planning/production-planning.md#prd-06-save-draft-and-auto-save--change) ·
+  [PRD-08.28, PRD-08.32](inventory-planning/cutting-list.md#requirement-changes--2026-12-08-cutting-list-review)
+
+### 2026-12-11 — Production List headings and table frames
+
+- Matched the Marking & Cutting and Packing & QR Labelling headings to Supervisor. Thickened the table frames
+  and the divider between the detail groups on screen and in print.
+  [PRD-08.28–08.29](inventory-planning/cutting-list.md#requirement-changes--2026-12-08-cutting-list-review)
+
+### 2026-12-11 — Solid flags in the diameter column
+
+- **DIA (mm)** in both Production List tables displays **SOLID** or **X2 SOLID** for a diameter of 0 mm.
+  [PRD-08.28](inventory-planning/cutting-list.md#requirement-changes--2026-12-08-cutting-list-review)
+
+### 2026-12-11 — Production List panel flags
+
+- The Production List marks X1, X2 and X3 individually when present in the shift and shows G40 for other panel types.
+  [PRD-08.4](inventory-planning/cutting-list.md#prd-08-cutting-list-new--gap)
+
+### 2026-12-11 — Production date in Start / End
+
+- Moved the production date to the **Start / End** column in the Production List summary on screen and in print.
+  [PRD-08.4](inventory-planning/cutting-list.md#prd-08-cutting-list-new--gap)
+
+### 2026-12-11 — Block flag on the Production List
+
+- The Supervisor lane summary puts a small **BLOCK** label below the lane number. Its **WIRE** row shows the wire
+  code or a dash. In the detail table, a wired cut of 500 mm or less shows **BLOCK + WIRE**, a non-wired block
+  shows **BLOCK** alone, and a regular non-wired cut shows a dash. The M2 Day sample on 28 December exercises both block cases.
+  [PRD-08.31](inventory-planning/cutting-list.md#requirement-changes--2026-12-08-cutting-list-review)
+
 ### 2026-12-11 — Lane customisation
 
 - Added optional free text per selected Auto Lane assignment and a **Customisation** row below **Wire / Non**

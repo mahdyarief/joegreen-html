@@ -19,14 +19,16 @@ Check: `scripts/inventory-check.mjs`, `scripts/inventory-render-check.mjs`.
   Done when: all lanes of the yard / shift show on one page.
   ~~Struck 2026-12-05~~ Restored 2026-12-05: the Excel is reference only; the meeting's row-per-lane layout stands.
 - [x] **PRD-08.4** Header: yard, shift, production date, **total concrete m³**, print date and time.
+  The production date appears in the Start / End column on screen and in print (2026-12-11).
+  Show individual flags for the X1, X2 and X3 panel types present in the shift, plus G40 when another type is present.
   Where: m³ from `production-planning-volume.js` (`summarizeConcreteVolume`). Done when: m³ equals the plan's
   volume.
   Verified 2026-12-08 with split-lane sources. Each lane uses its allocated pieces, so the total matches Production
   Planning and the Production Plan Report for the same shift and yard.
 - [x] **PRD-08.5** Empty state when no processed plan exists for the filters.
   Done when: a clear message shows, not a blank table.
-- [x] **PRD-08.6** Print stylesheet: one A4 page, large readable text, no sidebar or buttons.
-  Where: `css/` print rules. Done when: browser print preview fits lanes 1–20 on one A4 page.
+- [x] **PRD-08.6** Print stylesheet: A3 landscape, readable text, no sidebar or buttons.
+  Where: `css/` print rules. Done when: the browser print preview fits the configured lanes across the A3 page.
   ~~Struck 2026-12-05~~ Restored 2026-12-05: the Excel is reference only.
 - [x] ~~**PRD-08.7** (2026-12-05) Packing list tab with bundle counts, QR, customer and A4 printing.~~
   Struck 2026-12-11 when the user removed the tab. The production plan retains bundle details and QR actions.
@@ -112,19 +114,30 @@ Check: `scripts/inventory-check.mjs`, `scripts/inventory-render-check.mjs`.
 - [x] **PRD-08.28** (2026-12-08) Show Machine No. beside Lane in the web table and group the shift, planned cut,
   concrete volume against the limit and concrete volume by panel type in a compact summary.
   Updated 2026-12-11. The horizontal summary is visible on screen and in print with Lane, DIA (mm), Thick (mm),
-  and Wire / Non as rows. The detail starts with Lane, Panel Type, DIA (mm), Wire / Non, and Machine No. / Operator.
-  Thick (mm) is available in the summary. Actual Cut and Short follow PCS on detail rows and lane totals.
+  and Wire as rows. The detail starts with Lane, Panel Type, DIA (mm), Wire / Non, and Machine No. / Operator.
+  Thick (mm) is available in the summary. Actual Cut and Short follow PCS on detail rows. The table omits
+  lane subtotals. The wire descriptions **wire kecil** and **WIRE BESAR** appear in bold.
+  Detail columns are centred except Customer and Packing, which align left.
+  In both tables, the solid flag represents a diameter of 0 mm on screen and in print.
   The team layout labels the existing lane summary **Supervisor**, and groups the existing detail columns under
   **Marking & Cutting** and **Packing & QR Labelling**. Packing shows the saved option text. Bundle previews
   are available in the production plan's Bundles tab.
-  The **Customisation** row below Wire / Non shows each lane's optional note from Production Planning.
-- [x] **PRD-08.29** (2026-12-08) Format the Cutting List as an A4 landscape worksheet with a print timestamp,
+  Both team headings match the Supervisor heading size. A heavier frame defines each table on screen and in print.
+  The **Customisation** row below Wire shows each lane's optional note from Production Planning.
+- [x] **PRD-08.29** (updated 2026-12-11) Format the Production List as an A3 landscape worksheet with a print timestamp,
   a shaded table header, page numbers and writing lines for Machine No., Actual Cut and Short. Repeat the header
   when the rows span multiple pages. Source: [WhatsApp feedback](../../../workflow/feedback/wa-feedback.md).
-  **Print A3** also produces a landscape worksheet. Its Supervisor summary uses every configured yard lane,
+  **Print A3** uses every configured yard lane across the Supervisor summary,
   including lanes without planned cuts, and compacts the grid for wide yards.
 - [x] **PRD-08.30** (2026-12-08, mock) Compact the floor sheet for 11 or more rows. Verified one A4 PDF with 20 sample
   lanes, including long customer names and shared lanes, with write-in columns retained.
+- [x] **PRD-08.31** (2026-12-11) Flag lengths up to 500 mm as Block. Both tables show a small Block label below
+  the lane number. The wire field shows the wire code or a dash. Verified at the 500 mm boundary
+  in `scripts/inventory-render-check.mjs`. The M2 Day sample for 28 December includes three 500 mm W30 pieces in
+  lane M2-02, alongside its longer W30 cuts. M2-01 shows the non-wired Block case.
+- [x] **PRD-08.32** (2026-12-11) Colour each Supervisor lane column green for OPC or orange for GGBS, with both
+  names in the legend on screen and in print. The M2 Day sample on 28 December uses OPC for lanes 01–14 and
+  GGBS for lanes 15–32.
 - [x] Show Standard and Special Instruction in both lists for `PP-20261230-010`, M2 Night on 31 December.
   The simulated double-packing note applies to the 4,600 mm T45 line across lanes 01 and 02.
   Each lane has three bundles of three pieces for that line. The 5,500 mm T45 line uses Standard.
