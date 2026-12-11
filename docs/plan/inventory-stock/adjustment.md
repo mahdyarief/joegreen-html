@@ -164,7 +164,7 @@ Source calls: `queries.adjustments.list({ page, pageSize, searchNewItemCode, sea
 - [ ] REPACKING DATETIME format is `DD-MM-YYYY hh:mm:ss AM/PM`. CREATED BY clamps to 2 lines with a title.
 - [ ] Scan: each of the 6 result toasts can be triggered. A duplicate scan warns. CONFIRM is disabled with 0 rows.
 - [ ] Configure: 2 bundles of the same item and length make one group, and different lengths make separate groups.
-- [ ] Adding a result row defaults to qty 1 / pcs 1. "New Length" shows only when the length differs. The item code changes with the length.
+- [ ] Adding a result row defaults to qty 1 / pcs 1. ~~"New Length" shows only when the length differs.~~ (2026-12-11, user decision D3 in [progress](../progress.md): replaced on mobile by a Repacking / Recutting / Crushing flag per result row.) The item code changes with the length.
 - [ ] A length over the source → "Result length cannot be greater than source length". An empty field → "Required". A total over the source → "Result length exceeds source total length". An unfittable mix → the allocation alert.
 - [ ] Offcut > 0 opens the WARNING dialog. REVIEW AGAIN returns to the form. PROCEED saves with the success toast, and the new row appears first in the list.
 - [ ] CANCEL on configure goes back to scan and keeps the bundles. Closing the modal resets it.
@@ -221,6 +221,17 @@ original SO. The production backend and native Adjustment integration remain ope
   `scripts/inventory-check.mjs`. Production backend remains under B12.
 - [x] **SYNC-04.3** (2026-12-08, prototype) Reason on repack-to-fewer and crush, and missing pieces back to the SO (**Decided 2026-12-05:** Q26). Where: `mobile/screens/adjustment-create.js`,
   `adjustment-add-modal.js`.
+- [x] **SYNC-04.4** (2026-12-11) Verify a worker can open the generated bundle QR from the same mobile Adjustment
+  detail after repack or recut. Verify that the result QR identifies the new bundle and can be scanned for Stock In.
+  Verified 2026-12-11 in `scripts/mobile-acceptance-check.mjs` and `--repack-chain`: Repacking and Recutting created
+  separate adjustments (RPK-2612-0001, RPK-2612-0002); each result QR is listed in its own mobile Adjustment detail
+  and completes Stock In; the INVALID source QR is rejected.
+- [ ] **SYNC-04.5** (added 2026-12-11, user decision) Mobile Stock In scanned list (scissors button per row): "Adjust this bundle" (needs
+  `inventory.repacking.create`) confirms, removes the bundle from the Stock In draft and opens Create Adjustment with
+  it as the source; Save returns to the Stock In scanner with a link to the new QR. Review Stock In stays a review (quantity change
+  only). Designed in Penpot (06, 06c, 06d).
+  Done when: scan 2 bundles for Stock In, adjust one from the scanned list, Save, then Confirm Stock In completes with 1 bundle
+  and no failed row.
 
 ### Decision 2026-12-06 (open question 1): Repacking / Recutting by name
 

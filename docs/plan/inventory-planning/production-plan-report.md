@@ -278,15 +278,33 @@ never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
 
 - [x] **SYNC-01.1** (2026-12-09, mock) Mobile Planning tab lists **web plans**, not "BATCH-…" QR batches: plan code, production date,
   yard, shift, lanes, bundles, Stock In / Stock Out progress (`mobile/data.js`, `mobile/screens/planning.js`; verified in Journey 1.5).
+  Updated 2026-12-11: show product names and specifications from Product Master alongside the item code, with a count
+  for plans containing more than two products. ~~Show the name and specification before the code in the Create Production Plan picker.~~
+  Struck 2026-12-11: the mobile creation flow is superseded by SYNC-01.4.
 - [x] **SYNC-01.2** (2026-12-09, mock) Mobile plan detail groups bundles by lane (lane code, product, length, bundles, stocked in), with
   the QR image and PDF actions kept (`mobile/screens/batch.js`; verified in Journey 1.5 & `--chain`).
-- [x] **SYNC-01.3** (2026-12-09, mock) "Create Production Plan" in the app hidden from planners and packers; kept behind
-  `inventory.qr_batch.create` for admins as "plan B". ~~Blocked (Q16, Q24)~~ **Decided 2026-12-05:** hidden, admin-only plan B (`mobile/screens/planning.js`).
+- [x] ~~**SYNC-01.3** (2026-12-09, mock) Hide mobile Create Production Plan from planners and packers and keep it
+  behind `inventory.qr_batch.create` for admins as a fallback (Q16, Q24).~~ Struck 2026-12-11: all production-plan
+  creation moves to the web (SYNC-01.4).
+- [x] **SYNC-01.4** (2026-12-11) Remove mobile Create Production Plan access for all roles. An Admin and a Warehouse
+  user can open an existing web plan in mobile Planning. The creation action and its direct mobile route are unavailable.
+  Verified 2026-12-11 in `scripts/mobile-acceptance-check.mjs`: Admin and Loading Team (the seeded scanner role;
+  'Warehouse' is only `ROLE_ID.WAREHOUSE` in `js/mock/roles.js`) see no create button, list 13 web plans, and
+  `#/planning/new` redirects to `#/planning`.
+- [ ] **SYNC-01.5** (added 2026-12-11, user request) Mobile Planning list filters by Date (production due date),
+  Yard and Shift, next to search and the Stock In status filter. Designed in Penpot (board 03); not yet in
+  `mobile/screens/planning.js`.
+  Done when: Date 31/12/2026 + Yard M2 lists only PP-20261230-010; changing Shift to Day lists none and says why.
 
 ### SYNC-03 Same label on web and app — Verify
 
 - [x] **SYNC-03.1** (2026-12-09, mock) A plan bundle code printed on the web QR label is accepted by the mobile scanner (manual entry and
   demo chips). Where: `mobile/screens/scanner.js`, `mobile/data.js` (`findBundle`). Verified in Journey 1.4–1.5 and `--chain`.
+- [x] **SYNC-03.4** (2026-12-11) Verify an authorized worker can open a web-created plan in mobile Planning, print a
+  bundle QR from Plan Detail, and scan the same bundle code in the app. NIIMBOT output on supported hardware is
+  verified separately.
+  Verified 2026-12-11 in `scripts/mobile-acceptance-check.mjs`: plan PP-20261218-008 opened in mobile Planning, the
+  print sheet contains PP-20261218-008-B13, and that bundle completes Stock In.
 - [ ] ~~**SYNC-03.2** Label shows the customer *(proposed, `[1:20:11]`)*. Where: QR label render in
   `production-planning-stock-in.js` and the mobile batch PDF preview.~~ Struck 2026-12-10: unconfirmed proposal, outside prototype scope.
 

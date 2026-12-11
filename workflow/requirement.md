@@ -12,6 +12,7 @@ menu must be updated.
 
 | Source | Date | What it contributed |
 |---|---|---|
+| Farzana's mobile feedback (`workflow/feedback/wa-feedback#2.md`) and user confirmation | 2026-12-11 | Web-only Production Plan creation; mobile plan QR printing, Adjustment result QR, and personal Stock In / Stock Out history (PRD-07, SYNC-01, SYNC-03, SYNC-04, SYNC-08, INV-01). |
 | `backend-feat-166` routes and use cases (`QrBundle` vs `ProductionPlanning…Bundle`, `/stock-movements` vs `/inventory-movements`, Validate lane) and the `fe-html/mobile/` mock | 2026-12-05 | The two inventory paths and what must sync (§3.2 SYNC-01 to SYNC-10) |
 | Repo `inventory-scanner` (JOEGREEN Warehouse Mobile App = the QR app, Expo Android/iOS) and its `docs/features/` | 2026-12-05 | What the mobile app does today: §3.1 whole flow, §4 QR lifecycle, current state in INV-01 to INV-06, §7.1. Replaces the unreadable "joegreen mobile" artifact |
 | Excel `Manual Yard - 05 Dec '26 (DAY).xlsx` (the cutting list in use today) | 2026-12-05 | **Reference only**, not a template: ideas for PRD-08 (marked *proposed*). See PRD-08 "What the current Excel shows" |
@@ -273,15 +274,22 @@ belong to any plan or SO. The requirements below close that gap; each one lists 
 
 #### SYNC-01 One QR source: the web plan — Change (app, backend)
 
-The app's Planning tab lists the **web plans** (plan code, date, yard, shift, lanes, Stock In progress) and their
-bundles, read-only. "Create Production Plan" in the app (path A) is hidden from planners and packers; it stays only
-if the client keeps a manual "plan B" (open questions 16, 24; default: hidden, kept for admins).
+Production plans are created and managed on the web. The mobile **Planning** tab lists web plans (plan code, date,
+yard, shift, lanes, Stock In progress) and their bundles in read-only mode for viewing and printing bundle QR labels.
+Remove mobile **Create Production Plan** access for all roles, including the former admin fallback (Q16, Q24,
+superseded 2026-12-11).
+
+The mobile Planning list shows the product name and description alongside the item or product code so operators
+can identify products by name. Source: `workflow/feedback/wa-feedback#2.md`.
 
 The plan detail in the app groups bundles by lane (lane, product, length, bundles, stocked in).
 
+The mobile Planning list filters by **date** (the plan's production due date), **yard** and **shift**, the three
+things a plan is made for, next to search and the Stock In status filter (user request 2026-12-11).
+
 Acceptance: a plan processed on the web appears in the app's Planning list with the same code, yard, shift and
-bundle count; lane totals in the app equal Production Plan Report; its bundle QR images and PDF open in the app; a
-planner account sees no create button in the app.
+bundle count; lane totals in the app equal Production Plan Report; an authorized user can view and print its bundle
+QR labels from mobile Planning. Production Plan creation is available exclusively on the web, including for admins.
 
 #### SYNC-02 App scans plan QR for stock in and out — Change (app)
 
@@ -302,15 +310,25 @@ so both the web PDF and the app's NIIMBOT print produce a label the app can scan
 
 Acceptance: print one plan bundle from the web (PDF) and from the app (NIIMBOT); both scan in the app and on the web.
 NIIMBOT print is app-only (**Decided 2026-12-06 (user)**); the web shows the printed / scanned counts live.
+**Confirmed 2026-12-11:** users can print web-plan bundle QR labels from **Mobile → Planning → Plan Detail**.
 
 #### SYNC-04 Adjustment works on plan bundles — Gap (backend, app, web)
 
 Repack, recut and crush accept plan bundles as sources (today `/adjustments` reads only QR-batch bundles). Results
 get new QR in the same path, so they can be scanned and stocked out later. Web and app show the same adjustment
-records. A reason on repack-to-fewer and crush is *proposed* (open question 26).
+records. Repack-to-fewer and crush require a reason (INV-04, Q26).
+
+Repack and recut result QR labels are available in the same mobile **Adjustment** detail that produced them.
+
+**Adjust from Stock In (user decision 2026-12-11).** A worker with the adjustment permission can start an adjustment
+from the **Stock In scanned list** (scissors button on the bundle row): "Adjust this bundle" asks for confirmation, removes the bundle from the Stock In scan list and
+opens Create Adjustment with it as the source, without a second scan. After Save the worker returns to the Stock In
+scanner with the remaining bundles, and a link to print the new QR. Without this, the app keeps an adjusted (now `INVALID`)
+bundle in the Stock In list and rejects it at Confirm ("Stock in Partially Completed").
 
 Acceptance: repack a stocked plan bundle 6 → 5 in the app; the source becomes `INVALID`, the new 5-pc QR scans in,
-live stock equals the physical count on web and app, and the record shows on the web Adjustment list.
+live stock equals the physical count on web and app, and the record shows on the web Adjustment list. Open the
+mobile Adjustment detail and verify the result QR is available for repack and recut.
 
 #### SYNC-05 Bundle quantity change at scan — Gap (backend, app)
 
@@ -340,14 +358,24 @@ without a DO.
 Acceptance: scan out 2 plan bundles in the app → web live stock −2 bundles' pieces, lane Stock Out progress updates;
 a bundle never stocked in is rejected.
 
-#### SYNC-08 One live stock and one history — Change (backend, web)
+#### SYNC-08 One live stock and one history — Change (backend, web, app)
 
 Stock Management (web) and the app read the same stock: for each item, pieces from plan bundles plus old QR-batch
 bundles, with one movement history that shows the source (plan / QR batch / adjustment) and who scanned. Plan
 progress (planned, stocked in, stocked out, invalid) is the same number on web and app.
 
+Mobile **Stock In / Stock Out History** shows the signed-in worker's own recorded transactions. Each entry shows the
+movement type, panel description, length, quantity in pieces, and transaction date and time. Read from the shared
+stock movement records so the reported quantity matches the amount posted to stock.
+The worker filters the history by transaction date: Today (default), Yesterday, Last 7 days, All, or a From–To range;
+the list shows the transaction count and the Stock In and Stock Out pieces for the chosen dates (user request 2026-12-11).
+Mobile Home shows **Recent activity**: the worker's last 3 history entries with a link to the full Stock History
+(user request 2026-12-11).
+
 Acceptance: after the steps in SYNC-02 to SYNC-07, the web item stock, the web plan report and the app batch/plan
-detail show the same counts; every movement has one history row.
+detail show the same counts, with one history row per movement. Complete a Stock In and a Stock Out in the app and
+verify both entries and their recorded quantities in that worker's history. Sign in as another worker and verify
+their history contains their own transactions.
 
 #### SYNC-09 Same users and permissions — Verify (web)
 
@@ -381,14 +409,14 @@ planning wizard in Free Use. The closure scenario applies a simulated BC respons
 
 | Req | Status | Changes in | Backend item | Plan tasks |
 |---|---|---|---|---|
-| SYNC-01 | Change | App, backend | B11 | `inventory-planning/production-plan-report.md` SYNC-01.1–01.3 |
+| SYNC-01 | Change | App, backend | B11 | `inventory-planning/production-plan-report.md` SYNC-01.1–01.4 |
 | SYNC-02 | Change | App | B11 | `inventory-stock/inventory-management.md` SYNC-02.1–02.3 |
-| SYNC-03 | Verify | App, backend | — | `production-plan-report.md` SYNC-03.1–03.2 |
-| SYNC-04 | Gap | Backend, app, web | B12 | `inventory-stock/adjustment.md` SYNC-04.1–04.3 |
+| SYNC-03 | Verify | App, backend | — | `production-plan-report.md` SYNC-03.1–03.4 |
+| SYNC-04 | Gap | Backend, app, web | B12 | `inventory-stock/adjustment.md` SYNC-04.1–04.4 |
 | SYNC-05 | Gap | Backend, app | B13 | `inventory-management.md` SYNC-05.1–05.3 |
 | SYNC-06 | Verify (web) / Change (app) | App | — | `production-plan-report.md` SYNC-06.1–06.3 |
 | SYNC-07 | Gap, decision open | Backend, app | — | `inventory-management.md` SYNC-07.1–07.2 |
-| SYNC-08 | Change | Backend, web; mockup shared store | — | `inventory-management.md` SYNC-08.1–08.3 |
+| SYNC-08 | Change | Backend, web, app; mockup shared store | — | `inventory-management.md` SYNC-08.1–08.4 |
 | SYNC-09 | Verify | Web | — | `inventory-stock/qr-authorization.md` SYNC-09.1–09.2 |
 | SYNC-10 | Verify | Backend | B14 | `production-plan-report.md` SYNC-10.1 |
 
@@ -770,12 +798,10 @@ Mobile app today: the app's **Planning** tab ("Create Production Plan") is that 
 from Product + Length + bundles, with no SO, yard, lane or shift, and starts a BC Production Order for it. Web plans
 and app batches must not double-count the same production (open question 24).
 
-**Decided 2026-12-05 (user):** the web plan is the only QR source; the app's manual create is hidden and kept only for admins as
-"plan B" (open questions 16, 24). QR labels are printed on **NIIMBOT** label printers, from the app and from the web
-(open question 28). ~~The web has no NIIMBOT print today (not in `fe-feat-166` or `fe-html`): Gap, SYNC-03. Web prints
-to NIIMBOT over Web Bluetooth (decided earlier 2026-12-06).~~ **Decided 2026-12-06 (user):** NIIMBOT printing stays **in the app only**; no
-NIIMBOT print on the web. The web is for **monitoring**: live QR / bundle quantities (printed, scanned in, out,
-not scanned) and plan data (PRD-09, INV-03, SYNC-06).
+~~2026-12-05 decision: keep the app's manual creation as an admin-only fallback (Q16, Q24).~~
+**Decided 2026-12-11 (user):** create and manage production plans on the web. Mobile Planning opens those plans and
+prints their bundle QR labels (SYNC-01). **NIIMBOT** direct printing stays in the mobile app (2026-12-06 decision,
+Q28, SYNC-03). The web monitors live QR and bundle counts (PRD-09, INV-03, SYNC-06).
 
 Acceptance: confirming a plan creates one QR per bundle; stock for those items does not change until a scan; status
 moves only forward Not Generated → Generated → Printed.
@@ -1045,6 +1071,8 @@ in Stock Management updates. A QR printed but not scanned is not stock.
 Scan history per user (prototype "Stock Management — Scan Report"): a worker sees only their own scans; an admin
 picks any user and date to trace a miscount vs a missed scan.
 
+Mobile workers can review their own completed Stock In and Stock Out transactions with the fields in SYNC-08.
+
 Mobile app today: **Stock In** scans bundles in `QR_GENERATED` or `STOCK_OUT`, up to 100 per submit, blocks a
 duplicate in the same draft, then submits the bundle IDs; the receipt shows each bundle Completed or Failed with the
 reason. "Completed" means stock moved; the BC production output is posted afterwards. The app has no scan history or
@@ -1073,6 +1101,12 @@ bundle pcs"). A QR is planned for e.g. 6 pieces but only 5 are packed, or 7 are 
 Mobile app today: no quantity edit. The fallback exists through **Adjustment → repack** (6-pc bundle in, one 5-pc
 bundle out with a new QR, old QR `INVALID`), but no reason is asked and the piece does not go back to the SO. Needs a
 backend endpoint and an app change.
+
+**Clarified 2026-12-11.** The two paths are different jobs. A count that differs from the label is found when the
+bundle is packed and scanned (not when the label is printed) and is corrected **at Stock In on the same QR**, with a
+reason (this requirement, SYNC-05). **Adjustment** (INV-04) is a separate inventory operation (repack, recut, crush):
+the scanned source QR becomes `INVALID` and each result gets a **new QR** that replaces it. Repacking through
+Adjustment remains the fallback for a wrong count.
 
 Acceptance:
 
@@ -1156,6 +1190,14 @@ without a DO number (open question 25).
 Mobile app today: **Stock Out** scans only `IN_STOCK` bundles and submits them as a manual stock out
 (`/stock-movements/stock-out-manual`). No DO number or picking list is involved.
 
+**Clarified 2026-12-11 (checked against `inventory-scanner` and `backend-feat-166`).** "Manual" names the endpoint: the
+stock out is **not linked to an order or DO**. It is still done by QR scan from the Home **Stock Out** button:
+scan `IN_STOCK` bundles (camera or typed code) → Review Stock Out (total bundles, total pieces, breakdown by item;
+bundles can be removed; no quantity change and no BC fields) → Confirm (only bundle IDs are sent) → receipt per bundle.
+The picker checks the load against the paper picking list from BC. The backend's older order-linked stock out
+(`/stock-movements/stock-out` with `orderId`, `StockOutUseCase.ts`) is deprecated since the client request of
+2026-02-05 ("stock-out should be manual, no order linkage") and the app does not call it.
+
 Acceptance: scan out reduces live stock by the bundle quantity; *(proposed)* a bundle never stocked in, or already
 stocked out, is rejected; a manual stock out (no scan) needs a reason and shows in history.
 
@@ -1206,8 +1248,11 @@ only users with the stock-in or stock-out permission can log in (`LoginMobileUse
 | Repack / recut / crush scanned bundles; history and detail | Adjustment | `/adjustments` |
 | Keep scan drafts on the phone (per flow, account, environment) | Stock In / Out, Adjustment | — |
 
-Not in the app: scan history, undo, stock report, yard / lane, cutting list, DO / picking list, QR cancel, bundle
+Not in the existing native app baseline (2026-12-05): scan history, undo, stock report, yard / lane, cutting list, DO / picking list, QR cancel, bundle
 quantity edit, link from a QR batch to an SO.
+
+**Mobile target confirmed 2026-12-11:** Planning views and prints bundle QR labels from web plans (SYNC-01, SYNC-03).
+Adjustment contains its own result QR (SYNC-04). Stock In / Stock Out includes personal history (SYNC-08).
 
 The web must cover what the app cannot, or what the meeting asked for and is not built anywhere:
 
@@ -1534,7 +1579,7 @@ supervisor owns finished goods, the production supervisor makes sure everything 
 15. ~~ORD-05: under-load and over-load. The meeting says under-load cannot be ordered and over-load continues to
     review; the code does the opposite (under-load allowed with a charge warning, over-load blocked). Which is right?~~ **Decided 2026-12-05 (user):** the current code is right: under-load needs the summary checkbox, over-load blocks Next on Select Panel (ORD-05).
 16. ~~PRD-07: does a manual QR path ("plan B", the old QR Generator) stay for lanes that do not follow the plan, or is
-    it removed (owner decision 2026-11-30 skipped the legacy QR Generator)?~~ **Decided 2026-12-05 (user):** as proposed: hidden, admin-only plan B (PRD-07, SYNC-01).
+    it removed (owner decision 2026-11-30 skipped the legacy QR Generator)?~~ ~~2026-12-05: admin-only plan B.~~ **Decided 2026-12-11 (user):** production plans are created on the web. Mobile Planning opens and prints QR labels from web plans (PRD-07, SYNC-01).
 17. ~~ORD-05: is Repeat Delivery (same delivery every Day/Week × R, one PO, from the October design) still needed, or
     do Duplicate loads + Bulk Order cover it?~~ **Decided 2026-12-06 (user, recommendation):** not needed; Duplicate loads + Bulk Order + project cap cover it.
 18. ~~PRD-05: keep "M1 Extra" as a yard for loose / spare pieces? Related: can the planner plan standard sizes for
@@ -1554,7 +1599,7 @@ supervisor owns finished goods, the production supervisor makes sure everything 
     the app's Planning tab makes a QR batch from Product + Length with no SO and creates a BC Production Order. Does
     the web plan also create a BC Production Order? Do web plans show in the app's Planning list? Is the app's create
     kept as "plan B" for stock / extra pieces, or removed? (Related: 16, 18.) *Default per the meeting: the web plan
-    is the only QR source; the app create is hidden (SYNC-01).*~~ **Decided 2026-12-05 (user):** as proposed: the web plan is the only QR source; app create hidden, admin-only (SYNC-01).
+    is the only QR source; the app create is hidden (SYNC-01).*~~ ~~2026-12-05: retain the admin-only app create fallback.~~ **Decided 2026-12-11 (user):** all Production Plan creation moves to the web. Mobile keeps access to web plans and their QR print actions (SYNC-01, SYNC-03).
 25. ~~INV-05: the app's Stock Out is a manual scan with no DO. Keep it that way for the milestone (DO stays in BC), or
     link each scan out to a DO number? *Default: no DO for the milestone (SYNC-07).*~~ **Decided 2026-12-05 (user):** yes, no DO for the milestone (SYNC-07).
 26. ~~INV-02 / INV-04: app Adjustment asks no reason and returns nothing to the SO. Are a reason and the SO return

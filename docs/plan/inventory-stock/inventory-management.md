@@ -267,6 +267,20 @@ never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
   Done when: scan in on the phone frame, reload the web Stock Management → stock and history show it.
 - [x] **SYNC-08.2** (2026-12-09, mock) Movement history shows the source (plan / QR batch / adjustment) and the scanning user from the app (`inventory-management-detail.js`; verified in Journey 1.25–1.26 and `--chain`).
 - [x] **SYNC-08.3** (2026-12-09, mock) Plan progress numbers (planned, stocked in, stocked out, invalid) match across Production Plan Report, mobile Planning, and Stock Management (verified in `scripts/journeys-check.mjs --chain` and `scripts/journey-1-acceptance-check.mjs`).
+- [x] **SYNC-08.4** (2026-12-11) Add personal Stock In / Stock Out History in mobile using the shared movement records.
+  Each entry shows movement type, panel description, length, posted quantity in pcs, and transaction date and time.
+  Done when: complete a Stock In and a Stock Out, confirm both entries match the recorded quantities after reload,
+  and sign in as another worker to verify that each worker sees their own transactions.
+  Verified 2026-12-11 in `scripts/mobile-acceptance-check.mjs`: Admin's Stock In (4 pcs) and Stock Out (3 pcs) rows
+  survive reload; a second account in the same profile sees none of them; a failed duplicate scan adds no row.
+- [ ] **SYNC-08.5** (added 2026-12-11, user request) Mobile Stock History date filter: Today (default), Yesterday,
+  Last 7 days, All, and a From–To range, with the transaction count and Stock In / Stock Out pieces for the chosen
+  dates. Designed in Penpot (board 11); not yet in `mobile/screens/stock-history.js`.
+  Done when: a movement from yesterday is hidden under Today and shown under Yesterday and Last 7 days.
+- [ ] **SYNC-08.6** (added 2026-12-11, user request) Mobile Home **Recent activity**: the signed-in worker's last 3
+  Stock In / Stock Out entries (type, length, panel description, date and time, pcs) with a link to Stock History.
+  Designed in Penpot (board 02); not yet in `mobile/screens/home.js`.
+  Done when: after one Stock In the entry appears on Home and matches the first row of Stock History.
 
 ### Client feedback 2026-12-06 (`workflow/feedback/client#1.md` 11:54)
 

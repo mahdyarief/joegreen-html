@@ -13,6 +13,47 @@ How to record a change:
 
 ## Log
 
+### 2026-12-11 — Mobile redesign decisions D1–D4 (no requirement text change)
+
+- User approved the four implementation decisions of the Penpot mobile redesign (handoff in
+  [progress](progress.md)): D1 Plan Detail shows a read-only Stock Out progress row (as SYNC-07 / SYNC-08 already
+  ask); D2 the quantity-change reason reads "Reason for quantity change" on mobile only (web keeps "Reason for
+  adjustment"); D3 a Repacking / Recutting / Crushing flag per adjustment result row replaces the "New Length" pill on
+  mobile; D4 Adjust from Stock In uses its own draft so the Adjustment tab draft is untouched. Requirement IDs:
+  SYNC-04, SYNC-05, SYNC-07, SYNC-08. Task changed: the "New Length" line in
+  [Adjustment](inventory-stock/adjustment.md) (struck for mobile).
+
+### 2026-12-11 — Adjust a bundle from Review Stock In
+
+- A bundle that needs repack, recut or crush in the middle of Stock In can be sent to Create Adjustment from the Stock In
+  scanned list (not from Review Stock In, corrected 2026-12-11); it leaves the Stock In list and is not scanned again. Source: user decision 2026-12-11 after checking
+  `inventory-scanner` (separate drafts per flow; the adjusted source stays in the Stock In draft and fails at
+  Confirm). Requirement: SYNC-04. Task: SYNC-04.5 in [Adjustment](inventory-stock/adjustment.md). Designed in
+  Penpot (boards 06, 06c, 06d, 09b); not yet in `mobile/`.
+
+### 2026-12-11 — Mobile Planning filters: date, yard, shift
+
+- Mobile Planning list gains Date (production due date), Yard and Shift filters next to search and Stock In status.
+  Source: user request 2026-12-11 during the Penpot mobile redesign. Requirement: SYNC-01. Task: SYNC-01.5 in
+  [Production Plan Report](inventory-planning/production-plan-report.md). Designed in Penpot (board 03); not yet in
+  `mobile/screens/planning.js`.
+
+### 2026-12-11 — Clarified: quantity change vs Adjustment, and what "manual" stock out means
+
+- No behaviour change; wording added to INV-02 and INV-05 after checking `inventory-scanner` and `backend-feat-166`.
+  INV-02: a wrong count is fixed at Stock In on the same QR; Adjustment (INV-04) replaces the source QR with new QR.
+  INV-05: "manual" stock out = not linked to an order or DO, still a QR scan from the Stock Out button (scan → review →
+  confirm → receipt); the order-linked backend stock out is deprecated (client request 2026-02-05). No new tasks.
+
+### 2026-12-11 — Mobile Stock History date filter
+
+- Mobile Stock In / Stock Out History gains a transaction-date filter (Today by default, Yesterday, Last 7 days, All,
+  From–To) with a count and Stock In / Stock Out pieces for the chosen dates. Source: user request 2026-12-11 during
+  the Penpot mobile redesign. Requirement: SYNC-08. Designed in Penpot (board 11); `mobile/screens/stock-history.js`
+  does not have the filter yet.
+- Mobile Home gains **Recent activity** (the worker's last 3 history entries, link to Stock History), replacing the
+  Stock History row. Same source and requirement (SYNC-08); Penpot board 02, not yet in `mobile/screens/home.js`.
+
 ### 2026-12-11 — Lane cement selection and worksheet totals
 
 - Added optional OPC or GGBS selection to each lane in Auto Lane and carried the saved choice to the Supervisor
@@ -88,6 +129,34 @@ How to record a change:
 - The user restored the horizontal lane summary on screen and added **DIA (mm)** above **THICK (mm)**.
   The detail table starts with Lane, Panel Type, DIA, and Wire / Non, with Actual Cut and Short after PCS.
   Updated the screen and print layouts under [PRD-08.28–08.29](inventory-planning/cutting-list.md#requirement-changes--2026-12-08-cutting-list-review).
+
+### 2026-12-11 — Mobile Planning, Adjustment, and personal stock history
+
+- Farzana's [mobile feedback](../../workflow/feedback/wa-feedback%232.md) and user confirmation supersede the admin
+  fallback in Q16 and Q24. Production plans are created on the web. Mobile Planning keeps web plan access and bundle
+  QR printing (PRD-07, SYNC-01, SYNC-03).
+- Mobile Adjustment contains the new bundle QR after repack or recut (SYNC-04). Mobile Stock In / Stock Out history
+  shows each worker their own movements with type, panel description, length, quantity in pcs, date and time (INV-01, SYNC-08).
+- Struck SYNC-01.3 and the mobile creation picker instruction in SYNC-01.1. Added implementation tasks SYNC-01.4
+  and SYNC-08.4 and verification tasks SYNC-03.4 and SYNC-04.4.
+
+### 2026-12-11 — Product descriptions in mobile Planning
+
+- Updated SYNC-01 so operators see product names and specifications alongside codes in the mobile Planning list
+  and the Create Production Plan picker. Source: [WhatsApp feedback](../../workflow/feedback/wa-feedback%232.md).
+
+### 2026-12-10 — Seeded replacement-claim sample for Order Replacement
+
+- No requirement changed. The staging dump has 0 rows in `tb_order_replacement_claim(_item)`, so `/orders/order-replacement`
+  seeded 14 claims instead on real staging / BC Production confirmed orders (`js/mock/staging-replacement-claims.js`):
+  all 5 statuses x both types, 13 projects, one 3-item claim, one claim on a new self-collection order built from the
+  `BSO-JGMPL23-00053` / C042/02 `bsoDeliveredLines` (same lines as order 25). Footer stays `1-10 of 14`.
+- Mock claim lifecycle now matches the backend (`app-source/backend-feat-166`): `code` is generated only on approval as
+  `RPLC-{orderCode}-{approvalSequence}` per order (`ApproveOrderReplacementClaimUseCase.ts:241-243`), reject resets every
+  `approvedQty`, and `ReviewedByAccountId` is stamped on approve/reject. Seed version 23 upgrades older saves in place.
+- Journey 1.28-1.31 unchanged: it still creates its own claims on the Journey 1 order at runtime; the 7 counted seeded
+  PANEL rows keep those claims on page 1 of the Customer Complaint report. Checks that asserted an empty claim table
+  now assert the seeded counts / deltas. See [Order Replacement](orders/order-replacement.md#data-mock-api).
 
 ### 2026-12-10 — EO blocker & alignment note for PRD-02 (Sales Order Planning Monitor)
 
@@ -666,14 +735,14 @@ How to record a change:
 | INV-05 Scan out | Partial | [inventory-stock/inventory-management.md](inventory-stock/inventory-management.md#requirement-changes--2026-12-05) |
 | INV-06 QR access via Role Management + Warehouse role | Partial (Warehouse role in mock; backend seed B16) | [inventory-stock/qr-authorization.md](inventory-stock/qr-authorization.md) (new) |
 | INV-07 Production report | Later | — |
-| SYNC-01 Web plan is the only QR source (app lists plans) | Web plans appear in the mobile mock 2026-12-06 (production app B11) | [inventory-planning/production-plan-report.md](inventory-planning/production-plan-report.md#requirement-changes--2026-12-05-sync-web--mobile) |
+| SYNC-01 Web plan creation and mobile plan access | Web plans appear in the mobile mock. Removal of mobile creation access is open under SYNC-01.4. | [inventory-planning/production-plan-report.md](inventory-planning/production-plan-report.md#requirement-changes--2026-12-05-sync-web--mobile) |
 | SYNC-02 App scans plan QR | Verified in the mock 2026-12-06 (production app B11) | [inventory-stock/inventory-management.md](inventory-stock/inventory-management.md#requirement-changes--2026-12-05-sync-web--mobile) |
-| SYNC-03 Same label web / app | Verify | production-plan-report.md (SYNC) |
-| SYNC-04 Adjustment on plan bundles | Missing | [inventory-stock/adjustment.md](inventory-stock/adjustment.md#requirement-changes--2026-12-05-sync-web--mobile) |
+| SYNC-03 Same label web / app | Verify printing from Mobile Planning under SYNC-03.4. | [Production Plan Report](inventory-planning/production-plan-report.md#sync-03-same-label-on-web-and-app--verify) |
+| SYNC-04 Adjustment on plan bundles | Prototype repack verified. Mobile result QR verification and production backend B12 remain open. | [inventory-stock/adjustment.md](inventory-stock/adjustment.md#requirement-changes--2026-12-05-sync-web--mobile) |
 | SYNC-05 Quantity change at scan (app) | Verified in the mock 2026-12-06 (live endpoint B13) | inventory-management.md (SYNC) |
 | SYNC-06 Unused QR seen on both | Mock validation and mobile rejection verified 2026-12-06 | production-plan-report.md (SYNC) |
 | SYNC-07 Stock out (DO open) | Partial | inventory-management.md (SYNC) |
-| SYNC-08 One stock and history | Main Web/Mobile chain verified 2026-12-06 | inventory-management.md (SYNC) |
+| SYNC-08 One stock and history | Shared movements verified in the prototype. Personal mobile history is open under SYNC-08.4. | [Inventory Management](inventory-stock/inventory-management.md#sync-08-one-live-stock-and-one-history--change) |
 | SYNC-09 Same users / permissions | Done (verify) | [inventory-stock/qr-authorization.md](inventory-stock/qr-authorization.md#requirement-changes--2026-12-05-sync-web--mobile) |
 | SYNC-10 BC from one path | Mock posting and retry verified 2026-12-06 (live posting B14) | production-plan-report.md (SYNC) |
 | MD-01 BC item recognition and standard lengths | Mock complete 2026-12-08, including catalog detection, per-row skip logs and re-pull | [master-data/product.md](master-data/product.md#requirement-changes--2026-12-05) |

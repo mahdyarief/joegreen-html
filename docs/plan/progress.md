@@ -10,7 +10,185 @@ Cakupan halaman ini adalah prototipe Web dan Mobile. Data staging dan BC Product
 
 | Urutan | Requirement | Selesai ketika |
 |---|---|---|
-| — | (Tidak ada prioritas terbuka) | ORD-02.5 selesai pada 8 Des 2026; lihat baris ORD-02 di tabel Order hingga produksi. |
+| 1 | SYNC-01.4, SYNC-03.4 | **Lolos 11 Des 2026.** Pembuatan Production Plan hanya di Web; tombol dan route mobile dicabut, `#/planning/new` kembali ke Planning. Plan web PP-20261218-008 dibuka dari Mobile Planning, lembar cetak memuat bundle yang sama, dan bundle itu menyelesaikan Stock In. Bukti: `scripts/mobile-acceptance-check.mjs`. |
+| 2 | SYNC-08.4 | **Lolos 11 Des 2026.** Layar **Stock History** pribadi dari Home: Stock In 4 pcs dan Stock Out 3 pcs tampil dengan deskripsi panel, panjang mm, tanggal dan jam; bertahan setelah reload; akun kedua di profil yang sama tidak melihat transaksi Admin; scan gagal tidak membuat baris. Bukti: `scripts/mobile-acceptance-check.mjs`. |
+| 3 | SYNC-04.4 | **Lolos 11 Des 2026.** QR hasil Repacking (RPK-2612-0001) dan Recutting (RPK-2612-0002) tampil di detail Adjustment masing-masing dan diterima Stock In; QR sumber INVALID ditolak. Bukti: `scripts/mobile-acceptance-check.mjs` dan `scripts/journeys-check.mjs --repack-chain`. |
+
+## Handoff implementasi redesign Mobile Scanner (Penpot, 11 Des 2026)
+
+Tujuan: menerapkan desain Penpot "Redesign Mobile Scanner" ke prototipe `mobile/`, termasuk empat task terbuka
+SYNC-01.5, SYNC-04.5, SYNC-08.5 dan SYNC-08.6. Desain selesai dan diaudit 11 Des 2026; ringkasan per langkah di
+[jurnal 11 Des](../../journal/2026-12-11.md) bagian "Mobile scanner redesign in Penpot".
+
+**Sumber desain.** File Penpot "New File 1", halaman "Page 1"
+([buka](https://penpot.optim.us.ci/#/workspace?team-id=6c030e6b-cac2-81ff-8009-14840dfc7cbc&file-id=6c030e6b-cac2-81ff-8009-148664f62f1f&page-id=6c030e6b-cac2-81ff-8009-148664f662ae)).
+35 papan 390×844; nama papan diawali nomor (`06 ·`, `06c ·`, ...). Papan `00 · Catatan Redesign` berisi ringkasan.
+Prototipe klik dimulai dari Login. Tanpa akses Penpot, spesifikasi di bawah cukup; teks layar diambil dari `mobile/`
+kecuali yang ditandai **(usulan desain)**.
+
+**Aturan kerja.**
+- Checkout `main` di `/home/dy/code/joegreen-html`. Mulai dengan `git status --short`. Worktree memuat perubahan lokal
+  yang bukan milik task ini (Order Replacement, Self Collection, staging data, `mobile/` yang belum dikomit). Jangan
+  di-revert; batasi diff pada `mobile/`, `js/api/*` yang dipakai mobile, dan `scripts/mobile-acceptance-check.mjs`.
+- Baca [AGENTS.md](../../AGENTS.md), [DESIGN.md](../../DESIGN.md), requirement SYNC-01, SYNC-04, SYNC-05, SYNC-08,
+  INV-01, INV-02, INV-04, INV-05 di [requirement](../../workflow/requirement.md).
+- Data mock tetap dari sumber nyata (`mobile/data.js`, `js/mock/*`). Jangan menambah status, role atau aturan.
+- Pertahankan selector tour yang dipakai `js/tour/*`: `mobile-stock-in`, `mobile-stock-out`, `mobile-scan-code`,
+  `mobile-scan-add`, `mobile-scan-review`, `mobile-stock-confirm`, `mobile-receipt-done`, `mobile-plan-<id>`,
+  `mobile-plan-search`, `mobile-adjustment-*` (add, add-row-0, field-0-0-length/qty/pcs, reason-0, save, qr,
+  qr-results, `<id>`), `mobile-alert-0/1`, `mobile-back`, `mobile-tab-*`.
+- Komit atau push hanya bila diminta.
+
+### Keputusan sebelum mulai
+
+**Diputuskan 11 Des 2026 (user): keempatnya disetujui sesuai kolom kanan.** Tidak perlu bertanya lagi.
+
+| ID | Pertanyaan | Keputusan |
+|---|---|---|
+| D1 | Plan Detail menampilkan progress Stock Out? Desain hanya Stock In; SYNC-07/SYNC-08 meminta progress planned, stocked in, stocked out, invalid sama di web dan app. | Tambah satu baris baca-saja "Stock Out 0/20" di bawah Stock In memakai `progressRow`. |
+| D2 | Label alasan ubah jumlah: "Reason for adjustment" (sekarang) atau "Reason for quantity change" (usulan desain)? Label ada di `js/components/bundle-quantity-editor.js`, dipakai juga oleh web `inventory-movement-modal.js`. | Ganti hanya pada mode mobile (`mobile` flag yang sudah ada di komponen), web tetap. |
+| D3 | Flag jenis per baris hasil adjustment (Repacking / Recutting / Crushing) menggantikan chip "New Length" **(usulan desain)**. | Terapkan; aturan sama dengan `classification` di `js/api/adjustments.js`. |
+| D4 | Adjust dari Stock In saat draft tab Adjustment sudah berisi bundle. | Pakai kunci draft terpisah `adjustment-stock-in`, draft tab Adjustment tidak disentuh. |
+
+### Urutan pengerjaan
+
+Setiap langkah: kode, lalu cek di 390 px, lalu tambahkan langkah uji di `scripts/mobile-acceptance-check.mjs` bila
+ada "Selesai jika".
+
+1. **Baris scan ringkas dan bernomor (papan 06, 06b, 12).** Tambah `bundleRow(b, n, { adjust })` di `mobile/ui.js`
+   (satu baris: nomor urut, kode bundle, "Packing: <packingInstruction>" tebal untuk Stock In, item code, pcs, tombol
+   hapus). `bundleItemCard` tetap untuk tempat lain. `mobile/screens/scanner.js` memakai `bundleRow` untuk ketiga flow,
+   nomor terbaru di atas, pil "n / 100 scanned" di header, dan baris total "n bundles · n pcs" di atas tombol Review.
+   Selesai jika: 37 bundle tampil tanpa kartu tinggi dan total pcs sama dengan jumlah `piecesCount`.
+2. **SYNC-04.5 Adjust dari daftar Stock In (06, 06c, 09b, 06d).** Tombol gunting hanya di flow `stock-in` dan bila
+   `ctx.can("inventory.repacking.create")`. Dialog "Adjust this bundle?" dengan tombol Cancel / Adjust
+   **(teks dialog usulan desain)**. Adjust: keluarkan bundle dari draft `stock-in`, simpan ke draft D4, buka
+   `/adjustment/create?from=stock-in`. Di `adjustment-create.js`: dengan `from=stock-in` tampilkan banner "From Stock
+   In. Save returns you to the scanner with the other n bundle." **(usulan desain)**, back ke `/stock-in`, setelah Save
+   `ctx.leave("/stock-in")` dan toast sukses dengan tautan "Print new QR" ke `/adjustment/<id>` (`createAdjustment`
+   sudah mengembalikan id). Tanpa `from`, perilaku tab Adjustment tidak berubah. Task:
+   [SYNC-04.5](inventory-stock/adjustment.md). Selesai jika: kalimat "Done when" task itu lolos lewat UI.
+3. **Review Stock In ringkas (08).** `mobile/screens/review.js`: kartu total gelap (Total Bundles, Total Planned,
+   Total Packed); Summary Breakdown per item + BC order + line dengan "Packing: ..."; daftar bundle memakai
+   `bundleRow` dengan "Planned n pcs · packed n pcs" (kuning bila berbeda) dan tautan "Change quantity" yang membuka
+   editor jumlah yang ada (`bundleQuantityEditor`) hanya untuk bundle itu. Tidak ada aksi Adjust di Review. Label alasan
+   sesuai D2. Stock Out (13) tanpa Planned/Change quantity dan tanpa field BC. Selesai jika: uji SYNC-08.4 yang ada
+   (4 → 3 pcs + alasan) tetap lolos.
+4. **Struk dan scan ditolak (08d, 08e, 08f, 06e, 14).** Sudah ada di `review.js` `receipt()` dan dialog Invalid
+   Status di `scanner.js`. Samakan tampilan: kotak hasil berwarna (hijau / kuning / merah), tiga angka
+   Total-Completed-Failed, daftar bernomor, alasan gagal di bawah baris. Teks tidak berubah.
+5. **Home (02, 02b, 02c, 02d) dan SYNC-08.6.** `mobile/screens/home.js`: tile Stock In dan Stock Out selebar layar,
+   ditumpuk, sesuai izin (sudah ada). Bagian "Recent activity": 3 entri terbaru dari `listStockHistory(session.user)`
+   (ikon jenis, "Stock In · 2,800 mm", deskripsi panel, tanggal-jam, pcs), tautan "Stock History", keadaan kosong
+   memakai teks yang sudah ada di Stock History. Tanpa izin stok: kartu "No active scanner permissions assigned."
+   (sudah ada). Task: [SYNC-08.6](inventory-stock/inventory-management.md). Selesai jika: kalimat "Done when" lolos.
+6. **SYNC-08.5 filter tanggal Stock History (11, 11b).** `mobile/screens/stock-history.js`: chip Today (default),
+   Yesterday, Last 7 days, All; From–To (`<input type="date">`); baris ringkas "n transactions · Stock In n pcs · Stock
+   Out n pcs". Filter di `listStockHistory` (tambah `{ from, to }`), bukan di halaman. Kosong: teks yang ada. Simpan
+   filter di query hash seperti Planning. Task: [SYNC-08.5](inventory-stock/inventory-management.md). Perhatikan aturan
+   DESIGN.md "default filters useful": jika data mock membuat Today selalu kosong, laporkan ke user, jangan ubah default.
+7. **SYNC-01.5 filter Planning (03, 03b).** `mobile/screens/planning.js`: status Stock In menjadi chip satu baris
+   (ganti sheet); select Date (production due date), Yard, Shift; baris "n plan · n bundles"; kosong dengan tombol
+   "Clear filters" **(usulan desain)**. Tambah `dueDate`, `yard`, `shift` di `listBatches` (`mobile/data.js`), opsi
+   dari data plan, bukan daftar tetap. Kartu plan: tombol "Print QR labels" ke detail. Task:
+   [SYNC-01.5](inventory-planning/production-plan-report.md). Selesai jika: kalimat "Done when" lolos.
+8. **Plan Detail (07, 07b, 07c).** `mobile/screens/batch.js`: ringkasan Lanes / Bundles / Pieces, progress Stock In
+   (+ D1), tabel lane (lane, produk, panjang · packing instruction, bundles, in) yang bisa dibuka ke kartu QR; tombol
+   utama "Print to NIIMBOT · n labels", lalu Print / Download / Share. Mode pilih tetap per kartu QR seperti sekarang
+   (centang per lane di papan 07b adalah usulan desain; jangan dikerjakan tanpa persetujuan). Sheet NIIMBOT yang ada
+   tetap dipakai.
+9. **Create Adjustment (09, 09c, 09d, 09e, 04b, 04c).** `adjustment-create.js`: flag jenis per baris hasil (D3), lainnya
+   sudah ada (Add New Bundle, hapus baris, Crushing only, kolom Reason, dialog Confirm Adjustment). Daftar kosong 04b dan
+   scan sumber 04c sudah ada; cek tampilan saja.
+
+### Verifikasi dan pencatatan
+
+Server di port 5599 dari root repo (`python3 -m http.server 5599` bila belum jalan).
+
+```bash
+node scripts/check-modules.mjs --complete
+node scripts/inventory-check.mjs
+node scripts/smoke.mjs
+JG_BASE_URL=http://127.0.0.1:5599/ node scripts/mobile-acceptance-check.mjs
+JG_BASE_URL=http://127.0.0.1:5599/ node scripts/access-check.mjs
+JG_BASE_URL=http://127.0.0.1:5599/ node scripts/journeys-check.mjs --repack-chain
+git diff --check
+```
+
+- Bandingkan tiap layar 390 px dengan papan Penpot yang sama nomornya; lihat juga 1440×900.
+- Centang task SYNC-01.5, SYNC-04.5, SYNC-08.5, SYNC-08.6 dengan tanggal dan bukti; tambah baris di tabel "Prioritas
+  berikutnya"; catat di jurnal hari itu. Keputusan D1–D4 yang mengubah requirement dicatat di
+  `workflow/requirement.md` dan `requirement-changes.md`.
+- Bila sebuah cek gagal karena markup baru, perbaiki cek dan sebutkan; jangan kembalikan desain.
+
+**Di luar cakupan:** backend nyata, uji NIIMBOT fisik, cetak ulang label setelah ubah jumlah (pertanyaan terbuka,
+belum ke klien), alur Stock Out terkait DO (INV-05).
+
+## Handoff lanjutan Mobile Prototype
+
+Kerjakan di checkout `main` yang ada di `/home/dy/code/joegreen-html`. Mulai dengan `git status --short` dan pertahankan perubahan lokal Order Replacement dan Self Collection. Empat alur awal lulus pengujian prototipe lokal pada 11 Desember 2026. Versi live `f6c3d7f` masih memuat Mobile lama. Gunakan server yang sudah berjalan di port **5500**. [Aturan repo](../../AGENTS.md) · [Requirement](../../workflow/requirement.md) · [Tes acceptance Mobile](../../scripts/mobile-acceptance-check.mjs)
+
+1. **Terapkan izin Planning pada tautan langsung (INV-06, SYNC-01.4).** Pakai pemeriksaan izin yang sama untuk tab Planning, daftar, dan detail sebelum membuka tampilan. Daftar dan detail memerlukan `inventory.qr_batch.read`. Aksi **Print** mengikuti `inventory.qr_batch.print`. Tautan lama `#/planning/new` membawa pembaca ke Planning dan pengguna lain ke Home atau Login sesuai sesi. **Lolos** jika Admin dan Loading Team bisa membuka plan Web yang sudah diproses. Akun tanpa izin baca diarahkan keluar dari daftar dan detail. Akun yang hanya bisa baca tetap bisa membuka plan tanpa aksi Print. [Router Mobile](../../mobile/app.js) · [Izin bersama](../../js/auth.js) · [Detail Planning](../../mobile/screens/batch.js)
+2. **Ikat Stock History ke akun aktif (SYNC-08.4).** Terapkan izin yang sama pada link Home dan route History. Pengguna perlu izin Stock In atau Stock Out. Ambil identitas dari sesi aktif di pembaca histori dan cocokkan dengan aktor pada movement. **Lolos** jika dua akun berbeda sama-sama mencatat transaksi dalam satu profil browser dan masing-masing hanya melihat miliknya. Uji satu scan dengan qty yang disesuaikan. Cocokkan qty yang tampil dengan movement tersimpan setelah reload, beserta deskripsi, panjang, tanggal, dan jam. Scan gagal tidak menambah catatan. [Home Mobile](../../mobile/screens/home.js) · [Data dan sesi Mobile](../../mobile/data.js) · [Stock History](../../mobile/screens/stock-history.js)
+3. **Lengkapi acceptance QR dari antarmuka (SYNC-03.4, SYNC-04.4).** Tambahkan cek pada tes Mobile untuk membuka kartu plan dari Planning dan menekan **Print**. Periksa kode, gambar QR, dan pcs pada lembar yang dikirim ke browser print, lalu Stock In bundle yang sama. Untuk Repacking dan Recutting, gunakan flow Mobile yang sudah ada dan cocokkan kode, panjang, serta pcs QR baru di detail Adjustment. **Lolos** jika QR hasil kedua flow masuk stok dan QR sumber ditolak. Catat langkah yang diuji lewat antarmuka dan lewat API mock. [Tes acceptance Mobile](../../scripts/mobile-acceptance-check.mjs) · [Detail Adjustment](../../mobile/screens/adjustment-detail.js)
+4. **Verifikasi dan siapkan rilis Mobile.** Jalankan perintah di bawah dan periksa tampilan pada 390 px serta 1440×900. Catat hasil dan revisi di progress serta jurnal. Batasi commit rilis pada perubahan Mobile dan bukti acceptance yang terkait. Saat rilis diminta, cek job GitLab **build** dan **pages**, lalu buka `/mobile/` di profil baru dan verifikasi tautan pembuatan plan yang lama, akses Planning, aksi Print, dan Stock History di domain. **Lolos rilis** ketika perilaku Mobile yang baru terlihat di domain dan job Pages untuk revisi itu sukses. [GitLab CI](../../.gitlab-ci.yml)
+5. **Catat uji NIIMBOT fisik sebagai validasi perangkat.** Bila perangkat dan build native tersedia, cetak satu label dari Mobile Planning, pindai label fisiknya, dan cocokkan kode bundle serta pcs. Catat model, build, dan hasil uji. Simulasi printer browser dihitung sebagai bukti prototipe. Status perangkat dicatat terpisah dari rilis GitLab Pages. [Cakupan prototipe](#cakupan-lanjutan)
+
+```bash
+node scripts/check-modules.mjs --complete
+node scripts/inventory-check.mjs
+JG_BASE_URL=http://127.0.0.1:5500/ node scripts/mobile-acceptance-check.mjs
+JG_BASE_URL=http://127.0.0.1:5500/ node scripts/access-check.mjs
+JG_BASE_URL=http://127.0.0.1:5500/ node scripts/journeys-check.mjs --repack-chain
+git diff --check
+```
+
+## Hasil handoff lanjutan Mobile Prototype — 11 Desember 2026
+
+Dikerjakan di checkout `main` (`f6c3d7f`) di atas perubahan lokal yang sudah ada; perubahan lokal Order Replacement dan Self Collection tidak disentuh. Server lokal: port 5500. Bukti: `scripts/mobile-acceptance-check.mjs` (satu profil Chrome, 390 px), `scripts/access-check.mjs` (1440×900), dan screenshot `/tmp/mobile-stock-history-admin.png` + `/tmp/mobile-stock-history-second.png`.
+
+| Kriteria | Hasil | Bukti (UI vs API mock) |
+|---|---|---|
+| INV-06 / SYNC-01.4 guard tautan langsung | **Lolos.** Deep link `#/planning`, `#/planning/:id`, dan `#/stock-history` memakai pemeriksaan yang sama dengan tab/link (`hasPermission` di `js/auth.js`, route guard di `mobile/app.js`). Tanpa izin baca → Home; tanpa izin stok → Stock History ditolak; signed-out → Login. Akun read-only (mock-only: sesi Admin dipangkas ke `inventory.qr_batch.read`) membuka detail tanpa aksi Print/NIIMBOT/Download. | UI: Production Team staging (hanya `stock_in`) diarahkan keluar dari daftar + detail Planning tetapi tetap bisa Stock History; Admin & Loading Team melihat 13 plan Web; `#/planning/new` → Planning. |
+| SYNC-03.4 cetak QR dari Mobile | **Lolos.** Kartu plan Web dibuka dari Planning, **Print** ditekan; lembar ke browser print memuat kode `PP-20261218-008-B13`, gambar QR (SVG), dan `4 PCS`; bundle yang sama diterima Stock In. | UI penuh untuk buka kartu, klik Print, inspeksi sheet di iframe print, dan Stock In. API mock hanya melokasikan kandidat bundle. |
+| SYNC-08.4 Stock History pribadi + qty scan | **Lolos.** Admin Stock In dengan qty disesuaikan (4 → 3 pcs + alasan) dan Stock Out; histori tampil 3 pcs hasil edit dengan deskripsi panel, 2.800 mm, tanggal dan jam; tetap tampil setelah reload; scan gagal (bundle sudah stok) tidak menambah baris. Akun kedua (Loading Team) dalam profil yang sama tidak melihat baris Admin, mencatat Stock In sendiri (`PP-20261218-008-B14`, 4 pcs), dan hanya melihat miliknya; kembali ke Admin tetap terpisah. | UI penuh (scanner, editor qty, review, Stock History). Cross-check: `listStockHistory(session.user)` cocok dengan movement tersimpan. |
+| SYNC-04.4 QR hasil Adjustment | **Lolos.** Repacking via UI penuh (`PP-20261218-008-B1` → `RPK-2612-0001-1-3000-B1`, 3.000 mm, 5 pcs) dan Recutting via UI penuh (`PP-20261218-008-B2` → `RPK-2612-0002-1-2000-B1`, 2.000 mm, 1 pc); keduanya tampil di **Bundle QR Codes** detail Adjustment dan diterima Stock In. QR sumber `PP-20261218-008-B1` (INVALID) ditolak (`Invalid Status`). | UI penuh untuk scan sumber, buat konfigurasi, simpan, buka detail, dan Stock In hasil. API mock hanya locator + cross-check `generatedBundles` tersimpan. |
+
+Perintah verifikasi (11 Des 2026, port 5500): `node scripts/check-modules.mjs --complete` PASS; `node scripts/inventory-check.mjs` PASS; `JG_BASE_URL=http://127.0.0.1:5500/ node scripts/mobile-acceptance-check.mjs` PASS; `JG_BASE_URL=http://127.0.0.1:5500/ node scripts/access-check.mjs` PASS (1440×900); `JG_BASE_URL=http://127.0.0.1:5500/ node scripts/journeys-check.mjs --repack-chain` PASS; `git diff --check` PASS. Tampilan 390 px diperiksa dari screenshot (Admin: Stock Out 3 pcs 3.000 mm + Stock In 3 pcs 2.800 mm lengkap tanggal/jam; akun kedua: hanya 1 baris miliknya).
+
+**Status rilis: belum dirilis.** Perubahan sesi ini terbatas pada `mobile/app.js` (guard izin) dan `scripts/mobile-acceptance-check.mjs` (acceptance lewat UI); belum dikomit/dipush, job GitLab **build**/**pages** dan domain `/mobile/` untuk revisi baru **belum terverifikasi** dari sesi ini (versi live masih mobile lama di `f6c3d7f`). Uji fisik NIIMBOT **belum dilakukan** (tidak ada perangkat/build native di sesi ini); simulasi printer browser dihitung sebagai bukti prototipe dan status perangkat dicatat terpisah dari rilis GitLab Pages.
+
+## Handoff implementasi mobile
+
+**Selesai 11 Desember 2026** — keempat task (SYNC-01.4, SYNC-03.4, SYNC-08.4, SYNC-04.4) terimplementasi dan
+terverifikasi; bukti per task ada di tabel "Prioritas berikutnya" di atas dan di `scripts/mobile-acceptance-check.mjs`.
+Rincian handoff di bawah dipertahankan sebagai catatan pengerjaan.
+
+Satu agen mengerjakan keempat task di checkout `main` yang sama, `/home/dy/code/joegreen-html`. Mulai dengan `git branch --show-current` dan `git status --short`. Worktree sudah memuat penyelarasan requirement, tampilan deskripsi produk di Mobile Planning, dan perubahan Order Replacement. Pertahankan perubahan itu dan batasi diff implementasi pada prototipe mobile beserta API mock yang dipakai bersama.
+
+Baca aturan repo dan desain, lalu pakai bagian Web ↔ Mobile sebagai acuan acceptance. Keputusan 11 Desember menetapkan pembuatan plan di Web, akses dan cetak QR plan di Mobile, QR baru di detail Adjustment, dan histori transaksi pribadi. [AGENTS.md](../../AGENTS.md) · [DESIGN.md](../../DESIGN.md) · [Requirement](../../workflow/requirement.md) · [Feedback WhatsApp](../../workflow/feedback/wa-feedback%232.md)
+
+### Urutan pengerjaan
+
+1. **SYNC-01.4 · Pembuatan Production Plan hanya di Web.** Hilangkan tombol **Create Production Plan** dari Mobile Planning dan lepaskan route pembuatannya di `mobile/app.js`. Tangani hash lama `#/planning/new` agar kembali ke Planning untuk pengguna yang punya akses. Uji Admin dan Warehouse dari menu dan hash langsung. Pertahankan pencarian deskripsi produk, daftar dan detail plan Web yang sudah di-process, serta izin baca dan cetak yang berlaku. [Router mobile](../../mobile/app.js) · [Planning mobile](../../mobile/screens/planning.js) · [Task Production Plan Report](inventory-planning/production-plan-report.md#sync-01-one-qr-source-the-web-plan--change)
+2. **SYNC-03.4 · Cetak QR plan dari Mobile.** Buka plan Web yang telah di-process dari Mobile Planning. Jalankan aksi **Print** yang ada di detail bundle dan periksa bahwa PDF memuat QR untuk bundle yang sama. Pindai kode tersebut melalui Mobile Stock In dan cocokkan hasilnya dengan bundle dan pcs di Web. Gunakan simulasi browser untuk acceptance cetak prototipe. [Detail batch mobile](../../mobile/screens/batch.js) · [Task cetak QR](inventory-planning/production-plan-report.md#sync-03-same-label-on-web-and-app--verify)
+3. **SYNC-08.4 · Histori Stock In dan Stock Out pribadi.** Tambahkan satu layar **Stock History** dengan akses dari Home dekat aksi Stock In dan Stock Out. Tampilkan transaksi terbaru di atas, dengan jenis transaksi, deskripsi panel, panjang dalam mm, qty yang benar-benar tercatat dalam pcs, serta tanggal dan jam transaksi. Sediakan keadaan kosong. Di lapisan API mock, baca catatan pergerakan bersama yang sudah dipersist dan cocokkan `CreatedByAccount.id` dengan identitas sesi mobile, termasuk saat login sebagai Admin. Web Scan Report memakai sesi dan izin sendiri, jadi gunakan kembali data serta proyeksi itemnya dengan pemeriksaan identitas mobile. Ambil `qty` dan `createdAt` dari movement, lalu cari `ProductMaster.name` dan `lengthMm` melalui `ItemId`. Verifikasi dengan dua akun mobile yang berbeda dalam profil browser yang sama. Transaksi sukses harus tetap tampil setelah reload dengan qty hasil penyesuaian saat scan. Setiap akun hanya melihat transaksinya sendiri. Scan yang gagal dan draft tidak menghasilkan baris. [Home mobile](../../mobile/screens/home.js) · [Sesi dan API mobile](../../mobile/data.js) · [API stok](../../js/api/stock.js) · [Task Inventory Management](inventory-stock/inventory-management.md#sync-08-one-live-stock-and-one-history--change)
+4. **SYNC-04.4 · QR hasil Adjustment.** Pakai bagian **Bundle QR Codes** di detail Adjustment. Uji Repacking dan Recutting secara terpisah. Dari detail transaksi, buka QR baru, cocokkan identitas bundle serta panjang dan qty hasil, lalu pindai QR baru ke Stock In. Pastikan QR sumber yang sudah invalid ditolak. Perbaiki alur atau tampilan jika salah satu hasil gagal. [Detail Adjustment mobile](../../mobile/screens/adjustment-detail.js) · [Task Adjustment](inventory-stock/adjustment.md#sync-04-adjustment-works-on-plan-bundles--gap)
+
+### Verifikasi dan pencatatan
+
+Gunakan server di port 5599 dari root repo. Jika belum berjalan, jalankan `python3 -m http.server 5599`. Cek tampilan ponsel pada lebar 390 px dan lihat kembali di browser 1440×900 sesuai aturan repo. Tes yang sudah tersedia bisa dijalankan dengan perintah berikut.
+
+```bash
+node scripts/check-modules.mjs --complete
+node scripts/inventory-check.mjs
+JG_BASE_URL=http://127.0.0.1:5599/ node scripts/access-check.mjs
+JG_BASE_URL=http://127.0.0.1:5599/ node scripts/journeys-check.mjs --repack-chain
+JG_BASE_URL=http://127.0.0.1:5599/ node scripts/smoke.mjs /planning --mobile --width=390
+git diff --check
+```
+
+Jalankan skenario acceptance per task di atas. Repack chain memberi bukti untuk Repacking. Catat bukti Recutting, cetak PDF, dan pemisahan histori dua akun secara eksplisit. Setelah tiap task terverifikasi, tandai checkbox di plan asalnya, catat hasil di halaman ini dan jurnal hari pengerjaan, lalu jalankan `node scripts/plan-progress.mjs` untuk menyegarkan monitor. Serahkan hasil implementasi di checkout `main` yang sama beserta status tiap kriteria.
 
 ## Cara membaca status
 

@@ -103,6 +103,7 @@ There is no detail page. The eye button opens the **order** detail (`/orders/ord
   - `apiClient.replacementClaim.v1ReplacementClaimsReplacementClaimIdApprovalPost({ action, note?, items? })`.
 - **Reuse `api.orders` from `order-list-and-tracking.md`**: `listReplacementClaims`, `getReplacementClaim`, `reviewReplacementClaim`. The shapes, status rules, permission flags and the 14-claim seed are defined there. No extra functions are needed.
 - The mock seed must cover: all 5 statuses × both types; ≥ 11 claims, so there are 2 pages; at least 3 companies or projects for the filters and sorts; one claim on a self-collection order (`-` truck cells); one claim with 3 items (approve table).
+- Seeded 2026-12-10 (seed 23, `js/mock/staging-replacement-claims.js`): staging has 0 replacement-claim rows, so the 14 claims sit on staging confirmed orders plus the BC Production orders (71–75) and the self-collection order built from the `BSO-JGMPL23-00053` pickup lines. Claim 9 (`SHORT_DELIVERY`, order 35) carries a mock `sampleDelivery` / DeliveryNote. Counted PANEL report rows = 7, so Journey 1.28–1.31 claims stay on report page 1.
 
 ## Business logic to port
 
