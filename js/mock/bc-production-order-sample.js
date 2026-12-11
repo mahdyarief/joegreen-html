@@ -18,14 +18,17 @@ const laneCustomisations = new Map([
   ["M2-03", "Wash Surface"],
   ["M2-04", "Colored"],
 ]);
+// Mock only: OPC leads the M2 Night sample, following the user's WhatsApp context for the lane order.
+const opcLanes = new Set(["M2-01", "M2-02", "M2-03", "M2-04"]);
 
-export function applyBcProductionCustomisations(plans) {
+export function applyBcProductionLaneSamples(plans) {
   const planId = sampleIds(0, shift, 0x0500)();
   const plan = plans.find(row => row.id === planId);
   for (const lane of plan?.lanes ?? []) {
     if (laneCustomisations.has(lane.laneCode) && !Object.hasOwn(lane, "customisation")) {
       lane.customisation = laneCustomisations.get(lane.laneCode);
     }
+    if (!Object.hasOwn(lane, "cementType")) lane.cementType = opcLanes.has(lane.laneCode) ? "OPC" : "GGBS";
   }
 }
 
@@ -175,5 +178,5 @@ export function addBcProductionOrderSample(master, orderData, production, yards)
     }));
   }
   storePlanningSample(plan, orderData, production);
-  applyBcProductionCustomisations(production.plannings);
+  applyBcProductionLaneSamples(production.plannings);
 }

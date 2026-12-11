@@ -304,6 +304,10 @@ for (const ref of productionOrderReferences) {
   }
 }
 const bcCutting = await api.productionPlannings.cuttingList(bcSlot);
+assert.deepEqual(Object.fromEntries(bcCutting.rows.map(row => [row.laneCode, row.cementType])), {
+  "M2-01": "OPC", "M2-02": "OPC", "M2-03": "OPC", "M2-04": "OPC",
+  "M2-05": "GGBS", "M2-06": "GGBS", "M2-07": "GGBS", "M2-08": "GGBS",
+});
 assert.deepEqual(Object.fromEntries(bcCutting.rows.filter(row => row.customisation).map(row => [row.laneCode, row.customisation])), {
   "M2-01": "Flat Edge", "M2-02": "V Edge", "M2-03": "Wash Surface", "M2-04": "Colored",
 });

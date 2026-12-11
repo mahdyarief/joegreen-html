@@ -138,6 +138,7 @@ Check: `scripts/inventory-check.mjs`, `scripts/inventory-render-check.mjs`.
 - [x] **PRD-08.32** (2026-12-11) Colour each Supervisor lane column green for OPC or orange for GGBS, with both
   names in the legend on screen and in print. The M2 Day sample on 28 December uses OPC for lanes 01–14 and
   GGBS for lanes 15–32.
+  The M2 Night sample on 31 December uses OPC in lanes 01–04 and GGBS in lanes 05–08.
 - [x] Show Standard and Special Instruction in both lists for `PP-20261230-010`, M2 Night on 31 December.
   The simulated double-packing note applies to the 4,600 mm T45 line across lanes 01 and 02.
   Each lane has three bundles of three pieces for that line. The 5,500 mm T45 line uses Standard.
