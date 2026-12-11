@@ -1,3 +1,5 @@
+export const laneCementTypes = ["OPC", "GGBS"];
+
 // Build the stored plan and its PO, bundle, and inventory references from an accepted allocation.
 export const mockPlanningCode = (createdAt, sequence) =>
   `PP-${createdAt.slice(0, 10).replaceAll("-", "")}-${String(sequence).padStart(3, "0")}`;

@@ -31,10 +31,7 @@ export default async function CuttingList(el, ctx) {
     <div class="field min-w-0"><label>Production Date</label>${input(q, "date", "Production Date", "date")}</div>
     <div class="field min-w-0"><label>Shift</label>${select(q, "shift", "Shift", [["DAY", "Day"], ["NIGHT", "Night"]])}</div>
     <div class="field min-w-0"><label>Yard</label>${select(q, "yard", "Yard", yards.map(yard => [yard.id, `${yard.code} - ${yard.name}`]))}</div>
-    <div class="button-group justify-self-end" role="group" aria-label="Print paper size">
-      <button type="button" class="btn" data-variant="outline" data-print="a4">${icon("printer")}Print A4</button>
-      <button type="button" class="btn" data-print="a3">Print A3</button>
-    </div>
+    <button type="button" class="btn justify-self-end" data-print="a3">${icon("printer")}Print A3</button>
     ${yardId ? html`<a class="btn col-span-2 justify-self-end sm:col-span-4 xl:col-span-1" data-variant="outline"
       data-tour="cutting-plan-report" href="#/inventories/production-plan-report?${reportQuery}">Production Plan Report</a>` : ""}
   </div>`;
@@ -42,13 +39,7 @@ export default async function CuttingList(el, ctx) {
     <div id="cutting-list">${loading()}</div></section>`;
   const state = controls(el, ctx, { pagination: false });
   const target = el.querySelector("#cutting-list");
-  const sheet = el.querySelector(".cutting-list");
-  el.querySelectorAll("[data-print]").forEach(button => {
-    button.onclick = () => {
-      sheet.dataset.printSize = button.dataset.print;
-      window.print();
-    };
-  });
+  el.querySelector("[data-print]").onclick = () => window.print();
   if (!yardId) { target.innerHTML = html`<p class="text-muted-foreground">No yard configured. Add one in Master Data → Yard Configuration.</p>`; return state.cleanup; }
 
   const updatePrintTimestamp = () => {

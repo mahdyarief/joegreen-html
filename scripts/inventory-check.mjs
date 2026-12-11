@@ -100,10 +100,11 @@ const auto = processAutoBundles([{ ...inputSource, quantity: planned }]);
 const lanes = allocateLanes(auto, laneOptions.lanes.filter(lane => lane.ready)).lanes.filter(lane => lane.bundles.length);
 const laneNote = "Mark end A & keep face clear";
 const initialRemaining=planLine.qtyRemainingToPlan,inputPlan={status:"DRAFT",...planningSlot,YardConfigurationId:stagedPlan.YardConfigurationId,sources:[inputSource],
-  lanes: lanes.map((lane, index) => index === 0 ? { ...lane, customisation: `  ${laneNote}  ` } : lane)};
+  lanes: lanes.map((lane, index) => index === 0 ? { ...lane, customisation: `  ${laneNote}  `, cementType: "OPC" } : lane)};
 const draft2=await productionPlannings.create(inputPlan);await productionPlannings.remove(draft2.id,draft2.version);await assert.rejects(productionPlannings.get(draft2.id),/not found/);
 const draft=await productionPlannings.create(inputPlan);assert.equal(planLine.qtyRemainingToPlan,initialRemaining);assert.equal((await productionPlannings.editData(draft.id)).draft.status,"DRAFT");
 assert.equal((await productionPlannings.editData(draft.id)).draft.lanes[0].customisation, laneNote);
+assert.equal((await productionPlannings.editData(draft.id)).draft.lanes[0].cementType, "OPC");
 const reportSlot = { productionDueDate: inputPlan.productionDueDate, shift: inputPlan.shift, yardId: inputPlan.YardConfigurationId };
 const draftLaneUsage = (await productionPlanReports.laneUsage(reportSlot)).find(lane => lane.plans.some(plan => plan.id === draft.id));
 const draftUsage = draftLaneUsage.plans.find(plan => plan.id === draft.id);
@@ -119,6 +120,7 @@ assert.equal(processedUsage.plans.find(plan => plan.id === draft.id).status, "PR
 assert.equal(processedUsage.plannedMm, draftUsage.plannedMm);
 const cutWithCustomisation = await productionPlannings.cuttingList({ date: reportSlot.productionDueDate, shift: reportSlot.shift, yardId: reportSlot.yardId });
 assert.equal(cutWithCustomisation.rows.find(row => row.laneCode === lanes[0].laneCode)?.customisation, laneNote);
+assert.equal(cutWithCustomisation.rows.find(row => row.laneCode === lanes[0].laneCode)?.cementType, "OPC");
 { // SYNC-10 mock: each Production Order of a processed plan is logged as an E-Ordering → BC push, then settles.
   const { bcIntegrationLogs } = await import("../js/mock/settings.js");
   const pos = (await productionPlannings.get(draft.id)).pos, runs = bcIntegrationLogs.filter(r => r.domain === "PRODUCTION_ORDER" && r.sourceId === String(draft.id));

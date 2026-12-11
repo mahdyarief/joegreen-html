@@ -1,6 +1,7 @@
 // Executes the exact HTML renderers used by the wizard/detail, not only API logic.
 // This is not browser/visual QA; no DOM package or browser process is required.
 import assert from "node:assert/strict";
+import { buildCuttingList } from "../js/api/production-plannings.js";
 import { currentPlanDensity, planningYards } from "../js/api/planning-master-data.js";
 import { processAutoBundles, hydratePlanningCalculations, getPanelLengthError } from "../js/pages/inventories/production-planning-logic.js";
 import { summarizeConcreteVolume } from "../js/pages/inventories/production-planning-volume.js";
@@ -9,6 +10,7 @@ import { groupPlanningSources, renderPlanningSources, renderPlanningSourceLines 
 import { laneUtilization, planningLaneRows, renderPlanningPoLanes } from "../js/pages/inventories/production-planning-po-lanes.js";
 import { planningToday, plannings, products, salesOrders } from "../js/mock/production-plannings.js";
 import { brokenProductReasons } from "../js/pages/inventories/broken-product-logic.js";
+import { renderCuttingSheet } from "../js/pages/plans/cutting-list-view.js";
 const source={id:"s1",sourceType:"SO",OrderId:7,orderCode:"SO-7",customerPoNumber:"PO-7",productNameSnapshot:"Green <Panel>",itemCodeSnapshot:"PS10064076003000W30",quantity:23,lengthMm:3000,widthMm:600,dryWeightPerM2:50,concreteDensityKgPerM3:2400,thicknessMm:100,diameterMm:64,minPcsPerBundle:4,maxPcsPerBundle:6};
 const result=processAutoBundles([source]);
 // Previously the real non-empty renderer threw ReferenceError: editable is not defined.
@@ -57,6 +59,47 @@ assert.equal(laneUtilization(10100, 10000).state, "Over");
 assert.match(laneMarkup, /Under|Optimal|Over/);
 assert.equal(getPanelLengthError({minLengthMm:500,maxLengthMm:3300,lengthStepMm:50},520),"Length must increase by 50 mm from 500 mm");
 assert.equal(getPanelLengthError({minLengthMm:500,maxLengthMm:3300,lengthStepMm:50},400),"Length must be between 500 and 3300 mm");
+const floorSlot = { date: "2026-12-31", shift: "NIGHT" };
+const floorYard = { id: "yard-m2", code: "M2", name: "Manual Yard 2", lanes: [{ laneCode: "M2-01" }, { laneCode: "M2-02" }, { laneCode: "M2-03" }] };
+const floorPlan = {
+  status: "PROCESSED", YardConfigurationId: floorYard.id, productionDueDate: floorSlot.date, shift: floorSlot.shift,
+  lanes: floorYard.lanes.map((lane, index) => ({ ...lane, id: lane.laneCode, cementType: ["OPC", "GGBS", null][index] })),
+  sources: [
+    { ...source, id: "regular", lengthMm: 501, itemCodeSnapshot: "PS10064076000501W30" },
+    { ...source, id: "short-wire", lengthMm: 500, itemCodeSnapshot: "PS10064076000500W30" },
+    { ...source, id: "short-non", lengthMm: 500, itemCodeSnapshot: "ZX10064076000500N00" },
+    { ...source, id: "regular-non", lengthMm: 501, itemCodeSnapshot: "ZX10064076000501N00" },
+  ],
+  poLines: [["regular", "M2-01"], ["short-wire", "M2-01"], ["short-non", "M2-02"], ["regular-non", "M2-03"]].map(([id, laneId]) => ({
+    ProductionPlanningSourceId: id, ProductionPlanningLaneId: laneId, allocatedQty: 1, bundleCount: 1,
+  })),
+};
+const floor = buildCuttingList([floorPlan], floorYard.id, floorSlot.date, floorSlot.shift);
+assert.deepEqual(floor.rows.map(row => [row.wireKind, row.isBlock]), [["WIRE", false], ["WIRE", true], ["NON", true], ["NON", false]]);
+const floorSheet = String(renderCuttingSheet({ ...floor, yard: floorYard, shiftVolumeLimitM3: 80 }, floorSlot));
+const [laneSummary, wiredLane, blockNonLane, regularNonLane] = floorSheet.split('<tbody class="cutting-lane-block">');
+const summaryRows = laneSummary.split("</tr>");
+const laneRow = summaryRows.find(row => row.includes("LANE</th>"));
+const laneFlags = [...laneRow.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(match => match[1].includes('class="cutting-lane-flag">BLOCK'));
+assert.deepEqual(laneFlags, [true, true, false]);
+const wireIndex = summaryRows.findIndex(row => row.includes("WIRE</th>"));
+const [wiredSummary, blockNonSummary, regularNonSummary] = [...summaryRows[wireIndex].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(match => match[1].trim());
+assert.match(wiredSummary, />W30</);
+assert.doesNotMatch(wiredSummary, /BLOCK/);
+assert.equal(blockNonSummary, "—");
+assert.equal(regularNonSummary, "—");
+assert.match(summaryRows[wireIndex + 1], /CUSTOMISATION<\/th>/);
+for (const row of summaryRows.slice(wireIndex - 3, wireIndex + 2)) {
+  assert.match(row, /data-cement-type="OPC".*data-cement-type="GGBS".*data-cement-type=""/s);
+}
+const [regularCut, blockCut] = wiredLane.split("</tr>");
+assert.match(regularCut, />W30<.*>501</s);
+assert.match(regularCut, /cutting-lane[^>]*>.*cutting-lane-flag">BLOCK<.*<\/td>/s);
+assert.match(blockCut, />500</);
+assert.match(blockNonLane, /cutting-lane-flag">BLOCK<.*cutting-wire">—<\/td>.*>500</s);
+assert.match(regularNonLane, /cutting-wire">—<\/td>.*>501</s);
+assert.doesNotMatch(floorSheet, /cutting-lane-total|BLOCK \+ WIRE/);
+assert.match(wiredSummary, /<b>wire kecil<\/b>/);
 assert(brokenProductReasons("PANEL").some(([code])=>code==="CRACK_BROKEN_PANEL"));assert(brokenProductReasons("ACCESSORY").some(([code])=>code==="TOO_COARSE"));assert(!brokenProductReasons("ACCESSORY").some(([code])=>code==="CRACK_BROKEN_PANEL"));
 const stagedPlan = plannings[0];
 const draft = { ...structuredClone(stagedPlan), id: "50000000-0000-4000-8000-000000001001", productionDueDate: planningToday(), shift: "NIGHT", status: "DRAFT", permissions: { canEdit: true, canDelete: true } };

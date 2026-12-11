@@ -24,21 +24,37 @@
 /* Solid write-in line (Production List, wa-feedback#2). */
 .cutting-blank { display: inline-block; width: 3rem; height: 1em; vertical-align: baseline; border-bottom: 1px solid currentColor; }
 .cutting-summary { --cutting-time-row-gap: 0.75rem; }
+.cutting-summary .cutting-time-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 0.5rem; }
+.cutting-time-heading time { font-weight: 500; white-space: nowrap; }
 .cutting-time-fields, .cutting-batch-field { display: grid; align-items: baseline; column-gap: 0.375rem; }
 .cutting-time-fields { grid-template-columns: max-content minmax(0, 1fr); row-gap: var(--cutting-time-row-gap); }
 .cutting-batch-field { grid-template-columns: minmax(0, max-content) max-content; }
 .cutting-batch-field .cutting-unit { font-size: inherit; }
 .cutting-time-fields .cutting-blank, .cutting-batch-field .cutting-blank { max-width: 100%; }
 .cutting-hand-line { width: 100%; min-width: 2.5rem; color: var(--muted-foreground); }
-/* Production List tag colours (user, 2026-12-10): shift, X2 / G40 and SOLID / X2 SOLID each read apart. */
-.tag-day { --tag: #facc15; --tag-ink: #000; } .tag-night { --tag: #000; } .tag-x2 { --tag: #be123c; } .tag-g40 { --tag: #0f766e; } .tag-solid { --tag: #475569; }
+/* Production List uses the same colour for the X-series flags. */
+.tag-day { --tag: #facc15; --tag-ink: #000; } .tag-night { --tag: #000; } .tag-x1, .tag-x2, .tag-x3 { --tag: #be123c; } .tag-g40 { --tag: #0f766e; } .tag-solid { --tag: #475569; }
 .cutting-block.tag-x2, .cutting-block.tag-solid { color: var(--tag); }
 .cutting-strip td { border-left: 1px solid var(--border); }
+.cutting-strip [data-cement-type="OPC"] { --cement-tint: var(--chart-2); }
+.cutting-strip [data-cement-type="GGBS"] { --cement-tint: var(--chart-3); }
+.cutting-strip :is(td, .cutting-cement-swatch):is([data-cement-type="OPC"], [data-cement-type="GGBS"]) {
+  background: color-mix(in srgb, var(--cement-tint) 24%, var(--card));
+  print-color-adjust: exact;
+}
+.cutting-strip-heading, .cutting-cement-legend { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; }
+.cutting-strip-heading { justify-content: space-between; margin-bottom: 0.375rem; }
+.cutting-cement-legend { font-size: 0.75rem; }
+.cutting-cement-legend li { display: inline-flex; align-items: center; gap: 0.25rem; }
+.cutting-cement-swatch { inline-size: 0.75em; block-size: 0.75em; border: 1px solid var(--table-header-foreground); }
+.cutting-lane-flag { font-size: 0.625rem; font-weight: 700; line-height: 1.2; }
 .cutting-customisation { display: block; max-inline-size: 12rem; margin-inline: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .cutting-strip-full { display: none; }
-.cutting-section-heading { margin-bottom: 0.375rem; font-size: 1rem; font-weight: 700; }
-.cutting-sheet .cutting-packing-start { border-inline-start: 2px solid var(--border); }
-.cutting-team-groups th { background: var(--table-header); color: var(--table-header-foreground); font-weight: 700; }
+.cutting-sheet { --cutting-section-font-size: 1rem; }
+.cutting-sheet :is(.cutting-section-heading, .cutting-team-groups th) { font-size: var(--cutting-section-font-size); font-weight: 700; }
+.cutting-team-groups th { background: var(--table-header); color: var(--table-header-foreground); }
+.cutting-table :is(th, td) { text-align: center; }
+.cutting-table :is(.cutting-team-groups th, .cutting-customer, .cutting-packing) { text-align: start; }
 .cutting-block { display: inline-block; margin-top: 0.25rem; padding: 0 0.25rem; border: 1.5px solid currentColor; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.05em; }
 
 @media screen {
@@ -46,6 +62,8 @@
   .cutting-strip { margin-bottom: 0.75rem; }
   .cutting-strip .cutting-strip-head { width: 7rem; }
   .cutting-strip th, .cutting-strip td { height: 2rem; padding-block: 0.25rem; }
+  .cutting-sheet .cutting-table-frame { border: 2px solid var(--table-header-foreground); }
+  .cutting-sheet .cutting-packing-start { border-inline-start: 3px solid var(--table-header-foreground); }
   .cutting-table .cutting-team-groups th { height: 2rem; padding: 0.25rem 0.75rem; }
   .cutting-time-fields, .cutting-batch-field { font-size: 0.875rem; line-height: 1.5; }
   .cutting-batch .cutting-blank { width: 4rem; }
@@ -53,7 +71,6 @@
   .cutting-sheet table { min-width: 48rem; }
   .cutting-table td { border-bottom: 1px solid var(--border); vertical-align: middle; }
   .cutting-table td[rowspan] { border-inline-end: 1px solid var(--border); background: var(--card); }
-  .cutting-lane-total td { background: var(--muted); }
   .cutting-lane-block { border-bottom: 2px solid var(--table-header-foreground); }
   .cutting-header { container-type: inline-size; margin-bottom: 0.75rem; }
   .cutting-summary {
@@ -67,8 +84,7 @@
   .cutting-summary-label { display: block; margin-bottom: 0.25rem; color: var(--table-header-foreground); font-size: 0.75rem; font-weight: 600; line-height: 1.2; }
   .cutting-slot h2 { font-size: 1rem; font-weight: 750; }
   .cutting-shift { display: inline-block; margin: 0.25rem 0.5rem 0.125rem 0; padding: 0.125rem 0.5rem; border-radius: 0.25rem; background: var(--tag, var(--foreground)); color: var(--tag-ink, #fff); font-size: 0.875rem; font-weight: 800; letter-spacing: 0.06em; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .cutting-slot time { display: block; margin-top: 0.125rem; line-height: 1.2; }
-  .cutting-slot time, .cutting-unit { color: var(--muted-foreground); font-size: 0.75rem; }
+  .cutting-unit { color: var(--muted-foreground); font-size: 0.75rem; }
   .cutting-pcs-summary, .cutting-batch { border-inline-start: 1px solid var(--border); }
   .cutting-summary strong { font-size: 1.25rem; line-height: 1.2; font-weight: 750; }
   .cutting-capacity, .cutting-batch, .cutting-types { grid-column: 1 / -1; border-top: 1px solid var(--border); }

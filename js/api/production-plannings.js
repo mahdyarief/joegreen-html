@@ -5,7 +5,7 @@ import { items, bundles as stockBundles } from "../mock/stock.js";
 import { auth } from "../auth.js";
 import { delay, fail, paginate } from "./_util.js";
 import { html } from "../lib/dom.js";
-import { buildPlanningDetail, mockPlanningCode } from "../lib/production-plan-record.js";
+import { buildPlanningDetail, laneCementTypes, mockPlanningCode } from "../lib/production-plan-record.js";
 import { bundleQrImageUrl } from "../lib/bundle-qr-sheet.js";
 import { findPanelType, findPanelTypeByPrefix } from "../lib/panel-types.js";
 import { calculateLineVolume, planningVolumeLine, summarizeConcreteVolume } from "../pages/inventories/production-planning-volume.js";
@@ -14,6 +14,7 @@ import { isOpenSalesOrder } from "./released-sales-orders.js";
 import { plannedBundlePieces } from "./stock-bundle-quantity.js";
 import { bcPushRun, settleBcPushRun } from "./bc-pull.js";
 import { scheduleSave } from "../mock/persist.js";
+import { usesWireCode, wireTypeFromTail } from "../lib/wire-types.js";
 const stockProduct = id => products.find(p => p.id === id);
 const productCodeOf = source => source.productCodeSnapshot ?? stockProduct(source.ProductMasterId)?.code;
 const activeOrderLines = order => order.lines.filter(line => !inactiveProduct(line.ProductMasterId));
@@ -145,7 +146,11 @@ function save(input, existing) {
   const status = input.status ?? "DRAFT", sources = (input.sources ?? []).map(currentPlanDensity);
   const laneRows = (input.lanes ?? []).map(lane => ({
     ...lane, customisation: typeof lane.customisation === "string" ? lane.customisation.trim() : "",
+    cementType: lane.cementType ?? null,
   }));
+  if (laneRows.some(lane => lane.cementType !== null && !laneCementTypes.includes(lane.cementType))) {
+    throw new Error("Select OPC or GGBS as the lane cement type.");
+  }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.productionDueDate) || sources.length === 0 || sources.length > 100) throw new Error("Review the due date and selected sources.");
   if (sources.some(s => !Number.isInteger(s.plannedQty) || s.plannedQty < 1)) throw new Error("Enter a positive whole quantity.");
   const shift = input.shift ?? existing?.shift ?? "DAY";
@@ -193,11 +198,16 @@ function bundleQrPreview(bundle) {
 const slotPlans = (plans, yardId, dueDate, shift) => plans.filter(plan => plan.status === "PROCESSED" && plan.YardConfigurationId === yardId && plan.productionDueDate === dueDate && (plan.shift ?? "DAY") === shift);
 
 // Cutting List (PRD-08): one row per lane x product x length for one yard + date + shift, longest length first.
-// Production List (wa-feedback#2, user 2026-12-10): panel type, thickness, hollow diameter and wire code (last 3
-// item-code chars, W30 / W45 / N00) replace the product name and item code.
+// Production List floor specifications use the saved item code and planned length.
 function floorSpec(source, panelType) {
+  const itemCode = source.itemCodeSnapshot;
+  const wire = itemCode ? wireTypeFromTail(itemCode) : null;
+  const lengthMm = Number(source.lengthMm);
   return { panelTypeLabel: findPanelType(panelType)?.label ?? panelType ?? null, thicknessMm: source.thicknessMm ?? null,
-    diameterMm: stockProduct(source.ProductMasterId)?.diameterMm ?? null, wireCode: source.itemCodeSnapshot?.slice(-3) ?? null };
+    diameterMm: stockProduct(source.ProductMasterId)?.diameterMm ?? null,
+    wireCode: wire?.tail ?? itemCode?.slice(-3) ?? null,
+    wireKind: wire ? (usesWireCode(wire.code) ? "WIRE" : "NON") : null,
+    isBlock: lengthMm > 0 && lengthMm <= 500 }; // WhatsApp feedback #2: flag lengths up to 500 mm.
 }
 
 export function buildCuttingList(plans, yardId, dueDate, shift) {
@@ -213,7 +223,7 @@ export function buildCuttingList(plans, yardId, dueDate, shift) {
       const row = rows.get(key) ?? {
         laneCode: lane.laneCode, ProductMasterId: source.ProductMasterId, productCode: productCodeOf(source),
         itemCode: source.itemCodeSnapshot, productName: source.productNameSnapshot, lengthMm: source.lengthMm, panelType,
-        customisation: lane.customisation || null,
+        customisation: lane.customisation || null, cementType: lane.cementType ?? null,
         ...floorSpec(source, panelType), pcs: 0, bundles: 0, volumeM3: 0, volumeMissing: false, customers: new Set(), projects: new Map(), plans: new Set(),
         packingNotes: new Map(), standardPackingPcs: 0,
       };
