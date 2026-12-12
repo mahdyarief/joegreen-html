@@ -1,6 +1,6 @@
 // Scanner app mock: hash router + phone shell (stack header or bottom tabs), like the Expo Router layout in
 // inventory-scanner/app. Open /mobile/ ; routes are #/home, #/stock-in, #/planning/:id, ...
-import { html, icon, frame, toast } from "./ui.js";
+import { html, systemBar, icon, frame, toast } from "./ui.js";
 import { session, rebuildMobileData } from "./data.js";
 import { restoreState, onQuotaError, isJourneyMode } from "../js/mock/persist.js";
 import { hasPermission } from "../js/auth.js";
@@ -100,17 +100,19 @@ async function render() {
 
   frame().querySelector("[data-mobile-shell]")?.remove();
   const shell = document.createElement("div");
-  shell.dataset.mobileShell = "";
+  shell.dataset.mobileShell = m.screen;
+  shell.dataset.flow = m.opts.flow ?? "";
   shell.className = "flex min-h-0 flex-1 flex-col";
   frame().prepend(shell);
   shell.innerHTML = html`
-    ${view.title ? html`<header class="flex h-14 shrink-0 items-center gap-1 border-b border-neutral-20 bg-neutral-10 px-2 pr-3">
-      <button type="button" class="flex size-10 items-center justify-center rounded-full text-green-600" aria-label="Back" data-back data-tour="mobile-back">${icon("arrow-back", "text-2xl")}</button>
-      <h1 class="min-w-0 flex-1 truncate text-lg font-bold text-green-600">${view.title}</h1>
-      ${view.pill ? html`<span data-header-pill class="shrink-0 rounded-full bg-white px-2.5 py-1 text-xs font-bold tabular-nums text-neutral-70">${view.pill}</span>` : ""}</header>` : view.sectionHeader ?? ""}
-    <main id="screen" class="min-h-0 flex-1 overflow-y-auto ${view.tab ? "bg-white" : "bg-white"}">${view.body}</main>
+    ${systemBar}
+    ${view.title ? html`<header class="stack-title">
+      <button type="button" class="flex size-11 items-center justify-center" aria-label="Back" data-back data-tour="mobile-back">${icon("arrow-back", "text-2xl")}</button>
+      <h1 class="min-w-0 flex-1 truncate text-lg font-bold">${view.title}</h1>
+      ${view.badge ?? (view.pill ? html`<span data-header-pill class="shrink-0 rounded-full bg-white px-2.5 py-1 text-xs font-bold tabular-nums text-neutral-70">${view.pill}</span>` : "")}</header>` : view.sectionHeader ?? ""}
+    <main id="screen" class="min-h-0 flex-1 overflow-y-auto">${view.body}</main>
     ${view.bottom ? html`<div id="bottom">${view.bottom}</div>` : ""}
-    ${view.tab ? html`<nav class="grid shrink-0 border-t border-neutral-20 bg-white pb-1" style="grid-template-columns:repeat(${tabs.length},1fr)" aria-label="Tabs">${tabs.map(t => html`<a href="#${t.path}" data-tour="mobile-tab-${t.path.slice(1)}" class="flex flex-col items-center gap-0.5 pt-2 text-[11px] font-medium ${tabPath === t.path ? "text-green-600" : "text-neutral-50"}" ${tabPath === t.path ? html`aria-current="page"` : ""}>${icon(tabPath === t.path ? t.icon : t.iconOff, "text-[26px]")}${t.label}</a>`)}</nav>` : ""}`;
+    ${view.tab ? html`<nav class="tabs" style="grid-template-columns:repeat(${tabs.length},1fr)" aria-label="Tabs">${tabs.map(t => html`<a href="#${t.path}" data-tour="mobile-tab-${t.path.slice(1)}" class="flex flex-col items-center justify-center gap-1 text-[11px] font-medium ${tabPath === t.path ? "text-green-600" : "text-neutral-50"}" ${tabPath === t.path ? html`aria-current="page"` : ""}>${icon(tabPath === t.path ? t.icon : t.iconOff, "text-[22px]")}${t.label}</a>`)}</nav>` : ""}`;
   shell.querySelector("[data-back]")?.addEventListener("click", async () => {
     if (view.guard && !(await view.guard())) return;
     skipGuard = true; ctx.back(view.back ?? "/home");

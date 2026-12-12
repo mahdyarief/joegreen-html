@@ -152,7 +152,7 @@ await page.waitForSelector("[data-bundle-row]", 15000);
 const scannedList = await page.evaluate(`({
   rows: document.querySelectorAll("[data-bundle-row]").length,
   cards: document.querySelectorAll("article.mb-2").length,
-  total: document.querySelector("[data-scan-total]")?.innerText ?? "",
+  total: [...document.querySelector("[data-scan-total]").children].map(el => el.innerText).join(" · "),
   pill: document.querySelector("[data-header-pill]")?.innerText ?? "",
   numbers: [...document.querySelectorAll("[data-bundle-row]")].slice(0, 2).map(row => row.querySelector("span")?.textContent.trim()),
   tallest: Math.max(...[...document.querySelectorAll("[data-bundle-row]")].map(row => Math.round(row.getBoundingClientRect().height))),
@@ -209,21 +209,30 @@ await page.waitForSelector("[data-qr-list] [data-qr]", 15000);
 const detailBundle = await page.evaluate(`(() => {
   const card = [...document.querySelectorAll("[data-qr-list] article")]
     .find(a => a.querySelector("[data-qr]")?.dataset.qr === ${JSON.stringify(probes.inB.code)});
+  if (card?.closest("[data-lane-group]").hidden) card.closest("[data-lane-group]").previousElementSibling.click();
   return card ? { text: card.innerText } : null;
 })()`);
 assert.ok(detailBundle, `plan detail (UI) lists bundle ${probes.inB.code}`);
 assert.match(detailBundle.text, new RegExp(`${fmt(probes.inB.pcs)} PCS`), `detail shows planned pcs: ${detailBundle.text}`);
-// Handoff step 8: summary, lane table and NIIMBOT as the primary action (Stock Out progress is D1).
+// Handoff step 8: summary, lane table and NIIMBOT as the primary action (Penpot 07, D1 revised 2026-12-12).
 const planChrome = await page.evaluate(`({
   lanes: document.querySelectorAll("[data-lane]").length,
   niimbot: document.querySelector("[data-niimbot]")?.innerText ?? "",
   more: [...document.querySelectorAll("summary")].some(s => s.textContent.includes("More details")),
-  stockOut: /Stock Out/.test(document.querySelector("#screen").innerText),
+  progress: [...document.querySelectorAll("[data-progress]")].map(p => p.parentElement.firstElementChild.textContent),
 })`);
 assert.ok(planChrome.lanes > 0, `plan detail lists its lanes: ${JSON.stringify(planChrome)}`);
 assert.match(planChrome.niimbot, /^Print to NIIMBOT · \d+ labels$/, `NIIMBOT is the primary action: ${planChrome.niimbot}`);
 assert.ok(planChrome.more, "Business Central fields sit behind More details");
-assert.ok(planChrome.stockOut, "plan detail shows the Stock Out progress row");
+assert.deepEqual(planChrome.progress, ["Stock In"], "mobile plan detail shows only Stock In progress");
+assert.equal(await page.evaluate('document.querySelector("[data-back] svg").childElementCount > 0'), true, "Back icon is visible");
+await page.click("[data-toggle-select]");
+await page.fill("[data-from]", "1");
+await page.fill("[data-to]", "1");
+await page.click("[data-apply]");
+assert.equal(await page.evaluate('document.querySelectorAll("[data-select][aria-checked=true]").length'), 1, "range selects one QR, not a lane");
+assert.equal(await page.evaluate('document.querySelector("[data-to]").value'), "1", "range remains visible");
+await page.click("[data-toggle-select]");
 await page.click("[data-print]");
 await page.waitForSelector('iframe[title="Bundle QR print sheet"]', 15000);
 const sheet = await page.evaluate(`document.querySelector('iframe[title="Bundle QR print sheet"]')?.srcdoc ?? ""`);
@@ -236,6 +245,12 @@ console.log(`PASS SYNC-03.4 (UI): opened plan card, pressed Print, sheet has ${p
 async function scanToList(flow, code) {
   await page.gotoUrl(mobile(flow === "in" ? "/stock-in" : "/stock-out"));
   await page.waitForSelector("#manual", 15000);
+  assert.equal(await page.evaluate(`(() => {
+    const rect = selector => document.querySelector(selector).getBoundingClientRect();
+    const screen = document.querySelector("#screen");
+    return rect(".camera").height === 196 && rect("#manual").top === rect("[data-manual] button").top
+      && screen.scrollWidth === screen.clientWidth;
+  })()`), true, "Penpot scanner at 390px keeps the manual input and Add on one row");
   await page.fill("#manual", code);
   await page.click("[data-manual] button");
   await page.waitForSelector('[role="alertdialog"] button', 15000);
@@ -260,6 +275,7 @@ async function scanOnce(flow, code, edit = null) {
     await page.click('[data-tour="stock-change-quantity"]');
     await page.waitForSelector('[data-tour="stock-actual-pcs"]', 15000);
     await page.fill('[data-tour="stock-actual-pcs"]', edit.piecesCount);
+    assert.equal(await page.evaluate('document.querySelector("[data-confirm] button").disabled'), true, "changed quantity needs a reason");
     await page.fill('[data-tour="stock-quantity-reason"]', edit.reason);
     await sleep(300);
   }
@@ -349,7 +365,7 @@ await page.click('[data-range="yesterday"]');
 await page.waitFor('location.hash.includes("range=yesterday")', 15000);
 await sleep(700);
 assert.equal(await historyEntries(), 1, "Yesterday shows only the movement from yesterday");
-const yesterdaySummary = await page.evaluate(`document.querySelector("[data-history-summary]")?.innerText ?? ""`);
+const yesterdaySummary = await page.evaluate(`[...document.querySelector("[data-history-summary]").children].map(el => el.innerText).join(" · ")`);
 assert.match(yesterdaySummary, /1 transaction · Stock In \d+ pcs · Stock Out \d+ pcs/, `date summary counts: ${yesterdaySummary}`);
 await page.click('[data-range="week"]');
 await page.waitFor('location.hash.includes("range=week")', 15000);
@@ -408,8 +424,8 @@ await page.click(`[data-adjust="${adjustPicks[0].code}"]`);
 await page.waitForSelector('[role="alertdialog"]', 15000);
 const adjustDialog = await page.evaluate(`document.querySelector('[role="alertdialog"]').innerText`);
 assert.match(adjustDialog, /Adjust this bundle\?/, `adjust dialog title: ${adjustDialog}`);
-assert.match(adjustDialog, /CANCEL/);
-assert.match(adjustDialog, /ADJUST/);
+assert.match(adjustDialog, /Cancel/);
+assert.match(adjustDialog, /Adjust$/);
 await page.click('[role="alertdialog"] [data-tour="mobile-alert-1"]');
 await page.waitForSelector("[data-from-stock-in]", 15000);
 assert.equal(await hashNow(), "#/adjustment/create?from=stock-in", "Adjust opens Create Adjustment from Stock In");
@@ -503,6 +519,11 @@ async function createAdjustmentViaUi(source, { lengthMm, qty, pcs }, label) {
   await page.waitForSelector(`[data-tour="mobile-adjustment-${recordId}"]`, 15000);
   await page.click(`[data-tour="mobile-adjustment-${recordId}"]`);
   await page.waitForSelector('[data-tour="mobile-adjustment-qr"]', 15000);
+  // Print must be available even while the QR preview section is collapsed.
+  await page.click("[data-print]");
+  await page.waitForSelector('iframe[title="Bundle QR print sheet"]', 15000);
+  const printed = await page.evaluate(`[...document.querySelectorAll('iframe[title="Bundle QR print sheet"]')].at(-1).srcdoc`);
+  assert.ok(!printed.includes(source.code), `${label}: source QR excluded`);
   await page.click('[data-tour="mobile-adjustment-qr"]');
   await page.waitForSelector('[data-tour="mobile-adjustment-qr-results"] [data-qr]', 15000);
   const shown = await page.evaluate(`[...document.querySelectorAll('[data-tour="mobile-adjustment-qr-results"] [data-qr]')].map(el => ({ code: el.dataset.qr,
@@ -515,6 +536,10 @@ async function createAdjustmentViaUi(source, { lengthMm, qty, pcs }, label) {
     return a?.generatedBundles?.map(b => ({ code: b.bundleCode, pcs: b.piecesCount })) ?? [];
   `);
   assert.ok(stored.length >= 1, `${label}: stored record has generated bundle(s)`);
+  assert.equal(printed.match(/<article>/g)?.length, stored.length, `${label}: one label per result`);
+  for (const b of stored) {
+    assert.ok(printed.includes(b.code) && printed.includes(b.pcs + " PCS") && printed.includes("Bundle QR code"), `${label}: print result QR and pieces`);
+  }
   const match = shown.find(s => stored.some(b => b.code === s.code));
   assert.ok(match, `${label}: Bundle QR Codes (UI) match stored generated bundle(s) ${JSON.stringify(stored)}, got ${JSON.stringify(shown)}`);
   assert.ok(match.text.includes(`${fmt(pcs)} PCS`), `${label}: QR card shows ${fmt(pcs)} PCS: ${match.text}`);

@@ -1,5 +1,5 @@
 // SYNC-08.4 / SYNC-08.5: the signed-in worker's own Stock In / Stock Out transactions, filtered by date.
-import { html, icon, loadingScreen, emptyState, fmt, dateTime } from "../ui.js";
+import { html, icon, chips, dateDmy, loadingScreen, emptyState, fmt, dateTime } from "../ui.js";
 import { listStockHistory, session } from "../data.js";
 
 export const HISTORY_EMPTY = "No transactions yet.\nCompleted Stock In and Stock Out scans will appear here.";
@@ -16,14 +16,14 @@ const bounds = (range, from, to) => {
   return { from: today, to: today };
 };
 
-const entry = row => html`<article data-history-entry class="rounded-xl border border-neutral-20 bg-white p-4">
+const entry = row => html`<article data-history-entry class="panel space-y-1 p-3.5">
   <div class="flex items-center justify-between gap-2">
-    <p class="flex items-center gap-2 font-bold">${icon(row.type === "Stock In" ? "arrow-down-circle-outline" : "arrow-up-circle-outline", `text-xl ${row.type === "Stock In" ? "text-green-600" : "text-neutral-70"}`)}${row.type}</p>
-    <span class="text-lg font-bold tabular-nums">${fmt(row.qty)} pcs</span>
+    <p class="flex items-center gap-2 text-sm font-bold">${icon(row.type === "Stock In" ? "arrow-down-circle" : "arrow-up-circle-outline", `text-xl ${row.type === "Stock In" ? "text-green-600" : "text-neutral-70"}`)}${row.type}</p>
+    <b class="text-base">${fmt(row.qty)} pcs</b>
   </div>
-  <p class="mt-1 font-semibold wrap-anywhere">${row.panelDescription}</p>
-  <p class="mt-1 text-sm text-neutral-70">${row.lengthMm != null ? `${fmt(row.lengthMm)} mm` : "-"} · ${dateTime(row.createdAt)}</p>
-  ${row.bundleCode ? html`<p class="mt-1 text-xs text-neutral-50">${row.bundleCode}</p>` : ""}
+  <p class="text-sm font-semibold wrap-anywhere">${row.panelDescription}</p>
+  <p class="text-[13px] text-neutral-60">${row.lengthMm != null ? `${fmt(row.lengthMm)} mm` : "-"} · ${dateTime(row.createdAt)}</p>
+  ${row.bundleCode ? html`<p class="text-xs text-neutral-60">${row.bundleCode}</p>` : ""}
 </article>`;
 
 export default function StockHistory(ctx) {
@@ -41,17 +41,13 @@ export default function StockHistory(ctx) {
   };
   return {
     title: "Stock History", back: "/home",
-    body: html`<div class="space-y-3 p-4">
-      <div class="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Date range">
-        ${RANGES.map(([value, text]) => html`<button type="button" data-range="${value}" aria-pressed="${value === range}" class="shrink-0 rounded-full border px-3 py-1.5 text-sm font-semibold ${value === range ? "border-green-600 bg-green-50 text-green-800" : "border-neutral-20 bg-white text-neutral-60"}">${text}</button>`)}
-      </div>
+    body: html`<div class="space-y-3 px-4 pt-1 pb-4">
+      ${chips(RANGES, range, "range", "Date range")}
       <div class="grid grid-cols-2 gap-2">
-        <label class="block"><span class="block text-[10px] font-semibold uppercase tracking-wide text-neutral-50">From</span>
-          <input type="date" data-date-from value="${from}" class="mt-0.5 w-full rounded-lg border border-neutral-20 px-2 py-2 text-sm"></label>
-        <label class="block"><span class="block text-[10px] font-semibold uppercase tracking-wide text-neutral-50">To</span>
-          <input type="date" data-date-to value="${to}" class="mt-0.5 w-full rounded-lg border border-neutral-20 px-2 py-2 text-sm"></label>
+        <label class="filter-field"><span class="caption">From</span><input type="date" data-date-from value="${from}"></label>
+        <label class="filter-field"><span class="caption">To</span><input type="date" data-date-to value="${to}"></label>
       </div>
-      <p data-history-summary class="text-sm font-semibold tabular-nums text-neutral-70"></p>
+      <p data-history-summary class="text-[13px] font-bold"></p>
       <div class="space-y-3" data-history>${loadingScreen()}</div></div>`,
     mount(root) {
       let alive = true;
@@ -60,8 +56,8 @@ export default function StockHistory(ctx) {
         if (!alive) return;
         const inPcs = rows.filter(r => r.type === "Stock In").reduce((sum, r) => sum + r.qty, 0);
         const outPcs = rows.filter(r => r.type === "Stock Out").reduce((sum, r) => sum + r.qty, 0);
-        root.querySelector("[data-history-summary]").textContent = `${fmt(rows.length)} transaction${rows.length === 1 ? "" : "s"} · Stock In ${fmt(inPcs)} pcs · Stock Out ${fmt(outPcs)} pcs`;
-        list.innerHTML = rows.length ? html`${rows.map(entry)}` : emptyState("time-outline", HISTORY_EMPTY);
+        root.querySelector("[data-history-summary]").innerHTML = html`<span class="mr-auto">${fmt(rows.length)} transaction${rows.length === 1 ? "" : "s"}</span><b>Stock In ${fmt(inPcs)} pcs</b><b>Stock Out ${fmt(outPcs)} pcs</b>`;
+        list.innerHTML = rows.length ? html`${rows.map(entry)}` : emptyState("time-outline", from && from === to ? `${HISTORY_EMPTY} Nothing on ${dateDmy(from + "T00:00:00")}: try Last 7 days or All.` : HISTORY_EMPTY);
       });
       root.addEventListener("click", event => {
         const chip = event.target.closest("[data-range]");

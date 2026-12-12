@@ -49,7 +49,7 @@ kecuali yang ditandai **(usulan desain)**.
 
 | ID | Pertanyaan | Keputusan |
 |---|---|---|
-| D1 | Plan Detail menampilkan progress Stock Out? Desain hanya Stock In; SYNC-07/SYNC-08 meminta progress planned, stocked in, stocked out, invalid sama di web dan app. | Tambah satu baris baca-saja "Stock Out 0/20" di bawah Stock In memakai `progressRow`. |
+| D1 | Plan Detail menampilkan progress Stock Out? Desain hanya Stock In; SYNC-07/SYNC-08 meminta progress planned, stocked in, stocked out, invalid sama di web dan app. | ~~Tambah baris Stock Out di bawah Stock In.~~ Dibatalkan pengguna 12 Des 2026 agar sesuai papan 07. Hanya tampilkan progres Stock In. |
 | D2 | Label alasan ubah jumlah: "Reason for adjustment" (sekarang) atau "Reason for quantity change" (usulan desain)? Label ada di `js/components/bundle-quantity-editor.js`, dipakai juga oleh web `inventory-movement-modal.js`. | Ganti hanya pada mode mobile (`mobile` flag yang sudah ada di komponen), web tetap. |
 | D3 | Flag jenis per baris hasil adjustment (Repacking / Recutting / Crushing) menggantikan chip "New Length" **(usulan desain)**. | Terapkan; aturan sama dengan `classification` di `js/api/adjustments.js`. |
 | D4 | Adjust dari Stock In saat draft tab Adjustment sudah berisi bundle. | Pakai kunci draft terpisah `adjustment-stock-in`, draft tab Adjustment tidak disentuh. |
@@ -97,7 +97,7 @@ ada "Selesai jika".
    dari data plan, bukan daftar tetap. Kartu plan: tombol "Print QR labels" ke detail. Task:
    [SYNC-01.5](inventory-planning/production-plan-report.md). Selesai jika: kalimat "Done when" lolos.
 8. **Plan Detail (07, 07b, 07c).** `mobile/screens/batch.js`: ringkasan Lanes / Bundles / Pieces, progress Stock In
-   (+ D1), tabel lane (lane, produk, panjang · packing instruction, bundles, in) yang bisa dibuka ke kartu QR; tombol
+   (D1 direvisi 12 Des 2026), tabel lane (lane, produk, panjang · packing instruction, bundles, in) yang bisa dibuka ke kartu QR; tombol
    utama "Print to NIIMBOT · n labels", lalu Print / Download / Share. Mode pilih tetap per kartu QR seperti sekarang
    (centang per lane di papan 07b adalah usulan desain; jangan dikerjakan tanpa persetujuan). Sheet NIIMBOT yang ada
    tetap dipakai.
@@ -136,7 +136,7 @@ Order Replacement, Self Collection dan staging data tidak disentuh. Diff: `mobil
 
 | Keputusan / langkah | Hasil dan bukti |
 |---|---|
-| D1 Stock Out di Plan Detail | Baris baca-saja **Stock Out n/n** di bawah Stock In memakai `progressRow`; selalu tampil. |
+| D1 Stock Out di Plan Detail | ~~Baris baca-saja Stock Out n/n di bawah Stock In.~~ Dibatalkan 12 Des 2026 sesuai papan 07. |
 | D2 label alasan | Mobile memakai "Reason for quantity change"; web tetap "Reason for adjustment" (`bundle-quantity-editor.js`, flag `mobile`). |
 | D3 flag hasil adjustment | Baris hasil menampilkan Repacking / Recutting (aturan yang sama dengan `classification` di `js/api/adjustments.js`); Crushing tetap lewat keadaan "Crushing only". Bukti: acceptance Repacking dan Recutting. |
 | D4 draft Adjust dari Stock In | Draft terpisah `adjustment-stock-in`; draft tab Adjustment tidak disentuh. Bukti: acceptance SYNC-04.5. |
@@ -145,7 +145,7 @@ Order Replacement, Self Collection dan staging data tidak disentuh. Diff: `mobil
 | 4 Struk dan scan ditolak | Kotak hasil berwarna, tiga angka Total / Completed / Failed untuk kedua flow, daftar bernomor, alasan gagal di bawah baris; dialog scan memakai kotak merah / kuning / hijau. Teks tidak berubah. |
 | 5–6 Home dan Stock History | Lihat SYNC-08.6 dan SYNC-08.5 di tabel di atas. |
 | 7 Planning | Lihat SYNC-01.5 di tabel di atas. |
-| 8 Plan Detail | Ringkasan Lanes / Bundles / Pieces, progress Stock In + Stock Out, tabel lane (lane, produk, panjang · packing, bundles, in) yang menggulir ke kartu QR lane itu, tombol utama **Print to NIIMBOT · n labels**, lalu Print / Download / Share; field BC di **More details**. Mode pilih tetap per kartu QR; sheet NIIMBOT tidak berubah. |
+| 8 Plan Detail | Ringkasan Lanes / Bundles / Pieces, progress Stock In (Stock Out dihapus 12 Des 2026), tabel lane (lane, produk, panjang · packing, bundles, in) yang menggulir ke kartu QR lane itu, tombol utama **Print to NIIMBOT · n labels**, lalu Print / Download / Share; field BC di **More details**. Mode pilih tetap per kartu QR; sheet NIIMBOT tidak berubah. |
 | 9 Create Adjustment | Flag jenis per baris hasil; daftar kosong, scan sumber, Add New Bundle, Crushing dan dialog Confirm yang ada tetap dipakai. |
 
 Perintah verifikasi (11 Des 2026, port 5599): `node scripts/check-modules.mjs --complete` PASS; `node scripts/inventory-check.mjs`

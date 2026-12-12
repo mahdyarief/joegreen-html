@@ -3,30 +3,30 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#FAFAFA">
+  <meta name="theme-color" content="#FBFBFB">
   <title>JOE Green Scanner</title>
   <link rel="icon" href="../assets/favicon.ico">
-  <!-- Mock of the Expo app in ../../inventory-scanner. Tokens: its src/constants/palette.json and sizes.json. -->
+  <link rel="preload" as="font" href="fonts/dm-sans.woff2" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="scanner.css">
   <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.11/dist/index.global.js"></script>
-  <script type="module" src="https://cdn.jsdelivr.net/npm/ionicons@7.4.0/dist/ionicons/ionicons.esm.js"></script>
   <style type="text/tailwindcss">
     @theme {
-      --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      --color-neutral-0: #FFFFFF; --color-neutral-10: #FAFAFA; --color-neutral-20: #EBEBEB; --color-neutral-30: #D3D3D9;
-      --color-neutral-40: #B4B4BC; --color-neutral-50: #9999A4; --color-neutral-60: #777682; --color-neutral-70: #5F5F70;
+      --font-sans: "DM Sans", system-ui, sans-serif;
+      --color-neutral-0: #FFFFFF; --color-neutral-10: #FBFBFB; --color-neutral-20: #ECECEC; --color-neutral-30: #D3D3D8;
+      --color-neutral-40: #B4B4BC; --color-neutral-50: #777682; --color-neutral-60: #777682; --color-neutral-70: #5F5F70;
       --color-neutral-80: #454458; --color-neutral-90: #27273E; --color-neutral-100: #0C0C26;
       --color-green-50: #EBF7ED; --color-green-100: #C2E7C7; --color-green-200: #A4DBAB; --color-green-300: #7BCA85;
-      --color-green-400: #61C06D; --color-green-500: #3BAD49; --color-green-600: #35A042; --color-green-700: #2F9D34;
+      --color-green-400: #61C06D; --color-green-500: #3BB047; --color-green-600: #1F7A2B; --color-green-700: #1F7A2B;
       --color-green-800: #206128; --color-green-900: #184A1F;
       --color-lime-300: #C5DE74; --color-lime-500: #A9CD30;
-      --color-red-400: #F87171; --color-red-500: #EF4444; --color-red-600: #DC2626;
+      --color-red-400: #F87171; --color-red-500: #DC2626; --color-red-600: #DC2626;
       --color-blue-50: #EBF0FA; --color-blue-600: #2563EB; --color-blue-800: #1E40AF;
       --color-amber-50: #FFF8E1; --color-amber-500: #F59E0B; --color-amber-800: #F57F17;
     }
     @layer base {
       html, body { height: 100%; }
-      body { background: #e9e9ee; color: var(--color-neutral-90); -webkit-tap-highlight-color: transparent; }
-      ion-icon { flex: none; }
+      body { background: #e9e9ee; color: var(--color-neutral-100); -webkit-tap-highlight-color: transparent; }
+
       :focus-visible { outline: 2px solid var(--color-green-600); outline-offset: 2px; }
       ::selection { background: color-mix(in oklab, var(--color-green-600) 25%, transparent); }
       input[type=number]::-webkit-inner-spin-button { appearance: none; }
@@ -37,10 +37,10 @@
 <body class="font-sans antialiased">
   <!-- Desktop only: back to the web app, outside the phone frame (on a phone, the login screen has the link). -->
   <div class="fixed left-6 top-6 z-10 hidden items-center gap-2 md:flex">
-    <a href="../#/auth/login" class="flex items-center gap-2 rounded-lg border border-neutral-20 bg-white px-3 py-2 text-sm font-semibold text-neutral-80 hover:bg-neutral-10"><ion-icon name="arrow-back" aria-hidden="true"></ion-icon>Back to web</a>
-    <a href="../#/journeys" class="flex items-center gap-2 rounded-lg border border-neutral-20 bg-white px-3 py-2 text-sm font-semibold text-neutral-80 hover:bg-neutral-10"><ion-icon name="map-outline" aria-hidden="true"></ion-icon>Guided journeys</a>
+    <a href="../#/auth/login" class="flex items-center gap-2 rounded-lg border border-neutral-20 bg-white px-3 py-2 text-sm font-semibold text-neutral-80 hover:bg-neutral-10">Back to web</a>
+    <a href="../#/journeys" class="flex items-center gap-2 rounded-lg border border-neutral-20 bg-white px-3 py-2 text-sm font-semibold text-neutral-80 hover:bg-neutral-10">Guided journeys</a>
   </div>
   <!-- Phone frame on desktop, full screen on a phone. -->
-  <div id="frame" class="relative mx-auto flex h-dvh w-full max-w-[430px] flex-col overflow-hidden bg-white md:my-6 md:h-[860px] md:max-h-[calc(100dvh-3rem)] md:rounded-[2.25rem] md:border-[10px] md:border-neutral-100 md:shadow-2xl"></div>
+  <div id="frame" class="relative mx-auto flex h-dvh w-full max-w-[390px] flex-col overflow-hidden bg-white md:my-4 md:h-[844px] md:max-h-[calc(100dvh-2rem)] md:rounded-[2.25rem] md:ring-[9px] md:ring-neutral-100 md:shadow-2xl"></div>
 </body>
 </html>

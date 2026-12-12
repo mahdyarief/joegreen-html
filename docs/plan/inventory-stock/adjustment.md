@@ -226,6 +226,7 @@ original SO. The production backend and native Adjustment integration remain ope
   Verified 2026-12-11 in `scripts/mobile-acceptance-check.mjs` and `--repack-chain`: Repacking and Recutting created
   separate adjustments (RPK-2612-0001, RPK-2612-0002); each result QR is listed in its own mobile Adjustment detail
   and completes Stock In; the INVALID source QR is rejected.
+  Updated 2026-12-12. Print generated QR labels from mobile Adjustment Detail using the Planning print controls.
 - [x] **SYNC-04.5** (added 2026-12-11, user decision; prototype 2026-12-11) Mobile Stock In scanned list (scissors button per row): "Adjust this bundle" (needs
   `inventory.repacking.create`) confirms, removes the bundle from the Stock In draft and opens Create Adjustment with
   it as the source; Save returns to the Stock In scanner with a link to the new QR. Review Stock In stays a review (quantity change

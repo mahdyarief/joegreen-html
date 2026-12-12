@@ -283,6 +283,8 @@ The mobile Planning list shows the product name and description alongside the it
 can identify products by name. Source: `workflow/feedback/wa-feedback#2.md`.
 
 The plan detail in the app groups bundles by lane (lane, product, length, bundles, stocked in).
+**Decided 2026-12-12 (user)** Mobile Plan Detail shows only Stock In progress, matching Penpot boards 07, 07b and 07c.
+Stock Out counts remain available to the web report and stock history.
 
 The mobile Planning list filters by **date** (the plan's production due date), **yard** and **shift**, the three
 things a plan is made for, next to search and the Stock In status filter (user request 2026-12-11).
@@ -319,6 +321,8 @@ get new QR in the same path, so they can be scanned and stocked out later. Web a
 records. Repack-to-fewer and crush require a reason (INV-04, Q26).
 
 Repack and recut result QR labels are available in the same mobile **Adjustment** detail that produced them.
+Workers with `inventory.qr_batch.print` can print the generated labels directly from this detail, including when
+opened from the Adjustment list (user feedback 2026-12-12). Crushing alone produces no new label.
 
 **Adjust from Stock In (user decision 2026-12-11).** A worker with the adjustment permission can start an adjustment
 from the **Stock In scanned list** (scissors button on the bundle row): "Adjust this bundle" asks for confirmation, removes the bundle from the Stock In scan list and
@@ -373,7 +377,7 @@ Mobile Home shows **Recent activity**: the worker's last 3 history entries with 
 (user request 2026-12-11).
 
 Acceptance: after the steps in SYNC-02 to SYNC-07, the web item stock, the web plan report and the app batch/plan
-detail show the same counts, with one history row per movement. Complete a Stock In and a Stock Out in the app and
+detail agree on the counts they display, with one history row per movement. Complete a Stock In and a Stock Out in the app and
 verify both entries and their recorded quantities in that worker's history. Sign in as another worker and verify
 their history contains their own transactions.
 

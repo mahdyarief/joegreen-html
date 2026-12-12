@@ -283,6 +283,7 @@ never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
   Struck 2026-12-11: the mobile creation flow is superseded by SYNC-01.4.
 - [x] **SYNC-01.2** (2026-12-09, mock) Mobile plan detail groups bundles by lane (lane code, product, length, bundles, stocked in), with
   the QR image and PDF actions kept (`mobile/screens/batch.js`; verified in Journey 1.5 & `--chain`).
+  Updated 2026-12-12 by user decision. Mobile Plan Detail shows Stock In progress only (Penpot 07).
 - [x] ~~**SYNC-01.3** (2026-12-09, mock) Hide mobile Create Production Plan from planners and packers and keep it
   behind `inventory.qr_batch.create` for admins as a fallback (Q16, Q24).~~ Struck 2026-12-11: all production-plan
   creation moves to the web (SYNC-01.4).

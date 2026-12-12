@@ -13,6 +13,13 @@ How to record a change:
 
 ## Log
 
+### 2026-12-12 — Mobile Plan Detail and Adjustment printing
+
+- User decision superseding D1 for [SYNC-01.2](inventory-planning/production-plan-report.md) and SYNC-08.
+  Mobile Plan Detail shows Stock In progress only, matching Penpot 07. Shared Stock Out data and web reports stay unchanged.
+- User feedback on [SYNC-04.4](inventory-stock/adjustment.md). Workers with QR print permission can print result
+  labels from Adjustment Detail via browser print or the mobile NIIMBOT simulation. Both changes are implemented in the mock.
+
 ### 2026-12-11 — Mobile redesign decisions D1–D4 (no requirement text change)
 
 - User approved the four implementation decisions of the Penpot mobile redesign (handoff in
