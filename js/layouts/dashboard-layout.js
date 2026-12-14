@@ -20,16 +20,21 @@ const sidebarItem = (m) =>
     : sidebarLink(m);
 const sidebarLink = (m) => html`<li><a href="#${m.path}" data-path="${m.path}" data-tour="nav${m.path.replaceAll("/", "-")}" class="relative min-h-9 gap-2.5 whitespace-normal px-3 py-1.5 text-sm font-medium [&>span]:whitespace-normal before:absolute before:inset-y-0 before:left-0 before:w-1.5 before:rounded-r-[10px] before:bg-primary before:opacity-0 aria-[current=page]:before:opacity-100">${icon(m.icon, 'class="size-4 shrink-0"')}<span>${m.label}</span></a></li>`;
 
+const PREVIEW_SIZE = 5;
+
 function notificationPopover() {
   return html`
     <div id="notif" class="popover">
       <button type="button" id="notif-trigger" class="btn relative size-9" data-variant="outline" data-size="icon-lg" aria-label="Notifications" aria-expanded="false" aria-controls="notif-popover">
         ${icon("bell")}<span id="notif-dot" class="absolute right-2 top-2 hidden size-2 rounded-full bg-destructive"></span>
       </button>
-      <div id="notif-popover" data-popover aria-hidden="true" data-side="bottom" data-align="end" class="w-80 max-w-[calc(100vw-2rem)]">
-        <header><h2>Notifications</h2></header>
-        <ul id="notif-list" class="scrollbar scrollbar-thin flex max-h-80 flex-col gap-1 overflow-y-auto"></ul>
-        <a href="#/notifications" id="notif-all" class="btn w-full" data-variant="outline">View All</a>
+      <div id="notif-popover" data-popover aria-hidden="true" data-side="bottom" data-align="end" class="w-96 min-w-0 max-w-[calc(100vw-6rem)]">
+        <div class="mb-2 flex items-center justify-between gap-2 px-2 py-1">
+          <h2 class="text-sm font-semibold">Notifications</h2>
+          <span id="notif-count" class="text-xs font-medium text-muted-foreground"></span>
+        </div>
+        <ul id="notif-list" class="scrollbar scrollbar-thin my-1 max-h-[min(28rem,calc(100dvh-12rem))] divide-y overflow-y-auto"></ul>
+        <a href="#/notifications" id="notif-all" class="btn h-9 w-full" data-variant="outline">View all notifications ${icon("arrowRight")}</a>
       </div>
     </div>`;
 }
@@ -65,16 +70,18 @@ function projectPicker(projects, active) {
 }
 
 async function loadNotifications(root) {
-  const [list, unread] = await Promise.all([api.notifications.list(), api.notifications.unreadCount()]);
-  root.querySelector("#notif-dot").classList.toggle("hidden", unread.count === 0);
-  root.querySelector("#notif-list").innerHTML = list.length
-    ? html`${list.slice(0, 20).map((n) => html`
-        <li><a href="#/notifications" class="block rounded-md p-2 hover:bg-accent ${n.isRead ? "" : "bg-muted"}">
-          <b class="text-sm">${n.title}</b>
-          <p class="text-xs text-muted-foreground">${n.message}</p>
-          <p class="text-[10px] text-muted-foreground">${new Date(n.createdAt).toLocaleString()}</p>
+  const { data, meta } = await api.notifications.page({ status: "unread", pageSize: PREVIEW_SIZE });
+  if (!root.querySelector("#notif")) return;
+  root.querySelector("#notif-dot").classList.toggle("hidden", !meta.total);
+  root.querySelector("#notif-count").textContent = `${meta.total} unread`;
+  root.querySelector("#notif-list").innerHTML = data.length
+    ? html`${data.map(n => html`
+        <li><a href="#/notifications" data-notif-id="${n.id}" class="block rounded-md p-2 hover:bg-accent">
+          <span class="flex items-center gap-2 text-sm font-semibold"><span class="size-2 shrink-0 rounded-full bg-primary"></span>${n.title}</span>
+          <p class="ml-4 line-clamp-2 text-xs text-muted-foreground" title="${n.message}">${n.message}</p>
+          <time class="ml-4 block text-xs text-muted-foreground" datetime="${n.createdAt}">${new Date(n.createdAt).toLocaleString()}</time>
         </a></li>`)}`
-    : html`<li class="p-4 text-center text-sm text-muted-foreground">No notifications</li>`;
+    : html`<li class="p-4 text-center text-sm text-muted-foreground">No new notifications</li>`;
 }
 
 export default async function mount(root) {
@@ -122,10 +129,25 @@ export default async function mount(root) {
   activeProject?.addEventListener("change", onProjectChange);
 
   const onClick = async (e) => {
-    const t = e.target.closest("[data-action],#sidebar-toggle,#notif-all");
+    const t = e.target.closest("[data-action],#sidebar-toggle,#notif-all,[data-notif-id]");
     if (!t) return;
     if (t.id === "sidebar-toggle") return root.querySelector(".sidebar").toggle?.();
-    if (t.id === "notif-all") return api.notifications.markAllRead().then(() => loadNotifications(root));
+    if (t.closest("#notif")) {
+      const alreadyOpen = location.hash === t.hash;
+      const trigger = root.querySelector("#notif-trigger");
+      if (trigger.getAttribute("aria-expanded") === "true") trigger.click();
+      if (t.id === "notif-all") {
+        const visible = root.querySelectorAll("#notif-list [data-notif-id]");
+        await Promise.all([...visible].map(link => api.notifications.markRead(link.dataset.notifId)));
+        if (root.querySelector("#notif-trigger") !== trigger) return;
+        if (alreadyOpen && location.hash === t.hash) {
+          const { refresh } = await import("../router.js");
+          refresh();
+        }
+        await loadNotifications(root);
+      }
+      return;
+    }
     if (t.dataset.action === "theme") return window.basecoat?.theme.toggle();
     if (t.dataset.action === "reset") {
       if (!await confirm({ title: "Reset prototype data?", description: "All free-use changes (orders, plans, stock, master data and mobile scan drafts) will return to the original seed.", action: "Reset data", destructive: true })) return;

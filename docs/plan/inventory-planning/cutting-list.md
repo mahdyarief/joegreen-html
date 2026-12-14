@@ -116,7 +116,7 @@ Check: `scripts/inventory-check.mjs`, `scripts/inventory-render-check.mjs`.
   Updated 2026-12-11. The horizontal summary is visible on screen and in print with Lane, DIA (mm), Thick (mm),
   and Wire as rows. The detail starts with Lane, Panel Type, DIA (mm), Wire / Non, and Machine No. / Operator.
   Thick (mm) is available in the summary. Actual Cut and Short follow PCS on detail rows. The table omits
-  lane subtotals. The wire descriptions **wire kecil** and **WIRE BESAR** appear in bold.
+  lane subtotals. Updated 2026-12-14. Both tables show **WIRE KECIL** and **WIRE BESAR** in bold uppercase on screen and in print.
   Detail columns are centred except Customer and Packing, which align left.
   In both tables, the solid flag represents a diameter of 0 mm on screen and in print.
   The team layout labels the existing lane summary **Supervisor**, and groups the existing detail columns under

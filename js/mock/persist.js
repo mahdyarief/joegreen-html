@@ -19,7 +19,7 @@ import { yards } from "./yards.js";
 import { itemLengthSettings } from "./bc-mapping.js";
 import { concreteDensity, initialShiftVolumeLimitM3 } from "./concrete-density.js";
 import { systemSettings, deliveryBlackouts, userGuides, bcIntegrationLogs, bcDetails } from "./settings.js";
-import { notifications } from "./notifications.js";
+import { notifications, addNotificationSamples } from "./notifications.js";
 import { snapshotChanges } from "./persist-changes.js";
 import { addPlanningSamples } from "./staging-planning-sample.js";
 import { beforeBcProductionSeed, beforeReplacementSeed, beforeWireBlockSeed, earlierPlanningSeed, master, previousProductionSeed, singleOrderPlanningSeed, stockHistorySeed, ungroupedPlanningSeed, unscannedPlanningSeed } from "./staging-data.js";
@@ -163,6 +163,8 @@ export function restoreMockSnapshot(snapshot) {
   for (const [key, target] of Object.entries(ARRAYS)) {
     if (Array.isArray(arrays[key])) target.splice(0, target.length, ...arrays[key]);
   }
+  // Older saves with read notifications contain only the original staging rows.
+  addNotificationSamples();
   if (upgradePlanning) restoreSamplePo();
   reconcileConfirmedOrders({ orders, salesOrders });
   const savedLengths = objects.bcMapping?.standardLengths;

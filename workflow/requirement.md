@@ -883,7 +883,7 @@ Problems in the Excel that the web version removes:
   **Machine No. / Operator** in the detail table and show the saved Packing Option text in **Packing**.
   Show length, pcs and the result fields on cutting rows. Omit the lane subtotal row.
   Centre the detail columns except Customer and Packing, which align left.
-  Set the wire descriptions **wire kecil** and **WIRE BESAR** in bold.
+  Show **WIRE KECIL** and **WIRE BESAR** in bold uppercase on screen and in print (user decision 2026-12-14).
   Production List is a single worksheet. The user removed the Packing List tab on 2026-12-11.
   Bundle QR details remain in the plan's **Bundles** tab. Generated labels can be printed from **Stock In &
   Validation** or Mobile Planning.
@@ -1277,6 +1277,13 @@ The web must cover what the app cannot, or what the meeting asked for and is not
 ## 8. Master Data & Settings
 
 Configuration the process depends on. Actors: admin, sales, planner.
+
+### Notification inbox (user request 2026-12-14)
+
+The header bell shows the total unread count and at most five newest unread notifications for the signed-in
+user. Customer accounts see only the active project. **View all notifications** closes the preview, marks
+only the displayed entries as read and opens `/notifications`. The full inbox includes read and unread items,
+newest first, with ten per page by default. Keep the link available when the preview is empty.
 
 ### MD-01 BC product mapping rules configurable, nothing skipped silently — Gap
 

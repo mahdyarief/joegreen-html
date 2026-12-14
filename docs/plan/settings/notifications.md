@@ -2,13 +2,13 @@
 
 | | |
 |---|---|
-| Menu path | `/notifications` (not in sidebar; reached from the header bell popover "View All" / item click) |
+| Menu path | `/notifications` (not in sidebar; reached from the header bell popover "View all notifications" / item click) |
 | Visible to | INTERNAL and EXTERNAL |
 | Permission | none |
 | Work package | WP-8 (gap fix on existing foundation page) |
 | Depends on | `pageTitle`, `api.notifications` (exists) |
 | Size | 103 LOC, complexity Low |
-| Status | Implemented with URL pagination, size chooser and retry; browser QA pending |
+| Status | Implemented with URL pagination, size chooser and retry. Preview and pagination checked 2026-12-14. |
 
 Source: `fe-feat-166/app/routes/_dashboard.notifications._index/{route,notification-list}.tsx`; header popover `fe-feat-166/app/routes/_dashboard/header.tsx:70-175`.
 
@@ -30,11 +30,28 @@ Source: `fe-feat-166/app/routes/_dashboard.notifications._index/{route,notificat
 - Empty: AntD List default empty ("No data") → keep fe-html `No notifications` (matches header popover copy, `header.tsx:110`).
 - Pagination (`:64-75`), right-aligned below list: page + pageSize in **component state** (not URL), default 1 / 10, size changer on.
 
-### Header popover (already in `js/layouts/dashboard-layout.js`; listed for parity only — do not edit that file, use "Requests to foundation")
+### Header popover in `js/layouts/dashboard-layout.js`
 - Source loads `list({ page: 1, pageSize: 20 })` + unread count. Item click → close + navigate `/notifications`. **View All** → `PATCH /v1/notifications/read` once **per unread id** in the loaded list, then navigate (`header.tsx:146-160`). Empty state `No notifications`.
-- fe-html calls `markAllRead()` (marks every row, not only the 20 loaded) — acceptable deviation.
+- Updated 2026-12-14 by user request. Show the five most recent unread entries, plus the full unread count.
+  **View all notifications** marks only the previewed entries as read and opens the inbox even with no unread entries.
 
-## Gaps: existing `fe-html/js/pages/notifications.js` vs source
+### Order events in the source application
+
+The backend uses `usecases/notification/NotifyOrderEventUseCase.ts` and the direct insert in
+`usecases/order/CreateOrderUseCase.ts`. The inbox is scoped by user and, for customers, active project.
+
+| Event | Trigger | Recipient |
+|---|---|---|
+| ORDER_CREATED | Customer creates an order | Active customer approvers on that project |
+| ORDER_SENT | Customer approves or an internal user creates the order | Active admin approvers |
+| ORDER_REJECTED_BY_CUSTOMER | Customer rejects | Order creator |
+| ORDER_REJECTED_BY_ADMIN | Admin rejects | Order creator |
+| ORDER_REVISION_SUBMITTED | Customer resubmits a rejected order | Active customer approvers on that project |
+
+The mock adds historical sent events and admin rejections from `orderLogs`. Customer-only events require
+corresponding customer activity, absent in the staging samples.
+
+## Original gaps: existing `fe-html/js/pages/notifications.js` vs source
 | # | Gap | Fix |
 |---|---|---|
 | 1 | Title `Notifications`, no description | `pageTitle({ title: "Notification", description: "Track, manage, and process all orders in one place." })`; `document.title = "Notification | JOE Green"` |
@@ -61,11 +78,11 @@ None.
 - AntD `List` → `<ul class="flex flex-col divide-y">`; AntD `Pagination` → reuse `dataTable` pager markup (`data-page` buttons) or Prev/Next `.btn` pair.
 
 ## Acceptance checklist
-- [ ] Title `Notification` + description exact.
-- [ ] Unread rows tinted and show `New`; read rows plain.
-- [ ] Long message truncated to one line.
-- [ ] 25 mock rows → 3 pages at 10/page; `?page=2` survives reload.
-- [ ] Header popover still works (its `api.notifications.list()` call unchanged).
+- [x] Title `Notification`. ~~Use the order list description verbatim.~~ Replaced 2026-12-14 with inbox-specific copy.
+- [x] Unread rows tinted and show `New`; read rows plain.
+- [x] Long messages truncate on desktop and wrap on narrow screens (2026-12-14).
+- [x] 25 Admin mock rows → 3 pages at 10/page; `?page=2` survives reload.
+- [x] Header preview and navigation. ~~Keep the unpaged list call.~~ Replaced 2026-12-14 by an unread page of five so the count and preview come from the same query.
 
 ## Out of scope / deviations / open questions
 - Page size chooser implemented; URL `pageSize` is preserved and changing size resets page to 1.

@@ -14,8 +14,8 @@ export default async function NotificationsPage(el, { query, navigate, path }) {
   let disposed = false;
 
   el.innerHTML = html`
-    ${pageTitle({ title: "Notification", description: "Track, manage, and process all orders in one place." })}
-    <div class="flex flex-col gap-3 px-4 py-6 lg:px-6">
+    ${pageTitle({ title: "Notification", description: "Review order updates and approval requests." })}
+    <div class="flex flex-col gap-3 p-4 lg:px-6">
       <div id="list" class="flex flex-col gap-3" aria-busy="true">
         ${[0, 1, 2].map(() => html`<div class="skeleton h-14 w-full"></div>`)}
       </div>
@@ -53,20 +53,20 @@ export default async function NotificationsPage(el, { query, navigate, path }) {
     listEl.innerHTML = data.length
       ? html`${data.map(
           (n) => html`
-            <div class="flex items-start gap-3 px-4 py-3 ${n.isRead ? "" : "bg-primary/10"}" data-notification="${n.id}">
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center justify-between gap-2">
+            <div class="flex items-start gap-3 px-4 py-2 ${n.isRead ? "" : "bg-primary/10"}" data-notification="${n.id}">
+              <div class="grid min-w-0 flex-1 items-center gap-x-4 gap-y-0.5 sm:grid-cols-[minmax(0,1fr)_auto]">
+                <div class="flex items-center gap-2">
                   <p class="truncate text-sm font-semibold">${n.title}</p>
                   ${n.isRead ? "" : html`<span class="badge shrink-0 border-chart-4/50 bg-chart-4/10 *:text-chart-4" data-variant="outline">New</span>`}
                 </div>
-                <p class="mb-1 truncate text-xs text-muted-foreground">${n.message}</p>
-                <p class="text-xs text-muted-foreground/80">${n.createdAt ? new Date(n.createdAt).toLocaleString() : "-"}</p>
+                <p class="text-xs text-muted-foreground sm:col-start-1 sm:truncate" title="${n.message}">${n.message}</p>
+                <time class="text-xs text-muted-foreground sm:col-start-2 sm:row-start-1 sm:row-span-2" datetime="${n.createdAt}">${n.createdAt ? new Date(n.createdAt).toLocaleString() : "-"}</time>
               </div>
             </div>`,
         )}`
       : html`<p class="p-10 text-center text-muted-foreground">No notifications</p>`;
 
-    pagerEl.innerHTML = paginationControls(meta, { showTotal: false, pageSizeOptions: [10, 20, 50, 100] });
+    pagerEl.innerHTML = paginationControls(meta, { pageSizeOptions: [10, 20, 50, 100] });
   } catch (err) {
     if (disposed) return;
     listEl.setAttribute("aria-busy", "false");

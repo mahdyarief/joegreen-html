@@ -99,7 +99,15 @@ assert.match(blockCut, />500</);
 assert.match(blockNonLane, /cutting-lane-flag">BLOCK<.*cutting-wire">—<\/td>.*>500</s);
 assert.match(regularNonLane, /cutting-wire">—<\/td>.*>501</s);
 assert.doesNotMatch(floorSheet, /cutting-lane-total|BLOCK \+ WIRE/);
-assert.match(wiredSummary, /<b>wire kecil<\/b>/);
+assert.match(wiredSummary, /<b>WIRE KECIL<\/b>/);
+assert.match(regularCut, /<b>WIRE KECIL<\/b>/);
+for (const wireCode of ["W45", "W60"]) {
+  const rows = floor.rows.map(row => row.wireKind === "WIRE" ? { ...row, wireCode } : row);
+  const sheet = String(renderCuttingSheet({ ...floor, rows, yard: floorYard, shiftVolumeLimitM3: 80 }, floorSlot));
+  const [summary, detail] = sheet.split('<tbody class="cutting-lane-block">');
+  assert.match(summary, /<b>WIRE BESAR<\/b>/);
+  assert.match(detail, /<b>WIRE BESAR<\/b>/);
+}
 assert(brokenProductReasons("PANEL").some(([code])=>code==="CRACK_BROKEN_PANEL"));assert(brokenProductReasons("ACCESSORY").some(([code])=>code==="TOO_COARSE"));assert(!brokenProductReasons("ACCESSORY").some(([code])=>code==="CRACK_BROKEN_PANEL"));
 const stagedPlan = plannings[0];
 const draft = { ...structuredClone(stagedPlan), id: "50000000-0000-4000-8000-000000001001", productionDueDate: planningToday(), shift: "NIGHT", status: "DRAFT", permissions: { canEdit: true, canDelete: true } };

@@ -45,6 +45,33 @@ async function clickDialog(name) {
 }
 try {
   await page.login("admin@joegreen.test");
+  await page.waitForSelector("#notif-list [data-notif-id]");
+  await page.click("#notif-trigger");
+  const preview = await page.evaluate(`[...document.querySelectorAll("#notif-list [data-notif-id]")].map(link => link.dataset.notifId)`);
+  const unread = await page.evaluate(`(async () => (await (await import("/js/api.js")).api.notifications.list({ status: "unread" })).map(n => String(n.id)))()`);
+  assert.ok(unread.length > 5);
+  assert.deepEqual(preview, unread.slice(0, 5));
+  await page.click("#notif-all");
+  await page.waitForSelector("[data-notification]");
+  assert.equal(await page.evaluate("location.hash"), "#/notifications");
+  assert.equal(await page.evaluate('document.querySelector("#notif-trigger").getAttribute("aria-expanded")'), "false");
+  assert.equal(await page.evaluate('document.querySelectorAll("[data-notification]").length'), 10);
+  await page.waitFor(`document.querySelector("#notif-count").textContent === "${unread.length - 5} unread"`);
+  await page.click('[aria-label="Page 2"]');
+  await page.waitFor('location.hash === "#/notifications?page=2"');
+  await page.goto("/notifications?page=2");
+  await page.waitForSelector('[aria-label="Page 2"][aria-current="page"]');
+  await page.click('[aria-label="Page 3"]');
+  await page.waitFor('document.querySelectorAll("[data-notification]").length === 5');
+  await page.click("#notif-trigger");
+  await page.click("#notif-all");
+  await page.waitFor('location.hash === "#/notifications" && document.querySelector("#notif-dot").classList.contains("hidden")');
+  await page.click("#notif-trigger");
+  assert.match(await page.evaluate('document.querySelector("#notif-list").textContent'), /No new notifications/);
+  await page.click("#notif-all");
+  await page.waitFor('document.querySelectorAll("[data-notification]").length === 10 && !document.querySelector("[data-notification] .badge")');
+  console.log("PASS: five newest unread notifications, View all, read state, empty preview and pagination");
+
   for (const report of ["order-trend", "customer-activity", "product-contribution"]) {
     await go(`/reports/${report}`);
     await assertCompact("#customer-filter-trigger, #product-filter-trigger, #status-filter, #report-from, #report-to, #trend-customer-trigger");

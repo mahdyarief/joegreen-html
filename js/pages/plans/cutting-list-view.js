@@ -84,7 +84,7 @@ const uniq = values => [...new Set(values.filter(value => value != null))];
 const th = (title, className = "") => html`<th class="px-3 py-2 bg-table-header text-table-header-foreground border-b text-xs font-semibold tracking-wide ${className}">${title}</th>`;
 
 // Floor names for W30 / W45 / W60: user decision 2026-12-10.
-const wireNames = { W30: "wire kecil", W45: "WIRE BESAR", W60: "WIRE BESAR" };
+const wireNames = { W30: "WIRE KECIL", W45: "WIRE BESAR", W60: "WIRE BESAR" };
 function wireSpec(row) {
   if (row.wireKind === "NON" || !row.wireCode) return "—";
   const wireName = wireNames[row.wireCode];

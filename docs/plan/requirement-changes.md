@@ -13,6 +13,17 @@ How to record a change:
 
 ## Log
 
+### 2026-12-14 — Notification preview
+
+- User request for [WP-8 Notifications](settings/notifications.md). Limit the header preview to the five newest
+  unread entries and open the paginated inbox with **View all notifications**. Follow the source header's
+  read behavior for previewed items. Extend the sample inbox using existing order events.
+
+### 2026-12-14 — Production List wire labels
+
+- User request for [PRD-08.28](inventory-planning/cutting-list.md). Use bold uppercase **WIRE KECIL**
+  for W30 and **WIRE BESAR** for W45 and W60 in the summary and detail, on screen and in print.
+
 ### 2026-12-12 — Mobile Plan Detail and Adjustment printing
 
 - User decision superseding D1 for [SYNC-01.2](inventory-planning/production-plan-report.md) and SYNC-08.
