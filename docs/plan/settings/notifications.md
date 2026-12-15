@@ -51,6 +51,14 @@ The backend uses `usecases/notification/NotifyOrderEventUseCase.ts` and the dire
 The mock adds historical sent events and admin rejections from `orderLogs`. Customer-only events require
 corresponding customer activity, absent in the staging samples.
 
+## Role settings · 2026-12-15
+
+- [x] Apply [role preferences](../master-data/role-management.md) when delivering each event above.
+- [x] Keep historical notifications and per-user read state. Seed the Marketing Admin preview with five
+  distinct sent orders because staging has no login for that role.
+- [x] Verify both rejection paths, revision, approval, project scope and persisted preferences in
+  `scripts/notification-check.mjs`. Journey 3.7 generates a customer order for the active project.
+
 ## Original gaps: existing `fe-html/js/pages/notifications.js` vs source
 | # | Gap | Fix |
 |---|---|---|

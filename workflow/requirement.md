@@ -1285,6 +1285,18 @@ user. Customer accounts see only the active project. **View all notifications** 
 only the displayed entries as read and opens `/notifications`. The full inbox includes read and unread items,
 newest first, with ten per page by default. Keep the link available when the preview is empty.
 
+**Role notification settings (2026-12-15, prototype).** In Role Management, show the five existing order
+events with all eligible alerts enabled on first use. Role readers can inspect the configuration. Role
+editors can mute individual alerts or restore defaults without changing permissions or inbox history.
+Use the same initial rules for new roles. Persist choices in the browser.
+
+- Customer orders and resubmitted revisions go to customer approvers assigned to that project.
+- Customer approval or internal order creation goes to internal admin approvers.
+- Rejections by a customer or admin go only to the order creator.
+
+Seed separate sample inboxes for Marketing Admin, Admin and Production Planning. Use a guided order
+to demonstrate the Customer Approver inbox. The subscription controls extend the prototype only.
+
 ### MD-01 BC product mapping rules configurable, nothing skipped silently — Gap
 
 Source: notes, `[3:53]`; code check 2026-12-06 (user: "make it configurable, jadi gak ada yang skip2 lagi"). BC

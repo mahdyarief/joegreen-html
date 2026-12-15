@@ -170,3 +170,11 @@ Struck 2026-12-05: invented data. `js/mock/roles.js` now holds only the 3 roles 
 `SEEDED_ROLE_PERMISSION_CODE_MAP`, `tests/fixtures/rbac.ts`). Sales / Warehouse are `ROLE_ID` constants only. The
 role list is one page now; create roles in the screen to test paging. User-guide "Visible to roles" therefore lists
 Admin only (no seeded customer role holds `settings.user_guide.read`).
+
+
+## Notification Settings · 2026-12-15
+
+- [x] Open `/master-data/role-management/notifications` from Role Management with `master_data.role.read`.
+- [x] Preselect eligible order events for each role. Show unavailable events as a dash.
+- [x] Require `master_data.role.update` to save or restore defaults. Persist opt-outs with the role.
+- [x] Verify save, reload and restore defaults in Chrome at 1440×900.

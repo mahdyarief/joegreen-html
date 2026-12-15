@@ -13,6 +13,14 @@ How to record a change:
 
 ## Log
 
+### 2026-12-15 — Role notification settings and sample inboxes
+
+- The client wants to review which roles receive order alerts. Start [Role Management](master-data/role-management.md)
+  with eligible events enabled. Keep permissions, recipient scope and read history intact when alerts change.
+- Connect [Notifications](settings/notifications.md) to order actions and demonstrate the saved settings
+  in [Journey 3](guided-journey/journey-3-access.md). The source backend supplies event rules. The role
+  preferences are a proposed extension in the mock.
+
 ### 2026-12-14 — Notification preview
 
 - User request for [WP-8 Notifications](settings/notifications.md). Limit the header preview to the five newest

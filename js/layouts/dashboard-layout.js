@@ -163,7 +163,9 @@ export default async function mount(root) {
     }
   };
   root.addEventListener("click", onClick);
-  loadNotifications(root);
+  const refreshNotifications = () => loadNotifications(root);
+  window.addEventListener("notifications-changed", refreshNotifications);
+  refreshNotifications();
 
   root.querySelectorAll(".sidebar details").forEach(group => group.addEventListener("toggle", () => {
     if (group.open) emit("nav:group-opened", { path: group.dataset.path });
@@ -172,6 +174,7 @@ export default async function mount(root) {
   return {
     outlet: root.querySelector("#outlet"),
     destroy() {
+      window.removeEventListener("notifications-changed", refreshNotifications);
       activeProject?.removeEventListener("change", onProjectChange);
       root.removeEventListener("click", onClick);
     },

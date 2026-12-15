@@ -49,6 +49,7 @@ export default async function NotificationsPage(el, { query, navigate, path }) {
     const { data, meta } = await api.notifications.page({ page, pageSize });
     if (disposed) return;
     listEl.setAttribute("aria-busy", "false");
+    listEl.dataset.tour = "notification-inbox";
     listEl.className = "flex flex-col divide-y rounded-lg border";
     listEl.innerHTML = data.length
       ? html`${data.map(

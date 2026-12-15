@@ -5,6 +5,19 @@ export const notifications = [...activity.notifications];
 
 // Source: staging-order-volume.js orderLogs, NotifyOrderEventUseCase.ts recipients and locales/en.json.
 export function addNotificationSamples() {
+  addOrderHistory();
+  // Mock only: staging tb_role Marketing Admin has approve_admin but no login.
+  // Reuse five distinct order_sent examples for its isolated role preview.
+  const UserId = "preview-019d4240-f995-71c9-8efe-62576944e76a";
+  if (notifications.some(row => row.UserId === UserId)) return;
+  const samples = new Map(notifications.filter(n => n.type === "ORDER_SENT").map(n => [n.RefId, n]));
+  let id = Math.max(0, ...notifications.map(n => n.id));
+  for (const sample of [...samples.values()].slice(-5)) {
+    notifications.push({ ...sample, id: ++id, UserId, isRead: false });
+  }
+}
+
+function addOrderHistory() {
   if (notifications.length !== activity.notifications.length) return;
   const orders = new Map(orderData.orders.map(order => [order.id, order]));
   const sent = activity.notifications.filter(n => n.type === "ORDER_SENT");

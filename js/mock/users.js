@@ -16,8 +16,9 @@ export function profileFor(roleData) {
   const base = external ? customer : actor ?? account("Admin");
   if (!base) return null;
   return {
-    id: external ? "preview-" + roleData.id : base.id,
-    fullName: external ? base.name || base.company : base.fullName,
+    // Mock only: do not share the fallback Admin inbox or its read state.
+    id: external || !actor ? "preview-" + roleData.id : base.id,
+    fullName: external ? base.name || base.company : actor?.fullName ?? roleData.name,
     company: external ? base.company : null,
     postalCode: external ? base.postalCode : null,
     avatar: "assets/default-avatar.png", roleName: roleData.name, RoleId: roleData.id, permissionType: roleData.roleType,

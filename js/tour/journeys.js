@@ -123,6 +123,6 @@ export const journeys = [
     no: 2, title: "Stock correction", goal: "Fix stock when bundles are recut or broken.", chapters: stockCorrection,
   },
   {
-    no: 3, title: "Access", goal: "Inspect the roles used by the web and scanner previews.", chapters: accessJourney,
+    no: 3, title: "Access", goal: "Configure scanner access and compare order notifications by role.", chapters: accessJourney,
   },
 ];

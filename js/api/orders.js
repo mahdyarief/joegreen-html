@@ -13,6 +13,7 @@ import { replacementClaimLimit, shortDeliveryReason } from "../lib/replacement-c
 import { registerReleasedSalesOrder, salesOrderFor, isOpenSalesOrder } from "./released-sales-orders.js";
 import { mockBcSalesOrderNo } from "../lib/sales-order-source.js";
 import { bcPushRun, settleBcPushRun } from "./bc-pull.js";
+import { notifyOrder } from "./order-notifications.js";
 const internal = () => auth.user?.permissionType === "INTERNAL";
 const error = (message, code, details) => Promise.reject(Object.assign(new Error(message), { code, details }));
 const match = (value, search) => !search || String(value ?? "").toLowerCase().includes(search.toLowerCase());
@@ -116,7 +117,13 @@ export const orders = {
   },
   approval(id, { action, note }) {
     const r = find(id); if (!r) return fail("Order not found"); if (!permissions(r).canReview) return error("Order status does not allow this action");
-    if (action === "reject") { if (!note?.trim()) return error("Please provide reasons for rejection"); r.rejectNote = note; log(r, internal() ? "order_rejected_by_admin" : "order_rejected_by_customer", note); return delay(decorate(r)); }
+    if (action === "reject") {
+      if (!note?.trim()) return error("Please provide reasons for rejection");
+      r.rejectNote = note;
+      log(r, internal() ? "order_rejected_by_admin" : "order_rejected_by_customer", note);
+      notifyOrder(r, r.status.toUpperCase(), note);
+      return delay(decorate(r));
+    }
     if (internal()) {
       if (["quantity_shortage", "line_mapping_required", "availability_check_failed"].includes(r.bcScenario)) {
         const mapping = r.bcScenario === "line_mapping_required", unavailable = r.bcScenario === "availability_check_failed";
@@ -138,7 +145,9 @@ export const orders = {
       }
       bcRuns.set(r.id, { status: "PENDING", calls: 0, log: bcPushRun({ domain: "SO_STAGING", sourceType: "ORDER", sourceId: r.id }) }); return delay({ id: r.id, orderCode: r.orderCode, status: r.status, bcSoStagingStatus: "PENDING", isBcProcessing: true });
     }
-    log(r, "order_sent"); return delay({ ...decorate(r), isBcProcessing: false });
+    log(r, "order_sent");
+    notifyOrder(r, "ORDER_SENT");
+    return delay({ ...decorate(r), isBcProcessing: false });
   },
   cancel(id) { const r = find(id); if (!r) return fail("Order not found"); if (r.status === "order_confirmed") return error("A confirmed order cannot be cancelled."); if (r.status === "order_cancelled") return error("Order already cancelled"); if (!permissions(r).canCancel) return error("Order status does not allow this action"); log(r, "order_cancelled"); return delay(decorate(r)); },
   allowCustomerEdit(id) { const r = find(id); return error(r?.status === "order_confirmed" ? "Order cannot be edited in the current status" : "Order status does not allow this action"); },
@@ -175,7 +184,9 @@ export const orders = {
       const Items = body.items.map((r, i) => snapshotItem(productById(r.ProductMasterId), r.quantity, r.lengthMm, id, i));
       const row = { ...body, id, orderCode: `ORD${String(id).padStart(6, "0")}`, ProjectId: projectId, Project: { ...project, Customer: customers.find(c => String(c.id) === String(project.customerId ?? project.CustomerId)) }, status: "order_created", truckCount: body.orderCreationMode === "SPLIT" ? 1 : body.truckCount,
         truckSize: truck?.size ?? null, truckMaxLoadTon: truck?.maxLoadTon ?? null, truckBelowToleranceTon: truck?.belowToleranceTon ?? null, truckAboveToleranceTon: truck?.aboveToleranceTon ?? null, customerPoSuffix: suffix, customerPoNumber: body.customerPoBase ? `${body.customerPoBase}-${suffix}` : null, Items, CreatedByAccountId: auth.user?.id, createdAt: now(), updatedAt: null, bcSalesOrderNo: null, rejectNote: null };
-      delete row.items; rows.push(row); log(row, "order_created"); if (internal()) log(row, "order_sent"); created.push({ id, orderCode: row.orderCode });
+      delete row.items; rows.push(row); log(row, "order_created"); if (internal()) log(row, "order_sent");
+      notifyOrder(row, row.status.toUpperCase());
+      created.push({ id, orderCode: row.orderCode });
     }
     return delay({ orders: created });
   },
@@ -200,7 +211,11 @@ export const orders = {
     if (r.fulfillmentMethod === "SELF_COLLECTION") Object.assign(r, { TruckId: null, truckCount: null, truckSize: null, truckMaxLoadTon: null, truckBelowToleranceTon: null, truckAboveToleranceTon: null });
     else if (Object.hasOwn(patch, "TruckId")) { const truck = trucks.find(t => t.id === patch.TruckId); if (truck) Object.assign(r, { truckSize: truck.size, truckMaxLoadTon: truck.maxLoadTon, truckBelowToleranceTon: truck.belowToleranceTon, truckAboveToleranceTon: truck.aboveToleranceTon }); }
     if (Object.hasOwn(patch, "customerPoBase")) r.customerPoNumber = patch.customerPoBase ? `${patch.customerPoBase}-${r.customerPoSuffix}` : null;
-    if (!internal() && body.isRevisionSubmit && ["order_rejected_by_admin", "order_rejected_by_customer"].includes(r.status)) log(r, "order_created"); return delay(decorate(r));
+    if (!internal() && body.isRevisionSubmit && ["order_rejected_by_admin", "order_rejected_by_customer"].includes(r.status)) {
+      log(r, "order_created");
+      notifyOrder(r, "ORDER_REVISION_SUBMITTED");
+    }
+    return delay(decorate(r));
   },
   dropdown(f = {}) { return delay(rows.filter(r => visible(r) && (!f.projectId || Number(r.ProjectId) === Number(f.projectId)) && (!f.status || r.status === f.status) && (!f.search || match(r.orderCode, f.search) || match(r.customerPoNumber, f.search))).slice(0, f.pageSize ?? 100).map(({ id, orderCode, customerPoNumber, ProjectId, status, createdAt }) => ({ id, orderCode, customerPoNumber, ProjectId, status, createdAt }))); },
   dropdownItems({ orderId, search, pageSize = 100 }) { const r = find(orderId); return r ? delay(r.Items.filter(i => match(i.snapProductName, search) || match(i.itemCode, search)).slice(0, pageSize)) : fail("Order not found"); },
