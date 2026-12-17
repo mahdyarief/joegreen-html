@@ -22,14 +22,14 @@ import { systemSettings, deliveryBlackouts, userGuides, bcIntegrationLogs, bcDet
 import { notifications, addNotificationSamples } from "./notifications.js";
 import { snapshotChanges } from "./persist-changes.js";
 import { addPlanningSamples } from "./staging-planning-sample.js";
-import { beforeBcProductionSeed, beforeReplacementSeed, beforeWireBlockSeed, earlierPlanningSeed, master, previousProductionSeed, singleOrderPlanningSeed, stockHistorySeed, ungroupedPlanningSeed, unscannedPlanningSeed } from "./staging-data.js";
+import { beforeBcProductionSeed, beforeExtraSeed, beforeReplacementSeed, beforeWireBlockSeed, earlierPlanningSeed, master, previousProductionSeed, singleOrderPlanningSeed, stockHistorySeed, ungroupedPlanningSeed, unscannedPlanningSeed } from "./staging-data.js";
 import { addReplacementClaimSample, addSelfCollectionOrder } from "./staging-replacement-claims.js";
 import { addMultiOrderPlan } from "./staging-multi-order-plan.js";
 import { groupSingleOrderPlans } from "./staging-grouped-plans.js";
 import { addProductionProgress } from "./staging-production-progress.js";
 import { addVariedOrderPlan } from "./staging-varied-order-plan.js";
 import { addBcProductionOrderSample, applyBcProductionLaneSamples } from "./bc-production-order-sample.js";
-import { addFullYardPlan, addFullYardWireBlock, addLaneLengthPlan, addMixedTypePlan, applyFullYardCementTypes } from "./staging-lane-length-plan.js";
+import { addFullYardPlan, addFullYardWireBlock, addLaneLengthPlan, addMixedTypePlan, applyFullYardCementTypes, applyFullYardExtraSample } from "./staging-lane-length-plan.js";
 import { sampleCustomerPo } from "./staging-order-po.js";
 import { reconcileConfirmedOrders } from "../lib/sales-order-source.js";
 import { applyPanelProductNames } from "../lib/panel-types.js";
@@ -37,7 +37,7 @@ import { applyDefaultPacking } from "../lib/packing-instruction.js";
 
 export const STATE_KEY = "jg-proto-staging-2026-12-07";
 export const MODE_KEY = "jg-mode";
-export const SEED_VERSION = 26; // Seed 25 shipped the M2 sample without the pending replacement and self-collection samples.
+export const SEED_VERSION = 27; // Mock only: the existing M2-02 stock bundle now demonstrates an EXTRA PO.
 const planningSeedVersions = new Set([11, 12]);
 
 const ARRAYS = {
@@ -51,13 +51,14 @@ const ARRAYS = {
 const OBJECTS = { bcMapping: itemLengthSettings, bcDetails, concreteDensity };
 const MAPS = { validations };
 const changes = snapshotChanges(mockSnapshot());
+const beforeExtraChanges = snapshotChanges({ ...mockSnapshot(), arrays: { ...ARRAYS, ...beforeExtraSeed } });
 const beforeWireBlockChanges = snapshotChanges({ ...mockSnapshot(), arrays: { ...ARRAYS, ...beforeWireBlockSeed } });
 // Mock only: seeds 22 and 25 reference the orders and claims before the replacement sample.
 const beforeReplacementArrays = { ...beforeReplacementSeed.arrays, replacementClaims: beforeReplacementSeed.replacementClaims };
 const beforeReplacementChanges = snapshotChanges({ ...mockSnapshot(), arrays: { ...ARRAYS,
   ...beforeWireBlockSeed, ...beforeReplacementArrays } });
 const beforeReplacementWithWireBlockChanges = snapshotChanges({
-  ...mockSnapshot(), arrays: { ...ARRAYS, ...beforeReplacementArrays },
+  ...mockSnapshot(), arrays: { ...ARRAYS, ...beforeExtraSeed, ...beforeReplacementArrays },
 });
 const defaultPanelDescriptions = new Map(panelTypes.filter(row => row.description).map(row => [row.code, row.description]));
 // Mock only: older compact saves encode unchanged rows by their position in the original seed.
@@ -77,14 +78,15 @@ const formats = new Map([
   [11, earlierChanges], [12, earlierChanges], [13, earlierFormat(singleOrderPlanningSeed)],
   [14, earlierFormat(ungroupedPlanningSeed)], [15, unscannedChanges], [16, previousChanges],
   [17, snapshotChanges({ ...mockSnapshot(), arrays: beforeBc })],
-  [18, snapshotChanges({ ...mockSnapshot(), arrays: { ...ARRAYS, panelTypes: legacyPanelTypes } })],
+  [18, snapshotChanges({ ...mockSnapshot(), arrays: { ...ARRAYS, ...beforeExtraSeed, panelTypes: legacyPanelTypes } })],
   [19, beforeWireBlockChanges],
   [20, beforeWireBlockChanges],
   [21, beforeWireBlockChanges],
   [22, beforeReplacementChanges],
   [23, beforeWireBlockChanges],
-  [24, changes],
+  [24, beforeExtraChanges],
   [25, beforeReplacementWithWireBlockChanges],
+  [26, beforeExtraChanges],
   [SEED_VERSION, changes],
 ]);
 
@@ -230,6 +232,7 @@ export function restoreMockSnapshot(snapshot) {
     addReplacementClaimSample(master, { orders, salesOrders, orderLogs }, replacementClaims);
   }
   if (formats.has(snapshot.seed) && snapshot.seed < 24) addFullYardWireBlock(master, { plannings, items, bundles });
+  if (snapshot.seed < 27) applyFullYardExtraSample({ plannings, bundles });
   applyFullYardCementTypes(plannings);
   restorePanelDescriptions();
   applyDefaultPacking(plannings);

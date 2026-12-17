@@ -2,6 +2,34 @@
 
 See [Shift and lane reservations in the mock](production-planning-shifts.md).
 
+PM review: [prototype information and pending EO confirmations](../../confirmations/production-planning.md).
+The confirmation file separates review questions from current implemented behavior.
+
+Extra review sample: open processed plan **PP-20261227-013**, production date **2026-12-28**, **M2 / Day**.
+Lane **M2-02** contains its regular sales-order allocation plus one **500 mm Extra bundle** of the same product
+(`PX2006414600XXXXW30`, using the catalog's maximum PCS per bundle). Inspect **Lanes**, **Sources → Extra**, and
+**Bundles → source type Extra**. In **Production Plan Report**, select the same date, yard and shift, then open
+lane M2-02. The existing short stock bundle is reclassified as Extra; quantities and lane utilisation are unchanged.
+Browser seed 27 includes an upgrade path for supported older saves; the legacy upgrade check exceeded its simulated
+1,000,000-character quota (1,179,480 characters), so persistence verification is incomplete. Owner reported the
+Regular/Extra PO and product breakdown visible in Lanes; other views remain visually **Pending**.
+
+The same sample's **Lanes** tab includes a mock-only BC retry preview: Regular retains its saved status and Extra
+starts as Failed. **View error → Retry (demo)** in its modal shows Processing, then Success. Preview state is keyed by
+PO ID, resets when Lanes is reopened and never changes saved PO status or calls BC. It is a presentation example,
+not an EO retry endpoint or permission decision. Owner reported the preview visible; automated verification after
+the preview changes and verification of the final modal retry flow remain **Not run**.
+Failed preview POs also expose **View error**, opening a modal with a synthetic safe message and the same
+PO-specific Retry action. The table shows only View error; Retry is available inside that modal.
+No raw BC response, credentials or private request payload is displayed.
+
+Print/Download visibility requires the real Planning permissions. The permission generator now defaults to the
+Owner's BE checkout (`backend-166-crt-integration-mapping`); from HTMLPM run `node scripts/build-permissions.mjs`,
+then reload without cache and sign in again as Admin to refresh session permissions. Owner reported generation
+completed with 95 permissions (88 internal/both, 10 external/both), then confirmed Print/Download became visible.
+This verifies reported visibility only; file output and actual PDF/BC behavior are not verified. Existing per-lane
+mock output remains printable HTML / HTML download, not a real PDF artifact.
+
 | | |
 |---|---|
 | Menu path | `/inventories/production-planning` (sidebar group: Inventory) |
@@ -360,7 +388,7 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 - [x] **PRD-05.1** (2026-12-09) Check: one yard per plan; a lane used on the same date + shift cannot be selected; changing
   products clears lanes; "reduce" lowers the quantity and the rest stays open on the SO line; legends show.
   Where: `production-planning-form.js:17` (`yardId`), `production-planning-po-lanes.js`. Done when: all five hold.
-- Result 2026-12-09 (PRD-05.1): [`scripts/prd05-planning-check.mjs`](../../scripts/prd05-planning-check.mjs) drives the wizard in
+- Result 2026-12-09 (PRD-05.1): [`scripts/prd05-planning-check.mjs`](../../../scripts/prd05-planning-check.mjs) drives the wizard in
   headless Chrome at 1440×900 and passes all five, with `page.errors` empty. Mock slot PP-20261202-002 (M1, 2026-12-07, DAY)
   leaves lanes 01–03 disabled with "Used this shift" while 04 stays "Available"; on real SO-C015/03/2026/12/000001
   (delivery 2026-12-23, `PS10064076003000N00` remaining 156) there is one `#yard` select, the Source Lines legend lists all

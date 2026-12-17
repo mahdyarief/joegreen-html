@@ -9,7 +9,7 @@ import { addProductionProgress } from "./staging-production-progress.js";
 import { addVariedOrderPlan } from "./staging-varied-order-plan.js";
 import { addBcProductionOrderSample } from "./bc-production-order-sample.js";
 import { addReplacementClaimSample, addSelfCollectionOrder } from "./staging-replacement-claims.js";
-import { addFullYardPlan, addFullYardWireBlock, addLaneLengthPlan, addMixedTypePlan, applyFullYardCementTypes, fullYardSampleCode } from "./staging-lane-length-plan.js";
+import { addFullYardPlan, addFullYardWireBlock, addLaneLengthPlan, addMixedTypePlan, applyFullYardCementTypes, applyFullYardExtraSample, fullYardSampleCode } from "./staging-lane-length-plan.js";
 import { reconcileConfirmedOrders } from "../lib/sales-order-source.js";
 import { applyPanelProductNames } from "../lib/panel-types.js";
 import { applyDefaultPacking } from "../lib/packing-instruction.js";
@@ -65,6 +65,12 @@ export const beforeWireBlockSeed = {
 addFullYardWireBlock(master, production);
 applyFullYardCementTypes(production.plannings);
 applyDefaultPacking(production.plannings);
+// Mock only: preserve compact browser saves from before the M2-02 stock bundle became an Extra sample.
+export const beforeExtraSeed = {
+  plannings: production.plannings.map(plan => plan.code === fullYardSampleCode ? structuredClone(plan) : plan),
+  bundles: production.bundles.map(bundle => bundle.ProductionPlanning?.code === fullYardSampleCode ? structuredClone(bundle) : bundle),
+};
+applyFullYardExtraSample(production);
 export const activity = stagingActivity(master.projects, orderData.orders);
 applyPanelProductNames(master.products);
 // Source: staging tb_system_setting.

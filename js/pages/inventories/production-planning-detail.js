@@ -7,7 +7,7 @@ import { imageZoom,initImageZooms } from "../../components/image-zoom.js";
 import { openModal } from "../../components/modal.js";
 import { table,dl,loading,controls,filters,input,select,backSearch } from "./inventory-ui.js";
 import { mountStockIn } from "./production-planning-stock-in.js";
-import { renderPlanningPoLanes } from "./production-planning-po-lanes.js";
+import { mountPlanningPoLanes } from "./production-planning-po-lanes.js";
 import { renderPlanningSources, mountPlanningSourceExpansion } from "./production-planning-sources.js";
 import { isUuid } from "./stock-logic.js";
 import { planningBadge,formatPlanningCount,formatPlanningVolume,formatPlanningMeters,bundleMilestone,planningOperationalProgress,formatPlanningDateTime } from "./planning-shared.js";
@@ -153,7 +153,7 @@ export default async function PlanningDetail(el, ctx) {
     }
     stopImageZooms=initImageZooms(target);await loadBundles();
   }else if(tab==="po-lane"){
-    target.innerHTML = renderPlanningPoLanes(p);
+    mountPlanningPoLanes(target, p);
   }else{
     target.innerHTML = renderPlanningSources(p, { canReadOrders: auth.has("order.order.read_any") });
     mountPlanningSourceExpansion(target, p);

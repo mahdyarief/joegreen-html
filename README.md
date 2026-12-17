@@ -18,4 +18,6 @@ Login: `admin@joegreen.test` or `customer@joegreen.test`, password `password` (p
 See [Progress & acceptance](docs/plan/progress.md) for verified outcomes and next priorities, and the
 [plan index](docs/plan/README.md) for implementation tasks.
 
+PM review: [Production Planning updates and pending confirmations](docs/confirmations/production-planning.md).
+
 Requirements: raw inputs (notes, feedback, transcripts) live in `workflow/` and are synced into [workflow/requirement.md](workflow/requirement.md). Detailed per-menu plans for building the mock app live in `docs/plan/`.

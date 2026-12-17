@@ -1,6 +1,7 @@
 import { html } from "../../lib/dom.js";
 import { formatLaneLabel } from "../../lib/lane-label.js";
 import { statusBadge } from "../../components/status-badge.js";
+import { openModal } from "../../components/modal.js";
 import { table } from "./inventory-ui.js";
 import { formatPlanningCount, formatPlanningMeters } from "./planning-shared.js";
 
@@ -54,7 +55,7 @@ export function planningLaneRows(detail) {
   return [...lanes.values()].sort((a, b) => a.laneCode.localeCompare(b.laneCode, "en", { numeric: true }));
 }
 
-function renderOrders(orders) {
+function renderOrders(orders, retryPreview) {
   if (!orders.size) return "—";
   return html`<ul class="space-y-2">${[...orders.values()].map(order => {
     const status = creationStatus[order.bcProductionOrderCreateStatus];
@@ -63,6 +64,7 @@ function renderOrders(orders) {
       <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
         <span class="text-xs text-muted-foreground">${order.poType === "EXTRA" ? "Extra for stock" : "From plan sources"}</span>
         ${status ? statusBadge(status.tone, { label: status.label }) : ""}
+        ${retryPreview && order.bcProductionOrderCreateStatus === 4 ? html`<button class="btn" data-variant="outline" data-po-error-preview="${order.id}" aria-label="View error for ${order.bcProdOrderNo}">View error</button>` : ""}
       </div>
     </li>`;
   })}</ul>`;
@@ -80,10 +82,10 @@ function renderProducts(products) {
   </li>`)}</ul>`;
 }
 
-export function renderPlanningPoLanes(detail) {
+export function renderPlanningPoLanes(detail, { retryPreview = false } = {}) {
   return table({ rows: planningLaneRows(detail), empty: "No lanes assigned.", columns: [
     { title: "LANE", className: "whitespace-nowrap font-bold", render: lane => formatLaneLabel(lane.laneCode, detail.yardCode) },
-    { title: "PRODUCTION ORDER", render: lane => renderOrders(lane.orders) },
+    { title: "PRODUCTION ORDER", render: lane => renderOrders(lane.orders, retryPreview) },
     { title: "PRODUCTS", render: lane => renderProducts(lane.products) },
     { title: "TOTAL PCS / BUNDLES", className: "text-right whitespace-nowrap", render: lane => html`<strong>${formatPlanningCount(lane.pcs)} / ${formatPlanningCount(lane.bundles)}</strong>` },
     { title: "USED / CAPACITY (m)", className: "text-right whitespace-nowrap", render: lane => {
@@ -100,4 +102,48 @@ export function renderPlanningPoLanes(detail) {
         </p>`}`;
     } },
   ] });
+}
+
+/** Mock only: preview failed Extra PO retry without changing saved data or contacting Business Central. */
+export function mountPlanningPoLanes(target, detail) {
+  const sample = detail.code === "PP-20261227-013" && detail.status === "PROCESSED";
+  const statuses = new Map();
+
+  /** Render every occurrence of a shared PO from the same preview state. */
+  function render() {
+    const preview = { ...detail, pos: detail.pos.map(po => ({ ...po,
+      bcProductionOrderCreateStatus: statuses.get(po.id) ?? (sample && po.poType === "EXTRA" ? 4 : po.bcProductionOrderCreateStatus),
+    })) };
+    target.innerHTML = html`${sample ? html`<p class="mb-3 text-sm text-muted-foreground">Mock preview: Extra PO starts as Failed. Open View error to retry. Retry (demo) simulates Processing then Success for that PO across its lanes. No request is sent to Business Central. Reopen Lanes to reset the preview.</p>` : ""}${renderPlanningPoLanes(preview, { retryPreview: sample })}`;
+    target.querySelectorAll("[data-po-error-preview]").forEach(button => {
+      /** Show a safe synthetic error, never a raw BC response or integration credential. */
+      button.onclick = () => {
+        const poId = button.dataset.poErrorPreview;
+        const po = preview.pos.find(row => row.id === poId);
+        const modal = openModal({ title: "Business Central creation failed", size: "sm",
+          body: html`<p class="font-semibold break-words">${po.bcProdOrderNo}</p><p class="mt-3">Demo error: Business Central is temporarily unavailable. Try again later.</p><p class="mt-3 text-sm text-muted-foreground">Retry targets this PO, including all lanes linked to it. This is a synthetic preview, not an actual BC response.</p>`,
+          footer: html`<button class="btn" data-variant="outline" data-close-error>Close</button><button class="btn" data-retry-error>Retry (demo)</button>`,
+        });
+        modal.footer.querySelector("[data-close-error]").onclick = () => modal.close();
+        modal.footer.querySelector("[data-retry-error]").onclick = () => {
+          modal.close();
+          retryPo(poId);
+        };
+      };
+    });
+  }
+
+  /** Simulate one PO retry from the error modal, sharing status across its lane rows. */
+  function retryPo(poId) {
+    if (statuses.get(poId) === 2 || statuses.get(poId) === 3) return;
+    statuses.set(poId, 2);
+    render();
+    const pendingView = target.firstElementChild;
+    setTimeout(() => {
+      statuses.set(poId, 3);
+      // A completed preview must not overwrite another tab or a newly mounted view.
+      if (target.isConnected && target.firstElementChild === pendingView) render();
+    }, 1200);
+  }
+  render();
 }

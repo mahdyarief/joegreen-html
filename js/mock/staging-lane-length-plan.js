@@ -133,6 +133,34 @@ export function addFullYardWireBlock({ products }, { plannings, items, bundles }
   plan.concreteVolumeM3 = Number((plan.concreteVolumeM3 + extra.concreteVolumeM3).toFixed(6));
 }
 
+/** Mock only: expose the existing M2-02 stock bundle as Extra for the Owner's planning review. */
+export function applyFullYardExtraSample({ plannings, bundles }) {
+  const plan = plannings.find(row => row.code === fullYardSampleCode && row.status === "PROCESSED");
+  const sourceId = sampleIds(0, "DAY", 0x0c00)();
+  const source = plan?.sources.find(row => row.id === sourceId && row.sourceType === "WITHOUT_SO");
+  const lane = plan?.lanes.find(row => row.laneCode === "M2-02");
+  const line = plan?.poLines.find(row => row.ProductionPlanningSourceId === sourceId);
+  if (!source || !lane || !line) return;
+
+  // Source: buildPlanningDetail uses one shared EXTRA PO with the physical lane retained on its lines.
+  let po = plan.pos.find(row => row.poType === "EXTRA");
+  if (!po) {
+    po = { id: sampleIds(0, "DAY", 0x0d00)(), ProductionPlanningLaneId: null, poType: "EXTRA",
+      bcProdOrderNo: `BC-${plan.code}-EXTRA`, bcProductionOrderCreateStatus: 3 };
+    plan.pos.push(po);
+  }
+  source.sourceType = "EXTRA";
+  source.laneId = lane.id;
+  for (const bundle of lane.bundles) {
+    if (bundle.line.id === sourceId) Object.assign(bundle.line, { sourceType: "EXTRA", laneId: lane.id });
+  }
+  line.ProductionPlanningPoId = po.id;
+  const extraBundles = new Set(plan.bundles.filter(bundle => bundle.ProductionPlanningPoLineId === line.id).map(bundle => bundle.id));
+  for (const bundle of [...plan.bundles, ...bundles]) {
+    if (extraBundles.has(bundle.id)) bundle.bcProdOrderNo = po.bcProdOrderNo;
+  }
+}
+
 function addLaneSample(config, { products, projects, accounts }, orderData, production, yards) {
   const { productionDueDate, shift, createdAt, confirmedAt } = config;
   const yard = yards.find(row => row.code === config.yardCode && row.status === "ACTIVE");
