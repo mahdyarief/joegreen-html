@@ -8,11 +8,31 @@ There are **four topics and five questions** because PM-03 has two independent d
 Please record answers under the stable question IDs below. All PM answers are currently **Pending**.
 This document does not amend the approved requirement baseline by itself.
 
+## Review baseline and response instructions
+
+The prototype updates were already pushed directly to `main` in
+[a0991e3](https://github.com/mahdyarief/joegreen-html/commit/a0991e3).
+This follow-up review collects decisions about that baseline; it does not reintroduce the prototype changes.
+
+Please open the full file using **View file** if the PR diff only shows this follow-up section.
+Reply in the PR conversation using these IDs, or update the corresponding **PM answer** fields:
+
+| Question | Requested response |
+| --- | --- |
+| PM-01 | Approve Product instead of Size, or specify the alternative |
+| PM-02 | Confirm the allocation example/wording, or describe the intended rule |
+| PM-03A | A: exclusive lane, or B: shared remaining capacity |
+| PM-03B | A: both statuses, B: configuration only, or C: usage only |
+| PM-04 | A: Processed only, or B: include allocated Draft proposals |
+
+A merge alone does not record a PM decision. Answers remain Pending until explicitly provided and reconciled
+with the affected requirements and EO coordination notes.
+
 ## Information — prototype changes
 
 ### Updates available in HTMLPM
 
-These updates are present in the local working tree prepared for review. Deployment of these changes has not been verified.
+These updates are included in the baseline commit above. Their deployment has not been verified.
 
 Open **Production Planning → PP-20261227-013 → Lanes → M2-02**.
 The production slot is **28 December 2026 / M2 / Day**.
