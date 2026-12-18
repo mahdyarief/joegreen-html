@@ -156,7 +156,9 @@ then shows "Back to SO Monitor" (`$id._index/route.tsx:31-32`).
   - Section "Products" with actions "Reset" (tooltip "Clear lane allocation results and Extra items. Selected lanes are kept.") and "Process Auto Lane" (dark).
   - Field "Yard *": searchable select, "Select yard", options "{code} - {name}" from `api.productionPlannings.yards({search})` (500 ms debounce).
   - Active yards appear in the picker. If a draft's yard has since become inactive, the planner must select an active yard and recalculate Auto Lane.
-  - Group table columns: Product (one row per Product ID), Bundles, Required (m), Lanes, and Select Lanes.
+  - Group table columns: Product (one row per Product ID), Bundles, Required (m), Lane, Cement Type *,
+    Customization, Packing Instruction, and Select Lanes. The Cement Type *, Customization and Packing Instruction
+    labels are column headers shown once; each lane row shows only its input/dropdown.
   - **Select Lanes modal** (`demo/select-lanes-modal.tsx:38-81`, 720 px wide):
     - The title identifies the selected product. The dialog shows the yard, production date, shift and number of lanes selected.
     - Each lane shows its code, available metres, capacity and status. Lanes used by a processed plan in the same date and shift are marked Used this shift. A lane already selected for another product in this plan shows that product's name and cannot also be selected here.
@@ -333,7 +335,7 @@ Port into `production-planning-logic.js`, verbatim apart from removing types. Ad
 
 ## Execution status — 2026-11-30
 
-Implemented list, four-step create/edit, source-line selection/quantity/refresh/removal, NORMAL/URGENT SO picker, Product Without SO, auto bundle, lane allocation/reduction/Extra, Draft/Process/version guards, detail tabs/bundles and lane print/download. Auto Lane exposes the grouped lane requirements and Select Lanes dialog with disabled availability/size choices and the 100-lane limit. The duplicated inline lane grid has been removed. Product and Yard selectors expose search inputs with ID-valued select controls. The final SUBMIT opens the Save Draft / Process Planning confirmation. SO sources are grouped in expandable per-order sections with individual checks, quantity edits, Refresh Lines and Remove SO. Extra rows can be added, merged and deleted, and changing sources/Yard/lanes clears stale Extra calculations. Source and PO detail rows are expandable. Mock PDF uses printable/downloadable HTML as documented. Availability recovery, uncertain Process retries and debug routes remain skipped per scope.
+Implemented list, four-step create/edit, source-line selection/quantity/refresh/removal, NORMAL/URGENT SO picker, Product Without SO, auto bundle, lane allocation/reduction/Extra, Draft/Process/version guards, detail tabs/bundles and lane print/download. Auto Lane exposes the grouped lane requirements and Select Lanes dialog with disabled availability/size choices and the 100-lane limit. The duplicated inline lane grid has been removed. Product and Yard selectors expose search inputs with ID-valued select controls. Lane settings (Cement Type *, Customization, Packing Instruction) are column headers shown once; each lane row shows only its input/dropdown. The final SUBMIT opens the Save Draft / Process Planning confirmation. SO sources are grouped in expandable per-order sections with individual checks, quantity edits, Refresh Lines and Remove SO. Extra rows can be added, merged and deleted, and changing sources/Yard/lanes clears stale Extra calculations. Source and PO detail rows are expandable. Mock PDF uses printable/downloadable HTML as documented. Availability recovery, uncertain Process retries and debug routes remain skipped per scope.
 
 - **Executed / PASS:** JavaScript syntax checks and dynamic imports for all 13 inventory routes.
 - **Executed / PASS:** `node scripts/inventory-check.mjs` — pure allocation/QR/item-code/date logic, stock balances/history, adjustment mutations, Broken Product validation, planning Draft/Process/version behavior, report conflict/validation and Monitor quantity consistency.
@@ -416,6 +418,11 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
   Verified in Chrome 1440×900 on M2-01, including saving before Auto Lane allocation and checking both PDF sizes.
 - [x] **PRD-06.7** (2026-12-11) Let the planner select OPC or GGBS per assigned lane in Auto Lane. Save the choice
   with the draft and processed plan. An unselected lane shows a neutral column in the Production List.
+- [x] **PRD-06.8** (2026-12-18) Lane settings labels are column headers in the Auto Lane group table, aligned
+  with Product, Bundles and Required (m). Labels appear once; each lane row shows only its input/dropdown. Cement Type
+  is required and defaults to OPC. Customization is optional. Packing Instruction defaults to None, with None first.
+  Presentation only; Draft save/reopen and Processed behavior are unchanged. Verified in Chrome 1440×900 by saving
+  and reopening a draft: Cement Type, Customization and Packing Instruction values persisted.
 
 - Result 2026-12-05 (PRD-06): footer has **Save Draft** on every step plus a "Draft saved / Auto-saved hh:mm" status.
   The first save creates the draft and switches the URL to its edit link; later saves (button or auto) update the

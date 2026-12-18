@@ -166,6 +166,12 @@ try {
   await page.check(candidate);
   await page.click(tour("planning-so-add"));
   await page.waitFor('document.querySelectorAll("[data-qty]").length === 2');
+  await page.click("#next");
+  await page.click("#auto-bundle");
+  await page.click("#next");
+  await page.waitForSelector("#yard");
+  await page.select("#yard", sample.yardId);
+  await page.waitFor('!document.querySelector("#save-draft")?.disabled');
   await page.evaluate(async () => {
     const { api } = await import("/js/api.js");
     const original = api.productionPlannings.create;

@@ -2,6 +2,7 @@ import { concreteDensity } from "./concrete-density.js";
 import { buildPlanningDetail, mockPlanningCode } from "../lib/production-plan-record.js";
 import { planningYardOption } from "../lib/planning-yard-options.js";
 import { mockBcSalesOrderNo, releasedSalesOrder } from "../lib/sales-order-source.js";
+import { resolveDisplaySpecification } from "../lib/product-dimension.js";
 import { allocateLanes, processAutoBundles } from "../pages/inventories/production-planning-logic.js";
 import { planningVolumeLine, summarizeConcreteVolume } from "../pages/inventories/production-planning-volume.js";
 
@@ -79,6 +80,7 @@ export function planningSampleSource(salesOrder, line, plannedQty) {
   return { id: `so-${line.id}`, sourceType: "SO", OrderId: salesOrder.id, OrderItemId: line.id, ProductMasterId: line.ProductMasterId,
     orderCode: salesOrder.orderCode, customerPoNumber: salesOrder.customerPoNumber, Project: salesOrder.Project, Customer: salesOrder.Project.Customer,
     itemCodeSnapshot: line.itemCode, productNameSnapshot: line.snapProductName, productCodeSnapshot: line.snapProductCode,
+    displaySpecification: resolveDisplaySpecification(line),
     displayOrder: line.displayOrder, lengthMm: line.lengthMm, widthMm: line.snapWidthMm, dryWeightPerM2: line.snapDryWeightPerM2, plannedQty,
     panelType, thicknessMm: line.thicknessMm, diameterMm: line.diameterMm,
     minPcsPerBundle: line.minPcsPerBundle, maxPcsPerBundle: line.maxPcsPerBundle,

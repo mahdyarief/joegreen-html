@@ -21,13 +21,14 @@ const activeOrderLines = order => order.lines.filter(line => !inactiveProduct(li
 const contains = (v, s) => String(v ?? "").toLowerCase().includes((s ?? "").toLowerCase());
 export { planningToday };
 
-export function laneUsageForSlot(yard, dueDate, shift, { yardOnly = false, includeDraft = false } = {}) {
+export function laneUsageForSlot(yard, dueDate, shift, { yardOnly = false, includeDraft = false, excludePlanId = null } = {}) {
   const lanes = new Map(yard.lanes.map(lane => [lane.BcResourceId, {
     ...lane, plannedMm: 0, otherUsedMm: 0, plans: [],
   }]));
   const active = dueDate >= planningToday();
   for (const plan of plannings) {
     const processed = plan.status === "PROCESSED";
+    if (excludePlanId && plan.id === excludePlanId) continue;
     if ((!processed && !(includeDraft && plan.status === "DRAFT")) || plan.productionDueDate !== dueDate || (plan.shift ?? "DAY") !== shift) continue;
     if (yardOnly && plan.YardConfigurationId !== yard.id) continue;
     const savedLanes = new Map(plan.lanes.map(lane => [lane.id, lane.BcResourceId ?? lane.id]));
@@ -91,15 +92,30 @@ export function laneUsageForSlot(yard, dueDate, shift, { yardOnly = false, inclu
   return [...lanes.values()];
 }
 
-function lanesForSlot(yard, dueDate, shift) {
-  return laneUsageForSlot(yard, dueDate, shift).map(({ plannedMm, plans, ...option }) => ({
+function lanesForSlot(yard, dueDate, shift, { excludePlanId = null, includeDraft = true } = {}) {
+  return laneUsageForSlot(yard, dueDate, shift, { includeDraft, excludePlanId }).map(({ plannedMm, plans, ...option }) => ({
     ...option, ready: option.ready && !plans.length,
     ...(plans.length ? { status: "NOT_READY", occupied: true } : {}),
   }));
 }
 
-function verifySlotCapacity(yard, dueDate, shift, laneRows, sources) {
-  const options = new Map((yard ? lanesForSlot(yard, dueDate, shift) : []).map(lane => [lane.BcResourceId, lane]));
+
+function slotPlansFor(productionDueDate, shift, yardId) {
+  const normalizedShift = shift ?? "DAY";
+  return plannings.filter(plan =>
+    plan.productionDueDate === productionDueDate &&
+    (plan.shift ?? "DAY") === normalizedShift &&
+    plan.YardConfigurationId === yardId);
+}
+
+function readablePlan(plan) {
+  return auth.has("inventory.production_planning.read")
+    ? { id: plan.id, code: plan.code, status: plan.status, version: plan.version }
+    : null;
+}
+
+function verifySlotCapacity(yard, dueDate, shift, laneRows, sources, excludePlanId = null) {
+  const options = new Map((yard ? lanesForSlot(yard, dueDate, shift, { excludePlanId }) : []).map(lane => [lane.BcResourceId, lane]));
   const sourceById = new Map(sources.map(source => [source.id, source]));
   const used = new Map();
   for (const row of laneRows) {
@@ -169,7 +185,10 @@ function save(input, existing) {
     sourceQuantities.set(source.OrderItemId, total);
   }
   const id = existing?.id ?? crypto.randomUUID(), yard = planningYards().find(y => y.id === input.YardConfigurationId);
-  if (status === "PROCESSED") verifySlotCapacity(yard, input.productionDueDate, shift, laneRows, sources);
+  if (!yard) throw new Error("Select a valid yard.");
+  const slotConflicts = slotPlansFor(input.productionDueDate, shift, yard.id).filter(plan => plan.id !== (existing?.id ?? null));
+  if (slotConflicts.length) throw new Error("A production plan already exists for this production date, shift and yard.");
+  if (laneRows.length) verifySlotCapacity(yard, input.productionDueDate, shift, laneRows, sources, existing?.id ?? null);
   const now = new Date().toISOString();
   const detail = buildPlanningDetail({
     id, code: existing?.code ?? mockPlanningCode(now, plannings.length + 1), version: (existing?.version ?? 0) + 1,
@@ -317,6 +336,18 @@ export const productionPlannings = {
       .sort((a, b) => b.productionDueDate.localeCompare(a.productionDueDate))[0];
     return latest && { date: latest.productionDueDate, yardId: latest.YardConfigurationId, shift: latest.shift };
   },
+  findBySlot({ productionDueDate, shift = "DAY", YardConfigurationId } = {}) {
+    const normalizedShift = shift ?? "DAY";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(productionDueDate) || !["DAY", "NIGHT"].includes(normalizedShift) || !YardConfigurationId) {
+      return fail("Select a valid production date, shift and yard.");
+    }
+    const matches = slotPlansFor(productionDueDate, normalizedShift, YardConfigurationId);
+    const state = matches.length === 0 ? "EMPTY"
+      : matches.length === 1 ? (matches[0].status === "PROCESSED" ? "PROCESSED" : "DRAFT")
+      : "CONFLICT";
+    const plan = matches.length === 1 ? readablePlan(matches[0]) : null;
+    return delay({ state, plan });
+  },
   cuttingList({ date, yardId, shift }) {
     const yard = planningYards({ historical: true }).find(yard => yard.id === yardId);
     if (!yard) return fail("Select a valid yard.");
@@ -370,9 +401,12 @@ export const productionPlannings = {
   products: ({ search, thicknessMm, diameterMm, availableLengthMm, pageSize } = {}) => delay(planningProducts().filter(p => contains(`${p.code} ${p.name}`, search) && (!thicknessMm || p.thicknessMm === thicknessMm) && (!diameterMm || p.diameterMm === diameterMm) && (!availableLengthMm || p.minLengthMm <= availableLengthMm)).slice(0, pageSize)),
   yards: ({ search } = {}) => delay(planningYards().filter(y => contains(`${y.code} ${y.name}`, search))),
   historicalYards: ({ search } = {}) => delay(planningYards({ historical: true }).filter(y => contains(y.code, search))),
-  yardLanes: (id, { productionDueDate = planningToday(), shift = "DAY" } = {}) => { const y = planningYards().find(y => y.id === id); return y ? delay({ YardConfigurationId: y.id, code: y.code, name: y.name, lanes: lanesForSlot(y, productionDueDate, shift) }) : fail("Unable to load Yard or lane options."); },
-  create: input => save(input),
-  update(id, input) { const p = plannings.find(p => p.id === id); if (!p || p.status !== "DRAFT") return fail("Production planning is already processed."); if (input.version !== p.version) return fail("Draft data has changed. Reload the Draft."); return save(input, p); },
+  yardLanes: (id, { productionDueDate = planningToday(), shift = "DAY", excludePlanId = null, includeDraft = true } = {}) => { const y = planningYards().find(y => y.id === id); return y ? delay({ YardConfigurationId: y.id, code: y.code, name: y.name, lanes: lanesForSlot(y, productionDueDate, shift, { includeDraft, excludePlanId }) }) : fail("Unable to load Yard or lane options."); },
+  create: input => {
+    if (!auth.has("inventory.production_planning.create")) return fail("You do not have permission to create a production planning.");
+    return save(input);
+  },
+  update(id, input) { const p = plannings.find(p => p.id === id); if (!p || p.status !== "DRAFT") return fail("Production planning is already processed."); if (!p.permissions?.canEdit || !auth.has("inventory.production_planning.update")) return fail("You do not have permission to edit this production planning."); if (input.version !== p.version) return fail("Draft data has changed. Reload the Draft."); return save(input, p); },
   remove(id, version) { const index = plannings.findIndex(p => p.id === id); const p = plannings[index]; if (!p || p.status !== "DRAFT" || !p.permissions.canDelete || p.version !== version) return fail("Deletion could not be confirmed. Refresh the list before trying again."); plannings.splice(index, 1); return delay({ ok: true }); },
   laneHtml(id, laneId) { const p = plannings.find(p => p.id === id), lane = p?.lanes.find(l => l.id === laneId); if (!p || !lane || !p.exportStatus.some(l => l.id === laneId && l.exportStatus === "READY")) throw new Error("Lane PDF is not ready"); return html`<!doctype html><html><head><title>${p.code} ${lane.laneCode}</title></head><body><h1>${p.code} / ${lane.laneCode}</h1>${p.bundles.filter(b => p.poLines.find(l => l.id === b.ProductionPlanningPoLineId)?.ProductionPlanningLaneId === laneId).map(b => html`<article><h2>${b.bundleCode}</h2><p>${b.piecesCount} PCS</p></article>`)}</body></html>`.toString(); },
   printLanePdf(id, laneId) { const frame = document.createElement("iframe"); frame.hidden = true; frame.srcdoc = productionPlannings.laneHtml(id, laneId); frame.onload = () => { frame.contentWindow.print(); setTimeout(() => frame.remove(), 1000); }; document.body.append(frame); },

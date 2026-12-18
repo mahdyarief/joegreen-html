@@ -783,6 +783,11 @@ Source: notes, `[55:15]`. The planner must not lose work by pressing back or clo
 - Save Draft is available on every step, not only the summary.
 - Auto-save the wizard as a draft every N minutes; N is set in Settings (MD-05).
 - Reopening the plan restores date, shift, yard, selected SO lines/quantities and lanes.
+- **UI (2026-12-18):** In Auto Lane, the lane settings fields (Cement Type *, Customization, Packing Instruction)
+  are column headers in the same table as Product, Bundles and Required (m). The labels appear once in the header;
+  each lane row shows only its input/dropdown. Cement Type is required and defaults to OPC. Customization is optional.
+  Packing Instruction defaults to None, with None as the first option. This change is presentation only: data
+  binding, validation, Draft save/reopen and Processed behavior are unchanged.
 
 Current: Save Draft only on the summary step (`production-planning-form.js:112`); no auto-save. Acceptance: fill
 steps 1–3, close the tab, reopen → state restored; auto-save fires at the configured interval.

@@ -13,6 +13,7 @@ import { addFullYardPlan, addFullYardWireBlock, addLaneLengthPlan, addMixedTypeP
 import { reconcileConfirmedOrders } from "../lib/sales-order-source.js";
 import { applyPanelProductNames } from "../lib/panel-types.js";
 import { applyDefaultPacking } from "../lib/packing-instruction.js";
+import { normalizePlanningSources } from "../lib/product-dimension.js";
 
 export { master };
 export const orderData = stagingOrders(master);
@@ -71,6 +72,7 @@ export const beforeExtraSeed = {
   bundles: production.bundles.map(bundle => bundle.ProductionPlanning?.code === fullYardSampleCode ? structuredClone(bundle) : bundle),
 };
 applyFullYardExtraSample(production);
+normalizePlanningSources(production.plannings, master.products);
 export const activity = stagingActivity(master.projects, orderData.orders);
 applyPanelProductNames(master.products);
 // Source: staging tb_system_setting.

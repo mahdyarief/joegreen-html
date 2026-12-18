@@ -30,6 +30,7 @@ const laneButton = (lane, yardCode) => {
 
 const laneAvailability = lane => {
   if (lane.ready && lane.plans.some(plan => plan.status === "PROCESSED")) return statusBadge("INACTIVE", { label: "Used this shift" });
+  if (lane.ready && lane.plans.some(plan => plan.status === "DRAFT")) return statusBadge("INACTIVE", { label: "Reserved (Draft)" });
   return statusBadge(lane.ready ? "ACTIVE" : "INACTIVE", {
     label: lane.ready ? "Available" : lane.status === "MISSING_FROM_BC" ? "Missing from BC" : "Unavailable",
   });

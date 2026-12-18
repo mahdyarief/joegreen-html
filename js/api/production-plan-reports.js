@@ -86,8 +86,8 @@ export function deriveReport(p) {
   const completed = lanes.filter(lane => lane.laneStatus === "COMPLETED").length;
   const notCompleted = lanes.filter(lane => lane.laneStatus === "NOT_COMPLETED").length;
   const onChecking = lanes.filter(lane => lane.laneStatus === "ON_CHECKING").length;
-  let status = preStockStatus(p.bundles);
-  if (stockInBundles > 0) {
+  let status = p.status === "DRAFT" ? "DRAFT" : preStockStatus(p.bundles);
+  if (p.status !== "DRAFT" && stockInBundles > 0) {
     if (completed === lanes.length) status = "FULL_STOCK_IN";
     else if (completed + notCompleted === lanes.length) status = "PARTIAL_STOCK_IN";
     else status = "ON_CHECKING";
@@ -100,16 +100,35 @@ export function deriveReport(p) {
     percentageStockIn: plannedBundles ? stockInBundles / plannedBundles * 100 : null, status, lanes,
   };
 }
-const filtered = (f = {}) => plannings.filter(p => p.status === "PROCESSED").map(deriveReport).filter(r => (!f.dueDateFrom || r.productionDueDate >= f.dueDateFrom) && (!f.dueDateTo || r.productionDueDate <= f.dueDateTo) && (!f.status || r.status === f.status) && (!f.yard || r.YardConfigurationId === f.yard) && (!f.search || r.code.toLowerCase().includes(f.search.toLowerCase()))).sort((a,b) => b.productionDueDate.localeCompare(a.productionDueDate));
+const filtered = (f = {}) => {
+  const rows = plannings.filter(p => p.status === "DRAFT" || p.status === "PROCESSED").map(deriveReport).filter(r => (!f.dueDateFrom || r.productionDueDate >= f.dueDateFrom) && (!f.dueDateTo || r.productionDueDate <= f.dueDateTo) && (!f.status || r.status === f.status) && (!f.yard || r.YardConfigurationId === f.yard) && (!f.search || r.code.toLowerCase().includes(f.search.toLowerCase())));
+  const bySlot = new Map();
+  for (const row of rows) {
+    const key = [row.productionDueDate, row.shift, row.YardConfigurationId].join("|");
+    const current = bySlot.get(key);
+    if (!current || (current.status !== "PROCESSED" && row.status === "PROCESSED")) bySlot.set(key, row);
+  }
+  return [...bySlot.values()].sort((a,b) => b.productionDueDate.localeCompare(a.productionDueDate));
+};
 export const productionPlanReports = {
   laneUsage({ productionDueDate, shift, yardId }) {
     const yard = planningYards({ historical: true }).find(yard => yard.id === yardId);
     if (!yard) return fail("Select a valid yard.");
-    return delay(laneUsageForSlot(yard, productionDueDate, shift, { yardOnly: true, includeDraft: true }));
+    const rows = laneUsageForSlot(yard, productionDueDate, shift, { yardOnly: true, includeDraft: true });
+    for (const lane of rows) {
+      lane.conflict = (lane.plans || []).length > 1;
+      lane.conflictOwners = (lane.plans || []).map(plan => plan.code);
+      const processedPlans = (lane.plans || []).filter(plan => plan.status === "PROCESSED");
+      if (processedPlans.length > 1) {
+        lane.plannedMm = processedPlans[0].plannedMm;
+        lane.otherUsedMm = 0;
+      }
+    }
+    return delay(rows);
   },
   list: (f = {}) => delay(paginate(filtered(f), f)),
   summary(f) { const rows = filtered(f), sum = key => rows.reduce((n,r) => n + r[key], 0), plannedBundles = sum("plannedBundles"), stockInBundles = sum("stockInBundles"); return delay({ plannedBundles, stockInBundles, gapBundles: sum("gapBundles"), percentageStockIn: plannedBundles ? stockInBundles / plannedBundles * 100 : null }); },
-  get: id => { const p = plannings.find(p => p.id === id && p.status === "PROCESSED"); return p ? delay({ ...deriveReport(p), qrBundles: reportQrBundles(p) }) : fail("Production plan report not found."); },
+  get: id => { const p = plannings.find(p => p.id === id && (p.status === "DRAFT" || p.status === "PROCESSED")); return p ? delay({ ...deriveReport(p), qrBundles: reportQrBundles(p) }) : fail("Production plan report not found."); },
   async markQrPrinted(id, bundleIds) {
     const plan = plannings.find(plan => plan.id === id && plan.status === "PROCESSED");
     if (!plan) throw new Error("Production plan report not found.");
@@ -123,7 +142,8 @@ export const productionPlanReports = {
     return delay({ printedAt, count: selected.size });
   },
   async validateLane(id, laneId, { note, expectedStockInBundles }) {
-    const p = plannings.find(p => p.id === id), lane = p && deriveReport(p).lanes.find(l => l.id === laneId);
+    const p = plannings.find(p => p.id === id && p.status === "PROCESSED"), lane = p && deriveReport(p).lanes.find(l => l.id === laneId);
+    if (!p) throw new Error("Production plan report not found.");
     if (!lane || !lane.canValidate || lane.stockInBundles !== expectedStockInBundles) throw Object.assign(new Error("Lane data has changed. Refresh the report."), { status: 409 });
     if (!note?.trim() || note.trim().length > 1000) throw new Error("Required, up to 1,000 characters. Saved with your name and validation time.");
     const returnedBySource = applyLaneValidation(p, lane, salesOrders);

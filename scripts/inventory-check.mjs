@@ -112,7 +112,7 @@ assert.equal(draftUsage.status, "DRAFT");
 assert.equal(draftUsage.plannedMm, planned * inputSource.lengthMm);
 assert.equal(draftUsage.items[0].pcs, planned);
 assert.equal(draftLaneUsage.plannedMm, 0, "draft allocation does not consume processed length");
-assert((await productionPlannings.yardLanes(reportSlot.yardId, reportSlot)).lanes.find(lane => lane.BcResourceId === draftLaneUsage.BcResourceId).ready);
+assert((await productionPlannings.yardLanes(reportSlot.yardId, { ...reportSlot, includeDraft: false })).lanes.find(lane => lane.BcResourceId === draftLaneUsage.BcResourceId).ready);
 await assert.rejects(productionPlannings.update(draft.id,{...inputPlan,status:"PROCESSED",version:99}),/changed/);
 await productionPlannings.update(draft.id,{...inputPlan,status:"PROCESSED",version:draft.version});assert.equal(planLine.qtyRemainingToPlan,initialRemaining-planned);
 const processedUsage = (await productionPlanReports.laneUsage(reportSlot)).find(lane => lane.BcResourceId === draftLaneUsage.BcResourceId);
@@ -141,7 +141,7 @@ assert.ok(qrPreviews.some(bundle => bundle.status === "INVALID" && bundle.qrPrev
 const stockSource={...inputSource,sourceType:"WITHOUT_SO",OrderId:null,OrderItemId:null};
 const extraSource={...stockSource,id:crypto.randomUUID(),sourceType:"EXTRA",OrderId:null,OrderItemId:null,plannedQty:2};
 const mixedLane={...lanes[0],bundles:[...lanes[0].bundles.map(bundle=>({...bundle,line:{...bundle.line,...stockSource}})),{id:crypto.randomUUID(),line:{...extraSource,quantity:2},pcsPerBundle:2,usedMm:extraSource.lengthMm*2}]};
-const mixedDraft=await productionPlannings.create({...inputPlan,sources:[stockSource,extraSource],lanes:[mixedLane]});const mixedDetail=await productionPlannings.get(mixedDraft.id);assert.equal(mixedDetail.pos.filter(po=>po.poType==="REGULAR").length,1);assert.equal(mixedDetail.pos.filter(po=>po.poType==="EXTRA").length,1);const extraPo=mixedDetail.pos.find(po=>po.poType==="EXTRA");assert.equal(mixedDetail.poLines.find(line=>line.ProductionPlanningSourceId===extraSource.id).ProductionPlanningPoId,extraPo.id);
+const mixedDraft=await productionPlannings.create({...inputPlan,productionDueDate:new Date(Date.now()+86400000).toISOString().slice(0,10),sources:[stockSource,extraSource],lanes:[mixedLane]});const mixedDetail=await productionPlannings.get(mixedDraft.id);assert.equal(mixedDetail.pos.filter(po=>po.poType==="REGULAR").length,1);assert.equal(mixedDetail.pos.filter(po=>po.poType==="EXTRA").length,1);const extraPo=mixedDetail.pos.find(po=>po.poType==="EXTRA");assert.equal(mixedDetail.poLines.find(line=>line.ProductionPlanningSourceId===extraSource.id).ProductionPlanningPoId,extraPo.id);
 await productionPlannings.remove(mixedDraft.id,mixedDraft.version);
 assert.equal((await salesOrderPlanningMonitors.lines(order.id,{page:1,pageSize:10})).data.length,order.lines.length);
 // PRD-08 packing list: same slot as the cutting list, bundle counts agree, "n × pcs" breakdown adds up, QR list matches.

@@ -1,3 +1,4 @@
+import { resolveDisplaySpecification } from "./product-dimension.js";
 export const laneCementTypes = ["OPC", "GGBS"];
 
 // Build the stored plan and its PO, bundle, and inventory references from an accepted allocation.
@@ -19,6 +20,7 @@ export function buildPlanningDetail(header, { sources, laneRows, volume, items, 
   detail.volumeState = volume.unavailableLines ? "PARTIAL" : "COMPLETE";
   detail.sources.forEach((source, index) => {
     source.productCodeSnapshot = source.productCodeSnapshot ?? findProduct(source.ProductMasterId)?.code;
+    source.displaySpecification = resolveDisplaySpecification(source, [findProduct(source.ProductMasterId)].filter(Boolean));
     source.concreteVolumeM3 = volume.rows[index].volumeM3 == null ? null : String(volume.rows[index].volumeM3);
     source.isDensityEstimated = volume.rows[index].isDensityEstimated ?? false;
     source.densityUsedKgPerM3 = source.concreteDensityKgPerM3 ?? source.fallbackDensityKgPerM3 ?? null;

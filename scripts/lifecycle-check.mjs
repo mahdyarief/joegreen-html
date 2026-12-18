@@ -59,6 +59,7 @@ const fixtureModules = {
   "./menu.js": "export const homePath = () => '/home';",
   "./components/page-loading.js": "export const pageLoading = () => 'Loading';",
   "./lib/dom.js": "export const html = (parts, ...values) => parts.reduce((s,p,i) => s + p + (values[i] ?? ''), '');",
+  "./lib/hash-navigation.js": "export function createHashNavigation(render) { return { navigate(path, {replace=false}={}) { const hash='#'+path; if(location.hash===hash) return; if(replace) location.replace(hash); else location.hash=hash; }, replaceCurrentUrl() {}, beforeLeave() { return () => {}; }, start() { render(); } }; }",
 };
 await module.link(name => {
   assert.ok(fixtureModules[name], `Unexpected import: ${name}`);
