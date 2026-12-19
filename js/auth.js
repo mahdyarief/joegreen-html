@@ -12,10 +12,16 @@ export function hasPermission(user, permission) {
   return [].concat(permission).some((c) => p.includes(c));
 }
 
+// A sample page can use a temporary mock viewer. Never persist it or replace a signed-in role.
+let viewer;
+export function setSampleViewer(user) { viewer = user; }
+
 export const auth = {
-  get user() { return read()?.user ?? null; },
+  get user() { return read()?.user ?? viewer ?? null; },
   get activeProjectId() { return read()?.activeProjectId ?? null; },
   save(user, activeProjectId = null) {
+    // Never persist the temporary sample viewer; it is in-memory only.
+    if (user && user === viewer) return;
     try { localStorage.setItem(KEY, JSON.stringify({ user, activeProjectId })); } catch {}
   },
   setProject(id) { this.save(this.user, id); },

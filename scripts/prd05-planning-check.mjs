@@ -44,7 +44,7 @@ async function forwardToAutoLane() {
   await page.click("#auto-bundle");
   await sleep(700);
   await page.click("#next"); // Auto Bundle -> Auto Lane
-  await page.waitForSelector("#yard", 30000);
+  await page.waitForSelector("#auto-lane", 30000);
 }
 async function backToSources() {
   await page.click("#previous"); // Auto Lane -> Auto Bundle
@@ -79,14 +79,14 @@ try {
   await page.waitForSelector("#selection-date", 30000);
   await page.fill("#selection-date", "2026-12-07");
   await page.select("#planning-shift", "DAY");
+  await page.waitForSelector("#yard", 30000);
+  await page.select("#yard", M1);
   await addWithoutSoProduct();
   await page.click("#next");
   await sleep(700);
   await page.click("#auto-bundle");
   await sleep(700);
   await page.click("#next");
-  await page.waitForSelector("#yard", 30000);
-  await page.select("#yard", M1);
   await page.waitForSelector(`${tour("planning-select-lanes")}:enabled`, 30000);
   await page.click(tour("planning-select-lanes"));
   await page.waitForSelector("dialog[open] [data-pending-lane]", 30000);
@@ -111,6 +111,8 @@ try {
   await page.waitForSelector("#selection-date", 30000);
   await page.fill("#selection-date", "2026-12-23");
   await page.select("#planning-shift", "DAY");
+  await page.waitForSelector("#yard", 30000);
+  await page.select("#yard", M2);
   await page.click(tour("planning-pick-so"));
   await page.fill(tour("planning-so-search"), "C015");
   await page.waitForSelector(tour("planning-so-pick-17"), 30000);
@@ -120,13 +122,15 @@ try {
   await page.waitForSelector("[data-qty]", 30000);
   assert.deepEqual(await targetRow(), { qty: 156, soQty: "156", remaining: "156" });
 
-  await forwardToAutoLane();
-
-  // Condition 1: exactly one yard select per plan.
+  // Select the yard on the first step now that Yard lives there.
+  await page.waitForSelector("#yard", 30000);
   assert.equal(await page.count("#yard"), 1, "one yard select");
   const yardOptions = await page.evaluate(() => [...document.querySelectorAll("#yard option")].map((o) => o.textContent.trim()));
   assert(yardOptions.includes("M2 - Manual Yard 2"), "M2 is offered");
   await page.select("#yard", M2);
+
+  await forwardToAutoLane();
+
   await page.waitForSelector(`${tour("planning-select-lanes")}:enabled`, 30000);
 
   // Condition 5: legend (Source Lines) present, expanded, lists the SO lines with swatches.

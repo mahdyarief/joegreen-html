@@ -95,7 +95,7 @@ the AntD default text `Please enter <Label>` (e.g. `Please enter Product Name`, 
 | | Category | `category` | select `Select Product’s Category`: `Panel`/`Accessories` | always | req | edit/detail (`isEdit`) or BC |
 | | Dimension | `displaySpecification` | text `e.g. 50pc/kit` | ACCESSORY | req | BC or form disabled |
 | | Status | `status` | select `Select Product’s Status`: `Published`, `Draft` (+ `Inactive` when isEdit) | always | req | only when there is no submit handler (detail) |
-| | Image | `imageUpload` | upload png/jpeg, 1 file, `Upload Image` / `Uploading...` | always | optional | form disabled |
+| | Image (`Panel Image` on a panel) | `imageUpload` | upload png/jpeg, 1 file, `Upload Image` / `Uploading...`; preview beside it | always, BC products too (2026-12-19, MD-12) | optional | form disabled |
 | Dimension Components (3-col) | Panel Type | `panelType` | select `Select Panel Type`, 20 options, label `formatPanelTypeLabel` | PANEL | req | identity lock |
 | | Thickness (mm) | `thicknessMm` | number 0–999 `e.g. 100` | PANEL | req | identity lock |
 | | Diameter (mm) | `diameterMm` | number 0–255 `e.g. 64` | PANEL | req | identity lock |
@@ -427,7 +427,7 @@ The 2026-12-07 decision uses Excel for the initial data and the application for 
 
 - [x] **MD-10.4** (2026-12-07, mock) Removed Panel Weight and local product creation (user: every product comes from
   BC). Deleted the page, API, mock and `panel-weight-check.mjs`; `/master-data/product/add` shows "Products Come From
-  Business Central"; `api.products` has no `create` and `update` accepts status only. The workbook is a reference
+  Business Central"; `api.products` has no `create` and `update` accepts ~~status only~~ status and image (2026-12-19, MD-12). The workbook is a reference
   for BC Mapping and Panel Types only.
 - ~~[x] **MD-10.1** (2026-12-07, mock) Seed 280 documented profile weights at Product Master precision from
   Sheet1. Store the workbook's positive numeric values and leave missing Wired entries available for future
@@ -448,3 +448,15 @@ volume in [PRD-08.26](../inventory-planning/cutting-list.md#requirement-changes-
 
 - [ ] ~~**MD-02.1** No mockup work. Optionally set product 164 max length to 5,200 in mock data to match the BC fix.
   Where: `js/mock/products.js`.~~ Struck 2026-12-10: BC UAT source data task (no mockup work), outside prototype scope.
+
+### MD-12 Product image — 2026-12-19
+
+Source: WA feedback #3. The field existed but was disabled for BC products, and the mock
+API rejected it.
+
+- [x] **MD-12.1** (2026-12-19, prototype) Add, replace and remove a product image (PNG / JPEG, optional) in Edit
+  Product. List and detail show it. Other BC fields stay locked and an Inactive product allows a status change only. The
+  mock stores a copy of at most 640 px so it survives a page reload. Verified by `scripts/master-data-check.mjs` and
+  `scripts/wa-feedback-3-check.mjs`.
+- [ ] **MD-12.2** FE / BE: accept `ImageUploadId` beside `status` on a BC-linked product, enable the field in `fe`, and
+  keep the image during a BC item sync.

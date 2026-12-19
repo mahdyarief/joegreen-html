@@ -22,6 +22,7 @@ const appear = target => ({ appear: target });
 export const planningSourceSteps = [
   { ...type("planning-date", "Use {value} as the production due date.", () => delivery.date), route: `${planning}/add` },
   { ...type("planning-shift", `Use the ${example.shift === "DAY" ? "Day" : "Night"} shift for this plan.`, example.shift) },
+  { ...type("planning-yard", `Select ${example.yardCode}. A plan uses one yard and shift.`, example.yardId) },
   click("planning-pick-so", "Open Select Sales Orders for released lines due on or before this date.", appear("planning-so-search")),
   type("planning-so-search", "Search for the confirmed Sales Order {value}.", () => delivery.so),
   choose(() => `planning-so-pick-${delivery.orderId}`, "Tick the matching Sales Order."),
@@ -102,7 +103,6 @@ export const orderToDelivery = [
       click("planning-next", `Check the ${shortPanel.lengthMm} mm and ${longPanel.lengthMm} mm order lines, then continue to Auto Bundle.`, event("planning:step", { step: 1 })),
       click("planning-auto-bundle", "Generate the bundles using the product's pieces-per-bundle range.", event("planning:bundled")),
       click("planning-next", "Continue to Auto Lane.", event("planning:step", { step: 2 })),
-      type("planning-yard", `Select ${example.yardCode}. A plan uses one yard and shift.`, example.yardId),
       click("planning-select-lanes", "Open Select Lanes for this Product ID. Each available lane can be assigned one Product ID for the selected date and shift.", appear("planning-apply-lanes")),
       choose(`planning-lane-${example.laneCode}`, `Select lane ${formatLaneLabel(example.laneCode, example.yardCode)}. The selected order fits in its available capacity.`),
       click("planning-apply-lanes", "Apply the selected lane.", event("planning:lanes-selected")),

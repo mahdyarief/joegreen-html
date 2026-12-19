@@ -124,7 +124,10 @@ let markup = informationMarkup(); assert(!markup.includes('name="selfCollection"
 markup = informationMarkup({ config: { ...config, BlackoutDates: [{ type: "HOLIDAY", startDate: "2026-12-03", endDate: "2026-12-04", reason: "Public holiday" }] } });
 assert.match(markup, /Unavailable dates/); assert.match(markup, /03 Dec 2026 – 04 Dec 2026/); assert.match(markup, /Public holiday/);
 markup = informationMarkup({ info: { numberOfTrucks: 3, selfCollection: false, deliveryPeriod: "WEEK", orderCreationMode: "SPLIT", deliveryStartDate: "2026-12-03" } });
-assert(markup.includes("End Date (Read-only)") && markup.includes('value="2026-12-09"')); assert(markup.includes("Individual loads") && markup.includes("Duplicate loads") && markup.includes("Bulk Order") && markup.includes("3 orders"));
+assert(markup.includes("End Date (Read-only)") && markup.includes('value="2026-12-09"')); assert(markup.includes("Individual loads") && !markup.includes("Duplicate loads") && markup.includes("3 orders"));
+// ORD-05 (2026-12-19): REPEAT = Bulk Order (one order), SPLIT = Duplicate Order (one order per load).
+assert.match(markup, /value="REPEAT"[^>]*><strong class="ml-2">Bulk Order<\/strong>(?:(?!<\/label>).)*1 order · 3 loads/s);
+assert.match(markup, /value="SPLIT"[^>]*><strong class="ml-2">Duplicate Order<\/strong>(?:(?!<\/label>).)*3 orders · 1 load each/s);
 markup = informationMarkup({ mode: () => "ACCESSORY_ONLY", accessoryOnly: () => true, info: { selfCollection: true, deliveryStartDate: "2026-12-01", numberOfTrucks: 1 } }); assert(markup.includes("Collection Period for Accessories") && !markup.includes("Choose Truck Capacity"));
 // ORD-07 both: panel period + separate accessory date; ORD-04 red load badge; ORD-03 cap in max.
 markup = informationMarkup({ mode: () => "BOTH", accessoryDate: () => true, info: { selfCollection: true, deliveryStartDate: "2026-12-10", numberOfTrucks: 1 } });
@@ -150,8 +153,8 @@ function reviewMarkup({ selfCollection = false, creationMode = "COMBINE", loads 
 markup = reviewMarkup(); assert(markup.includes("Shipping Address") && !markup.includes("ORDER TYPE") && markup.includes("data-review-loads") && markup.includes('data-review-qty="panel"'));
 markup = reviewMarkup({ selfCollection: true }); assert(!markup.includes("Shipping Address") && !markup.includes("SELECTED TRUCK") && !markup.includes("ORDERS TO CREATE") && !markup.includes("data-review-loads") && markup.includes('data-review-qty="panel"') && markup.includes("PANEL COLLECTION PERIOD"));
 markup = reviewMarkup({ edit: true }); assert(markup.includes("Number of Trucks") && markup.includes("Customer PO Number") && markup.includes("PO-PID000001") && !markup.includes("ORDERS TO CREATE") && !markup.includes("data-review-loads") && !markup.includes("data-review-qty"));
-markup = reviewMarkup({ creationMode: "REPEAT", loads: 3 }); assert(markup.includes("3 loads x 20 pcs") && markup.includes("10,800") && markup.includes("3 loads with identical items") && markup.includes("You are ordering") && markup.indexOf("You are ordering") > markup.indexOf("Delivery Detail"));
-markup = reviewMarkup({ creationMode: "SPLIT", loads: 3 }); assert(markup.includes("Weight Per Order") && markup.includes("3 separate orders, 1 load each") && markup.includes("Nominal capacity per order"));
+markup = reviewMarkup({ creationMode: "REPEAT", loads: 3 }); assert.match(markup, /ORDER TYPE<\/dt><dd class="font-semibold">Bulk Order</); assert(markup.includes("3 loads x 20 pcs") && markup.includes("10,800") && markup.includes("3 loads with identical items") && markup.includes("You are ordering") && markup.indexOf("You are ordering") > markup.indexOf("Delivery Detail"));
+markup = reviewMarkup({ creationMode: "SPLIT", loads: 3 }); assert.match(markup, /ORDER TYPE<\/dt><dd class="font-semibold">Duplicate Order</); assert(markup.includes("Weight Per Order") && markup.includes("3 separate orders, 1 load each") && markup.includes("Nominal capacity per order"));
 markup = reviewMarkup({ quantity: 100 }); assert(/id="make-order"[^>]*disabled/.test(markup) && markup.includes("Order exceeds the truck upper bound"));
 markup = reviewMarkup({ quantity: 1 }); assert(/id="make-order"[^>]*disabled/.test(markup) && markup.includes("Additional charges may apply."));
 markup = reviewMarkup({ quantity: 1, acknowledged: true }); assert(!/id="make-order"[^>]*disabled/.test(markup));

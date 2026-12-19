@@ -116,8 +116,8 @@ Defaults: `numberOfTrucks=1`, `orderCreationMode="COMBINE"`, `deliveryPeriod = !
    | Value | Title | Text | Pill |
    |---|---|---|---|
    | `COMBINE` | Individual loads | `Enter the total items for all {n} loads. Creates one order.` | `1 order` |
-   | `REPEAT` | Duplicate loads | `Enter items and quantities for one load. The same items and quantities are used for every load in one order.` | `1 order` |
-   | `SPLIT` | Bulk Order | `Enter items and quantities for one load. Creates {n} orders with the same items and quantities, one per load.` | `{n} orders` |
+   | `REPEAT` | ~~Duplicate loads~~ Bulk Order (2026-12-19) | `Enter items and quantities for one load. The same items and quantities are used for every load in one order.` | `1 order` |
+   | `SPLIT` | ~~Bulk Order~~ Duplicate Order (2026-12-19) | `Enter items and quantities for one load. Creates {n} orders with the same items and quantities, one per load.` | `{n} orders` |
 
    Required message: `Please select how to create the orders`. If n drops back to 1, the mode is forced to COMBINE.
 7. **Customer PO Number** card (`:698-737`):
@@ -188,7 +188,7 @@ Blackout dates: the source colors calendar cells (holiday red, operational blue,
      | Project | shippingProjectName | input, disabled | `Project is required from selected order/project.` | placeholder `-` |
      | Other Details | shippingOtherDetails | textarea | — | `Enter shipping other details` |
      | Contact | shippingName | input | required | `Enter shipping contact` |
-     | Postal Code | postalCode | input | required | `Enter postal code` |
+     | Postal Code | postalCode | input | ~~required~~ optional (2026-12-19, ORD-10) | `Enter postal code` |
 
      `shippingPhone` is carried hidden and normalized: `"" → null`. For AntD default required messages use `Please enter <Label>`, with the label in sentence case as AntD renders `'${label}' is required` (see open question 5).
 2. **Delivery Detail** card. Item fields, shown only when their condition holds:
@@ -197,7 +197,7 @@ Blackout dates: the source colors calendar cells (holiday red, operational blue,
    - `DELIVERY DATE PERIOD` / `COLLECTION DATE PERIOD`: `DD MMM YYYY` for create-DAY, otherwise `start - end`.
    - `NUMBER OF LOADS` (edit: `Number of Trucks`)
    - `PERIOD` (create delivery)
-   - `ORDER TYPE` (n ≥ 2): `Individual loads | Duplicate loads | Bulk Order`
+   - `ORDER TYPE` (n ≥ 2): `Individual loads | Bulk Order | Duplicate Order` (renamed 2026-12-19)
    - `ORDERS TO CREATE`, from `:574`:
      - SPLIT: `{n} separate orders, 1 load each`
      - REPEAT: `1 order, {n} loads with identical items`
@@ -228,8 +228,8 @@ Blackout dates: the source colors calendar cells (holiday red, operational blue,
      - else: `Order exceeds the truck upper bound. Reduce items, increase the number of trucks, or select a larger truck.`
 5. Buttons `BACK` and `MAKE ORDER` (edit: `UPDATE ORDER`).
    - Disabled when the item count is invalid, the order is overloaded, or an underload is not acknowledged. Tooltip in the last case: `Tick the acknowledgement checkbox before placing the order`.
-   - On click: if delivery and there is no postal code, error toast `Postal Code is required` / `Please enter postal code`.
-   - Then, if underload: open the **UNDERLOAD CONFIRMATION** modal (480px):
+   - ~~On click: if delivery and there is no postal code, error toast `Postal Code is required` / `Please enter postal code`.~~ Removed 2026-12-19 (ORD-10).
+   - On click, if underload: open the **UNDERLOAD CONFIRMATION** modal (480px):
      - image `truck-capacity-warning.png`, see open question 4
      - text `The total weight of your order is below the recommended minimum for the selected truck capacity. Additional charges may be applied.` / `Do you wish to proceed?`
      - buttons `Cancel` / `Proceed Anyway`, full width, with confirm loading
@@ -298,7 +298,7 @@ Number display: `formatNumber` = `Intl.NumberFormat("en-SG", {maximumFractionDig
 - [ ] Review: REPEAT shows the per-load sub-lines; SPLIT shows `Weight Per Order` and `{n} separate orders, 1 load each`.
 - [ ] Overload disables MAKE ORDER. Underload needs the checkbox, then the UNDERLOAD CONFIRMATION modal → Proceed Anyway submits.
 - [ ] Edit Address modal validates required fields; Save updates the card.
-- [ ] Missing postal code → `Postal Code is required` toast.
+- [ ] ~~Missing postal code → `Postal Code is required` toast.~~ Struck 2026-12-19: postal code is optional (ORD-10). A blank code submits and shows `-`.
 - [ ] Success (SPLIT n=3) → toast `Orders Created` / `3 orders have been created successfully`, lands on Order History, and the 3 new rows are visible.
 - [ ] `node js/pages/projects/order-logic.test.js` passes.
 
@@ -368,7 +368,7 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 
 ### ORD-05 Order types — Verify
 
-- [x] **ORD-05.1** (2026-12-08, prototype) Test Individual (COMBINE), Duplicate (REPEAT) and Bulk (SPLIT) with N = 1, 2 and the project cap;
+- [x] **ORD-05.1** (2026-12-08, prototype) Test Individual (COMBINE), Duplicate (REPEAT) and Bulk (SPLIT) (names before 2026-12-19) with N = 1, 2 and the project cap;
   check under- and over-weight block "Next".
   Where: `order-logic.js` `getOrderQuantityMultiplier`. Done when: results match the table in ORD-05.
   Verified by `scripts/journey-1-acceptance-check.mjs` (N = 1, 2, cap and cap + 1; quantities per mode) and
@@ -450,3 +450,19 @@ can be collected today.
 - [x] **ORD-07.8** (2026-12-07) On Create Order, each allowed category needs valid collection dates before its
   items can be selected. An undated step explains which date to enter and provides a button to return to that
   field in Information. Verify panels only, accessories only and both categories through Review and save.
+
+### Requirement changes — 2026-12-19 (WA feedback #3)
+
+- [x] **ORD-05.2** (2026-12-19, prototype) Swap the order type names: `REPEAT` = **Bulk Order** (1 order, N loads),
+  `SPLIT` = **Duplicate Order** (N orders, 1 load each). Cards, Review and Journey 1.8 / 1.9 use them. Enum values,
+  payload and calculations are unchanged. Verified by `scripts/orders-parity-check.mjs`.
+- [x] **ORD-10.1** (2026-12-19, prototype) Postal Code is optional in Edit Shipping Address and on submit, create and
+  edit, customer and admin. Blank is saved as `null` and shown as `-`. Verified by `scripts/orders-check.mjs` and
+  `scripts/wa-feedback-3-check.mjs`. ~~The mock still fills a blank project code from the customer (MD-03, mock only).~~
+  Struck 2026-12-19, see ORD-10.3.
+- [x] **ORD-10.3** (2026-12-19, prototype) Create Order, customer and admin, starts with a blank Postal Code when the project
+  has none. The customer's code is not used (owner decision). Verified by `scripts/orders-check.mjs` and
+  `scripts/wa-feedback-3-check.mjs`.
+- [ ] **ORD-05.3** FE: rename the order type labels in `fe`. No API change.
+- [ ] **ORD-10.2** FE / BE: make the postal code nullable from the order form to the database, and check the BC sales
+  order push and delivery documents with a blank ship-to postal code.

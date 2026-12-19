@@ -12,15 +12,15 @@ flowchart TD
         FULFIL{"Fulfillment method?"}
         DELIVERY["Delivery · pilih truck dan periode<br/>Day 1.1 · Week 1.8 · Month tersedia di form"]
         LOADS{"Pembagian load?"}
-        BULK["1.8 · Bulk Order<br/>N order untuk N load"]
-        DUP["1.9 · Duplicate loads<br/>1 order, kuantitas × N"]
+        DUP["1.8 · Duplicate Order<br/>N order untuk N load"]
+        BULK["1.9 · Bulk Order<br/>1 order, kuantitas × N"]
         IND["1.10 · Individual loads<br/>1 order, kuantitas gabungan"]
         COLLECT{"Izin Self Collection proyek dan produk?"}
         PANEL["Panel only · isi Collection Period for Panel"]
         ACCESSORY["Accessory only · isi Collection Period for Accessories"]
         BOTH["1.11 · Both · isi periode panel, aksesori, atau keduanya<br/>Kategori tanpa tanggal tetap terkunci"]
         CHECK{"PO, tanggal, produk, panjang dan jumlah valid?"}
-        FIX["Koreksi PO wajib/duplikat, lead time, blackout,<br/>batas load, panjang, atau kategori tanpa tanggal<br/>1.8 memperagakan validasi Bulk Order"]
+        FIX["Koreksi PO wajib/duplikat, lead time, blackout,<br/>batas load, panjang, atau kategori tanpa tanggal<br/>1.8 memperagakan validasi Duplicate Order"]
         WEIGHT{"Berat delivery per load?"}
         UNDER["1.1 / 1.8–1.10 · Setujui biaya under-load di Review<br/>lalu Proceed Anyway"]
         SUBMIT["Submit · simpan order dan riwayat"]

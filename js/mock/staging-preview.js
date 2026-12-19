@@ -155,7 +155,7 @@ export function stagingMasterData() {
           const resource = resourceById.get(BcResourceId), lane = configured.get(BcResourceId);
           const capacity = lane?.capacityMeters == null ? null : Number(lane.capacityMeters);
           // A saved capacity only applies to the Resource availability cycle it was saved in (backend buildDetail).
-          const current = lane && capacity !== null && capacity >= 0.001 && capacity <= 9999.999
+          const current = lane && capacity !== null && capacity >= 0 && capacity <= 9999.999
             && Number(lane.resourceAvailabilityVersion) === Number(resource.availabilityVersion);
           return {
             BcResourceId, no, name: resourceLabel(resource),

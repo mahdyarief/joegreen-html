@@ -257,8 +257,9 @@ const webQuantity = {
 };
 
 export const orderToDeliveryScenarios = [
-  multiLoad({ id: "order-bulk-week", no: "1.8", title: "Validate an order and submit a weekly Bulk Order", label: "Bulk Order", mode: "SPLIT", dateMode: "WEEK", checks: true }),
-  multiLoad({ id: "order-duplicate-loads", no: "1.9", title: "Duplicate the same panels across loads", label: "Duplicate loads", mode: "REPEAT" }),
+  // ORD-05 (2026-12-19): the ids of 1.8 and 1.9 keep the old names because saved progress and links use them.
+  multiLoad({ id: "order-bulk-week", no: "1.8", title: "Validate an order and submit a weekly Duplicate Order", label: "Duplicate Order", mode: "SPLIT", dateMode: "WEEK", checks: true }),
+  multiLoad({ id: "order-duplicate-loads", no: "1.9", title: "Place a Bulk Order with the same panels in every load", label: "Bulk Order", mode: "REPEAT" }),
   multiLoad({ id: "order-individual-loads", no: "1.10", title: "Enter the combined quantities for individual loads", label: "Individual loads", mode: "COMBINE" }),
   collection, revision,
   bcIssue("order-bc-shortage", "1.13", "Review a BC quantity shortage", "quantity_shortage", "ORDER_BSO_QUANTITY_INSUFFICIENT",

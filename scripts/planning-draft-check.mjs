@@ -64,6 +64,8 @@ try {
   assert.equal(schedule?.milliseconds, period);
   await page.fill("#selection-date", sample.date);
   await page.select("#planning-shift", "NIGHT");
+  await page.waitForSelector("#yard", 30000);
+  await page.select("#yard", sample.yardId);
   await page.click(tour("planning-pick-so"));
   await page.fill(tour("planning-so-search"), sample.so);
   const candidate = tour(`planning-so-pick-${sample.orderId}`);
@@ -78,7 +80,6 @@ try {
   await page.click("#next");
   await page.click("#auto-bundle");
   await page.click("#next");
-  await page.select("#yard", sample.yardId);
   await page.waitForSelector(`${tour("planning-select-lanes")}:enabled`);
   await page.click(tour("planning-select-lanes"));
   await page.check(tour(`planning-lane-${sample.laneCode}`));
@@ -94,7 +95,7 @@ try {
     () => page.click('aside a[href="#/master-data/truck"]'),
     () => page.evaluate(() => document.querySelector("dialog[open]").dispatchEvent(new Event("cancel", { cancelable: true }))),
   );
-  assert.equal(await page.value("#yard"), sample.yardId);
+  assert.match(await page.text("#planning-body"), new RegExp(sample.yardCode));
   assert.equal(await page.text("#planning-body"), wizardContents);
   if (process.env.JG_LEAVE_SCREENSHOT) {
     await canceledNavigation(() => page.click(headerBack), async () => {
@@ -130,7 +131,7 @@ try {
   await page.click("#next");
   assert.equal(await page.disabled("#save-draft"), false);
   await page.click("#next");
-  assert.equal(await page.value("#yard"), sample.yardId);
+  assert.match(await page.text("#planning-body"), new RegExp(sample.yardCode));
   assert.match(await page.text("#planning-body"), /All Bundles Allocated/);
   const lane = await page.evaluate(() => {
     const rows = document.querySelectorAll("#planning-body table")[1].tBodies[0].rows;
@@ -160,6 +161,9 @@ try {
   await page.click(addPlanning);
   await page.waitForSelector("#selection-date");
   await page.fill("#selection-date", sample.date);
+  await page.select("#planning-shift", "DAY");
+  await page.waitForSelector("#yard", 30000);
+  await page.select("#yard", sample.yardId);
   await page.click(tour("planning-pick-so"));
   await page.fill(tour("planning-so-search"), sample.so);
   await page.waitForSelector(candidate);
@@ -169,8 +173,6 @@ try {
   await page.click("#next");
   await page.click("#auto-bundle");
   await page.click("#next");
-  await page.waitForSelector("#yard");
-  await page.select("#yard", sample.yardId);
   await page.waitFor('!document.querySelector("#save-draft")?.disabled');
   await page.evaluate(async () => {
     const { api } = await import("/js/api.js");

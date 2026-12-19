@@ -107,7 +107,9 @@ then shows "Back to SO Monitor" (`$id._index/route.tsx:31-32`).
 - **Step 0: Select Sources**
   - Section "Planning Information" (`real-so-selection.tsx:99-110`):
     - Date input "Production Due Date *" (`id=selection-date`). It defaults to yesterday in Asia/Singapore (`route.tsx:53`). Changing the date clears selected SOs, pending selections and calculations, but keeps the Without SO rows (`route.tsx:130-137`).
-    - Buttons "Select Sales Orders" (primary, plus icon) and "Select Urgent Sales Orders" (outline, lightning icon). Both are disabled when the date is invalid or 20 SOs are already selected.
+    - Field "Shift *" (`id=planning-shift`, Day/Night).
+    - Field "Yard *" (`id=yard`, searchable select, one control). All three fields are required before source selection or slot lookup; changing any of them clears lane allocation and bundle results.
+    - Buttons "Select Sales Orders" (primary, plus icon) and "Select Urgent Sales Orders" (outline, lightning icon). Both are disabled when the slot is incomplete or locked.
   - Section "Selected Sales Orders", with an "{n} SO" badge and these actions:
     - "Expand All" / "Collapse All".
     - "Clear All Sales Orders" (destructive; tooltip "Remove all selected SOs and their requested quantities"). It opens a confirm with title "Clear Selected Sales Orders?", the body text at `real-so-selection.tsx:86-90`, OK "Clear All SO" and "Cancel".
@@ -154,8 +156,8 @@ then shows "Back to SO Monitor" (`$id._index/route.tsx:31-32`).
   - A summary row "Total". Empty text: "No bundle results".
 - **Step 2: Auto Lane** (`demo/auto-lane-step.tsx:200-286`)
   - Section "Products" with actions "Reset" (tooltip "Clear lane allocation results and Extra items. Selected lanes are kept.") and "Process Auto Lane" (dark).
-  - Field "Yard *": searchable select, "Select yard", options "{code} - {name}" from `api.productionPlannings.yards({search})` (500 ms debounce).
-  - Active yards appear in the picker. If a draft's yard has since become inactive, the planner must select an active yard and recalculate Auto Lane.
+  - Yard identity summary: Production Due Date, Shift, Yard (read-only) carried from Step 0; Yard is no longer selected here.
+  - Active yards appear in the picker on Step 0. If a draft's yard has since become inactive, the planner must select an active yard and recalculate Auto Lane.
   - Group table columns: Product (one row per Product ID), Bundles, Required (m), Lane, Cement Type *,
     Customization, Packing Instruction, and Select Lanes. The Cement Type *, Customization and Packing Instruction
     labels are column headers shown once; each lane row shows only its input/dropdown.

@@ -6,15 +6,19 @@ import { resolveDisplaySpecification } from "../lib/product-dimension.js";
 import { allocateLanes, processAutoBundles } from "../pages/inventories/production-planning-logic.js";
 import { planningVolumeLine, summarizeConcreteVolume } from "../pages/inventories/production-planning-volume.js";
 
+const planningToday = () => new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Singapore", year: "numeric", month: "2-digit", day: "2-digit",
+}).format(new Date());
+
 // Mock only: these December orders use staging bsoDeliveredLines. Show a partial order line,
-// a partially planned order, a full order, an order split across shifts and a non-reserving draft.
+// a partially planned order, a full order, an order split across shifts and a draft with saved lane allocation.
 const examples = [
   { project: "C031/03", item: "PS10064076003000N00", oneBundle: true },
   { project: "A021/01" },
   { project: "A020/02", item: "PS10000006003000N00" },
   { project: "C032/04" },
   { project: "C032/04", shift: "NIGHT" },
-  { project: "G006/02", item: "PC10064076004300W30", oneBundle: true, status: "DRAFT" },
+  { project: "G006/02", item: "PC10064076004300W30", oneBundle: true, status: "DRAFT", activeDate: true },
 ];
 
 export function addPlanningSamples(master, orderData, production, { extended = false } = {}) {
@@ -34,10 +38,11 @@ export function addPlanningSamples(master, orderData, production, { extended = f
     const plannedQty = Math.min(limit, line.qtyRemainingToPlan);
     const status = example.status ?? "PROCESSED";
     const shift = example.shift ?? reference.shift;
+    const productionDueDate = example.activeDate ? planningToday() : order.deliveryStartDate;
     const makeId = sampleIds(order.id, shift);
     const id = makeId();
     if (!plannedQty || production.plannings.some(plan => plan.id === id || (
-      plan.status === "PROCESSED" && plan.productionDueDate === order.deliveryStartDate && plan.shift === shift
+      plan.status === "PROCESSED" && plan.productionDueDate === productionDueDate && plan.shift === shift
       && plan.lanes.some(entry => entry.BcResourceId === lane.BcResourceId)
     ))) continue;
     const source = planningSampleSource(salesOrder, line, plannedQty);
@@ -49,7 +54,7 @@ export function addPlanningSamples(master, orderData, production, { extended = f
     const code = mockPlanningCode(order.firstConfirmedAt, index + 2);
     const actor = reference.ProcessedByAccount ?? reference.CreatedByAccount;
     const plan = buildPlanningDetail({ id, code, version: 1, status, shift,
-      productionDueDate: order.deliveryStartDate, YardConfigurationId: reference.YardConfigurationId,
+      productionDueDate, YardConfigurationId: reference.YardConfigurationId,
       yardCode: reference.yardCode, yardName: reference.yardName, createdAt: order.firstConfirmedAt,
       ProcessedByAccount: actor, CreatedByAccount: actor,
     }, { sources: [source], ...allocation, items: production.items,

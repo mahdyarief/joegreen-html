@@ -13,6 +13,45 @@ How to record a change:
 
 ## Log
 
+### 2026-12-19 — Create Order keeps a blank project postal code blank
+
+Source: owner decision after WA feedback #3, point 3.
+
+- **ORD-10, MD-03:** Create Order no longer fills a blank project postal code from the customer, because that code can be
+  wrong for a new site. This replaces the 2026-12-07 rule. A project's own postal code is still filled in. Task ORD-10.3 in
+  [Create Order](projects/create-order.md); see also [Customer Management](master-data/customer-management.md).
+
+### 2026-12-19 — WA feedback #3: order type names, product image, postal code, lane capacity 0
+
+Source: WA feedback #3 and an owner decision on density. The prototype tasks are done. The
+FE / BE tasks below are open needs.
+
+- **ORD-04, ORD-05:** `REPEAT` is now **Bulk Order** and `SPLIT` is **Duplicate Order**. Only names change. Tasks
+  ORD-05.2 and ORD-05.3 in [Create Order](projects/create-order.md), 1-13 in
+  [Journey 1](guided-journey/journey-1-order-to-delivery.md).
+- **ORD-10 (new):** postal code is optional on orders and saved as `null`. Tasks ORD-10.1 and ORD-10.2 in
+  [Create Order](projects/create-order.md); see also [Project Management](master-data/project-management.md).
+- **MD-12 (new):** product image in Edit Product, for BC products too. This changes the 2026-12-07 rule that a product
+  edit changes only its status. Tasks MD-12.1 and MD-12.2 in [Product](master-data/product.md).
+- **MD-13 (new):** lane capacity accepts 0. Such a lane is configured but cannot be planned. Tasks MD-13.1 and MD-13.2
+  in [Yard Configuration](master-data/yard-configuration.md).
+- **MD-06 (confirmed, no change):** the owner confirmed on 2026-12-19 one density per panel type. The current rule
+  stays and Admin can still change the value. No density code changed.
+
+### 2026-12-18 — Guided journeys Sample Data tab and Preview
+
+- Add a **Sample Data** tab to `#/journeys` (`js/pages/journey-samples.js`) that lists staged records by area with
+  a **Preview** button. Preview opens a read-only local dialog with the record's code, status and relevant fields.
+  No transaction, seed or BC data is changed. Scenario tab, search, filters and Start remain unchanged.
+- Coverage: Production Planning, Production Plan Report, SO Monitor, Orders, Replacement, Bundles, Stock Correction,
+  BC Integration, Yards, Products. Cases without staging records are shown as local simulations with a short reason.
+
+### 2026-12-18 — Production Planning identity and Yard placement
+
+- Production Planning list columns are grouped as Planning Code, Production Due Date, Shift, Yard, Status. Draft actions read "Edit Draft".
+- Production Planning form moves the searchable Yard control to the first step with Production Due Date and Shift; all three are required before source selection or slot lookup. Slot responses are ignored when stale. Auto Bundle, Auto Lane and Summary show the same identity summary.
+- Requirement: PRD-05, PRD-06, PRD-09. Plan task: docs/plan/inventory-planning/production-planning.md.
+
 ### 2026-12-15 — Role notification settings and sample inboxes
 
 - The client wants to review which roles receive order alerts. Start [Role Management](master-data/role-management.md)
@@ -374,7 +413,8 @@ How to record a change:
 - Release the confirmed December sample orders in the mock so the Monitor has 30 panel SOs across three pages.
   Keep user edits when restoring a save from the three-row seed. See the [SO Planning Monitor](inventory-planning/sales-order-planning-monitor.md#integrated-staging-samples-2026-12-07).
 - Check postal codes for all 63 sampled customers, use a staging-referenced fallback for blank samples, and
-  initialize Create Order from the customer's code when the project code is blank. See [Customer Management](master-data/customer-management.md#requirement-changes--2026-12-07-md-03).
+  ~~initialize Create Order from the customer's code when the project code is blank~~ (struck 2026-12-19, owner decision:
+  it stays blank, ORD-10). See [Customer Management](master-data/customer-management.md#requirement-changes--2026-12-07-md-03).
 
 ### 2026-12-07 — Linked Order, SO Monitor and Production Planning samples
 
@@ -919,6 +959,6 @@ The user moved the density editor beside BC Mapping on Master Data → Product. 
 ### 2026-12-07 — Every product comes from BC: Panel Weight removed
 
 - MD-10 (Panel Weight) and local product creation removed: staging has no local product, so weights always come from
-  BC's `kgPerM2`. Add Product now shows that products come from BC; a product edit changes only its status. The
+  BC's `kgPerM2`. Add Product now shows that products come from BC; a product edit changes only its status (and image since 2026-12-19, MD-12). The
   panel weight workbook is a reference for BC Mapping and Panel Types. Journey chapter 0.9 removed.
   See [MD-10.4](master-data/product.md#panel-weight-configuration-workbook-review).

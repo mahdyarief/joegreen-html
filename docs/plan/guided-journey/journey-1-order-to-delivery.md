@@ -11,8 +11,8 @@ Part of [Guided journeys](README.md). The [workflow](#end-to-end-workflow) maps 
 | 1.5 | Scan a plan bundle into stock | Packer · Loading Team | Mobile | Find the web plan, scan one bundle, then close its completed receipt | INV-01, SYNC-01, SYNC-02 |
 | 1.6 | Validate the lane and return unused pieces | Planner · Admin | Web | Review the stock-in count, invalidate the other QR and return its pieces to the SO | PRD-09, INV-03, SYNC-06 |
 | 1.7 | Scan the plan bundle out for delivery | Picker · Loading Team | Mobile | The cancelled QR is declined and the stocked bundle has a completed Stock Out receipt | INV-05, SYNC-07, SYNC-08 |
-| 1.8 | Validate and submit a weekly Bulk Order | Customer Creator | Web | Correct the date, PO, load cap, panel length and overload, then submit three separate orders | ORD-01–06, ORD-08 |
-| 1.9 | Duplicate loads | Customer Creator | Web | The system multiplies the entered quantities across three loads and saves one order | ORD-03–05 |
+| 1.8 | Validate and submit a weekly Duplicate Order (Bulk Order before 2026-12-19) | Customer Creator | Web | Correct the date, PO, load cap, panel length and overload, then submit three separate orders | ORD-01–06, ORD-08 |
+| 1.9 | Bulk Order (Duplicate loads before 2026-12-19) | Customer Creator | Web | The system multiplies the entered quantities across three loads and saves one order | ORD-03–05 |
 | 1.10 | Individual loads | Customer Creator | Web | One order preserves the combined quantities entered for three loads | ORD-03–05 |
 | 1.11 | Collect panels and accessories on different dates | Customer Creator | Web | See Panel selection lock when only the accessory date exists, enter the panel dates, then submit one order with both dates | ORD-07 |
 | 1.12 | Request a correction | Customer Approver | Web | Revise records a reason and returns the order for correction | §3 |
@@ -63,15 +63,15 @@ flowchart TD
         FULFIL{"Fulfillment method?"}
         DELIVERY["Delivery · pilih truck dan periode<br/>Day 1.1 · Week 1.8 · Month tersedia di form"]
         LOADS{"Pembagian load?"}
-        BULK["1.8 · Bulk Order<br/>N order untuk N load"]
-        DUP["1.9 · Duplicate loads<br/>1 order, kuantitas × N"]
+        DUP["1.8 · Duplicate Order<br/>N order untuk N load"]
+        BULK["1.9 · Bulk Order<br/>1 order, kuantitas × N"]
         IND["1.10 · Individual loads<br/>1 order, kuantitas gabungan"]
         COLLECT{"Izin Self Collection proyek dan produk?"}
         PANEL["Panel only · isi Collection Period for Panel"]
         ACCESSORY["Accessory only · isi Collection Period for Accessories"]
         BOTH["1.11 · Both · isi periode panel, aksesori, atau keduanya<br/>Kategori tanpa tanggal tetap terkunci"]
         CHECK{"PO, tanggal, produk, panjang dan jumlah valid?"}
-        FIX["Koreksi PO wajib/duplikat, lead time, blackout,<br/>batas load, panjang, atau kategori tanpa tanggal<br/>1.8 memperagakan validasi Bulk Order"]
+        FIX["Koreksi PO wajib/duplikat, lead time, blackout,<br/>batas load, panjang, atau kategori tanpa tanggal<br/>1.8 memperagakan validasi Duplicate Order"]
         WEIGHT{"Berat delivery per load?"}
         UNDER["1.1 / 1.8–1.10 · Setujui biaya under-load di Review<br/>lalu Proceed Anyway"]
         SUBMIT["Submit · simpan order dan riwayat"]
@@ -297,3 +297,5 @@ connection and staging BC acceptance are outside the prototype acceptance criter
   `js/tour/journeys.js`, shown with the same `phase` row as Journey 0), one stage per chapter, in the stage where most
   of its walkthrough runs. Module load fails if a stage omits or repeats a chapter. Check: `journeys-check` filter
   assertions (31 chapters, five stages in workflow order) and the `#/journeys?journey=1` render at 1440×900.
+- [x] 1-13 (2026-12-19) Rename 1.8 to Duplicate Order and 1.9 to Bulk Order (ORD-05). Steps, modes and chapter ids
+  (`order-bulk-week`, `order-duplicate-loads`) are unchanged, so saved progress and links still work.

@@ -14,6 +14,9 @@ import { getStockReportPeriodError } from "./stock-logic.js";
 
 const meter = value => value == null ? "N/A" : formatPlanningMeters(value);
 
+// MD-13: a configured lane can have 0 m. Only a lane without a saved capacity shows N/A.
+const capacityOf = lane => lane.capacityMm > 0 || lane.status === "CONFIGURED" ? lane.capacityMm : null;
+
 function usageCell(plannedMm, capacityMm) {
   const usage = laneUtilization(plannedMm, capacityMm);
   if (!usage) return "N/A";
@@ -32,7 +35,7 @@ const laneAvailability = lane => {
   if (lane.ready && lane.plans.some(plan => plan.status === "PROCESSED")) return statusBadge("INACTIVE", { label: "Used this shift" });
   if (lane.ready && lane.plans.some(plan => plan.status === "DRAFT")) return statusBadge("INACTIVE", { label: "Reserved (Draft)" });
   return statusBadge(lane.ready ? "ACTIVE" : "INACTIVE", {
-    label: lane.ready ? "Available" : lane.status === "MISSING_FROM_BC" ? "Missing from BC" : "Unavailable",
+    label: lane.ready ? "Available" : capacityOf(lane) === 0 ? "No capacity" : lane.status === "MISSING_FROM_BC" ? "Missing from BC" : "Unavailable",
   });
 };
 
@@ -55,7 +58,7 @@ function showLaneDetail(lane, { path, filters, yard, canEditDraft }) {
     onClose: () => emit("plan-report:lane-closed"),
     footer: html`<button type="button" class="btn" data-variant="outline" data-tour="plan-report-lane-close">Close</button>`,
     body: html`<div class="min-w-0">
-      <p class="mb-4 text-sm">Processed ${meter(lane.plannedMm)} m · Capacity ${lane.capacityMm > 0 ? `${meter(lane.capacityMm)} m` : "N/A"} · ${laneAvailability(lane)}</p>
+      <p class="mb-4 text-sm">Processed ${meter(lane.plannedMm)} m · Capacity ${capacityOf(lane) == null ? "N/A" : `${meter(capacityOf(lane))} m`} · ${laneAvailability(lane)}</p>
       ${lane.plans.length ? lane.plans.map(plan => html`<details class="mb-3 rounded-lg border p-3" open>
         <summary class="cursor-pointer font-semibold">${plan.code} · ${meter(plan.plannedMm)} m ${planningBadge(plan.status)}</summary>
         <div class="mt-3">${table({ rows: plan.orders, columns: [
@@ -134,7 +137,7 @@ export default async function PlanReports(el, ctx) {
     const processedMm = rows.reduce((total, lane) => total + lane.plannedMm, 0);
     const drafts = allocations.filter(({ plan }) => plan?.status === "DRAFT");
     const draftMm = drafts.reduce((total, row) => total + row.plannedMm, 0);
-    const over = allocations.filter(({ lane, plannedMm }) => lane.capacityMm > 0 && plannedMm > lane.capacityMm).length;
+    const over = allocations.filter(({ lane, plannedMm }) => capacityOf(lane) != null && plannedMm > lane.capacityMm).length;
     const cuttingHref = `#/plans/cutting-list?${new URLSearchParams({ date: productionDueDate, shift, yard: yardId })}`;
     const summary = html`<div class="mb-3 flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm">
       <strong class="text-base">${yard.code} · ${shift === "NIGHT" ? "Night" : "Day"} shift</strong>
@@ -165,9 +168,9 @@ export default async function PlanReports(el, ctx) {
           </li>`)}
         </ul>` : "—" },
         { title: "USED / CAP (m)", className: "whitespace-nowrap text-right tabular-nums", render: ({ lane, plannedMm }) =>
-          `${meter(plannedMm)} / ${meter(lane.capacityMm > 0 ? lane.capacityMm : null)}` },
+          `${meter(plannedMm)} / ${meter(capacityOf(lane))}` },
         { title: "REMAINING (m)", className: "whitespace-nowrap text-right tabular-nums", render: ({ lane, plannedMm }) =>
-          lane.capacityMm > 0 ? meter(Math.max(0, lane.capacityMm - plannedMm)) : "N/A" },
+          capacityOf(lane) == null ? "N/A" : meter(Math.max(0, lane.capacityMm - plannedMm)) },
         { title: "USAGE", className: "whitespace-nowrap text-right tabular-nums", render: ({ lane, plannedMm }) => usageCell(plannedMm, lane.capacityMm) },
         { title: "m³", className: "text-right tabular-nums", render: ({ lane, plan }) => plan?.status === "PROCESSED" ? laneM3(lane) : "—" },
         { title: "PLAN / STATUS", render: ({ lane, plan }) => {

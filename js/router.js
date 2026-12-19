@@ -1,6 +1,6 @@
 // Hash router: #/path?query. Works on any static server, no rewrite rules needed.
 import { routes } from "./routes.js";
-import { auth } from "./auth.js";
+import { auth, setSampleViewer } from "./auth.js";
 import { homePath } from "./menu.js";
 import { html } from "./lib/dom.js";
 import { createHashNavigation } from "./lib/hash-navigation.js";
@@ -60,13 +60,27 @@ function restoreFocus(host, saved) {
 async function render() {
   const my = ++token;
   const [pathname = "/", search = ""] = location.hash.slice(1).split("?");
+  setSampleViewer(null);
   const user = auth.user;
 
   if (pathname === "/" || pathname === "") return navigate(user ? homePath() : "/journeys", { replace: true });
 
   const m = match(pathname);
   const route = m?.route ?? { layout: user ? "dashboard" : "auth", page: null };
-  if (route.layout === "dashboard" && !user) return navigate("/auth/login", { replace: true });
+  let sample;
+  if (route.layout === "dashboard" && new URLSearchParams(search).has("sample")) {
+    const { previewFor } = await import("./pages/journey-samples.js");
+    if (my !== token) return;
+    sample = previewFor(location.hash);
+    if (sample && !user) {
+      const { api } = await import("./api.js");
+      const { ROLE_ID } = await import("./mock/roles.js");
+      const demo = await api.auth.demoUser(ROLE_ID.ADMIN);
+      if (my !== token) return;
+      setSampleViewer({ ...demo, permissions: demo.permissions });
+    }
+  }
+  if (route.layout === "dashboard" && !auth.user) return navigate("/auth/login", { replace: true });
   if (route.layout === "auth" && user && m) return navigate(homePath(), { replace: true });
   if (route.permission && !auth.has(route.permission)) return navigate("/403", { replace: true });
 
@@ -74,7 +88,8 @@ async function render() {
   current.cleanup?.();
   current.cleanup = null;
 
-  if (current.layoutName !== route.layout) {
+  if (current.layoutName !== route.layout || sample || current.sample) {
+    current.sample = !!sample;
     const mod = await layouts[route.layout]();
     if (my !== token) return;
     current.layout?.destroy?.();
@@ -103,6 +118,17 @@ async function render() {
     host.className = "min-w-0";
     host.dataset.pageHost = "";
     outlet.replaceChildren(host);
+    if (sample) {
+      const banner = document.createElement("section");
+      banner.className = "border-b bg-muted/30 p-4 lg:px-6";
+      banner.innerHTML = html`<div class="flex items-center justify-between gap-3">
+        <span class="font-medium">Sample Data · ${sample.caseLabel} · ${sample.code}</span>
+        <a class="btn" data-variant="outline" href="#/journeys?view=samples&category=${encodeURIComponent(sample.category)}">Sample Data</a></div>
+        <p class="text-sm text-muted-foreground">${sample.summary}</p>
+        ${sample.status.includes("SIMULATED") ? sample.preview() : ""}`;
+      outlet.prepend(banner);
+      host.inert = true;
+    }
     current.pathname = pathname;
     const ctx = {
       params: m.params, query: new URLSearchParams(search), path: pathname, navigate,

@@ -119,11 +119,12 @@ function pullItems({ incomplete, itemNos, omitItemNo } = {}) {
   return details;
 }
 const pull = bcPull("ITEM", "BC_ITEM_PULL_SYNC", pullItems);
-// Every product comes from Business Central (user decision 2026-12-07); E-Ordering only changes its status.
+// Every product comes from Business Central (user decision 2026-12-07); E-Ordering changes its status and image (MD-12).
+const editable = new Set(["status", "ImageUploadId", "ImageUpload"]);
 function save(id, body) {
   const row = rows.find(r => r.id === id);
   if (!row) return fail("Product not found");
-  if (Object.keys(body).some(key => key !== "status")) return fail("This product master is linked to Business Central. Only status can be updated.");
+  if (Object.keys(body).some(key => !editable.has(key))) return fail("This product master is linked to Business Central. Only status and image can be updated.");
   Object.assign(row, body, { updatedAt: new Date().toISOString() });
   delete row.statusBeforeBcMissing;
   if (row.status === "PUBLISHED") {
@@ -144,6 +145,17 @@ export const products = {
   },
   get(id) { const r = rows.find(r => r.id === id); return r ? delay({ ...r, ...bundleRange(r.thicknessMm), concreteDensityKgPerM3: r.panelType ? concreteDensity.byPanelType[r.panelType] ?? null : null }) : fail("Product not found"); },
   update: save,
+  // Mock only: object URLs end with the page, so keep a small data URL that fits the browser's saved state.
+  async upload({ name, url }) {
+    const bitmap = await createImageBitmap(await (await fetch(url)).blob()).catch(() => { throw new Error("The image file cannot be read. Choose another PNG or JPEG image."); });
+    const scale = Math.min(1, 640 / Math.max(bitmap.width, bitmap.height)), canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale)); canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const context = canvas.getContext("2d");
+    context.fillStyle = "white"; context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const id = crypto.randomUUID();
+    return { id, objectKey: `product-master/image/${id}`, isPublic: true, originalName: name, url: canvas.toDataURL("image/jpeg", 0.8) };
+  },
   dropdown: async (f = {}) => (await products.list({ ...f, page: 1, pageSize: f.pageSize ?? 100 })).data,
   bcSyncStatus: pull.status,
   bcSync: pull.enqueue,

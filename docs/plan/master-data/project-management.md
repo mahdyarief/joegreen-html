@@ -231,3 +231,8 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
 ## Requirement changes — 2026-12-07 (MD-03)
 
 - [x] (2026-12-07) ~~Seed all 353 staged projects and their owners using the database foreign key.~~ Replaced the full list with 64 linked project examples on 2026-12-07 to keep the mock small. Preserve project IDs, customer ownership, order references, and the BSO lines needed by the sample.
+
+## Requirement changes — 2026-12-19 (ORD-10)
+
+- [x] (2026-12-19, prototype) Postal Code was already optional on the project. A blank value is now saved as `null`
+  instead of an empty string. The customer form shows it read-only, so it needs no change.

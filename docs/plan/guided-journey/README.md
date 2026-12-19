@@ -95,3 +95,8 @@ only → G-2, E-4 → the other chapters → A-4 → G-3…G-5.
 - Journeys break silently when a screen changes (button renamed, route moved): G-3 covers it; `data-tour` keeps
   targets stable.
 - Saved free-use data from an older build: dropped by the seed version ([auto-save.md](auto-save.md)).
+
+### Sample Data tab (2026-12-18)
+
+`#/journeys?view=samples` lists staged records by area with a read-only **Preview** dialog. It does not change
+transactions, seed data or BC data. Scenario, search, filters and Start remain unchanged.

@@ -92,8 +92,23 @@ const formats = new Map([
 
 let timer = 0, saveFailed = false, quotaHandler = null;
 
+function hasHashParam(name) {
+  if (typeof location === "undefined") return false;
+  const hash = location.hash || "";
+  const query = hash.split("?")[1] || "";
+  return new URLSearchParams(query).has(name);
+}
+
 export const isJourneyMode = () =>
   typeof location !== "undefined" && new URLSearchParams(location.search).has("scenario");
+
+export const isSamplePreviewMode = () => hasHashParam("sample");
+
+const shouldSkipPersist = () => isJourneyMode() || isSamplePreviewMode();
+
+// Tracks whether the current page is already in Preview mode, so a transition
+// from normal mode can flush a pending save before Preview blocks writes.
+let wasSampleMode = isSamplePreviewMode();
 
 export function onQuotaError(fn) {
   quotaHandler = fn;
@@ -115,6 +130,8 @@ function upgradeProjectSeed(data) {
 }
 
 export function restoreState() {
+  // Opening a ?sample= URL directly still restores the normal saved data; only
+  // journey mode skips restore. Preview never saves (see shouldSkipPersist).
   if (typeof localStorage === "undefined" || isJourneyMode()) return false;
   try {
     const raw = localStorage.getItem(STATE_KEY);
@@ -276,7 +293,28 @@ function restoreSamplePo() {
 }
 
 export function saveNow() {
-  if (typeof localStorage === "undefined" || isJourneyMode()) return false;
+  if (typeof localStorage === "undefined") return false;
+  // Entering Preview: flush a pending normal save before Preview blocks writes.
+  // The saved snapshot is the normal data already in memory, not sample data.
+  const enteringPreview = isSamplePreviewMode() && !wasSampleMode;
+  if (enteringPreview) {
+    wasSampleMode = true;
+    if (timer) { clearTimeout(timer); timer = 0; }
+    try {
+      localStorage.setItem(STATE_KEY, JSON.stringify(compactSnapshot()));
+      saveFailed = false;
+      return true;
+    } catch (error) {
+      if (!saveFailed) {
+        const problem = error.name === "QuotaExceededError" ? "Browser storage is full." : "Browser storage is unavailable.";
+        quotaHandler?.(`${problem} Your latest changes are still in this tab.`);
+      }
+      saveFailed = true;
+      return false;
+    }
+  }
+  wasSampleMode = isSamplePreviewMode();
+  if (shouldSkipPersist()) return false;
   try {
     localStorage.setItem(STATE_KEY, JSON.stringify(compactSnapshot()));
     saveFailed = false;
@@ -292,7 +330,23 @@ export function saveNow() {
 }
 
 export function scheduleSave() {
-  if (typeof localStorage === "undefined" || isJourneyMode()) return;
+  if (typeof localStorage === "undefined") return;
+  const enteringPreview = isSamplePreviewMode() && !wasSampleMode;
+  if (enteringPreview) {
+    if (timer) { clearTimeout(timer); timer = 0; }
+    try {
+      localStorage.setItem(STATE_KEY, JSON.stringify(compactSnapshot()));
+      saveFailed = false;
+    } catch (error) {
+      if (!saveFailed) {
+        const problem = error.name === "QuotaExceededError" ? "Browser storage is full." : "Browser storage is unavailable.";
+        quotaHandler?.(`${problem} Your latest changes are still in this tab.`);
+      }
+      saveFailed = true;
+    }
+  }
+  wasSampleMode = isSamplePreviewMode();
+  if (shouldSkipPersist()) return;
   clearTimeout(timer);
   timer = setTimeout(() => { timer = 0; saveNow(); }, 300);
 }
@@ -310,6 +364,14 @@ export function resetAllData() {
 }
 
 if (typeof addEventListener === "function") {
+  addEventListener("hashchange", () => {
+    // Entering Preview: flush any pending normal save before Preview blocks writes.
+    if (isSamplePreviewMode() && !wasSampleMode && timer) {
+      clearTimeout(timer); timer = 0;
+      try { localStorage.setItem(STATE_KEY, JSON.stringify(compactSnapshot())); saveFailed = false; } catch {}
+    }
+    wasSampleMode = isSamplePreviewMode();
+  });
   addEventListener("pagehide", () => {
     if (timer) { clearTimeout(timer); timer = 0; saveNow(); }
   });

@@ -3,6 +3,7 @@ import { auth } from "../js/auth.js";
 import { api } from "../js/api.js";
 import { master, orderData } from "../js/mock/staging-data.js";
 import { users } from "../js/mock/users.js";
+import { shippingDefaults } from "../js/pages/projects/create-order.js";
 
 const storage = new Map();
 globalThis.localStorage = { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) };
@@ -82,4 +83,15 @@ assert.equal((await orders.reviewReplacementClaim(claim.id, { action: "under_rev
 assert.equal((await orders.reviewReplacementClaim(claim.id, { action: "approve",
   items: detail.items.map(row => ({ id: row.id, approvedQty: 1 })) })).status, "APPROVED");
 assert((await orders.listLogs(id)).data.some(row => row.toStatus === "order_confirmed"));
+// ORD-10: a delivery order can be created and edited without a postal code.
+const noPostalCode = await orders.create({ ...body, orderCreationMode: "REPEAT", postalCode: null, customerPoBase: "QA-NO-POSTAL" });
+assert.equal(noPostalCode.orders.length, 1);
+assert.equal((await orders.get(noPostalCode.orders[0].id)).postalCode, null);
+assert.equal((await orders.update(noPostalCode.orders[0].id, { postalCode: "518900" })).postalCode, "518900");
+assert.equal((await orders.update(noPostalCode.orders[0].id, { postalCode: null })).postalCode, null);
+// ORD-10: Create Order takes the postal code from the project only, never from the customer.
+const bareProject = await api.projects.get(master.projects.find(row => !row.postalCode?.trim() && row.CustomerId).id);
+assert(bareProject.Customer.postalCode, "the customer has a postal code that must not be used");
+for (const postalCode of [null, undefined, "", "  "]) assert.equal(shippingDefaults({ ...bareProject, postalCode }).postalCode, "");
+assert.equal(shippingDefaults({ ...bareProject, postalCode: "518900" }).postalCode, "518900");
 console.log("PASS: staged order and catalog, split order, approval and BC simulation, claim and review");

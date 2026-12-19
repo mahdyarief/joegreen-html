@@ -97,12 +97,12 @@ null → "-". Meters use `maximumFractionDigits: 3`.
   on error: "Unable to load Yards." + "Retry" button (refetch). Changing candidate resets name, capacities, lane filter and helper (`:213-222`), then loads `api.yards.candidateLanes(id)`; all lanes become `laneStatus: "NEW", capacityMeters: null` (`:72-76`).
 - Alerts above lanes (`:229-230`): if lanes loaded and 0 non-missing lanes → warning: edit "No available lanes. This Yard can only be saved as Inactive." / create "No available lanes. Select another Yard or refresh the page.". Else in edit mode, info alert joining (space-separated) "New and returning lanes require capacity." (any NEW/NEEDS_CONFIGURATION) and "Missing lanes are excluded from Yard Capacity." (any MISSING_FROM_BC) (`:167-172`).
 - Edit only: lane-status filter + counter, identical to Detail (`:231`).
-- Initial capacity helper (`:232-251`), shown while any non-missing lane has no entry in `capacities` (untouched): number input id `initial-lane-capacity`, label "Initial Lane Capacity (m)", placeholder "Enter initial capacity", min 0.001 max 9999.999; button "Apply to Lanes" (disabled unless `validCapacity(helper)`) fills only untouched lanes, then clears helper. A lane the user cleared still counts as touched (key present with null) — keep that.
-- Lanes table (`:252-257`): LANE CODE, LANE NAME, STATUS (edit only), CAPACITY (m): missing → "-", else `input type=number step=0.001 min=0.001 max=9999.999 inputmode=decimal`, right-aligned, aria-label `Capacity for ${no}`, `aria-invalid` when touched and invalid. Not paginated.
+- Initial capacity helper (`:232-251`), shown while any non-missing lane has no entry in `capacities` (untouched): number input id `initial-lane-capacity`, label "Initial Lane Capacity (m)", placeholder "Enter initial capacity", min ~~0.001~~ 0 (2026-12-19) max 9999.999; button "Apply to Lanes" (disabled unless `validCapacity(helper)`) fills only untouched lanes, then clears helper. A lane the user cleared still counts as touched (key present with null) — keep that.
+- Lanes table (`:252-257`): LANE CODE, LANE NAME, STATUS (edit only), CAPACITY (m): missing → "-", else `input type=number step=0.001 min=0 max=9999.999 inputmode=decimal`, right-aligned, aria-label `Capacity for ${no}`, `aria-invalid` when touched and invalid. Not paginated.
 - Sticky footer (`:258`): "Available Lanes" = non-missing count; "Valid Lane Capacities" = `${valid} of ${available}`; "Yard Capacity" = all valid ? `${formatNumber(total,3)} m` : "Needs Configuration". Total sums in integer millimetres (`Math.round(v*1000)`/1000). Buttons "Cancel" (→ list) and "Save" (primary, submit, disabled unless `canSave`, `:178-182`).
 - Submit (`:103-158`): build payload lanes (non-missing) `{ BcResourceId, capacityMeters }`; create → `api.yards.create({ YardCandidateId, membershipVersion, name: name.trim(), status, lanes })`; edit → `api.yards.update(id, { version, membershipVersion, name, status, lanes })`.
   - Success toast "Yard Configuration Created Successfully" / "Yard Configuration Updated Successfully" → navigate to list.
-  - Error toast: status 409 → "Yard Configuration Changed" / "The Yard or Resource membership changed. Your input is preserved; reload the latest data before saving again."; `INVALID_CAPACITY` → "Complete all available lane capacities." / "Use a value from 0.001 to 9999.999 meters with up to three decimals."; else "Unable to Save Yard Configuration" / API message or "Please review the data and try again.". Inputs are kept on error.
+  - Error toast: status 409 → "Yard Configuration Changed" / "The Yard or Resource membership changed. Your input is preserved; reload the latest data before saving again."; `INVALID_CAPACITY` → "Complete all available lane capacities." / "Use a value from 0 to 9999.999 meters with up to three decimals."; else "Unable to Save Yard Configuration" / API message or "Please review the data and try again.". Inputs are kept on error.
 - Edit initialisation (`:79-88`): only CONFIGURED lanes seed `capacities`; NEW/NEEDS_CONFIGURATION start untouched. Load once per page mount (no background refetch in this port, so the "do not overwrite draft" rule is automatic).
 
 ## Data (mock API)
@@ -130,7 +130,7 @@ Source calls (`app/queries/yard-configuration.ts`): `yardConfiguration.v1YardCon
 ## Business logic to port
 
 Into `js/pages/master-data/yard-logic.js` (pure, add a small assert self-check):
-- `validCapacity(v)` — `yard-configuration-form.tsx:21-23` (0.001..9999.999, max 3 decimals, finite).
+- `validCapacity(v)` — `yard-configuration-form.tsx:21-23` (~~0.001~~ 0..9999.999 since 2026-12-19, max 3 decimals, finite).
 - `laneTotals(lanes, capacities)` → `{ available, valid, total, complete }` — `:166-176` (exclude MISSING_FROM_BC, mm-integer sum).
 - `canSave(...)` — `:178-182`; `laneNotice(lanes)` — `:167-172`.
 - `LANE_STATUS_LABELS`, lane badge variant map.
@@ -159,7 +159,7 @@ No third-party libs. `use-debounce` → a 500 ms `setTimeout` in the page.
 - [ ] Detail: title = yard name; lane filter changes rows and "x of y lanes" counter (singular "lane" for 1); missing rows muted; unknown id → "Yard Configuration not found."
 - [ ] Add: candidate search works; picking one fills Yard Name and lanes; changing candidate clears capacities; 0-lane candidate shows the warning and Save stays disabled.
 - [ ] "Apply to Lanes" fills only untouched lanes; cleared lane stays empty; footer counts and total (3 decimals, "m") update live; Save enabled only when all available lanes valid.
-- [ ] Capacity 0, 10000, or 1.2345 marks the input invalid and blocks Save.
+- [ ] Capacity ~~0,~~ blank, -1, 10000, or 1.2345 marks the input invalid and blocks Save.
 - [ ] Empty/whitespace Yard Name → "Enter Yard Name"; no candidate → "Select Yard".
 - [ ] Edit: only CONFIGURED lanes prefilled; info notice texts shown; Active option disabled when 0 available lanes.
 - [ ] Save → exact success toast and redirect to list; Cancel → list. Mock 409 (bump version in console) → "Yard Configuration Changed" toast and inputs preserved.
@@ -171,3 +171,13 @@ No third-party libs. `use-debounce` → a 500 ms `setTimeout` in the page.
 - Source simple pagination, quick jumper and total range are implemented; size chooser appears above 50 rows, matching the source default.
 - Sync history and failures live in BC Integration Logs (WP-8); mock only toggles busy state.
 - Open: should the mock reuse BC integration status from WP-8 `api/bc-integration.js`? Kept inside `api.yards` to avoid the dependency.
+
+## Requirement changes — 2026-12-19 (MD-13)
+
+Source: WA feedback #3.
+
+- [x] **MD-13.1** (2026-12-19, prototype) Accept 0 as a lane capacity. The lane is Configured and counts as 0 in the
+  total. Auto Lane and Production Plan Report show **No capacity** and the lane cannot be selected. Verified by
+  `scripts/master-data-check.mjs` and `scripts/wa-feedback-3-check.mjs`.
+- [ ] **MD-13.2** FE / BE: lower the minimum to 0 in form and API validation (and any database check), keep `null`
+  separate from `0`, and reject a 0 m lane in plan allocation.

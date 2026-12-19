@@ -12,6 +12,7 @@ menu must be updated.
 
 | Source | Date | What it contributed |
 |---|---|---|
+| WhatsApp feedback #3 and owner decision on density | 2026-12-19 | Bulk Order / Duplicate Order names (ORD-04, ORD-05), optional postal code (new ORD-10), product image (new MD-12), lane capacity 0 (new MD-13). One density per panel type confirmed (MD-06). |
 | Farzana's mobile feedback (`workflow/feedback/wa-feedback#2.md`) and user confirmation | 2026-12-11 | Web-only Production Plan creation; mobile plan QR printing, Adjustment result QR, and personal Stock In / Stock Out history (PRD-07, SYNC-01, SYNC-03, SYNC-04, SYNC-08, INV-01). |
 | `backend-feat-166` routes and use cases (`QrBundle` vs `ProductionPlanning…Bundle`, `/stock-movements` vs `/inventory-movements`, Validate lane) and the `fe-html/mobile/` mock | 2026-12-05 | The two inventory paths and what must sync (§3.2 SYNC-01 to SYNC-10) |
 | Repo `inventory-scanner` (JOEGREEN Warehouse Mobile App = the QR app, Expo Android/iOS) and its `docs/features/` | 2026-12-05 | What the mobile app does today: §3.1 whole flow, §4 QR lifecycle, current state in INV-01 to INV-06, §7.1. Replaces the unreadable "joegreen mobile" artifact |
@@ -108,7 +109,7 @@ trial, pilot and customer rollout from 2027-01-02 (§10).
 
 1. Admin maps code letter **T**, re-syncs: "200 solid T45" becomes orderable (G3). Admin sets the project cap to 30
    (G2).
-2. A customer creates a Bulk Order of 3 loads with PO `ACME-TOWER-001`: 3 SOs appear in BC; 31 loads are rejected
+2. A customer creates a ~~Bulk Order~~ Duplicate Order (renamed 2026-12-19, ORD-05) of 3 loads with PO `ACME-TOWER-001`: 3 SOs appear in BC; 31 loads are rejected
    (G1, G2).
 3. The planner sees the SO lines as *Not planned* in the monitor, plans M1 day shift on lanes 1–n, closes the tab
    halfway and gets the draft back, confirms: each lane holds one Product ID, lanes fill in order, SO lines are closed
@@ -515,7 +516,7 @@ Source: notes and [local recording 12:01–14:58](transkrip-audio-recording-rapi
 - Customer PO Number is required on create (customer and admin).
 - Placeholder: `COMPANY-PROJECT-XXX`.
 - Reject a new order submission when its entered Customer PO Number exactly matches a value already submitted.
-  Compare the input (`customerPoBase`) before the system adds a suffix. Check once per submission so a Bulk Order
+  Compare the input (`customerPoBase`) before the system adds a suffix. Check once per submission so a Duplicate Order (named Bulk Order before 2026-12-19)
   can still create multiple orders from the same input. The comparison scope across customers or projects remains
   to be confirmed.
 
@@ -549,7 +550,7 @@ does not change orders already submitted.
 
 Source: notes, `[27:51]`.
 
-When the order repeats items over many loads (Duplicate loads / Bulk Order), the number of loads and the resulting
+When the order repeats items over many loads (~~Duplicate loads / Bulk Order~~ Bulk Order / Duplicate Order, renamed 2026-12-19, ORD-05), the number of loads and the resulting
 order count must be **highlighted** on the order-type step and on the review step, so the customer is aware they
 are ordering e.g. 20 loads of the same items. ~~*(Clarified 2026-12-05: the point is awareness, not red; red stays
 for errors.)*~~ Superseded: **Decided 2026-12-06 (user, following client feedback):** the load count is **red, bold and highlighted**
@@ -568,8 +569,13 @@ Source: `[10:58]`–`[20:07]`. With N loads:
 | Type | Customer enters | Result |
 |---|---|---|
 | Individual loads | Items for all N loads (each load can differ) | 1 order under one Customer PO, containing all N loads |
-| Duplicate loads | Items for one load | 1 order, same items every load |
-| Bulk Order | Items for one load | N orders, one per load, same items |
+| ~~Duplicate loads~~ **Bulk Order** (`REPEAT`) | Items for one load | 1 order, same items every load |
+| ~~Bulk Order~~ **Duplicate Order** (`SPLIT`) | Items for one load | N orders, one per load, same items |
+
+**Decided 2026-12-19 (client, WA feedback #3):** Bulk Order creates one order with multiple loads. Duplicate Order creates multiple
+single-load orders with the same quantity. The two names are swapped; "Duplicate loads" is no longer used. Enum values, payload,
+number of orders and weight calculation do not change. Decisions, transcripts and journals dated before 2026-12-19
+use the old names.
 
 **Confirmed 2026-12-07 (user):** In the meeting example, 24 individual loads are saved together in one order
 under one PO. Each load can have different items and quantities.
@@ -588,8 +594,8 @@ step; the customer cannot press Next until the load is within the truck's tolera
 superseded.
 
 The October design ("Create Order — Trucks & Loads", "Skema Max Load Order") also had **Repeat Delivery**: the
-same delivery repeated every Day/Week × R under one PO, counted as N × R loads. Duplicate loads covers part of
-this. **Decided 2026-12-06 (user, recommendation):** Repeat Delivery is not built; Duplicate loads + Bulk Order + the project cap cover it (open question 17).
+same delivery repeated every Day/Week × R under one PO, counted as N × R loads. Bulk Order (then named Duplicate loads) covers part of
+this. **Decided 2026-12-06 (user, recommendation):** Repeat Delivery is not built; Duplicate loads + Bulk Order (names before 2026-12-19) + the project cap cover it (open question 17).
 
 Acceptance: each type tested with N = 1, 2 and the project cap; an under-load order submits only after the summary
 checkbox is ticked; an over-load blocks Next on the Select Panel step.
@@ -682,6 +688,22 @@ Replacement report (`fe-html` `js/api/replacementClaims.js`, `orders/order-repla
 
 Acceptance: a customer creates a replacement claim on a delivered order; admin approves or rejects it; the claim
 shows in the Customer Complaint / Panel Replacement report; a claim for a short-shipped piece is possible.
+
+### ORD-10 Postal code is optional — Change
+
+Source: WA feedback #3, 2026-12-19.
+
+- Postal Code is optional in **Edit Shipping Address**, for customer and admin, on Create Order and Edit Order. An order
+  can be submitted without it. Company, project, address and contact stay required.
+- A blank value is saved as `null` and shown as `-`. The same applies to the postal code on a project.
+- Create Order takes the postal code from the project only. If the project has none, the field starts blank and is never
+  filled from the customer, for customer and admin. **Decided 2026-12-19 (owner).**
+- Needed in FE / BE: remove the required rule and the submit check in the order form. Accept `postalCode: null` in the
+  create and update order APIs and store it as nullable. Check what the BC sales order push and delivery documents do
+  with a blank ship-to postal code.
+
+Acceptance: create and edit a delivery order with a blank postal code → both save, and the order detail shows `-`. Create an order
+for a project without a postal code whose customer has one → Postal Code starts blank.
 
 ---
 
@@ -788,6 +810,10 @@ Source: notes, `[55:15]`. The planner must not lose work by pressing back or clo
   each lane row shows only its input/dropdown. Cement Type is required and defaults to OPC. Customization is optional.
   Packing Instruction defaults to None, with None as the first option. This change is presentation only: data
   binding, validation, Draft save/reopen and Processed behavior are unchanged.
+- **UI (2026-12-18):** Production Due Date, Shift and Yard are required on the first step (Select Sources), in one
+  row, with one searchable Yard control. Slot lookup (`findBySlot`) completes before source input or auto-save; stale
+  responses are ignored. The same identity is summarized on Auto Bundle, Auto Lane and Summary; changing the combination
+  asks for confirmation before clearing lane allocation and bundle results.
 
 Current: Save Draft only on the summary step (`production-planning-form.js:112`); no auto-save. Acceptance: fill
 steps 1–3, close the tab, reopen → state restored; auto-save fires at the configured interval.
@@ -1321,6 +1347,9 @@ products whose item code the system cannot read are **skipped** at sync, so they
 - **BC Production reference (2026-12-08).** Add selected verified production items and their UOMs to the prototype
   BC catalog. The T45 examples exercise Product Master import using the catalog and BC compatibility rules. Use active
   items on open Production BSO lines for the linked mock orders. Include other verified panel and wire combinations.
+- **Guided journeys Sample Data tab (2026-12-18).** `#/journeys?view=samples` lists staged records by area with a
+  read-only Preview dialog. It does not change transactions, seed data or BC data. Scenario, search, filters and
+  Start remain unchanged. Cases without staging records are shown as local simulations with a short reason.
 - **Journey 1 staging walkthrough (2026-12-07).** Use a staging project, its BSO items, shipping details, truck,
   and configured yard to create a local sample order in 1.1. Carry that order through approval, planning,
   Cutting List, Packing List, Stock In, lane validation, and Stock Out. Standalone chapters prepare the same
@@ -1376,8 +1405,9 @@ Source: `[20:07]`, `[1:42:42]`.
 - Each project has **Max number of loads per order** (ORD-03), editable by admin/sales only.
 - **Prototype staging data (2026-12-07).** Customer Management shows the owners of sampled projects, matched by
   `tb_project.CustomerId`. Preserve the saved customer postal code and fill a blank from its BC record or a stable
-  sample of staging BC postal codes. On the mock Create Order screen, a blank project postal code defaults to the
-  customer's code and remains editable in Shipping Address.
+  sample of staging BC postal codes. ~~On the mock Create Order screen, a blank project postal code defaults to the
+  customer's code and remains editable in Shipping Address. The user can clear it (ORD-10). This default is mock only.~~
+  Struck 2026-12-19 (owner decision): the customer's code can be wrong for a new site, so Create Order stays blank (ORD-10).
 
 Acceptance: both paths open the same project details and editor. Customer-scoped import and sync are available from Customer → Projects. The cap field is visible and editable to admin/sales.
 
@@ -1414,6 +1444,8 @@ weight ÷ density (PRD-08). Today the density is **hard-coded** in the backend
 X3 1600 (and their L / T shapes); waterproof and UL have none, so volume falls back to an estimated 1,000 kg/m³.
 
 - **Master Data → Product Settings → Panel Types** holds **Density (kg/m³)** on the same editor as the type and its prefixes (MD-09).
+  **Confirmed 2026-12-19 (owner, WA feedback #3):** one density per panel type.
+  The current rule stays and Admin can still change the value. Products of the same panel type use the same density.
   Admin can set or clear density when adding or editing a type. **Planning defaults** on the same page holds the fallback and shift limit.
 - The backend reads density from this setting. A panel type with no row keeps the current "estimated, confirm
   density" warning.
@@ -1509,12 +1541,40 @@ Rear, Non Wire, Non Wire - V Edge, Non Wire - V Groove) were a fixed list in the
 
 Acceptance: add a wire type with its tail and import a BC item that uses it. Deactivate the type and confirm existing products keep it while new matching items show R2.
 
+### MD-12 Product image — Gap
+
+Source: WA feedback #3, 2026-12-19.
+
+- **Edit Product** has an optional image field (PNG or JPEG, max 5 MB). A user with
+  `master_data.product_master.update` can add, replace and remove the image, for BC products too.
+- The image shows in the product list and on product detail. Other fields that come from BC stay locked, and a BC sync
+  keeps the image. An Inactive product still allows a status change only.
+- Needed in FE / BE: allow `ImageUploadId` next to `status` when updating a BC-linked product. Omitted = unchanged,
+  `null` = removed, new upload = replaced.
+
+Acceptance: upload an image to a BC product, reopen the page → list and detail show it. Replace and remove it, with the
+same result after reopening. Product name and dimensions cannot be edited.
+
+### MD-13 Lane capacity can be 0 — Change
+
+Source: WA feedback #3, 2026-12-19.
+
+- Yard Configuration accepts a lane capacity from ~~0.001~~ **0** to 9999.999 m, with at most 3 decimals. Blank and
+  negative values are rejected.
+- A lane with 0 m is **Configured** and counts as 0 in Yard Capacity. It shows **No capacity** in Auto Lane and the
+  Production Plan Report and cannot be used in a plan. It is different from a lane without a saved capacity.
+- Needed in FE / BE: lower the minimum in the form, API validation and any database check. Keep `null` (not configured)
+  separate from `0`, and reject a 0 m lane in plan allocation.
+
+Acceptance: save 0 on one lane → the yard is complete, its total excludes that lane's length, and the lane cannot be
+selected in Auto Lane. Blank, -1 and 0.0001 are rejected.
+
 ### ~~MD-10 Configure dry panel weight by profile — Change~~ (removed 2026-12-07)
 
 **Removed 2026-12-07 (user): "hapus aja karena semua product wajib dari BC".** Staging has no local product (186 of 186
 active Product Masters carry a BC `externalKey`), so every product uses BC's `kgPerM2` and a profile table has nothing
 to apply to. Product creation in E-Ordering is removed too: **Add Product** shows that products come from BC, as
-**Add Project** does, and a product edit changes only its status. `Panel weight for E Order System.xlsx` stays as a
+**Add Project** does, and a product edit changes ~~only its status~~ its status and image (changed 2026-12-19, MD-12). `Panel weight for E Order System.xlsx` stays as a
 **reference** only: use it to cross-check BC Mapping and Panel Types (e.g. its standard lengths `Sheet1!D52:D55`
 corroborate R6), not as stored data. The text below is kept for history.
 

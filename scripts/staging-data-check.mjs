@@ -120,7 +120,8 @@ for (const customer of master.customers) {
 }
 const projectWithoutPostalCode = master.projects.find(project => !project.postalCode?.trim());
 const shippingProject = await api.projects.get(projectWithoutPostalCode.id);
-assert.equal(shippingDefaults(shippingProject).postalCode, shippingProject.Customer.postalCode);
+assert(shippingProject.Customer.postalCode, "the customer has a postal code that must not be used");
+assert.equal(shippingDefaults(shippingProject).postalCode, "");
 assert.equal(shippingDefaults({ ...shippingProject, postalCode: order.postalCode }).postalCode, order.postalCode);
 const [customerList, projectList, customerDetail] = await Promise.all([
   api.customers.list(), api.projects.list(), api.customers.get(order.Project.Customer.id),

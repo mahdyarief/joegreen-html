@@ -119,7 +119,28 @@ const project=await api.projects.get(Project.id);assert.equal(project.name,Proje
 await assert.rejects(api.projects.updateAllowedProducts(project.id,{add:[products.data[0].id]}),/Blanket Sales Order/);
 const allowed=project.allowedProducts[0];await api.projects.updateSelfCollection(project.id,{items:[{ProductMasterId:allowed.ProductMasterId,selfCollectionEnabled:true}]});assert((await api.projects.get(project.id)).allowedProducts.find(entry=>entry.ProductMasterId===allowed.ProductMasterId).selfCollectionEnabled);
 const customerUser=await api.customers.createUser({CustomerId:company.id,fullName:"QA Customer User",email:"customer-qa@joegreen.test",RoleId:"019bc01c-0bd3-734b-954f-f1c82c5b73bf",ProjectIds:[],status:"ACTIVE"});await api.projects.assignAccounts(project.id,{AccountIds:[customerUser.id]});assert((await api.projects.get(project.id)).Accounts.some(a=>a.id===customerUser.id));await api.projects.unassignAccounts(project.id,{AccountIds:[customerUser.id]});await api.customers.removeUser(customerUser.id);
-assert(validCapacity(0.001));assert(validCapacity(9999.999));assert(!validCapacity(0));assert(!validCapacity(10000));assert(!validCapacity(1.2345));
+assert(validCapacity(0.001));assert(validCapacity(9999.999));assert(!validCapacity(10000));assert(!validCapacity(1.2345));
+// MD-13: 0 m is a saved capacity. Blank, negative and sub-millimetre values are not.
+assert(validCapacity(0)&&validCapacity("0"));for(const invalid of ["",null,undefined," ",-1,-0.001,0.0001])assert(!validCapacity(invalid),`${invalid} is rejected`);
+{const {planningYards}=await import("../js/api/planning-master-data.js"),{allocateLanes,processAutoBundles}=await import("../js/pages/inventories/production-planning-logic.js");
+ const id=(await api.yards.list({pageSize:100})).records.find(row=>row.code==="M3").id,before=await api.yards.get(id);
+ const save=(row,first)=>api.yards.update(id,{membershipVersion:row.membershipVersion,version:row.version,name:row.name,status:row.status,lanes:row.lanes.filter(l=>l.laneStatus!=="MISSING_FROM_BC").map((l,i)=>({BcResourceId:l.BcResourceId,capacityMeters:i?l.capacityMeters:first}))});
+ for(const invalid of [null,"",-1,0.0001])await assert.rejects(save(before,invalid),e=>e.code==="INVALID_CAPACITY");
+ await save(before,0);const after=await api.yards.get(id);assert.deepEqual([after.lanes[0].laneStatus,after.lanes[0].capacityMeters],["CONFIGURED",0]);
+ assert.equal(after.yardCapacityMeters,before.yardCapacityMeters-before.lanes[0].capacityMeters);
+ const lane=planningYards().find(y=>y.id===id).lanes[0];assert.deepEqual([lane.ready,lane.capacityMm,lane.status],[false,0,"CONFIGURED"]);
+ const auto=processAutoBundles([{id:"line",quantity:5,lengthMm:1000,minPcsPerBundle:1,maxPcsPerBundle:5}]);
+ for(const ready of [false,true]){const result=allocateLanes(auto,[{...lane,ready}]);assert.equal(result.unallocated.length,1);assert.equal(result.lanes[0].balanceMm,0);}
+ await save(after,before.lanes[0].capacityMeters);
+}
+// MD-12: a BC product accepts status and image; its other fields stay owned by BC.
+{const {id,name,ImageUpload}=await api.products.get(products.data[0].id),image={id:"qa",originalName:"panel.png",url:"data:image/png;base64,AA=="};
+ await api.products.update(id,{ImageUploadId:image.id,ImageUpload:image});assert.deepEqual((await api.products.get(id)).ImageUpload,image);
+ await assert.rejects(api.products.update(id,{name:"Changed"}),/Only status and image/);assert.equal((await api.products.get(id)).name,name);
+ await api.products.update(id,{ImageUploadId:null,ImageUpload:null});assert.equal((await api.products.get(id)).ImageUpload,null);assert.equal(ImageUpload,null);
+}
+// ORD-10: a blank project postal code is saved as null.
+{const {id,postalCode,...row}=await api.projects.get(Project.id);assert.equal((await api.projects.update(id,{...row,postalCode:" "})).postalCode,null);await api.projects.update(id,{postalCode});}
 assert.deepEqual(laneTotals([{BcResourceId:"a",laneStatus:"CONFIGURED"},{BcResourceId:"b",laneStatus:"CONFIGURED"},{BcResourceId:"c",laneStatus:"MISSING_FROM_BC"}],{a:0.1,b:0.2}),{available:2,valid:2,total:0.3,complete:true});
 const candidates=await api.yards.candidates();
 if(candidates.length){

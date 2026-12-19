@@ -25,4 +25,5 @@ assert.equal(buildCreateOrderPayload({ ...values, information: { ...information,
 assert.equal(getCreateOrderErrorMessage({ errors: [{ message: "A" }, { message: "A" }, { message: "B" }] }), "A; B");
 assert.equal(getCreateOrderErrorMessage({ message: "Request failed", response: { data: { errors: [null, { message: "Quantity unavailable" }, {}, { message: "Quantity unavailable" }, { message: "Select a project" }] } } }), "Quantity unavailable; Select a project");
 assert.equal(getCreateOrderErrorMessage({ message: "Request failed", response: { data: { message: "Cannot create order" } } }), "Cannot create order");
+assert.equal(buildCreateOrderPayload({ ...values, shippingAddress: { postalCode: "" } }, 1).postalCode, null);
 console.log("PASS: panel length, date clamp, item codes, truck tolerance, REPEAT projection, SPLIT payload, error messages");

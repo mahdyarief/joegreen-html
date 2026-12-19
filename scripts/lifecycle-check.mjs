@@ -55,7 +55,7 @@ const module = new vm.SourceTextModule(await readFile(new URL("../js/router.js",
 });
 const fixtureModules = {
   "./routes.js": "export const routes = globalThis.routeFixtures;",
-  "./auth.js": "export const auth = globalThis.authFixture;",
+  "./auth.js": "let sampleViewer = null; export function setSampleViewer(user) { sampleViewer = user; } export const auth = { get user() { return sampleViewer ?? globalThis.authFixture?.user ?? null; }, get activeProjectId() { return globalThis.authFixture?.activeProjectId ?? null; }, save() {}, setProject() {}, signout() {}, has() { return true; } };",
   "./menu.js": "export const homePath = () => '/home';",
   "./components/page-loading.js": "export const pageLoading = () => 'Loading';",
   "./lib/dom.js": "export const html = (parts, ...values) => parts.reduce((s,p,i) => s + p + (values[i] ?? ''), '');",
