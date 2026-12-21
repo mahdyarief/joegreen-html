@@ -1,6 +1,6 @@
 // Searchable Basecoat popover retaining the native select for FormData/validation.
 import { html } from "../lib/dom.js";
-import { observePopoverViewport } from "./popover-viewport.js";
+import { trackPopoverViewport } from "./popover-viewport.js";
 import { selectTrigger } from "./select-trigger.js";
 let sequence = 0;
 export function searchSelect(select, { id: triggerId, placeholder, label, containerClass = "w-full", triggerClass = "", searchPlaceholder = "Search",
@@ -15,27 +15,40 @@ export function searchSelect(select, { id: triggerId, placeholder, label, contai
   root.dataset.appSelect = "";
   root.innerHTML = html`
     ${selectTrigger({ id: triggerId, label: fieldLabel, controls: id, className: triggerClass })}
-    <div data-popover aria-hidden="true" class="w-full p-1">
+    <div data-popover aria-hidden="true" hidden class="absolute inset-x-0 top-full z-50 mt-1 min-w-0 w-full rounded-lg border bg-popover p-1 text-popover-foreground shadow-md">
       <div class="field p-1"><input class="input h-9 text-sm" type="search" placeholder="${searchPlaceholder}" aria-label="${searchLabel ?? `Search ${fieldLabel}`}" autocomplete="off"></div>
       <div id="${id}" role="listbox" aria-label="${fieldLabel} options" ${select.multiple ? html`aria-multiselectable="true"` : ""} class="max-h-64 overflow-y-auto"></div>
     </div>
     <button type="button" class="btn absolute right-8 top-1/2 -translate-y-1/2" data-variant="ghost" data-clear aria-label="Clear ${fieldLabel}" hidden>×</button>`;
   select.after(root); select.hidden = true; select.tabIndex = -1;
-  const trigger = root.querySelector('[role="combobox"]'), search = root.querySelector("input"), list = root.querySelector('[role="listbox"]'), clear = root.querySelector("[data-clear]");
-  let timer, disposed = false, active = -1;
-  function close(focus = true) {
-    const disabled = trigger.disabled;
-    if (trigger.getAttribute("aria-expanded") === "true") {
-      trigger.disabled = false; trigger.click(); trigger.disabled = disabled;
-    }
-    if (focus && !disabled) trigger.focus();
+  const trigger = root.querySelector('[role="combobox"]'), panel = root.querySelector('[data-popover]'), search = root.querySelector("input"), list = root.querySelector('[role="listbox"]'), clear = root.querySelector("[data-clear]");
+  const viewport = trackPopoverViewport(trigger, panel);
+  let timer, disposed = false, active = -1, opened = false;
+  function close({ focus = true } = {}) {
+    if (opened && panel.isConnected !== false && panel.getAttribute("popover") !== null) panel.hidePopover?.();
+    viewport.stop();
+    opened = false;
+    panel.hidden = true; panel.setAttribute("aria-hidden", "true"); trigger.setAttribute("aria-expanded", "false");
+    trigger.setAttribute("aria-activedescendant", "");
+    active = -1; search.removeAttribute("aria-activedescendant");
+    if (focus && !trigger.disabled) trigger.focus();
+  }
+  function open() {
+    if (disposed || opened || select.disabled || trigger.disabled) return;
+    opened = true; panel.hidden = false; panel.setAttribute("aria-hidden", "false"); trigger.setAttribute("aria-expanded", "true");
+    if (typeof panel.showPopover === "function") {
+      panel.setAttribute("popover", "manual");
+      viewport.start();
+      panel.showPopover();
+    } else viewport.start();
+    search.focus();
   }
   function render() {
     if (disposed) return;
     trigger.disabled = select.disabled;
     search.disabled = select.disabled;
     trigger.setAttribute("aria-invalid", select.getAttribute("aria-invalid") ?? "false");
-    if (select.disabled) close(false);
+    if (select.disabled) close({ focus: false });
     const selected = [...select.selectedOptions].filter(option => option.value);
     const selection = root.querySelector("[data-selection]");
     selection.textContent = selected.length ? selected.map(option => option.label).join(", ") : prompt;
@@ -88,12 +101,13 @@ export function searchSelect(select, { id: triggerId, placeholder, label, contai
   const onTriggerKey = e => {
     if (select.disabled || !["ArrowDown", "ArrowUp"].includes(e.key)) return;
     e.preventDefault();
-    if (trigger.getAttribute("aria-expanded") !== "true") trigger.click();
+    if (!opened) open();
     search.focus(); onKey(e);
   };
-  search.addEventListener("input", onInput); search.addEventListener("keydown", onKey); trigger.addEventListener("keydown", onTriggerKey); list.addEventListener("click", onPick); clear.addEventListener("click", onClear); select.addEventListener("change", render);
+  const onTriggerClick = e => { e.preventDefault(); e.stopImmediatePropagation(); opened ? close() : open(); };
+  const onOutside = event => { if (opened && !root.contains(event.target)) close({ focus: false }); };
+  search.addEventListener("input", onInput); search.addEventListener("keydown", onKey); trigger.addEventListener("keydown", onTriggerKey); trigger.addEventListener("click", onTriggerClick, true); list.addEventListener("click", onPick); clear.addEventListener("click", onClear); select.addEventListener("change", render); if (typeof document?.addEventListener === "function") document.addEventListener("pointerdown", onOutside, true);
   const observer = new MutationObserver(render); observer.observe(select, { attributes: true, childList: true, subtree: true });
-  const stopPositioning = observePopoverViewport(trigger, root.querySelector("[data-popover]"), () => search.focus());
   render();
-  return () => { disposed = true; clearTimeout(timer); observer.disconnect(); stopPositioning(); search.removeEventListener("input", onInput); search.removeEventListener("keydown", onKey); trigger.removeEventListener("keydown", onTriggerKey); list.removeEventListener("click", onPick); clear.removeEventListener("click", onClear); select.removeEventListener("change", render); root.remove(); select.hidden = originalHidden; select.tabIndex = originalTabIndex; };
+  return () => { disposed = true; clearTimeout(timer); observer.disconnect(); close({ focus: false }); search.removeEventListener("input", onInput); search.removeEventListener("keydown", onKey); trigger.removeEventListener("keydown", onTriggerKey); trigger.removeEventListener("click", onTriggerClick, true); list.removeEventListener("click", onPick); clear.removeEventListener("click", onClear); select.removeEventListener("change", render); if (typeof document?.removeEventListener === "function") document.removeEventListener("pointerdown", onOutside, true); root.remove(); select.hidden = originalHidden; select.tabIndex = originalTabIndex; };
 }
