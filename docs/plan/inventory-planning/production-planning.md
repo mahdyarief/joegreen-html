@@ -158,9 +158,7 @@ then shows "Back to SO Monitor" (`$id._index/route.tsx:31-32`).
   - Section "Products" with actions "Reset" (tooltip "Clear lane allocation results and Extra items. Selected lanes are kept.") and "Process Auto Lane" (dark).
   - Yard identity summary: Production Due Date, Shift, Yard (read-only) carried from Step 0; Yard is no longer selected here.
   - Active yards appear in the picker on Step 0. If a draft's yard has since become inactive, the planner must select an active yard and recalculate Auto Lane.
-  - Group table columns: Product (one row per Product ID), Bundles, Required (m), Lane, Cement Type *,
-    Customization, Packing Instruction, and Select Lanes. The Cement Type *, Customization and Packing Instruction
-    labels are column headers shown once; each lane row shows only its input/dropdown.
+  - The allocation table shows Product, Bundles, Required (m), Lane and Action (Select Lanes).
   - **Select Lanes modal** (`demo/select-lanes-modal.tsx:38-81`, 720 px wide):
     - The title identifies the selected product. The dialog shows the yard, production date, shift and number of lanes selected.
     - Each lane shows its code, available metres, capacity and status. Lanes used by a processed plan in the same date and shift are marked Used this shift. A lane already selected for another product in this plan shows that product's name and cannot also be selected here.
@@ -175,7 +173,7 @@ then shows "Back to SO Monitor" (`$id._index/route.tsx:31-32`).
     - "{n} bundle(s) unallocated". It lists "{t x d mm}: n bundles / n PCS - Bundle exceeds lane capacity|Insufficient assigned lane capacity" and has the action "Reduce Plan Qty to Fit" (`:185-198`).
   - **Reduce Plan Qty to Fit modal** (`demo/reduce-plan-modal.tsx`): a table with Source / Item, Current Qty (PCS), New Qty (PCS) and Reduction (PCS). A row reduced to 0 gets the orange badge "Excluded on Apply". Below it: "Total PCS: a → b (reduced c)" and "Bundles: a → b", the info text, and the stale warning. Footer: Cancel / Apply.
   - Section "Lane Visualization", with a badge "All Bundles Allocated" (green), "Incomplete", "Review Lanes" or "Previous results" (orange) (`:245`):
-    - "Lane Configuration" table: Lane, Group (mm), Capacity (m), Other plans (m), Bundles, PCS, This plan (m), Balance (m). The balance is red when invalid. Empty text "No lanes selected".
+    - "Lane Configuration" table: Lane, Product, Capacity (m), Other plans (m), Bundles, PCS, This plan (m), Cement Type *, Customization, Packing Instruction, Balance (m). The balance is red when invalid. Empty text "No lanes selected".
     - "Lane Usage": one card per lane. The header shows "{code} [t x d mm]" and "{other} m other plans + {used} / {cap} m". Below it is a horizontal bar: a gray segment for other plans, then one segment per bundle (width = usage/capacity %, colour per source, a pattern for Extra; the hover title is the source label, item code and "{len} mm / {pcs} PCS / {m} m"). Captions: "Balance: x m", "{n} bundles / {n} PCS", and "Regular: x m / Extra: y m" when an Extra exists. An "Add Extra" (green, plus icon) button shows when `canAddLaneExtra` applies and the balance is > 0 (`:41-93`). Empty text "No lane allocation results".
     - A `<details>` "Source Lines" legend with swatches.
   - **Add Extra modal** (`demo/add-extra-modal.tsx`):
@@ -188,7 +186,8 @@ then shows "Back to SO Monitor" (`$id._index/route.tsx:31-32`).
   - When not ready, show the warning "Planning results are not ready".
   - "Planning Information" `<dl>`: Production Due Date, Yard "{code} - {name}", Selected Lanes (badges).
   - "Plan Totals", with a badge "Regular Bundles Allocated: a / b". Tiles: Total PCS, Total Bundles, Total Panel Length (m), Concrete Volume (m³). When extras exist, also show the regular + extra breakdown lines (`:75-80`). Warning "Concrete volume needs confirmation" with the text at `:83`.
-  - "Selected Sources" table: Source / Product, Product Dimension, Length (mm), Qty to Plan (PCS), Concrete Volume (m³). The volume cell is `concreteVolumeCell` (`demo/concrete-volume-cell.tsx`): the value, or "Estimated volume" ⚠ with the density tooltip, or "⚠ Not calculated" plus the reason. Then a "Total" row, then Extra Items with a volume column.
+  - "Selected Sources" table: Source / Product, Product Dimension, Length (mm), Qty to Plan (PCS), Concrete Volume (m³). The volume cell is `concreteVolumeCell` (`demo/concrete-volume-cell.tsx`): the value, or "Estimated volume" ⚠ with the density tooltip, or "⚠ Not calculated" plus the reason. Then a "Total" row.
+  - "Lane Packing Instruction" shows each allocated lane and its instruction (default None) as read-only text. Extra Items follow when present.
 - **Footer**, on all steps (`route.tsx:450-463`):
   - Totals: "Sales Orders **n**", "Sources **n**", "Total PCS **n|Unavailable**", "Bundles **n|-**", and "Extra **n PCS / x m**" when extras exist.
   - Buttons "BACK", "NEXT" (dark) and, on step 3, "SUBMIT". Gating is in `route.tsx:245-270`. NEXT on step 1 needs bundles; on step 2 it needs `laneReady`.
@@ -420,8 +419,7 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
   Verified in Chrome 1440×900 on M2-01, including saving before Auto Lane allocation and checking both PDF sizes.
 - [x] **PRD-06.7** (2026-12-11) Let the planner select OPC or GGBS per assigned lane in Auto Lane. Save the choice
   with the draft and processed plan. An unselected lane shows a neutral column in the Production List.
-- [x] **PRD-06.8** (2026-12-18) Lane settings labels are column headers in the Auto Lane group table, aligned
-  with Product, Bundles and Required (m). Labels appear once; each lane row shows only its input/dropdown. Cement Type
+- [x] **PRD-06.8** (2026-12-18) Lane settings are columns in Auto Lane → Lane Configuration. Labels appear once; each lane row shows only its input/dropdown. Cement Type
   is required and defaults to OPC. Customization is optional. Packing Instruction defaults to None, with None first.
   Presentation only; Draft save/reopen and Processed behavior are unchanged. Verified in Chrome 1440×900 by saving
   and reopening a draft: Cement Type, Customization and Packing Instruction values persisted.
@@ -493,5 +491,5 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
   224.1 m planned length and 18.42 m³. The T45 Product Master is `PX2000000600XXXXT45`.
 - [x] Show both packing instructions on `PP-20261230-010`. The T45 4,600 mm source has the sample note
   "Double-pack each bundle." on lanes 01 and 02. The 5,500 mm source uses Standard. In a new plan the planner
-  enters the note per line in **Summary → Selected Sources → Packing instruction** before processing.
+  sets the note per lane in **Auto Lane → Lane Configuration** before processing. Summary shows each lane's value read-only, None when empty.
   [WhatsApp packing brief](../../../workflow/feedback/wa-feedback.md#L3).

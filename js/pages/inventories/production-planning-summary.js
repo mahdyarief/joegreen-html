@@ -1,7 +1,6 @@
 import { html } from "../../lib/dom.js";
 import { formatLaneLabel } from "../../lib/lane-label.js";
 import { table } from "./inventory-ui.js";
-import { activePackingOptions, defaultPackingOption } from "../../lib/packing-instruction.js";
 import { formatPlanningVolume, formatPlanningMeters } from "./planning-shared.js";
 import { resolveDisplaySpecification } from "../../lib/product-dimension.js";
 export const concreteVolumeCell = row => row.volumeM3 == null
@@ -25,14 +24,6 @@ export function renderSelectedSources(volumeSummary) {
     { title: "Length (mm)", className: "text-right", render: r => r.line.lengthMm },
     { title: "Qty to Plan (PCS)", className: "text-right", render: r => r.line.quantity },
     { title: "Concrete Volume (m³)", className: "text-right", render: concreteVolumeCell },
-    { title: "Packing instruction", render: r => {
-      const current = r.line.packingInstruction?.trim() || defaultPackingOption(r.line.maxPcsPerBundle);
-      // An older free-text note stays selectable so opening a saved plan does not drop it.
-      const active = activePackingOptions(), options = current && !active.includes(current) ? [...active, current] : active;
-      return html`<select class="select h-9 min-w-44" aria-label="Packing instruction for ${r.line.productNameSnapshot}, ${r.line.lengthMm} mm"
-      data-packing-source="${r.line.id}" data-tour="planning-packing-instruction${r.position === 1 ? "" : `-${r.position}`}">
-        ${options.map(option => html`<option value="${option}" ${option === current ? "selected" : ""}>${option}</option>`)}
-      </select>`; } },
   ] })}<p class="p-3 border-t text-right font-semibold">Total · ${volumeSummary.availableM3 == null ? "Not calculated" : formatPlanningVolume(volumeSummary.availableM3)} m³${volumeSummary.unavailableLines ? " · Partial" : ""}</p>`;
 }
 export function renderSummaryExtraItems(summary, lanes, yardCode) {

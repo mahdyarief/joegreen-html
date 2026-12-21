@@ -805,11 +805,14 @@ Source: notes, `[55:15]`. The planner must not lose work by pressing back or clo
 - Save Draft is available on every step, not only the summary.
 - Auto-save the wizard as a draft every N minutes; N is set in Settings (MD-05).
 - Reopening the plan restores date, shift, yard, selected SO lines/quantities and lanes.
-- **UI (2026-12-18):** In Auto Lane, the lane settings fields (Cement Type *, Customization, Packing Instruction)
-  are column headers in the same table as Product, Bundles and Required (m). The labels appear once in the header;
-  each lane row shows only its input/dropdown. Cement Type is required and defaults to OPC. Customization is optional.
-  Packing Instruction defaults to None, with None as the first option. This change is presentation only: data
-  binding, validation, Draft save/reopen and Processed behavior are unchanged.
+- **Lane settings (2026-12-21):** In **Auto Lane → Lane Configuration**, show one row per allocated lane.
+  Cement Type is required and defaults to OPC. Customization is optional. Packing Instruction is editable only
+  here and defaults to **None**, the first option. All bundles in a lane share the same instruction. Two lanes
+  assigned to the same product can use different instructions. Save these values with the draft and processed plan.
+- **Summary** shows each lane and its saved Packing Instruction as read-only text. Show **None** for an empty
+  instruction. Selected Sources has no packing input. To make changes, return to Auto Lane.
+- The Cutting List, Packing List and bundle lookup use the lane value. Only legacy records missing the lane
+  field fall back to the saved source note. Selecting None explicitly clears any special instruction.
 - **UI (2026-12-18):** Production Due Date, Shift and Yard are required on the first step (Select Sources), in one
   row, with one searchable Yard control. Slot lookup (`findBySlot`) completes before source input or auto-save; stale
   responses are ignored. The same identity is summarized on Auto Bundle, Auto Lane and Summary; changing the combination
@@ -951,7 +954,7 @@ The Excel is not a template to copy. These ideas could make the hand-over to pro
 
 - Show every lane of the yard. For assigned lanes, show the thickness and machine of the planned product for the selected date and shift.
 - Per lane: metres used, usable length, balance (metres left); flag a lane over length.
-- Per line: PO and SO next to the customer, and the packing instruction from the bundle rule (e.g. "3 + 3 per bundle").
+- Per line: PO and SO next to the customer and the lane's saved packing instruction (e.g. "3 + 3 per bundle"), the same for every line in that lane.
 - A line split across POs or stock shown as separate references, not free text.
 - Totals: pieces per thickness, m³, number of bundles / QR.
 - More floor columns: reject at lifting, reject at storing, storing row.
@@ -1697,7 +1700,7 @@ supervisor owns finished goods, the production supervisor makes sure everything 
 28. ~~PRD-07 / PRD-08: for web plans, are QR labels printed as an A4 PDF from the web, or on NIIMBOT label printers
     from the app (Android M2 verified; iOS not yet)?~~ **Decided 2026-12-05 (user):** NIIMBOT first, ~~from the app and the web~~ (PRD-07, SYNC-03). **Decided 2026-12-06 (user):** NIIMBOT in the app only; the web monitors live quantities and data.
 29. ~~PRD-08 / INV-01: where is a **Special** packing instruction entered: on the order line by sales / customer, or
-    by the planner on the plan? Default: by the planner on the plan line; Standard comes from the bundle rule.~~ **Decided 2026-12-06 (user, recommendation):** by the planner on the plan line; Standard from the bundle rule.
+    by the planner on the plan? Default: by the planner on the plan line; Standard comes from the bundle rule.~~ **Decided 2026-12-06 (user, recommendation):** by the planner on the plan line; Standard from the bundle rule. **Updated 2026-12-21:** The planner now sets Packing Instruction per lane in Auto Lane. Summary is read-only.
 
 ---
 

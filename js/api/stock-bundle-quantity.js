@@ -4,10 +4,17 @@ import { products } from "../mock/products.js";
 
 export const plannedBundlePieces = bundle => bundle.plannedPiecesCount ?? bundle.piecesCount;
 
-export function planSourceForBundle(bundle) {
+export function planContextForBundle(bundle) {
   const plan = plannings.find(row => row.id === bundle.ProductionPlanning?.id);
   const poLine = plan?.poLines.find(row => row.id === bundle.ProductionPlanningPoLineId);
-  return plan?.sources.find(row => row.id === poLine?.ProductionPlanningSourceId);
+  return {
+    source: plan?.sources.find(row => row.id === poLine?.ProductionPlanningSourceId),
+    lane: plan?.lanes.find(row => row.id === poLine?.ProductionPlanningLaneId),
+  };
+}
+
+export function planSourceForBundle(bundle) {
+  return planContextForBundle(bundle).source;
 }
 
 export function canChangeBundleQuantity(bundle, actor) {

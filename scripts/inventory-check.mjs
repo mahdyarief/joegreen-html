@@ -100,7 +100,7 @@ const auto = processAutoBundles([{ ...inputSource, quantity: planned }]);
 const lanes = allocateLanes(auto, laneOptions.lanes.filter(lane => lane.ready)).lanes.filter(lane => lane.bundles.length);
 const laneNote = "Mark end A & keep face clear";
 const initialRemaining=planLine.qtyRemainingToPlan,inputPlan={status:"DRAFT",...planningSlot,YardConfigurationId:stagedPlan.YardConfigurationId,sources:[inputSource],
-  lanes: lanes.map((lane, index) => index === 0 ? { ...lane, customisation: `  ${laneNote}  `, cementType: "OPC" } : lane)};
+  lanes: lanes.map((lane, index) => index === 0 ? { ...lane, customisation: `  ${laneNote}  `, cementType: "OPC", packingInstruction: "2+2 per bundle" } : lane)};
 const draft2=await productionPlannings.create(inputPlan);await productionPlannings.remove(draft2.id,draft2.version);await assert.rejects(productionPlannings.get(draft2.id),/not found/);
 const draft=await productionPlannings.create(inputPlan);assert.equal(planLine.qtyRemainingToPlan,initialRemaining);assert.equal((await productionPlannings.editData(draft.id)).draft.status,"DRAFT");
 assert.equal((await productionPlannings.editData(draft.id)).draft.lanes[0].customisation, laneNote);
@@ -132,6 +132,7 @@ assert.equal(cutWithCustomisation.rows.find(row => row.laneCode === lanes[0].lan
 }
 await assert.rejects(async () => productionPlannings.create({...inputPlan,status:"PROCESSED"}), /Sales Order quantities are unavailable/);
 const processed = await productionPlannings.get(draft.id);
+assert.equal((await stock.lookupBundle(processed.bundles[0].bundleCode)).packingInstruction, "2+2 per bundle");
 assert.equal(processed.sources[0].densityUsedKgPerM3, concreteDensity.byPanelType.XS);
 assert.equal(processed.concreteVolumeM3, summarizeConcreteVolume([planningVolumeLine({ ...inputSource, densityUsedKgPerM3: concreteDensity.byPanelType.XS })], true).totalM3);
 await assert.rejects(productionPlannings.editData(draft.id),/already processed/);assert((await productionPlannings.bundles(draft.id,{pageSize:100})).data.length>0);
@@ -157,6 +158,8 @@ assert.equal(pk.qrBundles.length,pk.totalQrReady);assert.equal(pk.totalQrReady,p
   const [source] = plan.sources;
   const [line] = plan.poLines;
   const [bundle] = plan.bundles;
+  const lane = plan.lanes.find(l => l.id === line.ProductionPlanningLaneId);
+  delete lane.packingInstruction; // legacy source note
   source.packingInstruction = "3 + 3 per bundle";
   bundle.piecesCount = 6;
   bundle.plannedPiecesCount = 6;
@@ -184,6 +187,13 @@ assert.equal(pk.qrBundles.length,pk.totalQrReady);assert.equal(pk.totalQrReady,p
   assert.deepEqual(cuttingRow.packingNotes.map(({ instruction, pcs }) => [instruction, pcs]), [[source.packingInstruction, line.allocatedQty]]);
   assert.equal(cuttingRow.pcs, line.allocatedQty + 6);
   assert.equal(cutting.volumeByPanelType[0].label, "XS");
+  for (const instruction of ["2+2 per bundle", ""]) {
+    lane.packingInstruction = instruction;
+    const slot = [[plan], plan.YardConfigurationId, plan.productionDueDate, plan.shift];
+    assert(buildPackingList(...slot).rows.every(row => row.instruction === instruction));
+    const notes = buildCuttingList(...slot).rows.flatMap(row => row.packingNotes);
+    assert.deepEqual([...new Set(notes.map(note => note.instruction))], instruction ? [instruction] : []);
+  }
 }
 console.log("PASS: draft/create/edit/process/delete versions, processed SO counter write-through, bundle read, Monitor pagination, packing list (PRD-08)");
 console.log("PASS: WP5/WP6 API and pure logic regression checks");

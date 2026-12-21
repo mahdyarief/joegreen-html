@@ -1,8 +1,8 @@
 import { items, bundles, inventoryMovements, persistStock } from "../mock/stock.js";
 import { auth } from "../auth.js";
 import { delay, fail, paginate } from "./_util.js";
-import { canChangeBundleQuantity, bundleQuantityChange, applyBundleQuantityChange, maxPackedPieces, planSourceForBundle, plannedBundlePieces } from "./stock-bundle-quantity.js";
-import { formatPackingInstruction } from "../lib/packing-instruction.js";
+import { canChangeBundleQuantity, bundleQuantityChange, applyBundleQuantityChange, maxPackedPieces, planContextForBundle, plannedBundlePieces } from "./stock-bundle-quantity.js";
+import { formatPackingInstruction, packingForLane } from "../lib/packing-instruction.js";
 import { writeStockMovement, queueProductionOutput, stockMovementView, undoPreview, undoStockMovement, retryBcProductionEntry } from "./stock-movement-actions.js";
 const scanRows = () => inventoryMovements.filter(row => row.BundleId && !row.undoOf);
 const businessDate = (value, timeZone) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date(value));
@@ -13,8 +13,8 @@ export const stock = {
     const key = String(code).trim().toUpperCase();
     const row = bundles.find(bundle => [bundle.bundleCode, bundle.id, bundle.Batch?.batchCode].some(value => value?.toUpperCase() === key));
     if (!row) return fail("Bundle not found");
-    const source = planSourceForBundle(row);
-    const packingInstruction = source ? formatPackingInstruction(source.packingInstruction) : null;
+    const { source, lane } = planContextForBundle(row);
+    const packingInstruction = source ? formatPackingInstruction(packingForLane(lane, source)) : null;
     return delay({ ...row, canChangeQuantity: canChangeBundleQuantity(row, actor), maxPackedPieces: maxPackedPieces(source), packingInstruction });
   },
   qrBundle: code => stock.lookupBundle(code),

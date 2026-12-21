@@ -1,3 +1,4 @@
+import { packingForLane } from "../lib/packing-instruction.js";
 import { plannings, salesOrders, planningToday } from "../mock/production-plannings.js";
 import { products } from "../mock/products.js";
 import { concreteDensity } from "../mock/concrete-density.js";
@@ -254,7 +255,7 @@ export function buildCuttingList(plans, yardId, dueDate, shift) {
       // Customer + project per row (user, 2026-12-10): the floor tells same-customer orders apart by project.
       if (source.Customer?.company) row.projects.set(`${source.Customer.company}|${source.Project?.id}`, { customer: source.Customer.company, project: source.Project?.name ?? null });
       row.plans.add(plan.code);
-      const instruction = source.packingInstruction?.trim();
+      const instruction = packingForLane(lane, source);
       if (instruction) {
         const customer = source.sourceType === "SO" ? source.Customer?.company : "Stock";
         const noteKey = JSON.stringify([customer, instruction]);
@@ -298,7 +299,7 @@ export function buildPackingList(plans, yardId, dueDate, shift) {
       const line = lines.get(bundle.ProductionPlanningPoLineId), lane = lanes.get(line?.ProductionPlanningLaneId), source = sources.get(line?.ProductionPlanningSourceId);
       if (!lane || !source) continue;
       const fromOrder = source.sourceType === "SO", customer = fromOrder ? source.Customer?.company ?? "—" : "Stock";
-      const instruction = source.packingInstruction?.trim() ?? "";
+      const instruction = packingForLane(lane, source);
       const key = JSON.stringify([lane.laneCode, customer, source.ProductMasterId, source.itemCodeSnapshot, source.lengthMm, instruction]);
       const row = rows.get(key) ?? {
         laneCode: lane.laneCode, customer, orderCodes: new Set(), productCode: productCodeOf(source), itemCode: source.itemCodeSnapshot,

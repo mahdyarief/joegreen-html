@@ -333,6 +333,26 @@ for (const vp of views) {
         JSON.stringify({ expectedSettings, restored }),
       );
       await page.screenshot(`${out}/${vp.name}-${vp.scenario}-draft.png`);
+      if (vp.scenario === "B") {
+        await page.select(`[data-lane-packing-instruction="${avail[0].id}"]`, "");
+        expectedSettings[avail[0].id].packingInstruction = "";
+      }
+      await page.click("#next");
+      await page.waitForSelector("[data-summary-lane]");
+      const summary = await page.evaluate(() => ({
+        inputs: document.querySelectorAll("#planning-body :is(input,select,textarea,[contenteditable=true])").length,
+        rows: [...document.querySelectorAll("[data-summary-lane]")].map(cell => [
+          cell.dataset.summaryLane, cell.textContent.trim(),
+        ]),
+      }));
+      record(vp.name, "Summary is read-only", summary.inputs === 0, JSON.stringify(summary));
+      const expectedRows = Object.entries(expectedSettings).map(([id, settings]) => [
+        id, settings.packingInstruction || "None",
+      ]);
+      assert.deepEqual(summary.rows.sort(), expectedRows.sort());
+      record(vp.name, "Summary matches each lane", true, JSON.stringify(summary.rows));
+      await page.screenshot(`${out}/${vp.name}-${vp.scenario}-summary.png`);
+
     }
   } catch (e) {
     record(vp.name, "scenario", false, e.stack ?? e.message);

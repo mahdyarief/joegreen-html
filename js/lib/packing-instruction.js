@@ -1,5 +1,7 @@
 import { packingOptions } from "../mock/packing-options.js";
-// PRD-08 / INV-01: every plan line carries one Packing Option (wa-feedback#2, 2026-12-10: no Standard any more).
+// An explicit empty lane value means None. Only legacy lanes inherit a source note.
+export const packingForLane = (lane, source) => (lane?.packingInstruction ?? source?.packingInstruction ?? "").trim();
+
 export const formatPackingInstruction = note => note?.trim() || "—";
 
 // Active Packing Options (Product Settings) offered in Production Planning.
