@@ -42,7 +42,7 @@ const laneAvailability = lane => {
 function stockInHref(path, planId, lane, filters) {
   const query = new URLSearchParams(filters);
   query.set("tab", "stock-in");
-  query.set("lane", lane.BcResourceId);
+  if (lane) query.set("lane", lane.BcResourceId);
   return `#${path}/${planId}?${query}`;
 }
 
@@ -91,10 +91,10 @@ export default async function PlanReports(el, ctx) {
   const yardId = yards.some(yard => yard.id === ctx.query.get("yard")) ? ctx.query.get("yard") : latest?.yardId ?? yards[0]?.id ?? "";
 
   const q = new URLSearchParams({ productionDueDate, shift, yard: yardId });
-  const action = html`<div class="ml-auto grid w-full min-w-0 max-w-lg grid-cols-[minmax(0,1fr)_minmax(0,0.65fr)_minmax(0,1.3fr)] items-end gap-2 sm:gap-3 [&_input]:w-full [&_select]:w-full">
+  const action = html`<div class="ml-auto grid w-full min-w-0 max-w-lg grid-cols-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.65fr)_minmax(0,1.3fr)] items-end gap-2 sm:gap-3 [&_input]:w-full [&_select]:w-full">
     <div class="field min-w-0"><label>Production Due Date</label>${input(q, "productionDueDate", "Production Due Date", "date")}</div>
     <div class="field min-w-0"><label>Shift</label>${select(q, "shift", "Select shift", [["DAY", "Day"], ["NIGHT", "Night"]])}</div>
-    <div class="field min-w-0"><label>Yard</label>${select(q, "yard", "Select yard", yards.map(yard => [yard.id, `${yard.code} - ${yard.name}`]))}</div>
+    <div class="field min-w-0 col-span-2 sm:col-span-1"><label>Yard</label>${select(q, "yard", "Select yard", yards.map(yard => [yard.id, `${yard.code} - ${yard.name}`]))}</div>
   </div>`;
   el.innerHTML = html`${pageTitle({ title: "Production Plan Report", action })}<section class="p-4 lg:px-6 min-w-0" aria-label="Lane usage">
     <div id="lane-usage" aria-live="polite">${loading()}</div>
@@ -128,23 +128,38 @@ export default async function PlanReports(el, ctx) {
     for (const row of cutting.rows) byLane.set(row.laneCode, [...(byLane.get(row.laneCode) ?? []), row]);
     const laneM3 = lane => { const items = byLane.get(lane.laneCode) ?? []; return items.length ? items.some(row => row.volumeMissing) ? "—" : items.reduce((sum, row) => sum + row.volumeM3, 0).toFixed(2) : "—"; };
     const canEditDraft = auth.has("inventory.production_planning.update");
-    // Drafts are alternate plans. Comparing each plan to capacity avoids adding drafts together.
+    // Keep legacy conflicts attributable without repeating a single plan in every lane.
     const allocations = rows.flatMap(lane => lane.plans.length
       ? [...lane.plans].sort((a, b) => b.status.localeCompare(a.status) || a.code.localeCompare(b.code))
         .map(plan => ({ lane, plan, plannedMm: plan.plannedMm }))
       : [{ lane, plan: null, plannedMm: 0 }]);
+    const plans = new Map();
+    for (const { plan } of allocations) if (plan) plans.set(plan.id, plan);
+    const single = plans.size === 1 ? plans.values().next().value : null;
+    const draftOnly = single?.status === "DRAFT";
+    const planIdentity = (plan, lane) => {
+      const link = plan.status === "PROCESSED" ? stockInHref(ctx.path, plan.id, lane, q)
+        : !canEditDraft ? "" : lane ? draftLaneHref(plan, lane) : `#/inventories/production-planning/${plan.id}/edit`;
+      const tour = `plan-report-plan-${plan.id}${lane ? "-" + lane.laneCode : ""}`;
+      return html`<span class="inline-flex items-center gap-2 whitespace-nowrap">
+        ${link ? html`<a class="text-primary underline underline-offset-4" href="${link}" data-tour="${tour}">${plan.code}</a>` : plan.code}
+        ${planningBadge(plan.status)}
+      </span>`;
+    };
     const used = rows.filter(lane => lane.plannedMm > 0).length;
     const processedMm = rows.reduce((total, lane) => total + lane.plannedMm, 0);
     const drafts = allocations.filter(({ plan }) => plan?.status === "DRAFT");
     const draftMm = drafts.reduce((total, row) => total + row.plannedMm, 0);
     const over = allocations.filter(({ lane, plannedMm }) => capacityOf(lane) != null && plannedMm > lane.capacityMm).length;
     const cuttingHref = `#/plans/cutting-list?${new URLSearchParams({ date: productionDueDate, shift, yard: yardId })}`;
-    const summary = html`<div class="mb-3 flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm">
+    const summary = html`<div data-report-summary class="mb-3 flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm">
       <strong class="text-base">${yard.code} · ${shift === "NIGHT" ? "Night" : "Day"} shift</strong>
-      <span><strong class="tabular-nums">${used}</strong> / ${rows.length} lanes used by Processed plans</span>
-      <span>Processed length <strong class="tabular-nums">${meter(processedMm)} m</strong></span>
+      ${single ? planIdentity(single) : ""}
+      <span><strong class="tabular-nums">${draftOnly ? drafts.length : used}</strong> / ${rows.length}
+        ${draftOnly ? "lanes reserved" : plans.size > 1 ? "lanes used by Processed plans" : "lanes used"}</span>
+      ${draftOnly ? "" : html`<span>${single ? "Length" : "Processed length"} <strong class="tabular-nums">${meter(processedMm)} m</strong></span>`}
       ${drafts.length ? html`<span>Draft length <strong class="tabular-nums">${meter(draftMm)} m</strong></span>` : ""}
-      <span>Processed concrete <strong class="tabular-nums">${cutting.totalM3 == null ? "—" : cutting.totalM3.toFixed(2)} m³</strong></span>
+      ${draftOnly ? "" : html`<span>${single ? "Concrete" : "Processed concrete"} <strong class="tabular-nums">${cutting.totalM3 == null ? "—" : cutting.totalM3.toFixed(2)} m³</strong></span>`}
       ${over ? html`<span class="badge" data-variant="destructive">${over} allocation${over === 1 ? "" : "s"} over capacity</span>` : ""}
       <a class="text-primary underline underline-offset-4" data-tour="plan-report-cutting-list" href="${cuttingHref}">Open Production List</a>
     </div>`;
@@ -173,15 +188,8 @@ export default async function PlanReports(el, ctx) {
           capacityOf(lane) == null ? "N/A" : meter(Math.max(0, lane.capacityMm - plannedMm)) },
         { title: "USAGE", className: "whitespace-nowrap text-right tabular-nums", render: ({ lane, plannedMm }) => usageCell(plannedMm, lane.capacityMm) },
         { title: "m³", className: "text-right tabular-nums", render: ({ lane, plan }) => plan?.status === "PROCESSED" ? laneM3(lane) : "—" },
-        { title: "PLAN / STATUS", render: ({ lane, plan }) => {
-          if (!plan) return "—";
-          const link = plan.status === "PROCESSED" ? stockInHref(ctx.path, plan.id, lane, q)
-            : canEditDraft ? draftLaneHref(plan, lane) : "";
-          return html`<div class="space-y-1 whitespace-nowrap">
-            ${link ? html`<a class="block text-primary underline" href="${link}" data-tour="plan-report-plan-${plan.id}-${lane.laneCode}">${plan.code}</a>` : html`<div>${plan.code}</div>`}
-            ${planningBadge(plan.status)}
-          </div>`;
-        } },
+        ...(plans.size > 1 ? [{ title: "PLAN / STATUS", render: ({ lane, plan }) =>
+          plan ? planIdentity(plan, lane) : "—" }] : []),
       ],
     });
     target.innerHTML = html`${summary}${tableContent}`;

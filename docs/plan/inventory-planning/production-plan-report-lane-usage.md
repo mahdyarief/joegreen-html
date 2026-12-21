@@ -24,16 +24,17 @@ Give planners a yard-wide view of lane capacity for one production due date and 
 - Lane Usage is the main Production Plan Report view. The date defaults to today in Singapore and shift defaults to Day. The user selects a yard.
 - Show all configured yard lanes. A lane with capacity and no matching plan has 0% usage. Show N/A for capacity-dependent values when capacity is missing or zero.
 - Show total planned length in metres above the table. Sum the lane allocations for the selected date, yard and shift.
-- The Visualization tab shows lane cards with one occupancy bar segmented by plan. The Table tab shows the same lanes with exact values. Switching views preserves all three filters.
+- Show the plan code and status once above the lane table for one distinct plan ID. Omit plan identity when there are no allocations. Keep the Plan / Status column only when multiple IDs share a legacy slot.
+- Draft allocations reserve capacity. Keep draft length separate from processed totals. Only users with update permission can open the Draft editor.
 - **Size (mm)** shows the assigned product's thickness × diameter from its planning snapshot. `PS10064076003000W30` shows `100 × 64`.
 - In Table, list each item in **Product · Length · PCS** as a separate bullet with the length in mm and the quantity in pcs in parentheses.
-- Select a lane in either view to open its Production Plans and Sales Orders. Show PCS, bundles, and planned metres allocated to that lane, plus separate entries for Extra and Product Without Sales Order.
-- The plan links in the table and lane dialog open Stock In & Validation in the shared plan detail, with the selected physical lane highlighted. The back link restores the report date, shift and yard. Select today's date and YARD-1 to compare the Day and Night mock allocations.
+- Select a lane to open its Production Plans and Sales Orders. Show PCS, bundles, and planned metres allocated to that lane, plus separate entries for Extra and Product Without Sales Order.
+- The Processed summary link opens Stock In & Validation. The lane dialog link also highlights the selected physical lane. The back link restores the report date, shift and yard. Select today's date and YARD-1 to compare the Day and Night mock allocations.
 
 ## Acceptance criteria
 
 - Selecting the same date and yard with Day and then Night shows the two independent sets of allocations. Plans from another date or yard never contribute.
-- Two processed plans on the same lane in the same slot are aggregated. Drafts do not contribute.
+- Two processed plans on the same lane in the same slot are aggregated. Drafts do not contribute to processed totals.
 - Usage uses bundle pieces × panel length, including Extra, and matches the capacity units. Missing or zero capacity never produces a divide-by-zero result.
 - Stock In and gap validation do not change the report occupancy. Historical slots still show their original allocations.
 

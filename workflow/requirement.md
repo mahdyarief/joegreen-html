@@ -983,11 +983,12 @@ Acceptance:
 Source: `[1:01:41]–[1:20:11]`. The current report is "too messy" and shows one lane at a time.
 
 - Show the selected yard's lanes in a table with used length, capacity, remaining length, and utilisation.
-- **Decided 2026-12-11 (user):** Include saved Draft allocations alongside Processed plans, with a status
-  flag on each plan's rows. Calculate each draft's utilisation from its saved allocation. Multiple drafts can
-  use the same lane as separate proposals. Show each proposal's balance independently.
-- A planner with update permission can click a Draft item to open its draft at the selected lane in Auto Lane
-  and use Add Extra within the remaining capacity. The saved draft does not reserve the lane or change stock.
+- **2026-12-21** — A yard, production due date and shift identify a single planning slot. Show the allocated
+  plan code and status once in the summary. Omit the Plan / Status column for one plan or no allocations.
+  If legacy data contains multiple plan IDs, keep row-level plan identification to distinguish allocations.
+- Allocated Draft lanes reserve capacity. Show draft length separately from processed totals. A planner with
+  update permission can open the draft from the summary or select an item to edit its lane in Auto Lane.
+  Neither Draft nor Processed increases actual stock. Stock In does.
 - Add **concrete volume (m³) per yard** to the summary.
 - Show **total planned length (m)** across the lanes for the selected yard, date and shift.
 - Remove jargon-heavy detail from the default view; detail stays reachable but is not the first thing.
@@ -997,7 +998,7 @@ Source: `[1:01:41]–[1:20:11]`. The current report is "too messy" and shows one
 - **Decided 2026-12-07 (user):** In the Production Planning list, each plan opens with its products visible, including
   item codes, lengths and pieces. The planner can collapse the products for an individual plan.
 - **Decided 2026-12-07 (user):** Both menus open the same plan detail. Production Planning opens **Lanes** by
-  default. A Processed plan link in Production Plan Report opens **Stock In & Validation** and highlights the selected lane.
+  default. The Processed summary link opens **Stock In & Validation**. A link from lane details also highlights that lane.
   Returning to the report preserves the date, shift and yard. Planning, report and validation permissions still
   control access to their respective tabs and actions. The report menu keeps the yard and shift summary.
 

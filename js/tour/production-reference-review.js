@@ -23,7 +23,7 @@ export const productionReferenceReview = {
       act: ["click"], done: { appear: "plan-report-lane-close" } },
     { target: "plan-report-lane-close", text: "Close the lane after checking its Sales Order, pieces and metres.",
       act: ["click"], done: { event: "plan-report:lane-closed" } },
-    { target: `plan-report-plan-${plan.id}-${t45Lanes[0].laneCode}`, text: "Open the processed plan for the first T45 lane.",
+    { target: `plan-report-plan-${plan.id}`, text: "Open the processed plan from the report summary.",
       act: ["click"], done: { appear: "planning-detail-tab-bundles" } },
     { target: "planning-detail-tab-bundles", text: "Open Bundles to trace the allocation to its QR codes.",
       act: ["click"], done: { appear: "planning-bundle-results" } },
