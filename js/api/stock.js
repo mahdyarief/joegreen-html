@@ -24,6 +24,8 @@ export const stock = {
     const results = ids.map(id => {
       const b = bundles.find(r => r.id === id), item = items.find(i => i.id === b?.Item?.id), eligible = b && (direction === "IN" ? ["QR_GENERATED", "STOCK_OUT"].includes(b.status) : b.status === "IN_STOCK");
       if (!eligible || b.validationLocked && direction === "IN") return { bundleId: id, status: "FAILED", reason: "INVALID_STATUS", reasonMessage: `Bundle is not eligible for Stock ${direction === "IN" ? "In" : "Out"}.` };
+      // S8: same rule as mobile; a bundle without a BC order and not produced by an adjustment cannot be stocked in.
+      if (direction === "IN" && !b.bcProdOrderNo && !b.AdjustmentId) return { bundleId: id, status: "FAILED", reason: "BC_MAPPING_INCOMPLETE", reasonMessage: "This bundle is missing production data. Please contact the admin." };
       if (!item) return { bundleId: id, status: "FAILED", reason: "NOT_FOUND", reasonMessage: "This bundle has no stock item." };
       if (direction === "OUT" && item.stockPcs < b.piecesCount) return { bundleId: id, status: "FAILED", reason: "INSUFFICIENT_STOCK", reasonMessage: "Insufficient stock." };
       let quantityChange;

@@ -1,12 +1,12 @@
 import { html } from "../lib/dom.js";
 
-export function bundleQuantityEditor(bundle, edit, { mobile = false } = {}) {
+export function bundleQuantityEditor(bundle, edit, { mobile = false, max } = {}) {
   if (!bundle.canChangeQuantity) return "";
   const control = mobile ? "w-full rounded-lg border border-neutral-30 px-3 py-2" : "input h-9 w-full";
   const actual = edit ? (Number.isFinite(edit.piecesCount) ? edit.piecesCount : "") : bundle.piecesCount;
-  const hasMax = mobile && Number.isFinite(bundle.maxPackedPieces);
+  const hasMax = Number.isFinite(mobile ? bundle.maxPackedPieces : max);
   const packed = html`<label class="block space-y-1 text-sm font-medium">Packed pieces
-    <input class="${control}" type="number" inputmode="numeric" step="1" min="1" ${hasMax ? html`max="${bundle.maxPackedPieces}"` : ""}
+    <input class="${control}" type="number" inputmode="numeric" step="1" min="1" ${hasMax ? html`max="${mobile ? bundle.maxPackedPieces : max}"` : ""}
       required data-actual-pcs data-tour="stock-actual-pcs" value="${actual}">
   </label>`;
   // D2: the mobile redesign calls it "Reason for quantity change"; the web keeps "Reason for adjustment".
@@ -25,6 +25,7 @@ export function bundleQuantityEditor(bundle, edit, { mobile = false } = {}) {
     </div>`;
   return html`<details class="mt-2 space-y-2" data-bundle-quantity="${bundle.id}" data-original-pcs="${bundle.piecesCount}">
     <summary class="cursor-pointer text-sm font-semibold" data-tour="stock-adjust-quantity">Adjust quantity</summary>
+    <p class="text-xs text-muted-foreground" data-planned-line>Planned ${bundle.piecesCount} pcs · packed <span data-packed-pcs>${actual}</span> pcs${hasMax ? ` · maximum ${max} per bundle` : ""}</p>
     ${packed}
     ${reason}
   </details>`;
@@ -42,6 +43,11 @@ export function updateBundleQuantityEdit(event, edits) {
   if (reason) {
     reason.hidden = !edits[id];
     reason.querySelector("input").setCustomValidity("");
+  } else {
+    // Web: explain a missing reason inline (Confirm lock is computed by the movement modal).
+    const note = editor.querySelector("[data-quantity-reason]");
+    const missing = Boolean(edits[id]) && !(edits[id]?.reason ?? "").trim();
+    note.setCustomValidity(missing ? "Enter a reason for changing the bundle quantity." : "");
   }
   return true;
 }

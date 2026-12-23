@@ -241,9 +241,9 @@ const scanHistory = {
 };
 
 const webQuantity = {
-  id: "stock-web-quantity", no: "1.26", title: "Reject a web Stock In adjustment without a reason",
+  id: "stock-web-quantity", no: "1.26", title: "Block a web Stock In adjustment without a reason",
   persona: "Admin", role: "Admin", app: "Web", setup: setupDelivery("plan", adjustPlan),
-  goal: "Check the Web receipt when packed pieces change without a reason. Stock and the Sales Order allocation stay unchanged.",
+  goal: "Change packed pieces without a reason and see the Summary hold Confirm. Stock and the Sales Order allocation stay unchanged.",
   steps: [
     { ...click("stock-web-create", "Open the Create menu in Stock Management.", event("stock:web-menu")), route: "/inventories/inventory-management" },
     click("stock-web-in", "Choose Stock In.", appear("stock-web-scan")),
@@ -252,7 +252,8 @@ const webQuantity = {
     click("stock-web-next", "Open Summary to review the selected bundle.", event("stock:web-summary")),
     click("stock-adjust-quantity", "Open Adjust quantity.", { toggle: { open: true } }),
     input("stock-actual-pcs", `Record ${shortPieces} packed pieces.`, shortPieces),
-    click("stock-web-next", "Leave the reason blank and confirm. The receipt rejects the bundle and asks for the missing reason.", event("stock:web-receipt", { success: false })),
+    // No receipt this time: S6 keeps Confirm locked while the reason is blank, so the step is done once the note is shown.
+    { target: "stock-in-reason-error", text: "Leave the reason blank. Confirm stays locked and the Summary explains that a reason is required; no receipt appears and stock does not change." },
   ],
 };
 

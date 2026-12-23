@@ -1,0 +1,475 @@
+// Web Stock In + Adjustment integration check (brief-test.md).
+// Run with the HTTP server on port 5599:
+//   JG_BASE_URL=http://127.0.0.1:5599/ node scripts/web-stock-in-adjustment-check.mjs
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { launch, sleep } from "./cdp.mjs";
+
+const BASE = process.env.JG_BASE_URL ?? "http://127.0.0.1:5599/";
+const OUT = process.env.JG_OUT_DIR ?? new URL("../../project-management/wbs/evidence/web-stock-in-adjustment/tahap2/", import.meta.url).pathname;
+mkdirSync(OUT, { recursive: true });
+const MOBILE = (hash) => `${BASE}mobile/#${hash}`;
+const ADMIN_ROLE = "019bc01c-0bcc-744f-83e0-5643f68d4380";
+const NO_REPACK_ROLE = "019fa667-7379-7406-82c2-ba211a9144d3"; // Production Team: stock_in yes, repacking.create no
+
+const readBundle = (page, bundleId, itemId) => page.evaluate(`(async () => {
+  const { items, bundles } = await import("/js/mock/stock.js");
+  const item = items.find(i => i.id === ${JSON.stringify(itemId)});
+  const bundle = bundles.find(b => b.id === ${JSON.stringify(bundleId)});
+  return { stockPcs: item?.stockPcs ?? null, status: bundle?.status ?? null, piecesCount: bundle?.piecesCount ?? null };
+})()`);
+const saveNow = (page) => page.evaluate(`(async () => { const p = await import("/js/mock/persist.js"); p.saveNow?.(); return true; })()`);
+
+async function pickBundles(page, count) {
+  await page.login();
+  const admin = await page.evaluate(`(async () => (await import("/js/auth.js")).auth.user)()`);
+  return await page.evaluate(`(async () => {
+    const { bundles } = await import("/js/mock/stock.js");
+    const { stock } = await import("/js/api/stock.js");
+    const out = [];
+    for (const b of bundles.filter(b => b.status === "QR_GENERATED" && !b.validationLocked && b.bcProdOrderNo)) {
+      const row = await stock.lookupBundle(b.bundleCode, ${JSON.stringify(admin)});
+      if (row.canChangeQuantity && row.piecesCount >= 2 && row.Item?.id) out.push({ code: b.bundleCode, id: b.id, itemId: row.Item.id, pcs: row.piecesCount });
+      if (out.length >= ${count}) break;
+    }
+    return out;
+  })()`);
+}
+
+async function loginMobile(page) {
+  await page.gotoUrl(MOBILE("/login"));
+  await page.waitForSelector("#email", 15000);
+  await page.fill("#email", "admin@joegreen.test");
+  await page.fill("#password", "password");
+  await page.evaluate(`document.querySelector("form.login").requestSubmit()`);
+  await page.waitFor('location.hash === "#/home"', 15000);
+  await sleep(500);
+}
+
+async function scanWeb(page, code) {
+  await page.fill('[data-tour="scan-code"]', code);
+  await page.click('[data-tour="scan-submit"]');
+  await page.waitFor(`document.querySelector("#selected")?.innerText.includes(${JSON.stringify(code)})`);
+}
+async function openWebStockIn(page) {
+  await page.goto("/inventories/inventory-management");
+  await page.waitForSelector('[data-tour="stock-web-in"]');
+  await page.click('[data-tour="stock-web-in"]');
+  await page.waitForSelector('[data-tour="stock-web-scan"]');
+}
+
+// Part 1: single-bundle Stock In with changed quantity and reason, web vs mobile.
+async function scenarioWebOneBundle(pick) {
+  const { code, id, itemId, pcs } = pick;
+  const page = await launch({ width: 1440, height: 900, base: BASE });
+  try {
+    await page.login();
+    const before = await readBundle(page, id, itemId);
+    await openWebStockIn(page);
+    await scanWeb(page, code);
+    await page.click('[data-tour="stock-web-next"]');
+    await page.waitForSelector('[data-tour="stock-adjust-quantity"]');
+    await page.evaluate(`document.querySelector("details[data-bundle-quantity]")?.setAttribute("open", "")`);
+    await page.fill('[data-tour="stock-actual-pcs"]', pcs - 1);
+    await page.fill('[data-tour="stock-quantity-reason"]', "web parity check");
+    await sleep(300);
+    assert.equal(await page.disabled('[data-tour="stock-web-next"]'), false, "web: Confirm unlocks with valid quantity and reason");
+    await page.click('[data-tour="stock-web-next"]');
+    await page.waitFor(`document.body.innerText.includes("STOCK IN RECEIPT")`, 15000);
+    await sleep(300);
+    const receipt = await page.evaluate(`document.querySelector("dialog[open]")?.innerText ?? document.body.innerText`);
+    assert.match(receipt, /STOCK IN RECEIPT/, `web receipt: ${receipt.slice(0, 200)}`);
+    assert.match(receipt, /Failed\s*0/, `web receipt no failures: ${receipt.slice(0, 300)}`);
+    const after = await readBundle(page, id, itemId);
+    assert.equal(after.status, "IN_STOCK", "web: bundle status IN_STOCK");
+    assert.equal(after.stockPcs - before.stockPcs, pcs - 1, `web: stockPcs delta = ${pcs - 1}`);
+    assert.equal(after.piecesCount, pcs - 1, "web: bundle piecesCount stored as changed");
+    console.log(`PASS web Stock In ${code}: ${pcs} -> ${pcs - 1} pcs, stockPcs ${before.stockPcs} -> ${after.stockPcs}, status ${after.status}`);
+    return { delta: after.stockPcs - before.stockPcs, status: after.status, piecesCount: after.piecesCount };
+  } finally { await page.close(); }
+}
+async function scenarioMobileOneBundle(pick) {
+  const { code, id, itemId, pcs } = pick;
+  const page = await launch({ width: 390, height: 844, base: BASE });
+  try {
+    await loginMobile(page);
+    const before = await readBundle(page, id, itemId);
+    await page.gotoUrl(MOBILE("/stock-in"));
+    await page.waitForSelector("#manual", 15000);
+    await page.fill("#manual", code);
+    await page.click("[data-manual] button");
+    await page.waitForSelector('[role="alertdialog"] button', 15000);
+    await page.click('[role="alertdialog"] [data-tour="mobile-alert-0"]');
+    await sleep(300);
+    await page.click("[data-next] button");
+    await page.waitForSelector("[data-confirm] button", 15000);
+    await page.click('[data-tour="stock-change-quantity"]');
+    await page.waitForSelector("[data-actual-pcs]", 15000);
+    await page.fill("[data-actual-pcs]", pcs - 1);
+    await page.fill("[data-quantity-reason]", "mobile parity check");
+    await sleep(400);
+    assert.equal(await page.disabled("[data-confirm] button"), false, "mobile: Confirm unlocked");
+    await page.click("[data-confirm] button");
+    await page.waitForSelector('[data-tour="mobile-receipt-done"]', 15000);
+    const receipt = await page.evaluate(`document.querySelector("#frame")?.innerText ?? document.body.innerText`);
+    assert.match(receipt, /STOCK IN RECEIPT/, `mobile receipt: ${receipt.slice(0, 200)}`);
+    const after = await readBundle(page, id, itemId);
+    assert.equal(after.status, "IN_STOCK", "mobile: bundle status IN_STOCK");
+    assert.equal(after.stockPcs - before.stockPcs, pcs - 1, `mobile: stockPcs delta = ${pcs - 1}`);
+    assert.equal(after.piecesCount, pcs - 1, "mobile: bundle piecesCount stored as changed");
+    console.log(`PASS mobile Stock In ${code}: ${pcs} -> ${pcs - 1} pcs, stockPcs ${before.stockPcs} -> ${after.stockPcs}, status ${after.status}`);
+    return { delta: after.stockPcs - before.stockPcs, status: after.status, piecesCount: after.piecesCount };
+  } finally { await page.close(); }
+}
+
+// Parts 2 & 5: full web flow and parity data.
+async function scenarioWebFull(picks) {
+  const [a, b] = picks;
+  const page = await launch({ width: 1440, height: 900, base: BASE });
+  try {
+    await page.login();
+    const beforeB = await readBundle(page, b.id, b.itemId);
+    await openWebStockIn(page);
+    await scanWeb(page, a.code);
+    await scanWeb(page, b.code);
+
+    // Close and reopen: draft survives.
+    await page.click('[data-back]');
+    await page.waitFor('!document.querySelector(`[data-tour="stock-web-scan"]`)');
+    await openWebStockIn(page);
+    const draftText = await page.text('body');
+    assert.ok(draftText.includes(a.code) && draftText.includes(b.code), "web: draft kept both bundles after reopen");
+    await page.screenshot(`${OUT}web-stock-in-draft.png`, { fullPage: false });
+
+    // Adjust bundle A 6 -> 5 with reason.
+    await page.click(`[data-adjust="${a.id}"]`);
+    await page.waitForSelector("dialog.alert-dialog button[value=yes]", 15000);
+    await page.click("dialog.alert-dialog button[value=yes]");
+    await page.waitForSelector('[data-tour="adjustment-add-row-0"]', 15000);
+    await page.click('[data-tour="adjustment-add-row-0"]');
+    await page.fill('input[data-g="0"][data-r="0"][data-key="piecesCount"]', a.pcs - 1);
+    await page.fill('[data-reason="0"]', "web adjust short repack");
+    await sleep(300);
+    await page.screenshot(`${OUT}web-adjustment-configure.png`, { fullPage: false });
+    assert.equal(await page.disabled('[data-tour="adjustment-next"]'), false, "web: adjustment SAVE enabled");
+    await page.click('[data-tour="adjustment-next"]');
+    await page.waitForSelector('[data-tour="adjustment-proceed"]', 15000);
+    await page.click('[data-tour="adjustment-proceed"]');
+    await page.waitFor(`(() => { const s = document.querySelector("#selected"); return !!document.querySelector('[data-tour="stock-web-scan"]') && s && s.innerText.includes(${JSON.stringify(b.code)}) && !s.innerText.includes(${JSON.stringify(a.code)}); })()`, 15000);
+    const adj = await page.evaluate(`(async () => {
+      const { adjustments } = await import("/js/mock/adjustments.js");
+      const r = adjustments[0];
+      return { id: r.id, code: r.code, generated: r.generatedBundles.map(x => ({ id: x.id, code: x.bundleCode, status: x.status })) };
+    })()`);
+    const adjusted = await readBundle(page, a.id, a.itemId);
+    assert.equal(adjusted.status, "INVALID", "web: adjusted source bundle INVALID");
+    assert.ok(adj.generated.length >= 1, "web: new bundle generated");
+    console.log(`PASS web Adjust ${a.code}: source ${adjusted.status}, generated ${adj.generated.map(g => g.code).join(",")}`);
+
+    // Remaining bundle B: change quantity and Confirm.
+    await page.click('[data-tour="stock-web-next"]');
+    await page.waitForSelector('[data-tour="stock-adjust-quantity"]', 15000);
+    await page.evaluate(`document.querySelector("details[data-bundle-quantity]")?.setAttribute("open", "")`);
+    await page.fill('[data-tour="stock-actual-pcs"]', b.pcs - 1);
+    await page.fill('[data-tour="stock-quantity-reason"]', "web remaining quantity");
+    await sleep(300);
+    await page.click('[data-tour="stock-web-next"]');
+    await page.waitFor(`document.body.innerText.includes("STOCK IN RECEIPT")`, 15000);
+    await sleep(300);
+    const receipt = await page.evaluate(`document.querySelector("dialog[open]")?.innerText ?? document.body.innerText`);
+    assert.match(receipt, /STOCK IN RECEIPT/, `web receipt: ${receipt.slice(0, 200)}`);
+    assert.match(receipt, /Failed\s*0/, `web receipt no failures: ${receipt.slice(0, 300)}`);
+    await page.screenshot(`${OUT}web-stock-in-receipt.png`, { fullPage: false });
+    await page.evaluate(`(() => { const d = document.querySelector("dialog[open]"); [...(d?.querySelectorAll("button") ?? [])].find(b => b.innerText.trim() === "Done")?.click(); })()`);
+    await sleep(300);
+    const afterB = await readBundle(page, b.id, b.itemId);
+    assert.equal(afterB.status, "IN_STOCK", "web: remaining bundle IN_STOCK");
+    assert.equal(afterB.piecesCount, b.pcs - 1, "web: remaining bundle piecesCount changed");
+    assert.equal(afterB.stockPcs - beforeB.stockPcs, b.pcs - 1, `web: stockPcs delta = ${b.pcs - 1}`);
+
+    // New QR on web adjustment detail.
+    await saveNow(page);
+    await page.goto(`/inventories/adjustment/${adj.id}`);
+    await page.waitForSelector(`[data-tour="adjustment-qr-${adj.generated[0].id}"]`, 15000);
+    const hasImg = await page.evaluate(`!!document.querySelector('[data-tour="adjustment-qr-${adj.generated[0].id}"] img')`);
+    assert.ok(hasImg, "web: adjustment detail shows QR image for new bundle");
+    await page.screenshot(`${OUT}web-adjustment-detail.png`, { fullPage: false });
+    console.log(`PASS web adjustment detail ${adj.code}: QR visible for ${adj.generated[0].code}`);
+
+    // Same adjustment detail opens in mobile (same browser data).
+    await page.gotoUrl(MOBILE(`/login?role=${ADMIN_ROLE}`));
+    await page.waitFor('location.hash === "#/home"', 15000);
+    await sleep(500);
+    await page.gotoUrl(MOBILE(`/adjustment/${adj.id}`));
+    await page.waitForSelector('[data-qr-toggle]', 15000);
+    await page.click('[data-qr-toggle]');
+    await page.waitForSelector(`[data-qr="${adj.generated[0].code}"]`, 15000);
+    await page.screenshot(`${OUT}mobile-adjustment-detail.png`, { fullPage: false });
+    console.log(`PASS mobile adjustment detail ${adj.code}: opens same record, QR button visible`);
+
+    return {
+      adjustedStatus: adjusted.status, remainingStatus: afterB.status, remainingPcs: afterB.piecesCount,
+      stockDelta: afterB.stockPcs - beforeB.stockPcs, generatedCount: adj.generated.length, generatedStatus: adj.generated[0].status,
+      itemStockPcs: afterB.stockPcs, remainingBefore: beforeB.stockPcs,
+    };
+  } finally { await page.close(); }
+}
+
+async function scenarioMobileFull(picks) {
+  const [a, b] = picks;
+  const page = await launch({ width: 390, height: 844, base: BASE });
+  try {
+    await loginMobile(page);
+    const beforeB = await readBundle(page, b.id, b.itemId);
+    await page.gotoUrl(MOBILE("/stock-in"));
+    await page.waitForSelector("#manual", 15000);
+    for (const code of [a.code, b.code]) {
+      await page.fill("#manual", code);
+      await page.click("[data-manual] button");
+      await page.waitForSelector('[role="alertdialog"] button', 15000);
+      await page.click('[role="alertdialog"] [data-tour="mobile-alert-0"]');
+      await page.waitFor('!document.querySelector("[role=alertdialog]")', 15000);
+    }
+    await page.waitForSelector(`[data-bundle-row="${a.code}"]`, 15000);
+    await page.waitForSelector(`[data-bundle-row="${b.code}"]`, 15000);
+
+    // Adjust bundle A.
+    await page.click(`[data-adjust="${a.code}"]`);
+    await page.waitForSelector('[data-tour="mobile-alert-1"]', 15000);
+    await page.click('[data-tour="mobile-alert-1"]');
+    await page.waitForSelector('[data-tour="mobile-adjustment-add-row-0"]', 15000);
+    await page.click('[data-tour="mobile-adjustment-add-row-0"]');
+    await page.fill('[data-tour="mobile-adjustment-field-0-0-pcs"]', a.pcs - 1);
+    await page.fill('[data-tour="mobile-adjustment-reason-0"]', "mobile adjust short repack");
+    await sleep(300);
+    assert.equal(await page.disabled('[data-tour="mobile-adjustment-save"] button'), false, "mobile: adjustment Save enabled");
+    await page.click('[data-tour="mobile-adjustment-save"] button');
+    await page.waitForSelector('[data-tour="mobile-alert-1"]', 15000);
+    await page.click('[data-tour="mobile-alert-1"]');
+    await page.waitFor(`location.hash.includes("/stock-in") && !!document.querySelector('[data-bundle-row="${b.code}"]') && !document.querySelector('[data-bundle-row="${a.code}"]')`, 15000);
+    const adj = await page.evaluate(`(async () => {
+      const { adjustments } = await import("/js/mock/adjustments.js");
+      const r = adjustments[0];
+      return { id: r.id, code: r.code, generated: r.generatedBundles.map(x => ({ id: x.id, code: x.bundleCode, status: x.status })) };
+    })()`);
+    const adjusted = await readBundle(page, a.id, a.itemId);
+    assert.equal(adjusted.status, "INVALID", "mobile: adjusted source bundle INVALID");
+    assert.ok(adj.generated.length >= 1, "mobile: new bundle generated");
+    console.log(`PASS mobile Adjust ${a.code}: source ${adjusted.status}, generated ${adj.generated.map(g => g.code).join(",")}`);
+
+    // Remaining bundle B.
+    await page.click("[data-next] button");
+    await page.waitForSelector('[data-tour="stock-change-quantity"]', 15000);
+    await page.click('[data-tour="stock-change-quantity"]');
+    await page.waitForSelector("[data-actual-pcs]", 15000);
+    await page.fill("[data-actual-pcs]", b.pcs - 1);
+    await page.fill("[data-quantity-reason]", "mobile remaining quantity");
+    await sleep(400);
+    await page.click("[data-confirm] button");
+    await page.waitForSelector('[data-tour="mobile-receipt-done"]', 15000);
+    const receipt = await page.evaluate(`document.querySelector("#frame")?.innerText ?? document.body.innerText`);
+    assert.match(receipt, /STOCK IN RECEIPT/, `mobile receipt: ${receipt.slice(0, 200)}`);
+    await page.screenshot(`${OUT}mobile-stock-in-receipt.png`, { fullPage: false });
+    const afterB = await readBundle(page, b.id, b.itemId);
+    assert.equal(afterB.status, "IN_STOCK", "mobile: remaining bundle IN_STOCK");
+    assert.equal(afterB.piecesCount, b.pcs - 1, "mobile: remaining bundle piecesCount changed");
+    assert.equal(afterB.stockPcs - beforeB.stockPcs, b.pcs - 1, `mobile: stockPcs delta = ${b.pcs - 1}`);
+    return {
+      adjustedStatus: adjusted.status, remainingStatus: afterB.status, remainingPcs: afterB.piecesCount,
+      stockDelta: afterB.stockPcs - beforeB.stockPcs, generatedCount: adj.generated.length, generatedStatus: adj.generated[0].status,
+      itemStockPcs: afterB.stockPcs, remainingBefore: beforeB.stockPcs,
+    };
+  } finally { await page.close(); }
+}
+
+// Part 3: user without inventory.repacking.create sees no Adjust and no quantity editor.
+async function scenarioNoRepackPermission(pick) {
+  const page = await launch({ width: 1440, height: 900, base: BASE });
+  try {
+    await page.login();
+    const who = await page.evaluate(`(async () => {
+      const { auth } = await import("/js/auth.js");
+      const { api } = await import("/js/api.js");
+      const u = await api.auth.demoUser(${JSON.stringify(NO_REPACK_ROLE)});
+      auth.save(u, auth.activeProjectId);
+      return { name: u.fullName, repackCreate: auth.has("inventory.repacking.create"), stockIn: auth.has("inventory.stock_movement.stock_in"), itemRead: auth.has("inventory.item.read") };
+    })()`);
+    assert.equal(who.repackCreate, false, "test user lacks inventory.repacking.create");
+    assert.equal(who.stockIn, true, "test user can open Stock In");
+    await openWebStockIn(page);
+    await scanWeb(page, pick.code);
+    const adjustButtons = await page.count("[data-adjust]");
+    assert.equal(adjustButtons, 0, "web: no Adjust button without inventory.repacking.create");
+    await page.click('[data-tour="stock-web-next"]');
+    await page.waitForSelector("[data-movement-summary]", 15000);
+    assert.equal(await page.count("[data-bundle-quantity]"), 0, "web: no quantity editor without inventory.repacking.create");
+    await page.goto("/inventories/adjustment");
+    await sleep(600);
+    assert.equal(await page.count("#add-adjustment"), 0, "web: no Add Adjustment button without inventory.repacking.create");
+    console.log(`PASS permission gate (${who.name}): no Adjust, no quantity editor, no Add Adjustment`);
+  } finally { await page.close(); }
+}
+
+// Part 4: crushing without a reason cannot be saved.
+async function scenarioCrushingWithoutReason(pick) {
+  const page = await launch({ width: 1440, height: 900, base: BASE });
+  try {
+    await page.login();
+    const before = await page.evaluate(`(async () => (await import("/js/mock/adjustments.js")).adjustments.length)()`);
+    await page.goto("/inventories/adjustment");
+    await page.waitForSelector("#add-adjustment");
+    await page.click("#add-adjustment");
+    await page.waitForSelector('[data-tour="scan-code"]', 15000);
+    await page.fill('[data-tour="scan-code"]', pick.code);
+    await page.click('[data-tour="scan-submit"]');
+    await page.waitFor(`document.querySelector("dialog[open]")?.innerText.includes(${JSON.stringify(pick.code)}) ?? document.body.innerText.includes(${JSON.stringify(pick.code)})`, 15000);
+    await page.click('[data-tour="adjustment-next"]');
+    await page.waitForSelector('[data-tour="adjustment-add-row-0"]', 15000);
+    // Crushing: no result rows, no reason.
+    assert.equal(await page.value('[data-reason="0"]'), "", "reason starts empty");
+    await page.click('[data-tour="adjustment-next"]');
+    await page.waitForSelector('[data-tour="adjustment-proceed"]', 15000);
+    await page.click('[data-tour="adjustment-proceed"]');
+    await page.waitForSelector("[data-save-error]:not([hidden])", 15000);
+    const errorText = await page.text("[data-save-error]");
+    assert.match(errorText, /reason/i, `crushing save error mentions reason: ${errorText}`);
+    const after = await page.evaluate(`(async () => (await import("/js/mock/adjustments.js")).adjustments.length)()`);
+    assert.equal(after, before, "crushing without reason creates no adjustment");
+    assert.ok(await page.exists('[data-reason="0"]') && await page.exists('[data-tour="adjustment-add-row-0"]'), "source bundle stays in form after API error");
+    await page.screenshot(`${OUT}web-crushing-no-reason.png`, { fullPage: false });
+    console.log(`PASS crushing without reason blocked: "${errorText}" (adjustments ${before} -> ${after})`);
+  } finally { await page.close(); }
+}
+
+// Part 5: regressions found in review (tahap2/review.md 1 and 2, tahap2/review-ulang.md A and B).
+const pressEscape = async (page) => {
+  for (const type of ["rawKeyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  await sleep(400);
+};
+// Real mouse input: Chrome closes dialogs opened by el.click() together on one Escape, which no user can trigger.
+const mouseClick = async (page, selector) => {
+  const point = await page.evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); el.scrollIntoView({ block: "center" }); const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+  for (const type of ["mousePressed", "mouseReleased"]) await page.send("Input.dispatchMouseEvent", { type, ...point, button: "left", clickCount: 1 });
+};
+const openDialogs = (page) => page.evaluate(`[...document.querySelectorAll("dialog[open] h2")].map(h => h.textContent.trim())`);
+const editQuantity = (page, id, pcs, reason) => page.evaluate(`(() => {
+  const editor = document.querySelector('[data-bundle-quantity="${id}"]');
+  editor.open = true;
+  for (const [selector, value] of [["[data-actual-pcs]", ${JSON.stringify(String(pcs))}], ["[data-quantity-reason]", ${JSON.stringify(reason)}]]) {
+    const input = editor.querySelector(selector);
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+})()`);
+const confirmLocked = (page) => page.disabled('[data-tour="stock-web-next"]');
+
+// Review 1: a changed quantity survives Adjust on another bundle and closing the modal. Bug B: Clear All after a scan.
+async function scenarioQuantityDraftAndClearAll([a, b]) {
+  const page = await launch({ width: 1440, height: 900, base: BASE });
+  try {
+    await page.login();
+    await openWebStockIn(page);
+    await scanWeb(page, a.code);
+    await scanWeb(page, b.code);
+    await page.click('[data-tour="stock-web-next"]');
+    await page.waitForSelector("[data-movement-summary]");
+    await editQuantity(page, a.id, a.pcs - 1, "short");
+    await page.click("dialog[open] [data-back]");
+    await page.click(`[data-adjust="${b.id}"]`);
+    await page.click("dialog.alert-dialog button[value=yes]");
+    await page.waitForSelector('[data-tour="adjustment-add-row-0"]');
+    await page.click("dialog[open] [data-back]");
+    const packed = async (label) => {
+      await page.waitForSelector('[data-tour="stock-web-scan"]');
+      assert.equal(await page.text("dialog[open] dd[data-packed]"), `${a.pcs - 1} pcs`, `web: changed quantity kept after ${label}`);
+    };
+    await packed("Adjust on another bundle");
+    await page.click("dialog[open] [data-back]");
+    await page.waitFor('!document.querySelector("dialog[open]")');
+    await openWebStockIn(page);
+    await packed("close and reopen");
+    console.log(`PASS changed quantity ${a.pcs} -> ${a.pcs - 1} survives Adjust and close / reopen`);
+
+    await scanWeb(page, b.code);
+    await sleep(300);
+    assert.equal(await page.disabled("dialog[open] [data-clear]"), false, "web: Clear All enabled right after a scan");
+    await page.click("dialog[open] [data-clear]");
+    await page.click("dialog.alert-dialog button[value=yes]");
+    await page.waitFor(`!document.querySelector("#selected [data-remove]")`);
+    console.log("PASS Clear All works right after a scan");
+  } finally { await page.close(); }
+}
+
+// Review 2: Confirm stays locked for an invalid quantity on any page of the list.
+async function scenarioConfirmLock(rows) {
+  const page = await launch({ width: 1440, height: 900, base: BASE });
+  try {
+    await page.login();
+    await openWebStockIn(page);
+    for (const row of rows) await scanWeb(page, row.code);
+    await page.click('[data-tour="stock-web-next"]');
+    await page.waitForSelector("[data-movement-summary]");
+    const edited = rows.at(-1); // newest scan is on page 1
+    const openPage = async (n) => { await page.click(`#selected [data-page="${n}"]`); await sleep(200); };
+    await editQuantity(page, edited.id, edited.pcs - 1, "");
+    assert.equal(await confirmLocked(page), true, "web: blank reason locks Confirm");
+    await openPage(2);
+    assert.equal(await page.exists(`[data-bundle-quantity="${edited.id}"]`), false, "edited bundle is not on page 2");
+    assert.equal(await confirmLocked(page), true, "web: Confirm stays locked on page 2");
+    await openPage(1);
+    for (const value of ["", "0", "-1", "1.5", "999"]) {
+      await editQuantity(page, edited.id, value, "reason");
+      assert.equal(await confirmLocked(page), true, `web: packed pieces "${value}" locks Confirm`);
+    }
+    await editQuantity(page, edited.id, edited.pcs - 1, "reason");
+    assert.equal(await confirmLocked(page), false, "web: valid quantity unlocks Confirm");
+    console.log(`PASS Confirm lock: blank reason across ${rows.length} bundles, empty / 0 / negative / decimal / over maximum`);
+  } finally { await page.close(); }
+}
+
+// Bug A: Escape on Confirm Adjustment closes only that dialog and nothing can be saved behind a closed form.
+async function scenarioEscapeOnConfirm(pick) {
+  const page = await launch({ width: 1440, height: 900, base: BASE });
+  try {
+    await page.login();
+    await page.goto("/inventories/adjustment");
+    await page.click("#add-adjustment");
+    await page.fill('[data-tour="scan-code"]', pick.code);
+    await page.click('[data-tour="scan-submit"]');
+    await page.waitForSelector("dialog[open] [data-remove]");
+    await page.click('[data-tour="adjustment-next"]');
+    // Crushing without input first (no Discard prompt), then with a result row and a reason.
+    for (const filled of [false, true]) {
+      await page.waitForSelector('[data-tour="adjustment-add-row-0"]');
+      if (filled) {
+        await page.click('[data-tour="adjustment-add-row-0"]');
+        await page.fill('[data-reason="0"]', "escape check");
+      }
+      await mouseClick(page, '[data-tour="adjustment-next"]');
+      await page.waitForSelector('[data-tour="adjustment-proceed"]');
+      await pressEscape(page);
+      assert.deepEqual(await openDialogs(page), ["ADJUSTMENT"], `web: Escape on Confirm Adjustment returns to the form (${filled ? "filled" : "empty"})`);
+    }
+    assert.equal(await page.value('[data-reason="0"]'), "escape check", "web: form input kept after Escape");
+    console.log("PASS Escape on Confirm Adjustment closes only that dialog");
+  } finally { await page.close(); }
+}
+
+const probe = await launch({ width: 1440, height: 900, base: BASE });
+let picks;
+try { picks = await pickBundles(probe, 11); } finally { await probe.close(); }
+assert.equal(picks.length, 11, `eleven QR_GENERATED plan bundles with editable quantity: ${JSON.stringify(picks)}`);
+console.log(`INFO picks: ${picks.map(p => `${p.code}(${p.pcs}pcs)`).join(", ")}`);
+
+// Every scenario owns its browser and data, so independent ones run together.
+const [web1, mob1] = await Promise.all([scenarioWebOneBundle(picks[0]), scenarioMobileOneBundle(picks[0])]);
+assert.deepEqual(mob1, web1, `Stock In single-bundle parity: web ${JSON.stringify(web1)} mobile ${JSON.stringify(mob1)}`);
+console.log("PASS parity part 1: single-bundle Stock In web vs mobile");
+
+const [webFull, mobFull] = await Promise.all([scenarioWebFull(picks), scenarioMobileFull(picks)]);
+assert.deepEqual(mobFull, webFull, `full flow parity: web ${JSON.stringify(webFull)} mobile ${JSON.stringify(mobFull)}`);
+console.log("PASS parity full flow: stockPcs delta, bundle statuses identical web vs mobile");
+
+await Promise.all([scenarioNoRepackPermission(picks[0]), scenarioCrushingWithoutReason(picks[2])]);
+await Promise.all([scenarioQuantityDraftAndClearAll(picks), scenarioConfirmLock(picks), scenarioEscapeOnConfirm(picks[0])]);
+console.log("ALL PASS");

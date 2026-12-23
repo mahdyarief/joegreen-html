@@ -246,3 +246,58 @@ original SO. The production backend and native Adjustment integration remain ope
 - [x] **INV-04.6** (2026-12-09, prototype) A replacement at loading (S7) is recorded as a Repacking of the source bundle
   with a reason (SYNC-04.3), and `api.adjustments.list` + `adjustment-list.js` now support `searchReason` (and display
   reasons on the row) so searching `"Replacement"` finds it. Verified in `scripts/inventory-check.mjs`.
+
+## Requirement changes — 2026-12-23
+
+Web Adjustment follows the mobile flow
+(`project-management/wbs/joegreen-web-stock-in-adjustment-multi-worker.md`, A1–A7 and the modal side of S4). From
+[workflow/requirement.md](../../../workflow/requirement.md). Camera / torch is not built on web. The Adjustment list
+(A8) is unchanged. Log in [requirement-changes.md](../requirement-changes.md).
+
+### INV-04 Repack / recut / broken — Change
+
+- [x] **INV-04.7** (2026-12-23, prototype) Source scan: **maximum 100**, newest first, bundle and piece totals,
+  Remove and **Clear All** with confirmation, draft kept while the modal is open/closed on the device (signout clears
+  it). Where: `adjustment-add-modal.js`, `js/lib/scan-draft.js` (flow `adjustment`).
+  Done when: 101st scan is rejected with the limit message; Clear All empties after confirmation.
+- [x] **INV-04.8** (2026-12-23, prototype) Before → After per source group; a new result row defaults to the source
+  length, 1 bundle and the product's maximum pieces per bundle (`maxPcsPerBundle ?? packagePcs ?? 1`).
+  Where: `adjustment-add-modal.js`, `adjustment-logic.js` (`ProductMaster` on each group). Done when: adding a row
+  fills those defaults.
+- [x] **INV-04.9** (2026-12-23, prototype) Each result shows **Repacking** or **Recutting**; a group with no result
+  shows **Crushing** and the crushing-only empty state. Where: `adjustment-add-modal.js` (`resultAdjustmentType`).
+  Done when: a shorter length reads Recutting, the same length Repacking, an empty group Crushing.
+- [x] **INV-04.10** (2026-12-23, prototype) Length warnings follow the mobile rule: a length over the source, a
+  duplicate length + pcs, a total over the source or an unfittable allocation blocks Save; a length outside the
+  product's minimum / step is an amber warning only. Where: `adjustment-logic.js` `adjustmentRowWarnings`,
+  `adjustmentGroupErrors`, `adjustment-add-modal.js` `syncSave`. Done when: the amber warning is visible and leaves Save
+  enabled; any red error is visible and disables Save.
+- [x] **INV-04.11** (2026-12-23, prototype) Every save opens a **Confirm Adjustment** dialog summarizing each group
+  and noting leftover material recorded as crushing, replacing the WARNING modal (it stays a dialog and keeps the
+  `web-adjustment:warning-opened` event and `data-tour="adjustment-proceed"` button). An API error shows inside the form and keeps the input. Leaving the form
+  with X or Escape (also Cancel when it came from Stock In) asks **Discard Changes?** only when a result row or a reason
+  is filled; Cancel otherwise returns to the scan list and keeps the input. Escape on Confirm Adjustment closes only
+  that dialog. Where: `adjustment-add-modal.js`.
+  Done when: Save always asks first; leaving asks to discard only when input would be lost.
+- [x] **INV-04.12** (2026-12-23, prototype) Detail shows the real result bundle QR image and **Print QR labels** only
+  with `inventory.qr_batch.print`, for results not `INVALID` / `CANCELLED`; crushing alone has no label.
+  Where: `adjustment-detail.js`, `js/lib/bundle-qr-sheet.js`. Done when: a repack result shows its QR and the print
+  button appears only for the permitted role.
+
+### SYNC-04 Adjustment on plan bundles — Change
+
+- [x] **SYNC-04.6** (2026-12-23, prototype) **Adjust from Stock In on web:** a Stock In scanned row that Adjustment accepts
+  (`QR_GENERATED`, not `STOCK_OUT`) has an **Adjust** button for `inventory.repacking.create`; confirming removes the bundle from the Stock In list and
+  its draft, closes the Stock In modal and opens Create Adjustment with it as the source. The adjustment uses its own
+  draft (`adjustment-stock-in`) so the `adjustment` draft is not touched; after a page reload, opening Stock In resumes
+  that adjustment. The form notes how many bundles remain in Stock In. Closing it returns to Stock In with the
+  remaining list and its changed quantities; the adjusted bundle does not come back, also after a cancel. After a save,
+  Stock In shows **View adjustment**, the detail page that prints the new QR. Leaving the page closes the whole flow.
+  Where: `inventory-movement-modal.js` `adjust` / `handoffToAdjustment`, `adjustment-add-modal.js` (`fromStockIn`,
+  `remaining`, `onClosed`). Done when: two bundles scanned, one adjusted 6 → 5, and Stock In reopens with the other.
+
+### Decision 2026-12-06 (open question 1): Repacking / Recutting by name
+
+- [x] **INV-04.13** (2026-12-23, prototype) Web result rows and detail follow the same labels (INV-04.9, INV-04.12):
+  Repacking / Recutting per result, Crushing per group. Done when: web and mobile show the same label for the same
+  adjustment.

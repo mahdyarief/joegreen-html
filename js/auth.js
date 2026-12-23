@@ -25,6 +25,12 @@ export const auth = {
     try { localStorage.setItem(KEY, JSON.stringify({ user, activeProjectId })); } catch {}
   },
   setProject(id) { this.save(this.user, id); },
-  signout() { try { localStorage.removeItem(KEY); } catch {} },
+  signout() {
+    try { localStorage.removeItem(KEY); } catch {}
+    // S3: never leave scan drafts (js/lib/scan-draft.js keys) for the next person on this browser.
+    // Inlined so this file does not import scan-draft, which imports auth.
+    try { Object.keys(localStorage).filter(name => name.startsWith("jg-web-draft-")).forEach(name => localStorage.removeItem(name)); } catch {}
+    try { Object.keys(sessionStorage).filter(name => name.startsWith("jg-web-draft-")).forEach(name => sessionStorage.removeItem(name)); } catch {}
+  },
   has(permission) { return hasPermission(this.user, permission); },
 };

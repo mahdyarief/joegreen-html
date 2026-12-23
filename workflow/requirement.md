@@ -12,6 +12,7 @@ menu must be updated.
 
 | Source | Date | What it contributed |
 |---|---|---|
+| Web Stock In and Adjustment follow the mobile flow (S1–S8, A1–A8; `project-management/wbs/joegreen-web-stock-in-adjustment-multi-worker.md`) | 2026-12-23 | Web Stock In scan list, draft, Adjust from Stock In, planned vs packed summary, locked Confirm while the reason is blank, receipt totals; Adjustment defaults, Repacking / Recutting / Crushing labels, length warnings, Confirm Adjustment dialog, Discard Changes, detail QR and print. Shared BC-order rule in the API (INV-01, INV-02, INV-04, SYNC-04, SYNC-05). Camera / torch and NIIMBOT are not built on web; Stock Out unchanged. |
 | WhatsApp feedback #3 and owner decision on density | 2026-12-19 | Bulk Order / Duplicate Order names (ORD-04, ORD-05), optional postal code (new ORD-10), product image (new MD-12), lane capacity 0 (new MD-13). One density per panel type confirmed (MD-06). |
 | Farzana's mobile feedback (`workflow/feedback/wa-feedback#2.md`) and user confirmation | 2026-12-11 | Web-only Production Plan creation; mobile plan QR printing, Adjustment result QR, and personal Stock In / Stock Out history (PRD-07, SYNC-01, SYNC-03, SYNC-04, SYNC-08, INV-01). |
 | `backend-feat-166` routes and use cases (`QrBundle` vs `ProductionPlanning…Bundle`, `/stock-movements` vs `/inventory-movements`, Validate lane) and the `fe-html/mobile/` mock | 2026-12-05 | The two inventory paths and what must sync (§3.2 SYNC-01 to SYNC-10) |
@@ -335,12 +336,33 @@ Acceptance: repack a stocked plan bundle 6 → 5 in the app; the source becomes 
 live stock equals the physical count on web and app, and the record shows on the web Adjustment list. Open the
 mobile Adjustment detail and verify the result QR is available for repack and recut.
 
+**Web Adjustment follows the mobile flow (2026-12-23, prototype).** Scan sources (maximum 100, newest first, total
+bundles and pieces, Remove and Clear All with confirmation, draft kept on the device), then Before → After per source
+group: a new result row defaults to the source length, 1 bundle and the product's maximum pieces per bundle.
+Each result shows **Repacking** or **Recutting**, a group without results shows **Crushing**, and a length outside the
+product's minimum / step is an amber warning only (a length over the source, a duplicate length + pcs, a total over
+the source or an unfittable allocation blocks Save). Every save opens a **Confirm Adjustment** dialog summarizing each
+group and noting leftover material recorded as crushing. Leaving the form asks **Discard Changes?** only when a result
+row or a reason is filled; Escape on the confirmation closes only that dialog. The web
+Adjustment detail shows the result bundle QR and, with `inventory.qr_batch.print`, **Print QR labels** for results
+that are not `INVALID` / `CANCELLED`; crushing alone produces no label. **Adjust from Stock In** is on web too: the
+**Adjust** button on a Stock In scanned row (needs `inventory.repacking.create`, not for `STOCK_OUT` bundles) uses its
+own adjustment draft, and closing returns to Stock In with the remaining bundles and their changed quantities. Camera / torch is not built on
+web; the web prints labels, not NIIMBOT. The Adjustment list is unchanged (already broader than mobile).
+
 #### SYNC-05 Bundle quantity change at scan — Gap (backend, app)
 
 The packer with the adjust permission changes a plan bundle's quantity at Stock In, down (6 → 5) or up (6 → 7), with a
 reason; stock records the packed count; a missing piece goes back to the SO line as remaining to plan (INV-02). The web shows the same change.
 In the mobile mock, Review Stock In shows planned and packed pieces side by side. A changed count requires a reason
 and stays in the scan draft until the packer confirms Stock In.
+
+**Web Stock In follows the mobile flow (2026-12-23, prototype).** The Stock In scan modal keeps its draft when closed
+and clears it after a confirmed submit or Clear All; it signs out without leaving a draft. It shows Total Bundles,
+Total Planned and Total Packed, and a summary per item + BC order + line with the packing instruction. A changed
+packed count must be a whole number of at least 1, within the product's `maxPcsPerBundle`, and carry a reason; until
+every changed bundle in the list meets this, **Confirm Stock In** stays locked and the message says why (journey 1.26). The receipt shows Total,
+Completed, Failed and pieces. Stock Out does not use a draft.
 
 Acceptance: as INV-02, done from the app; the SO Planning Monitor shows 1 remaining; a packer without permission
 cannot change it.
@@ -1120,6 +1142,12 @@ undo: those are on the web (§7.1).
 Acceptance: scanning a printed QR adds its quantity to live stock and posts a BC production entry (a failed post can
 be retried from Stock Management); scan history can be filtered by user and date; *(proposed)* scanning the same QR twice is rejected; an unknown or cancelled QR
 shows an error and changes nothing.
+
+**BC order rule shared by web and mobile (2026-12-23, prototype).** A bundle with no BC production order and not
+produced by an adjustment cannot be stocked in. The rule lives in the shared API (`api.stock.submitMovement`,
+direction IN) and fails the bundle as `BC_MAPPING_INCOMPLETE` ("This bundle is missing production data. Please
+contact the admin."). It applies to web and mobile, including bundles built on mobile, which previously checked the
+rule itself. A bundle that fails this rule shows in the receipt as Failed with that reason.
 
 ### INV-02 Bundle quantity differs from QR — Change / Gap
 

@@ -39,9 +39,33 @@ export function canAllocateResultLengthsToSourcePanels(sourceLengthMm, sourcePie
   };
   return placeResultPiece(0);
 }
+// Mobile rule (app/adjustment/create.tsx rowWarnings): red blocks Save, amber is a product-length warning only.
+export function adjustmentRowWarnings(group, result, index) {
+  const product = group.ProductMaster ?? {};
+  const messages = [];
+  if (result.lengthMm > group.sourceLengthMm) messages.push({ tone: "error", text: `Result length cannot exceed source length (${group.sourceLengthMm} mm)` });
+  else if (result.lengthMm > 0 && product.minLengthMm && (result.lengthMm < product.minLengthMm || (product.lengthStepMm && result.lengthMm % product.lengthStepMm))) {
+    messages.push({ tone: "warning", text: `Invalid length for this product, ${product.minLengthMm} - ${product.maxLengthMm ?? "?"} mm, multiples of ${product.lengthStepMm}` });
+  }
+  const bundle = result.bundles?.[0];
+  if (bundle && group.results.some((other, i) => i !== index && other.lengthMm === result.lengthMm && other.bundles?.[0]?.piecesCount === bundle.piecesCount)) {
+    messages.push({ tone: "error", text: "Same length & pcs, merge into one row" });
+  }
+  return messages;
+}
+export function adjustmentGroupErrors(group) {
+  if (group.results.some(r => !Number.isInteger(r.lengthMm) || r.lengthMm < 1 || r.bundles.some(b => !Number.isInteger(b.qty) || b.qty < 1 || !Number.isInteger(b.piecesCount) || b.piecesCount < 1))) {
+    return ["Required"];
+  }
+  const errors = group.results.flatMap((r, i) => adjustmentRowWarnings(group, r, i).filter(w => w.tone === "error").map(w => w.text));
+  const summary = calculateAdjustmentGroupPreview(group.sourceLengthMm, group.sourceBundles, group.results);
+  if (summary.offcutLengthMm < 0) errors.push("Result length exceeds source total length");
+  else if (!canAllocateResultLengthsToSourcePanels(group.sourceLengthMm, summary.sourceTotalPieces, group.results)) errors.push(ADJUSTMENT_ALLOCATION_ERROR);
+  return errors;
+}
 export const getBundleGroupKey = b => `${b.ProductMaster.id}__${b.Item.id}__${b.Item.lengthMm}`;
 export function getScannedBundleGroups(bundles) {
   const groups = new Map();
-  bundles.forEach(b => { const key = getBundleGroupKey(b); if (!groups.has(key)) groups.set(key, { key, ProductMasterId: b.ProductMaster.id, sourceItemId: b.Item.id, sourceItemCode: b.Item.itemCode, sourceLengthMm: b.Item.lengthMm, productName: b.ProductMaster.name, displaySpecification: b.ProductMaster.displaySpecification, sourceBundles: [], results: [] }); groups.get(key).sourceBundles.push(b); });
+  bundles.forEach(b => { const key = getBundleGroupKey(b); if (!groups.has(key)) groups.set(key, { key, ProductMasterId: b.ProductMaster.id, sourceItemId: b.Item.id, sourceItemCode: b.Item.itemCode, sourceLengthMm: b.Item.lengthMm, productName: b.ProductMaster.name, displaySpecification: b.ProductMaster.displaySpecification, ProductMaster: b.ProductMaster, sourceBundles: [], results: [] }); groups.get(key).sourceBundles.push(b); });
   return [...groups.values()];
 }

@@ -7,6 +7,7 @@ import { formatDate } from "../../lib/format.js";
 import { adjustmentTypes, groupAdjustmentTypes, resultAdjustmentType } from "../../lib/adjustment-types.js";
 import { formatAdjustmentDateTime } from "./planning-shared.js";
 import { card, dl, loading } from "./inventory-ui.js";
+import { bundleQrImageUrl, bundleQrSheet, printBundleQrSheet } from "../../lib/bundle-qr-sheet.js";
 
 function itemGroup(group, code) {
   const { sourceItem, summary, sourceBundles, resultConfigs } = group;
@@ -44,19 +45,23 @@ export default async function AdjustmentDetail(el, { params }) {
     const record = await api.adjustments.get(params.id);
     if (!el.isConnected) return;
     document.title = `${record.code} | JOE Green`;
+    const printable = record.generatedBundles.filter(bundle => !["INVALID", "CANCELLED"].includes(bundle.status));
+    const labels = printable.map(bundle => ({ bundleCode: bundle.bundleCode, piecesCount: bundle.piecesCount, itemCode: bundle.Item?.itemCode, laneCode: bundle.Lane?.laneCode ?? "Adjustment" }));
     el.innerHTML = html`${pageTitle({ title: record.code, backUrl: "/inventories/adjustment" })}
       <div class="p-4 lg:px-6 flex flex-col gap-4 min-w-0">
         <nav aria-label="Breadcrumb"><a href="#/">INVENTORY</a> › <a href="#/inventories/adjustment">ADJUSTMENT</a> › <span aria-current="page">${record.code}</span></nav>
         ${card("Adjustment", dl([["Type", adjustmentTypes(record).join(" · ")], ["Adjustment Date", formatAdjustmentDateTime(record.createdAt)],
           ["Total Bundle", `${record.summary.sourceBundleCount} → ${record.summary.resultBundleCount}`], ["Created By", record.CreatedByAccount?.fullName ?? "—"]]))}
         ${card("Item Groups", record.groups.length ? html`${record.groups.map(group => itemGroup(group, record.code))}` : "No item groups")}
-        ${card("Bundle QR Codes", html`<div class="grid grid-cols-1 md:grid-cols-2 gap-4">${record.generatedBundles.length ? record.generatedBundles.map(bundle => html`
+        ${card("Bundle QR Codes", html`<div class="grid grid-cols-1 md:grid-cols-2 gap-4">${record.generatedBundles.length ? html`${auth.has("inventory.qr_batch.print") && printable.length ? html`<div class="md:col-span-2"><button class="btn" data-variant="outline" data-print-qr data-tour="adjustment-print-qr">Print QR labels</button></div>` : ""}${record.generatedBundles.map(bundle => html`
           <div class="rounded-lg border p-4 flex gap-4" data-tour="adjustment-qr-${bundle.id}">
-            ${bundle.File?.url ? html`<img class="size-24 shrink-0 object-contain" src="${bundle.File.url}" alt="Bundle QR code">` : ""}
+            <img class="size-24 shrink-0 object-contain" src="${bundleQrImageUrl(bundle.bundleCode)}" alt="Bundle QR code ${bundle.bundleCode}">
             <div class="min-w-0 space-y-1 text-sm"><strong class="break-all">${bundle.bundleCode}</strong>
               <p>${statusBadge(bundle.status)}</p><p>${formatDate(bundle.createdAt)}</p><p>${bundle.piecesCount} pcs</p></div>
-          </div>`) : "No generated QR bundles"}</div>`)}
+          </div>`)}` : "No generated QR bundles"}</div>`)}
       </div>`;
+    // A7: printing follows the same rule as mobile, permission plus non-cancelled results only.
+    el.querySelector("[data-print-qr]")?.addEventListener("click", () => printBundleQrSheet(bundleQrSheet(record.code, labels)));
   } catch (error) {
     if (el.isConnected) el.innerHTML = html`<div class="alert" data-variant="destructive" role="alert"><p>${error.message}</p><a class="btn" href="#/inventories/adjustment">Back to Adjustment</a></div>`;
   }

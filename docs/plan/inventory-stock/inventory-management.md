@@ -296,3 +296,48 @@ never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
 - [x] **INV-01.5** (2026-12-06, mock) Stock-in screens (web scan modal, mobile Stock In) show the bundle's **packing instruction**
   (Standard / Special) from the plan, so the packer bundles accordingly. Where: `scan-input.js`,
   `mobile/screens/scanner.js`. Needs PRD-08.17.
+
+## Requirement changes — 2026-12-23
+
+Web Stock In follows the mobile scan → review → receipt flow
+(`project-management/wbs/joegreen-web-stock-in-adjustment-multi-worker.md`, S1–S8). From
+[workflow/requirement.md](../../../workflow/requirement.md). Camera / torch is not built on web: the web keeps the
+keyboard scanner and manual input. Log in [requirement-changes.md](../requirement-changes.md).
+
+### INV-01 Scan in = stock in — Change
+
+- [x] **INV-01.6** (2026-12-23, prototype) Scan list: newest first, **Clear All** with confirmation, Remove with
+  confirmation, bundle total and pieces. A rejected scan names the current status and which statuses are accepted; a
+  bundle in a validated lane is rejected at scan. Where: `inventory-movement-modal.js`. Done when: two bundles scan
+  in, Clear All empties after confirmation, a wrong-status scan shows the status and the eligible list.
+- [x] **INV-01.7** (2026-12-23, prototype) **Draft** of the Stock In scan list survives closing the modal and is
+  cleared after a confirmed submit or Clear All; an `unknown` submit keeps it. Signing out removes all `jg-web-draft-*`
+  keys. Where: `js/lib/scan-draft.js`, `js/auth.js`, `inventory-movement-modal.js`. Done when: close and reopen the
+  modal restores the list; a confirmed submit leaves no draft. Stock Out has no draft.
+- [x] **INV-01.8** (2026-12-23, prototype) **BC order rule in the shared API:** a bundle with no BC production order
+  and not produced by an adjustment fails Stock In as `BC_MAPPING_INCOMPLETE` ("This bundle is missing production
+  data. Please contact the admin."). Applies to web and mobile, including bundles built on mobile; the local check in
+  `mobile/data.js` is removed. Where: `js/api/stock.js` `submitMovement` (direction IN). Done when: the same bundle
+  fails with the same code and message from web and mobile (evidence `tahap2/s8-parity.log`).
+- [x] **INV-01.9** (2026-12-23, prototype) Receipt shows **Total**, **Completed**, **Failed** and each bundle's pieces;
+  failed rows keep the API reason. Where: `inventory-movement-modal.js`, `stock-logic.js`. Done when: a partial
+  receipt shows the three totals and the pieces of each row.
+
+### INV-02 Bundle quantity differs from QR — Change
+
+- [x] **INV-02.7** (2026-12-23, prototype) Stock In review shows **Total Bundles**, **Total Planned**, **Total Packed**
+  and a summary per item + BC order + line with the packing instruction. Where: `stock-logic.js` `summarize`,
+  `inventory-movement-modal.js`, `bundle-quantity-editor.js` (planned vs packed display; the mobile editor is
+  unchanged). Done when: two bundles on different BC orders/lines make two summary rows.
+- [x] **INV-02.8** (2026-12-23, prototype) **Confirm Stock In stays locked** while a changed packed count is over the
+  product's `maxPcsPerBundle` ("Packed pieces must be within the product maximum. Lower the packed count."), is not a
+  whole number of at least 1 ("Enter a whole number of packed pieces for every adjusted bundle.") or its reason is blank
+  ("Enter a reason for changing the bundle quantity."). The lock covers every page of the list. Message in the modal (`data-tour="stock-in-reason-error"`).
+  Where: `inventory-movement-modal.js` `validity` / `refreshValidity`. Done when: journey 1.26 blocks Stock In with a
+  blank reason. Journey 1.26 now ends on this lock instead of a failed receipt.
+
+### SYNC-05 Bundle quantity change at scan — Change
+
+- [x] **SYNC-05.5** (2026-12-23, prototype) Web Review Stock In matches mobile: planned vs packed per bundle, the
+  maximum and required reason, and the locked Confirm (INV-02.7, INV-02.8). Done when: the same 6 → 5 change with a
+  reason works on web and mobile.

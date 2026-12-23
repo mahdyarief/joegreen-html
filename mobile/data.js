@@ -137,11 +137,12 @@ export async function submitStock(flow, codes, edits) {
   const actor = session.user;
   if (!actor?.permissions?.includes(`inventory.stock_movement.stock_${direction.toLowerCase()}`)) throw new Error("Stock movement permission required.");
   const attempted = codes.map(bundleCode => ({ bundleCode, bundle: byCode.get(bundleCode.toUpperCase()) }));
-  const eligible = attempted.filter(({ bundle }) => bundle && (direction === "OUT" || bundle.bcPo || bundle.adjustmentId));
-  const result = eligible.length ? await stock.submitMovement(direction, eligible.map(({ bundle }) => bundle.id), actor, edits) : { results: [] };
+  // S8: the BC-mapping rule now lives in stock.submitMovement. This mobile submit still prepares the scan here.
+  const ids = attempted.filter(({ bundle }) => bundle).map(({ bundle }) => bundle.id);
+  const result = ids.length ? await stock.submitMovement(direction, ids, actor, edits) : { results: [] };
   const byId = new Map(result.results.map(row => [row.bundleId, row]));
   const results = attempted.map(({ bundleCode, bundle }) => ({
-    bundleCode, ...(byId.get(bundle?.id) ?? { status: "FAILED", reason: bundle ? "BC_MAPPING_INCOMPLETE" : "NOT_FOUND" }),
+    bundleCode, ...(byId.get(bundle?.id) ?? { status: "FAILED", reason: "NOT_FOUND" }),
   }));
   rebuildMobileData();
   if (results.some(r => r.status === "SUCCESS")) emit("stock:submitted", { flow, results });
