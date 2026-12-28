@@ -73,21 +73,28 @@ export function mountStockIn(el, initialReport, laneId, poLineId) {
   const mayPrint = auth.has("inventory.production_planning.print");
   const mayDownload = auth.has("inventory.production_planning.download");
 
-  function bundleScope(lane) {
-    return (data.qrBundles ?? []).filter(bundle => !lane || bundle.laneId === lane.id);
+  function bundleScope(lane, lineId) {
+    return (data.qrBundles ?? []).filter(bundle => (!lane || bundle.laneId === lane.id) && (!lineId || bundle.poLineId === lineId));
   }
 
-  function qrActions(lane) {
-    const rows = bundleScope(lane);
+  // One SO can have several items in a lane, so the order code alone does not identify the source.
+  function sourceLabel(lane, lineId) {
+    const source = lane.sources.find(row => row.poLineId === lineId);
+    return `${source.orderCode ?? "Stock"} · ${source.itemCode}`;
+  }
+
+  function qrActions(lane, lineId) {
+    const rows = bundleScope(lane, lineId);
     const printable = rows.some(bundle => bundle.printable);
-    const scope = lane ? "Lane" : "All Lanes";
+    const scope = lineId ? sourceLabel(lane, lineId) : lane ? "Lane" : "All Lanes";
+    const wrap = lineId ? "h-auto! min-h-9 max-w-full whitespace-normal!" : "";
     return html`
-      ${mayPrint ? html`<button class="btn" data-variant="outline" data-print-qr ${printable ? "" : "disabled"}>Print ${scope} QR</button>` : ""}
-      ${mayDownload ? html`<button class="btn" data-variant="outline" data-download-qr ${printable ? "" : "disabled"}>Download ${scope} QR</button>` : ""}
+      ${mayPrint ? html`<button class="btn ${wrap}" data-variant="outline" data-print-qr ${printable ? "" : "disabled"}>Print ${scope} QR</button>` : ""}
+      ${mayDownload ? html`<button class="btn ${wrap}" data-variant="outline" data-download-qr ${printable ? "" : "disabled"}>Download ${scope} QR</button>` : ""}
     `;
   }
 
-  function bindQrActions(root, lane, onPrinted) {
+  function bindQrActions(root, lane, lineId, onPrinted) {
     const recordPrinted = async rows => {
       if (disposed) return;
       await api.productionPlanReports.markQrPrinted(data.id, rows.map(bundle => bundle.id));
@@ -99,12 +106,13 @@ export function mountStockIn(el, initialReport, laneId, poLineId) {
     const download = root.querySelector("[data-download-qr]");
     if (download) download.onclick = async () => {
       if (printing) return;
-      const rows = bundleScope(lane).filter(bundle => bundle.printable);
+      const rows = bundleScope(lane, lineId).filter(bundle => bundle.printable);
       if (!rows.length) return;
       printing = true;
       download.disabled = true;
       try {
-        downloadBundleQrSheet(`${data.code}-${lane?.laneCode ?? "all-lanes"}-qr.html`, bundleQrSheet(data.code, rows));
+        const source = lineId ? `-${sourceLabel(lane, lineId).replace(/[^\w-]+/g, "-")}` : "";
+        downloadBundleQrSheet(`${data.code}-${lane?.laneCode ?? "all-lanes"}${source}-qr.html`, bundleQrSheet(data.code, rows));
         await recordPrinted(rows);
       } catch (error) { toast("error", "Unable to download bundle QR codes", error.message); }
       finally { printing = false; download.disabled = false; }
@@ -112,7 +120,7 @@ export function mountStockIn(el, initialReport, laneId, poLineId) {
     const print = root.querySelector("[data-print-qr]");
     if (print) print.onclick = async () => {
       if (printing) return;
-      const rows = bundleScope(lane).filter(bundle => bundle.printable);
+      const rows = bundleScope(lane, lineId).filter(bundle => bundle.printable);
       if (!rows.length) return;
       printing = true;
       print.disabled = true;
@@ -133,12 +141,12 @@ export function mountStockIn(el, initialReport, laneId, poLineId) {
   }
 
   function openBundleQrs(lane, lineId) {
-    const rows = bundleScope(lane).filter(b => !lineId || b.poLineId === lineId);
+    const rows = bundleScope(lane, lineId);
     const current = modal = openModal({
       title: `Bundle QR Codes · ${laneLabel(lane)}`, size: "lg",
       description: `${rows.filter(bundle => bundle.generated).length} of ${rows.length} QR codes generated`,
       body: html`<div class="min-w-0" data-qr-list></div>`,
-      footer: html`${lineId ? "" : qrActions(lane)}<button class="btn" data-close-qr>Close</button>`,
+      footer: html`${qrActions(lane, lineId)}<button class="btn" data-close-qr>Close</button>`,
     });
     const list = current.body.querySelector("[data-qr-list]");
     const pageSize = 8;
@@ -162,7 +170,7 @@ export function mountStockIn(el, initialReport, laneId, poLineId) {
       });
     }
     renderQrList();
-    bindQrActions(current.footer, lane, () => current.close());
+    bindQrActions(current.footer, lane, lineId, () => current.close());
     current.footer.querySelector("[data-close-qr]").onclick = () => current.close();
   }
 
@@ -197,7 +205,10 @@ export function mountStockIn(el, initialReport, laneId, poLineId) {
         const bundles = bundleScope(lane);
         const generated = bundles.filter(bundle => bundle.generated).length;
         const printed = bundles.filter(bundle => bundle.printedAt).length;
-        return html`<button type="button" class="btn" data-variant="outline" data-bundle-qr="${lane.id}">View Bundle QR</button>
+        return html`<div class="flex gap-2" data-lane-qr="${lane.id}">
+            <button type="button" class="btn" data-variant="outline" data-bundle-qr="${lane.id}">View Bundle QR</button>
+            ${mayPrint ? html`<button type="button" class="btn" data-variant="outline" data-print-qr aria-label="Print QR for lane ${laneLabel(lane)}" ${bundles.some(bundle => bundle.printable) ? "" : "disabled"}>Print QR</button>` : ""}
+          </div>
           <p class="mt-1 text-xs">${generated}/${bundles.length} Generated · ${printed}/${generated} Printed</p>`;
       } },
     ];
@@ -212,6 +223,7 @@ export function mountStockIn(el, initialReport, laneId, poLineId) {
     const target = el.querySelector("#lanes");
     target.innerHTML = table({ rows, meta: { page, pageSize: size, total: data.lanes.length }, columns, empty: "No lanes in this plan." });
     target.querySelectorAll("[data-bundle-qr]").forEach(button => button.onclick = () => openBundleQrs(byId.get(button.dataset.bundleQr)));
+    target.querySelectorAll("[data-lane-qr]").forEach(cell => bindQrActions(cell, byId.get(cell.dataset.laneQr)));
     target.querySelectorAll("[data-validate]").forEach(button => button.onclick = () => validate(byId.get(button.dataset.validate)));
     target.querySelectorAll("[data-page]").forEach(button => button.onclick = () => {
       page = Number(button.dataset.page);

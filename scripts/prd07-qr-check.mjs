@@ -133,6 +133,140 @@ try {
   assert.match(printedText, /QR Printed/, "detail shows QR Printed after marking");
   await page.screenshot(`${OUT}/prd071-printed.png`, { fullPage: false });
 
+  // ---- Print buttons: lane row prints the lane, the SO · Bundles dialog prints only that source ----
+  const target = await page.evaluate(async () => {
+    const { api } = await import("/js/api.js");
+    const { plannings } = await import("/js/mock/production-plannings.js");
+    const plan = plannings.find((row) => row.code === "PP-20261229-009");
+    const report = await api.productionPlanReports.get(plan.id);
+    // This lane holds two items of one SO plus another SO.
+    const lane = report.lanes.find((row) => row.sources.length > 2 && new Set(row.sources.map((source) => source.orderCode)).size < row.sources.length);
+    const source = lane.sources.find((row) => lane.sources.filter((other) => other.orderCode === row.orderCode).length > 1);
+    // Capture instead of opening the native print dialog; keep the download name and sheet.
+    window.__sheets = [];
+    window.__downloads = [];
+    Object.defineProperty(HTMLIFrameElement.prototype, "srcdoc", { configurable: true,
+      get() { return this.getAttribute("srcdoc"); },
+      set(value) { window.__sheets.push(value); this.setAttribute("srcdoc", value.replace("<h1>", "<script>window.print = () => {};</" + "script><h1>")); } });
+    HTMLAnchorElement.prototype.click = function () { window.__downloads.push(this.download); };
+    location.hash = `#/inventories/production-plan-report/${plan.id}?tab=stock-in`;
+    return { id: plan.id, laneId: lane.id, resourceId: lane.BcResourceId ?? lane.id, poLineId: source.poLineId, orderCode: source.orderCode, itemCode: source.itemCode,
+      sources: lane.sources.length, lanes: report.lanes.length };
+  });
+  const bundlesOf = () => page.evaluate(`(async () => {
+    const { api } = await import("/js/api.js");
+    return (await api.productionPlanReports.get(${JSON.stringify(target.id)})).qrBundles;
+  })()`);
+  const rowPrint = `[data-lane-qr="${target.laneId}"] [data-print-qr]`;
+  const confirmPrint = async (answer) => {
+    await page.waitForSelector(`dialog.alert-dialog button[value="${answer}"]`);
+    await page.click(`dialog.alert-dialog button[value="${answer}"]`);
+    await sleep(800);
+  };
+  await page.waitForSelector(rowPrint, 30000);
+  assert.equal(await page.count("[data-lane-qr] [data-print-qr]"), target.lanes, "every lane row has Print QR");
+  const row = await page.evaluate(`(() => { const button = document.querySelector('${rowPrint}');
+    return { text: button.textContent.trim(), aria: button.getAttribute("aria-label"), lane: button.closest("tr").querySelector("[data-expand]").textContent.trim() }; })()`);
+  assert.equal(row.text, "Print QR");
+  assert.equal(row.aria, `Print QR for lane ${row.lane}`, "row button names its lane");
+  await page.screenshot(`${OUT}/print-qr-rows-1440.png`, { fullPage: false });
+
+  const before = await bundlesOf();
+  assert(before.every((bundle) => !bundle.printedAt), "plan starts with nothing printed");
+  const inSource = before.filter((bundle) => bundle.poLineId === target.poLineId);
+  const inLane = before.filter((bundle) => bundle.laneId === target.laneId);
+  assert(inSource.length > 0 && inSource.length < inLane.length, "lane has bundles from other sources");
+
+  await page.click(`[data-expand="${target.laneId}"]`);
+  await page.click(`[data-source-qr="${target.poLineId}"]`);
+  await page.waitForSelector("dialog.dialog [data-print-qr]");
+  const label = `${target.orderCode} · ${target.itemCode}`;
+  assert.equal((await page.text("dialog.dialog [data-print-qr]")).trim(), `Print ${label} QR`, "SO print names its scope");
+  assert.equal((await page.text("dialog.dialog [data-download-qr]")).trim(), `Download ${label} QR`, "SO download names its scope");
+  await page.screenshot(`${OUT}/print-qr-so-dialog-1440.png`, { fullPage: false });
+  await page.click("dialog.dialog [data-print-qr]");
+  await confirmPrint("no");
+  assert((await bundlesOf()).every((bundle) => !bundle.printedAt), "declining the confirmation marks nothing");
+  await page.click("dialog.dialog [data-print-qr]");
+  await confirmPrint("yes");
+  const sheetCodes = async (sheet) => before.filter((bundle) => sheet.includes(`<strong>${bundle.bundleCode}</strong>`)).map((bundle) => bundle.id).sort();
+  const printedIds = async () => (await bundlesOf()).filter((bundle) => bundle.printedAt).map((bundle) => bundle.id).sort();
+  const sourceIds = inSource.map((bundle) => bundle.id).sort();
+  assert.deepEqual(await sheetCodes(await page.evaluate("window.__sheets.at(-1)")), sourceIds, "SO sheet holds only that source");
+  assert.deepEqual(await printedIds(), sourceIds, "only that source is Printed; the rest of the lane stays Not Printed");
+
+  await page.click(`[data-expand="${target.laneId}"]`);
+  await page.click(`[data-source-qr="${target.poLineId}"]`);
+  await page.waitForSelector("dialog.dialog [data-download-qr]");
+  await page.click("dialog.dialog [data-download-qr]");
+  await sleep(800);
+  const fileName = await page.evaluate("window.__downloads.at(-1)");
+  assert(fileName.includes(target.itemCode) && fileName.includes(target.orderCode.replaceAll("/", "-")) && !fileName.includes("/"), `download name carries the SO scope: ${fileName}`);
+  assert.deepEqual(await printedIds(), sourceIds, "SO download marks no other source");
+
+  await page.click(rowPrint);
+  await confirmPrint("yes");
+  const laneIds = inLane.filter((bundle) => bundle.printable).map((bundle) => bundle.id).sort();
+  assert.deepEqual(await sheetCodes(await page.evaluate("window.__sheets.at(-1)")), laneIds, "row button prints every printable bundle in the lane");
+  assert.deepEqual(await printedIds(), laneIds, "row button marks only its lane");
+  console.log("PASS lane row prints the lane; SO dialog prints and downloads only its source");
+
+  // Narrow screen: the table scrolls inside its own container and the dialog buttons stay reachable.
+  const fits = `document.documentElement.scrollWidth <= innerWidth`;
+  await page.setViewport(390, 844);
+  await page.click("#sidebar-toggle"); // the desktop sidebar stays open after the resize and would cover the table
+  await sleep(500);
+  assert(await page.evaluate(fits), "page does not overflow at 390");
+  await page.evaluate(`document.querySelector('${rowPrint}').scrollIntoView({ block: "center", inline: "center" })`);
+  await page.screenshot(`${OUT}/print-qr-rows-390.png`, { fullPage: false });
+  await page.click(`[data-expand="${target.laneId}"]`);
+  await page.click(`[data-source-qr="${target.poLineId}"]`);
+  await page.waitForSelector("dialog.dialog [data-print-qr]");
+  await sleep(400);
+  assert(await page.evaluate(`[...document.querySelectorAll("dialog.dialog footer button")].every((button) => {
+    const box = button.getBoundingClientRect(); return box.left >= 0 && box.right <= innerWidth && button.scrollWidth <= button.clientWidth; })`), "dialog buttons fit at 390");
+  await page.screenshot(`${OUT}/print-qr-so-dialog-390.png`, { fullPage: false });
+  await page.click("dialog.dialog [data-close-qr]");
+  await page.setViewport(1440, 900);
+
+  // The Bundles link in SO Planning Monitor opens the same source-only dialog.
+  await page.evaluate(`location.hash = "#/inventories/production-planning/${target.id}?tab=stock-in&lane=${target.resourceId}&poLine=${target.poLineId}"`);
+  await page.waitForSelector("dialog.dialog [data-print-qr]", 30000);
+  assert.equal((await page.text("dialog.dialog [data-print-qr]")).trim(), `Print ${label} QR`, "monitor link offers the source-only print");
+  await page.click("dialog.dialog [data-close-qr]");
+
+  // Mock only: a lane whose labels are not issued yet has nothing to print.
+  await page.evaluate(`(async () => {
+    const { plannings } = await import("/js/mock/production-plannings.js");
+    const ids = new Set(${JSON.stringify(inLane.map((bundle) => bundle.id))});
+    plannings.find((row) => row.id === ${JSON.stringify(target.id)}).bundles.forEach((bundle) => { if (ids.has(bundle.id)) bundle.bundleCode = null; });
+    location.hash = "#/inventories/production-plan-report";
+  })()`);
+  await sleep(1000);
+  await page.evaluate(`location.hash = "#/inventories/production-plan-report/${target.id}?tab=stock-in"`);
+  await page.waitForSelector(rowPrint, 30000);
+  assert(await page.disabled(rowPrint), "row Print QR is disabled without printable labels");
+  assert.equal(await page.count("[data-lane-qr] [data-print-qr]:disabled"), 1, "other lanes stay printable");
+  await page.click(`[data-source-qr="${target.poLineId}"]`);
+  await page.waitForSelector("dialog.dialog [data-print-qr]");
+  assert.equal(await page.count("dialog.dialog [data-print-qr]:disabled, dialog.dialog [data-download-qr]:disabled"), 2, "SO Print and Download are disabled without printable labels");
+  await page.click("dialog.dialog [data-close-qr]");
+
+  // Without the print permission neither place offers Print.
+  await page.evaluate(`(async () => {
+    const { auth } = await import("/js/auth.js");
+    const has = auth.has;
+    auth.has = function (code) { return code !== "inventory.production_planning.print" && has.call(this, code); };
+    location.hash = "#/inventories/production-plan-report";
+  })()`);
+  await sleep(1000);
+  await page.evaluate(`location.hash = "#/inventories/production-plan-report/${target.id}?tab=stock-in"`);
+  await page.waitForSelector(`[data-source-qr="${target.poLineId}"]`, 30000);
+  await page.evaluate(`document.querySelector('[data-source-qr="${target.poLineId}"]').click()`);
+  await page.waitForSelector("dialog.dialog [data-download-qr]");
+  assert.equal(await page.count("[data-print-qr]"), 0, "no Print button without the print permission");
+  console.log("PASS no Print button without inventory.production_planning.print");
+
   assert.deepEqual(page.errors, []);
   console.log("PASS PRD-07.1 browser check (one QR per bundle, Not Generated -> Generated -> Printed, no stock change before scan)");
 } finally {
