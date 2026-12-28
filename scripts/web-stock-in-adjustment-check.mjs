@@ -250,9 +250,10 @@ async function scenarioMobileFull(picks) {
     await page.waitForSelector("#manual");
     await page.fill("#manual", a.code);
     await page.click("[data-manual] button");
+    await page.waitForSelector('[data-tour="mobile-alert-0"]', 15000);
     await page.click('[data-tour="mobile-alert-0"]');
+    await page.waitFor('!document.querySelector("[role=alertdialog]")', 15000);
     await page.click("[data-next] button");
-    await page.click('[data-tour="mobile-alert-1"]');
     await page.waitForSelector('[data-tour="mobile-adjustment-add-row-0"]', 15000);
     await page.click('[data-tour="mobile-adjustment-add-row-0"]');
     await page.fill('[data-tour="mobile-adjustment-field-0-0-pcs"]', a.pcs - 1);

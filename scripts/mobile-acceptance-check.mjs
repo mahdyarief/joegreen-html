@@ -402,7 +402,7 @@ assert.ok(backHistory.some(r => r.bundleCode === probes.inB.code && r.qty === ed
 assert.ok(!backHistory.some(r => r.bundleCode === probes.secondB.code), "Admin must not see the second worker's row");
 console.log("PASS SYNC-08.4 per-account isolation holds in both directions");
 
-// ------------------------------ SYNC-04.5: adjust one scanned bundle from the Stock In list (D4 draft)
+// ------------------------------ SYNC-04.5: adjust one bundle while a Stock In draft is open
 const adjustPicks = await inPage(`
   const { bundles } = await import("/../js/mock/stock.js");
   const data = await import("./data.js");
@@ -420,31 +420,33 @@ const firstScan = await scanToList("in", adjustPicks[0].code);
 assert.match(firstScan, /Success|added successfully/i, `scan 1 for adjust: ${firstScan}`);
 await scanToList("in", adjustPicks[1].code);
 assert.equal(await page.evaluate(`document.querySelectorAll("[data-bundle-row]").length`), 2, "two bundles scanned for Stock In");
-await page.click(`[data-adjust="${adjustPicks[0].code}"]`);
-await page.waitForSelector('[role="alertdialog"]', 15000);
-const adjustDialog = await page.evaluate(`document.querySelector('[role="alertdialog"]').innerText`);
-assert.match(adjustDialog, /Adjust this bundle\?/, `adjust dialog title: ${adjustDialog}`);
-assert.match(adjustDialog, /Cancel/);
-assert.match(adjustDialog, /Adjust$/);
-await page.click('[role="alertdialog"] [data-tour="mobile-alert-1"]');
-await page.waitForSelector("[data-from-stock-in]", 15000);
-assert.equal(await hashNow(), "#/adjustment/create?from=stock-in", "Adjust opens Create Adjustment from Stock In");
-const adjustBanner = await page.evaluate(`document.querySelector("[data-from-stock-in]")?.innerText ?? ""`);
-assert.match(adjustBanner, /From Stock In\. Save returns you to the scanner with the other 1 bundle\./, `banner: ${adjustBanner}`);
+// Owner decision 2026-12-28: no Adjust shortcut in the scanner; remove the bundle, then start from Adjustment.
+assert.equal(await page.count("[data-adjust]"), 0, "Stock In list has no Adjust shortcut");
+await page.click(`[data-remove="${adjustPicks[0].code}"]`);
+await page.waitForSelector('[data-tour="mobile-alert-1"]', 15000);
+await page.click('[data-tour="mobile-alert-1"]');
+await page.waitFor('!document.querySelector("[role=alertdialog]")', 15000);
+await page.gotoUrl(mobile("/adjustment/scan"));
+await page.waitForSelector("#manual", 15000);
+await page.fill("#manual", adjustPicks[0].code);
+await page.click("[data-manual] button");
+await page.waitForSelector('[data-tour="mobile-alert-0"]', 15000);
+await page.click('[data-tour="mobile-alert-0"]');
+await page.waitFor('!document.querySelector("[role=alertdialog]")', 15000);
+await page.click("[data-next] button");
+await page.waitForSelector('[data-tour="mobile-adjustment-add-row-0"]', 15000);
 await page.click('[data-tour="mobile-adjustment-add-row-0"]');
 await page.waitForSelector('[data-tour="mobile-adjustment-field-0-0-pcs"]', 15000);
 await page.fill('[data-tour="mobile-adjustment-field-0-0-pcs"]', adjustPicks[0].pcs - 1);
-await page.fill('[data-tour="mobile-adjustment-reason-0"]', "Adjust from Stock In acceptance");
+await page.fill('[data-tour="mobile-adjustment-reason-0"]', "Standalone adjustment acceptance");
 await sleep(400);
 assert.ok(await page.evaluate(`!document.querySelector('[data-tour="mobile-adjustment-save"] button')?.disabled`), "Save is enabled for the repack");
 await page.click('[data-tour="mobile-adjustment-save"] button');
 await page.waitForSelector('[role="alertdialog"]', 15000);
 await page.clickText('[role="alertdialog"]', "Submit", "button");
-await page.waitFor('location.hash === "#/stock-in"', 15000);
-await sleep(700);
-const adjustToast = await page.evaluate(`document.querySelector('[role="status"]')?.innerText ?? ""`);
-assert.match(adjustToast, /Adjustment created successfully/, `save toast: ${adjustToast}`);
-assert.match(adjustToast, /Print new QR/, `save toast links to the new QR: ${adjustToast}`);
+await page.waitFor('location.hash === "#/adjustment"', 15000);
+await page.gotoUrl(mobile("/stock-in"));
+await page.waitForSelector(`[data-bundle-row="${adjustPicks[1].code}"]`, 15000);
 assert.equal(await page.evaluate(`document.querySelectorAll("[data-bundle-row]").length`), 1, "the adjusted bundle left the Stock In draft");
 await page.click("[data-next] button");
 await page.waitForSelector("[data-confirm] button", 15000);
@@ -455,7 +457,7 @@ assert.match(adjustReceipt, /Stock in Done/, `receipt after the adjust: ${adjust
 assert.match(adjustReceipt, /Failed\s*0/, `no failed row after the adjust: ${adjustReceipt.slice(0, 300)}`);
 await page.click("[data-done]");
 await sleep(300);
-console.log(`PASS SYNC-04.5 (UI): adjusted ${adjustPicks[0].code} from the Stock In list; Stock In completed with the other bundle, no failure`);
+console.log(`PASS SYNC-04.5 (UI): adjusted ${adjustPicks[0].code} from Adjustment; Stock In completed with the other bundle, no failure`);
 
 // ------------------------------------------------- SYNC-04.4: adjustment result QRs via the mobile UI
 // Repacking (same length) and Recutting (shorter, product-valid length) from IN_STOCK sources.
