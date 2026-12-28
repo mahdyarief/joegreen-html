@@ -1,6 +1,7 @@
 // app/qr-detail/[id].tsx: plan summary, lane table, bundle QR codes with range select, PDF/print actions.
 import { html, icon, button, bottomBar, emptyState, progressRow, bcPill, qrCard, qrPreview, toast, fmt, dateTime } from "../ui.js";
-import { getBatch } from "../data.js";
+import { productionPlanReports } from "../../js/api/production-plan-reports.js";
+import { getBatch, rebuildMobileData } from "../data.js";
 import { niimbotButton, openNiimbot, printLabels } from "../qr-print.js";
 import { bundleQrSheet, downloadBundleQrSheet } from "../../js/lib/bundle-qr-sheet.js";
 import { bcHelp } from "./planning.js";
@@ -82,7 +83,9 @@ export default async function Batch(ctx) {
       ${row("BC actual resource code", html`${b.bcResource?.code ?? "-"}<span class="block text-sm font-normal text-neutral-60">${b.bcResource?.name ?? ""}</span>`)}
     </div></div></details>`;
 
-  const labels = () => selecting && selected.size ? selected.size : b.bundles.length;
+  const printable = () => b.bundles.filter(x => !["INVALID", "CANCELLED", "PENDING_QR"].includes(x.status)
+    && (!selecting || !selected.size || selected.has(x.bundleCode)));
+  const labels = () => printable().length;
   const actions = () => html`${b.pdfReady ? "" : html`<div class="flex items-center gap-2 border-b border-orange-200 bg-orange-50 px-4 py-2 text-sm text-orange-800">${icon("warning-outline", "text-lg text-orange-600")}PDF is being generated. Please pull to refresh in a few moments.</div>`}
     ${bottomBar(html`<div class="space-y-2">
       ${canPrint ? niimbotButton(labels(), { selected: selecting && selected.size > 0, disabled: !b.pdfReady }) : ""}
@@ -105,7 +108,15 @@ export default async function Batch(ctx) {
         const a = root.querySelector("[data-actions]");
         if (a) a.innerHTML = actions();
       };
-      const sheetHtml = () => bundleQrSheet(b.batchCode, selecting && selected.size ? b.bundles.filter(x => selected.has(x.bundleCode)) : b.bundles);
+      async function markPrinted(rows) {
+        if (!b.planCode) return;
+        try {
+          const { printedAt } = await productionPlanReports.markQrPrinted(b.id, rows.map(row => row.id));
+          for (const row of rows) row.qrPrintedAt = printedAt;
+          rebuildMobileData();
+          paint();
+        } catch (err) { toast("error", "Print status could not be saved", err.message); }
+      }
       root.addEventListener("keydown", event => {
         if (event.target.matches("[data-select]") && [" ", "Enter"].includes(event.key)) {
           event.preventDefault();
@@ -141,10 +152,16 @@ export default async function Batch(ctx) {
           rangeStart = from; rangeEnd = to;
           selected = new Set(b.bundles.slice(from - 1, to).map(x => x.bundleCode)); return paint();
         }
-        if (t.closest("[data-download]")) { downloadBundleQrSheet(`${b.batchCode}.html`, sheetHtml()); return toast("success", "PDF downloaded successfully"); }
+        const rows = printable();
+        if (!rows.length && t.closest("[data-download],[data-print],[data-niimbot]")) return toast("error", "No printable labels");
+        if (canDownload && t.closest("[data-download]")) {
+          downloadBundleQrSheet(`${b.batchCode}.html`, bundleQrSheet(b.batchCode, rows));
+          await markPrinted(rows);
+          return toast("success", "Labels downloaded");
+        }
         if (t.closest("[data-share]")) return toast("error", "Sharing is not available on this device");
-        if (t.closest("[data-print]")) return printLabels(b.batchCode, b.bundles);
-        if (t.closest("[data-niimbot]")) openNiimbot(b.batchCode, labels(), selecting && selected.size > 0);
+        if (canPrint && t.closest("[data-print]") && await printLabels(b.batchCode, rows)) return markPrinted(rows);
+        if (canPrint && t.closest("[data-niimbot]")) openNiimbot(b.batchCode, rows.length, selecting && selected.size > 0, () => markPrinted(rows));
       });
     },
   };

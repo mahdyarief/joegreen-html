@@ -335,3 +335,13 @@ never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
   method B18: Web Bluetooth (Chrome / Edge), porting the app's protocol from
   `inventory-scanner/src/services/niimbot/blePlxAdapter.ts` and `labelRenderer.ts` (decided 2026-12-06). Done when: one plan bundle prints on NIIMBOT from the web and scans in the app.~~
   Struck 2026-12-06 (user): NIIMBOT print is app-only; the web only monitors live quantities (SYNC-06).
+
+## Requirement changes — 2026-12-28
+
+[Stock In reconciliation plan and CO032 acceptance case](../inventory-stock/inventory-management.md#stock-in-reconciliation-implementation-plan) · P0 · Browser QA pending.
+
+- [x] (2026-12-28) Extract a shared per-PO-line breakdown from js/api/production-plan-reports.js. Separate physical receipt PCS, Custom Qty shortage, existing adjustment returns, outstanding unscanned PCS and posted validation returns. Count each original allocation once. Exclude invalidated replacements from pending. Preserve historical planned minus covered PCS separately from actionable pending PCS.
+- [x] (2026-12-28) In js/pages/inventories/production-planning-stock-in.js show pending bundles and PCS, return breakdown and total before and after validation. Keep stock-only returns inapplicable. Show already returned, additional return, projected total and affected QR IDs before confirming.
+- [x] (2026-12-28) Re-read eligibility at confirmation in the mock API. In js/lib/production-lane-validation.js release only still-open SO quantities. Reject stale or repeated requests without partial writes. Preserve stocked and stocked-out statuses. Lock the lane, invalidate remaining unused QR and clear actionable pending. Verify 6 already returned + 18 newly released = 24 total.
+- [x] (2026-12-28) Require a separate checkbox, reason and fresh preview to validate a processed lane with zero receipts.
+- [x] (2026-12-28) Gate the first plan receipt on recorded print or download for the scanned QR. Browser verification pending.

@@ -42,7 +42,7 @@ function receipt(flow, results, onDone) {
       <h3 class="caption">Stock list (${results.length})</h3>
       <div class="panel">${results.map((r, i) => html`<div class="border-b border-neutral-20 px-3 py-3 last:border-0">
         <div class="flex items-center gap-2"><span class="row-number">${results.length - i}</span>
-          <div class="min-w-0 flex-1 text-sm"><b class="wrap-anywhere">${r.bundleCode}</b><p class="text-xs text-neutral-60">${fmt(r.piecesCount)} pcs</p></div>
+          <div class="min-w-0 flex-1 text-sm"><b class="wrap-anywhere">${r.bundleCode}</b><p class="text-xs text-neutral-60">${fmt(r.piecesCount)} pcs${r.quantityChange ? ` · Returned to SO ${r.quantityChange.returnedPcs} PCS` : ""}</p></div>
           <span class="pill dot ${r.status === "SUCCESS" ? "" : "failed"}">${r.status === "SUCCESS" ? "Completed" : "Failed"}</span></div>
         ${r.status === "SUCCESS" ? "" : html`<p class="caption ml-9 mt-2">Reason</p><p class="ml-9 text-[13px]">${r.reasonMessage ?? REASON[r.reason] ?? "We couldn't process this bundle. Please contact the admin."}</p>`}</div>`)}</div>
     </div>
@@ -96,7 +96,7 @@ export default function Review(ctx) {
     return html`<div class="packed-details ml-9">
       <p data-packed-line="${bundle.id}" class="text-xs ${changed ? "font-semibold text-amber-800" : "text-neutral-60"}">${packedLine(bundle)}</p>
       <details class="mt-1" ${edits[bundle.id] ? "open" : ""}>
-        <summary class="cursor-pointer list-none text-[13px] font-semibold text-green-600" data-tour="stock-change-quantity">Change quantity</summary>
+        <summary class="cursor-pointer list-none text-[13px] font-semibold text-green-600" data-tour="stock-change-quantity">Custom quantity</summary>
         <div class="mt-2">${bundleQuantityEditor(bundle, edits[bundle.id], { mobile: true })}
           <p class="mt-1 text-xs text-red-600" role="alert" data-reason-error hidden>Enter a reason for changing the bundle quantity.</p></div>
       </details></div>`;

@@ -301,3 +301,11 @@ Web Adjustment follows the mobile flow
 - [x] **INV-04.13** (2026-12-23, prototype) Web result rows and detail follow the same labels (INV-04.9, INV-04.12):
   Repacking / Recutting per result, Crushing per group. Done when: web and mobile show the same label for the same
   adjustment.
+
+## Requirement changes — 2026-12-28
+
+[Stock In reconciliation plan](inventory-management.md#stock-in-reconciliation-implementation-plan) · Browser QA pending.
+
+- [x] (2026-12-28) P1 Remove the scanner shortcut on both clients and keep standalone Adjustment. Existing in-progress handoffs retain recovery.
+- [ ] P1 Link source QR, replacement QR and movements in Adjustment Detail. Verify repack invalidates its source, crushing creates no result and same-QR Custom Qty creates no replacement.
+- [x] (2026-12-28) P2 Preserve original-length output allocations only. Return missing original PCS once and receive shorter items separately.

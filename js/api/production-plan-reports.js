@@ -18,7 +18,7 @@ function reportQrBundles(plan) {
     const source = sourceById.get(line.ProductionPlanningSourceId);
     const generated = hasGeneratedQr(bundle);
     return [{
-      id: bundle.id, bundleCode: bundle.bundleCode, laneId: lane.id, laneCode: lane.laneCode,
+      id: bundle.id, poLineId: line.id, plannedPcs: plannedBundlePieces(bundle), bundleCode: bundle.bundleCode, laneId: lane.id, laneCode: lane.laneCode,
       itemCode: source?.itemCodeSnapshot, orderCode: source?.orderCode, piecesCount: bundle.piecesCount, customer: source?.Customer?.company,
       generated, printable: generated && bundle.status !== "INVALID", printedAt: bundle.qrPrintedAt ?? null,
       status: bundle.status,
@@ -53,14 +53,22 @@ export function deriveReport(p) {
         Math.min(bundle.piecesCount, plannedBundlePieces(bundle)) - (bundle.adjustmentReturnedPcs ?? 0)), 0);
       const gapPcs = Math.max(0, line.allocatedQty - covered);
       const accounted = bundles.filter(bundle => stockedOnce(bundle) || bundle.adjustedBy);
-      const unscannedPcs = Math.max(0, line.allocatedQty - accounted.reduce((sum, bundle) => sum + plannedBundlePieces(bundle), 0));
+      const unscannedPcs = validation ? 0 : Math.max(0, line.allocatedQty - accounted.reduce((sum, bundle) => sum + plannedBundlePieces(bundle), 0));
+      const customReturn = stocked.reduce((n, b) => n + Math.max(0, plannedBundlePieces(b) - b.piecesCount), 0);
+      const adjustmentReturn = bundles.reduce((n, b) => n + (b.adjustmentReturnedPcs ?? 0), 0);
+      const validationReturn = validation?.returnedBySource?.[source.id] ?? 0;
+      const returns = source.sourceType === "SO" ? {
+        customReturn, adjustmentReturn, validationReturn,
+        returnedPcs: customReturn + adjustmentReturn + validationReturn,
+      } : { returnedPcs: null };
       return {
-        ...source, itemCode: source.itemCodeSnapshot, productName: source.productNameSnapshot,
+        ...source, poLineId: line.id, ...returns, itemCode: source.itemCodeSnapshot, productName: source.productNameSnapshot,
         plannedBundles: line.bundleCount, plannedPcs: line.allocatedQty,
         stockInBundles: stocked.length, stockInPcs, gapBundles: line.bundleCount - stocked.length, gapPcs,
         stockOutBundles: bundles.filter(bundle => bundle.status === "STOCK_OUT").length,
         invalidBundles: bundles.filter(bundle => bundle.status === "INVALID").length,
-        unscannedPcs, returnedPcs: validation && source.sourceType === "SO" ? (validation.returnedBySource?.[source.id] ?? unscannedPcs) : null,
+        unscannedPcs, pendingPcs: unscannedPcs,
+        pendingCodes: validation ? [] : bundles.filter(b => !stockedOnce(b) && !b.adjustedBy && b.status !== "INVALID").map(b => b.bundleCode),
       };
     });
     const sum = key => sources.reduce((total, source) => total + source[key], 0);
@@ -75,8 +83,10 @@ export function deriveReport(p) {
     return {
       ...lane, plannedBundles, plannedPcs: sum("plannedPcs"), stockInBundles, stockInPcs: sum("stockInPcs"),
       stockOutBundles: sum("stockOutBundles"), invalidBundles: sum("invalidBundles"),
-      gapBundles, gapPcs: sum("gapPcs"), laneStatus, reportStatus: laneStatus, canValidate: laneStatus === "ON_CHECKING",
-      validation, returnedPcs: validation ? sources.reduce((total, source) => total + (source.returnedPcs ?? 0), 0) : null,
+      gapBundles, gapPcs: sum("gapPcs"), laneStatus, reportStatus: laneStatus, canValidate: p.status === "PROCESSED" && !validation && sources.some(s => s.pendingCodes.length > 0 || s.pendingPcs > 0),
+      validation, returnedPcs: sum("returnedPcs"), pendingPcs: sum("pendingPcs"),
+      pendingCodes: sources.flatMap(s => s.pendingCodes),
+      validationKey: JSON.stringify(sources.map(s => [s.poLineId, s.pendingCodes, s.pendingPcs, s.returnedPcs])),
       sources,
     };
   }).sort((a, b) => a.laneCode.localeCompare(b.laneCode));
@@ -87,7 +97,7 @@ export function deriveReport(p) {
   const notCompleted = lanes.filter(lane => lane.laneStatus === "NOT_COMPLETED").length;
   const onChecking = lanes.filter(lane => lane.laneStatus === "ON_CHECKING").length;
   let status = p.status === "DRAFT" ? "DRAFT" : preStockStatus(p.bundles);
-  if (p.status !== "DRAFT" && stockInBundles > 0) {
+  if (p.status !== "DRAFT" && (stockInBundles > 0 || notCompleted > 0)) {
     if (completed === lanes.length) status = "FULL_STOCK_IN";
     else if (completed + notCompleted === lanes.length) status = "PARTIAL_STOCK_IN";
     else status = "ON_CHECKING";
@@ -141,10 +151,11 @@ export const productionPlanReports = {
     plan.bundles.forEach(bundle => { if (selected.has(bundle.id)) bundle.qrPrintedAt = printedAt; });
     return delay({ printedAt, count: selected.size });
   },
-  async validateLane(id, laneId, { note, expectedStockInBundles }) {
+  async validateLane(id, laneId, { note, expectedStockInBundles, expectedKey, confirmEmpty }) {
     const p = plannings.find(p => p.id === id && p.status === "PROCESSED"), lane = p && deriveReport(p).lanes.find(l => l.id === laneId);
     if (!p) throw new Error("Production plan report not found.");
-    if (!lane || !lane.canValidate || lane.stockInBundles !== expectedStockInBundles) throw Object.assign(new Error("Lane data has changed. Refresh the report."), { status: 409 });
+    if (!lane || !lane.canValidate || (expectedKey != null && expectedKey !== lane.validationKey) || lane.stockInBundles !== expectedStockInBundles) throw Object.assign(new Error("Lane data has changed. Refresh the report."), { status: 409 });
+    if (!lane.stockInBundles && (confirmEmpty !== true || !expectedKey)) throw new Error("Confirm closing this lane without any Stock In.");
     if (!note?.trim() || note.trim().length > 1000) throw new Error("Required, up to 1,000 characters. Saved with your name and validation time.");
     const returnedBySource = applyLaneValidation(p, lane, salesOrders);
     validations.set(`${id}:${laneId}`, { note: note.trim(), returnedBySource, validatedAt: new Date().toISOString(), validatedBy: { id: auth.user?.id, fullName: auth.user?.fullName } });

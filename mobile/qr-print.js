@@ -10,12 +10,13 @@ export const niimbotButton = (n, { selected = false, disabled = false } = {}) =>
 export async function printLabels(code, bundles) {
   try {
     await printBundleQrSheet(bundleQrSheet(code, bundles));
+    return true;
   } catch {
     toast("error", "Unable to open the QR print sheet.");
   }
 }
 
-export function openNiimbot(code, n, selected = false) {
+export function openNiimbot(code, n, selected = false, onPrinted) {
   // Mock only: no Bluetooth in the browser; the sheet shows the printer states the app walks through.
   const s = sheet("NIIMBOT Direct Print", html`<div class="space-y-3.5">
     <section class="rounded-2xl border border-neutral-20 bg-neutral-10 p-3.5">
@@ -38,6 +39,7 @@ export function openNiimbot(code, n, selected = false) {
     if (ev.target.closest("[data-print-all]") && await dialog("Start printing?", `Print ${labelCount(n)} to the selected NIIMBOT printer?`, [{ label: "Cancel", value: false }, { label: "Print", value: true }])) {
       for (let i = 1; i <= n; i++) { state.textContent = `Printing ${i} of ${n}`; await new Promise(r => setTimeout(r, 120)); }
       state.textContent = `Printed ${n} of ${n}`;
+      await onPrinted?.();
     }
   });
 }

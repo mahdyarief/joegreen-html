@@ -29,7 +29,7 @@ async function pickBundles(page, count) {
     const out = [];
     for (const b of bundles.filter(b => b.status === "QR_GENERATED" && !b.validationLocked && b.bcProdOrderNo)) {
       const row = await stock.lookupBundle(b.bundleCode, ${JSON.stringify(admin)});
-      if (row.canChangeQuantity && row.piecesCount >= 2 && row.Item?.id) out.push({ code: b.bundleCode, id: b.id, itemId: row.Item.id, pcs: row.piecesCount });
+      if (!row.needsPlanPrint && row.canChangeQuantity && row.piecesCount >= 2 && row.Item?.id) out.push({ code: b.bundleCode, id: b.id, itemId: row.Item.id, pcs: row.piecesCount });
       if (out.length >= ${count}) break;
     }
     return out;
@@ -141,10 +141,17 @@ async function scenarioWebFull(picks) {
     assert.ok(draftText.includes(a.code) && draftText.includes(b.code), "web: draft kept both bundles after reopen");
     await page.screenshot(`${OUT}web-stock-in-draft.png`, { fullPage: false });
 
-    // Adjust bundle A 6 -> 5 with reason.
-    await page.click(`[data-adjust="${a.id}"]`);
-    await page.waitForSelector("dialog.alert-dialog button[value=yes]", 15000);
+    assert.equal(await page.count("[data-adjust]"), 0);
+    await page.click(`[data-remove="${a.id}"]`);
     await page.click("dialog.alert-dialog button[value=yes]");
+    await page.click("[data-back]");
+    await page.goto("/inventories/adjustment");
+    await page.click("#add-adjustment");
+    await page.waitForSelector('[data-tour="scan-code"]');
+    await page.fill('[data-tour="scan-code"]', a.code);
+    await page.click('[data-tour="scan-submit"]');
+    await page.waitFor(`document.querySelector("dialog[open]")?.innerText.includes(${JSON.stringify(a.code)})`);
+    await page.click('[data-tour="adjustment-next"]');
     await page.waitForSelector('[data-tour="adjustment-add-row-0"]', 15000);
     await page.click('[data-tour="adjustment-add-row-0"]');
     await page.fill('input[data-g="0"][data-r="0"][data-key="piecesCount"]', a.pcs - 1);
@@ -155,6 +162,8 @@ async function scenarioWebFull(picks) {
     await page.click('[data-tour="adjustment-next"]');
     await page.waitForSelector('[data-tour="adjustment-proceed"]', 15000);
     await page.click('[data-tour="adjustment-proceed"]');
+    await page.waitFor('!document.querySelector("dialog[open]")', 15000);
+    await openWebStockIn(page);
     await page.waitFor(`(() => { const s = document.querySelector("#selected"); return !!document.querySelector('[data-tour="stock-web-scan"]') && s && s.innerText.includes(${JSON.stringify(b.code)}) && !s.innerText.includes(${JSON.stringify(a.code)}); })()`, 15000);
     const adj = await page.evaluate(`(async () => {
       const { adjustments } = await import("/js/mock/adjustments.js");
@@ -233,9 +242,16 @@ async function scenarioMobileFull(picks) {
     await page.waitForSelector(`[data-bundle-row="${a.code}"]`, 15000);
     await page.waitForSelector(`[data-bundle-row="${b.code}"]`, 15000);
 
-    // Adjust bundle A.
-    await page.click(`[data-adjust="${a.code}"]`);
-    await page.waitForSelector('[data-tour="mobile-alert-1"]', 15000);
+    assert.equal(await page.count("[data-adjust]"), 0);
+    await page.click(`[data-remove="${a.code}"]`);
+    await page.click('[data-tour="mobile-alert-1"]');
+    await page.waitFor('!document.querySelector("[role=alertdialog]")');
+    await page.gotoUrl(MOBILE("/adjustment/scan"));
+    await page.waitForSelector("#manual");
+    await page.fill("#manual", a.code);
+    await page.click("[data-manual] button");
+    await page.click('[data-tour="mobile-alert-0"]');
+    await page.click("[data-next] button");
     await page.click('[data-tour="mobile-alert-1"]');
     await page.waitForSelector('[data-tour="mobile-adjustment-add-row-0"]', 15000);
     await page.click('[data-tour="mobile-adjustment-add-row-0"]');
@@ -246,6 +262,8 @@ async function scenarioMobileFull(picks) {
     await page.click('[data-tour="mobile-adjustment-save"] button');
     await page.waitForSelector('[data-tour="mobile-alert-1"]', 15000);
     await page.click('[data-tour="mobile-alert-1"]');
+    await page.waitFor('location.hash === "#/adjustment"', 15000);
+    await page.gotoUrl(MOBILE("/stock-in"));
     await page.waitFor(`location.hash.includes("/stock-in") && !!document.querySelector('[data-bundle-row="${b.code}"]') && !document.querySelector('[data-bundle-row="${a.code}"]')`, 15000);
     const adj = await page.evaluate(`(async () => {
       const { adjustments } = await import("/js/mock/adjustments.js");
@@ -363,7 +381,7 @@ const editQuantity = (page, id, pcs, reason) => page.evaluate(`(() => {
 })()`);
 const confirmLocked = (page) => page.disabled('[data-tour="stock-web-next"]');
 
-// Review 1: a changed quantity survives Adjust on another bundle and closing the modal. Bug B: Clear All after a scan.
+// Review 1: a changed quantity survives removing another bundle and closing the modal. Bug B: Clear All after a scan.
 async function scenarioQuantityDraftAndClearAll([a, b]) {
   const page = await launch({ width: 1440, height: 900, base: BASE });
   try {
@@ -375,20 +393,19 @@ async function scenarioQuantityDraftAndClearAll([a, b]) {
     await page.waitForSelector("[data-movement-summary]");
     await editQuantity(page, a.id, a.pcs - 1, "short");
     await page.click("dialog[open] [data-back]");
-    await page.click(`[data-adjust="${b.id}"]`);
+    assert.equal(await page.count("[data-adjust]"), 0);
+    await page.click(`[data-remove="${b.id}"]`);
     await page.click("dialog.alert-dialog button[value=yes]");
-    await page.waitForSelector('[data-tour="adjustment-add-row-0"]');
-    await page.click("dialog[open] [data-back]");
     const packed = async (label) => {
       await page.waitForSelector('[data-tour="stock-web-scan"]');
       assert.equal(await page.text("dialog[open] dd[data-packed]"), `${a.pcs - 1} pcs`, `web: changed quantity kept after ${label}`);
     };
-    await packed("Adjust on another bundle");
+    await packed("removing another bundle");
     await page.click("dialog[open] [data-back]");
     await page.waitFor('!document.querySelector("dialog[open]")');
     await openWebStockIn(page);
     await packed("close and reopen");
-    console.log(`PASS changed quantity ${a.pcs} -> ${a.pcs - 1} survives Adjust and close / reopen`);
+    console.log(`PASS changed quantity ${a.pcs} -> ${a.pcs - 1} survives removal and close / reopen`);
 
     await scanWeb(page, b.code);
     await sleep(300);

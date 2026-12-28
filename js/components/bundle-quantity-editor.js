@@ -1,10 +1,17 @@
 import { html } from "../lib/dom.js";
 
+function impact(planned, actual, linked) {
+  if (!Number.isInteger(actual) || actual < 1) return "";
+  const returned = linked ? Math.max(0, planned - actual) : 0;
+  return `Inventory +${actual} PCS · Return to SO ${returned} PCS`;
+}
+
 export function bundleQuantityEditor(bundle, edit, { mobile = false, max } = {}) {
   if (!bundle.canChangeQuantity) return "";
   const control = mobile ? "w-full rounded-lg border border-neutral-30 px-3 py-2" : "input h-9 w-full";
   const actual = edit ? (Number.isFinite(edit.piecesCount) ? edit.piecesCount : "") : bundle.piecesCount;
   const hasMax = Number.isFinite(mobile ? bundle.maxPackedPieces : max);
+  const preview = html`<p class="text-xs font-medium" aria-live="polite" data-impact data-so="${bundle.linkedToSo ? "yes" : "no"}">${impact(bundle.piecesCount, actual, bundle.linkedToSo)}</p>`;
   const packed = html`<label class="block space-y-1 text-sm font-medium">Packed pieces
     <input class="${control}" type="number" inputmode="numeric" step="1" min="1" ${hasMax ? html`max="${mobile ? bundle.maxPackedPieces : max}"` : ""}
       required data-actual-pcs data-tour="stock-actual-pcs" value="${actual}">
@@ -22,12 +29,14 @@ export function bundleQuantityEditor(bundle, edit, { mobile = false, max } = {})
         ${packed}
       </div>
       ${reason}
+    ${preview}
     </div>`;
   return html`<details class="mt-2 space-y-2" data-bundle-quantity="${bundle.id}" data-original-pcs="${bundle.piecesCount}">
-    <summary class="cursor-pointer text-sm font-semibold" data-tour="stock-adjust-quantity">Adjust quantity</summary>
+    <summary class="cursor-pointer text-sm font-semibold" data-tour="stock-adjust-quantity">Custom quantity</summary>
     <p class="text-xs text-muted-foreground" data-planned-line>Planned ${bundle.piecesCount} pcs · packed <span data-packed-pcs>${actual}</span> pcs${hasMax ? ` · maximum ${max} per bundle` : ""}</p>
     ${packed}
     ${reason}
+    ${preview}
   </details>`;
 }
 
@@ -37,6 +46,8 @@ export function updateBundleQuantityEdit(event, edits) {
   const id = editor.dataset.bundleQuantity;
   const input = editor.querySelector("[data-actual-pcs]");
   const piecesCount = input.valueAsNumber;
+  const preview = editor.querySelector("[data-impact]");
+  preview.textContent = input.validity.rangeOverflow ? "" : impact(Number(editor.dataset.originalPcs), piecesCount, preview.dataset.so === "yes");
   if (piecesCount === Number(editor.dataset.originalPcs)) delete edits[id];
   else edits[id] = { piecesCount, reason: editor.querySelector("[data-quantity-reason]").value };
   const reason = editor.querySelector("[data-packed-reason]");

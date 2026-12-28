@@ -29,14 +29,14 @@ export default async function StockDetail(el, ctx) {
   let timer, modal;
   const formatter = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, dateStyle: "short", timeStyle: "medium" });
   const columns = [
-    { title: "MOVEMENT CODE", render: row => html`${row.movementCode}<p class="text-xs text-muted-foreground">${formatter.format(new Date(row.createdAt))}</p>` },
+    { title: "MOVEMENT CODE", render: row => html`${row.movementCode}${row.bundleCode ? html`<p class="text-xs">${row.bundleCode}</p>` : ""}<p class="text-xs text-muted-foreground">${formatter.format(new Date(row.createdAt))}</p>` },
     { title: "CREATED BY", render: row => row.CreatedByAccount?.fullName || "—" },
     { title: "TYPE", render: row => html`${typeBadge(row.movementType)}
       ${row.adjustment ? html`<p class="text-xs text-muted-foreground" data-tour="stock-adjustment-${row.movementType.toLowerCase()}-${row.id}">${row.adjustment.types.join(" · ")}</p>` : ""}
       ${row.undoOf ? html`<p class="text-xs text-muted-foreground">Undo of ${row.undoOf.movementCode}</p>` : ""}
       ${row.undoneBy ? html`<p class="text-xs text-muted-foreground">Undone by ${row.undoneBy.movementCode}</p>` : ""}` },
     { title: "QUANTITY", render: row => html`${row.movementType === "IN" ? "+" : "−"}${row.qty} pcs
-      ${row.quantityChange ? html`<p class="text-xs text-muted-foreground">${row.quantityChange.previous} → ${row.quantityChange.actual} pcs · ${row.quantityChange.reason}</p>` : ""}` },
+      ${row.quantityChange ? html`<p class="text-xs text-muted-foreground">${row.quantityChange.previous} → ${row.quantityChange.actual} pcs · Returned to SO ${row.quantityChange.returnedPcs} PCS · ${row.quantityChange.reason}</p>` : ""}` },
     { title: "STOCK BEFORE → AFTER", render: row => `${row.qtyBefore} → ${row.qtyAfter}` },
     { title: "REFERENCE", render: row => html`${row.refType === "PRODUCTION_PLANNING" && auth.has("inventory.production_planning.read")
       ? html`<a class="text-primary underline" href="#/inventories/production-planning/${row.refId}">${row.refCode}</a>`

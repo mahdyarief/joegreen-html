@@ -9,10 +9,10 @@ function allocationsFor(bundle) {
   return [{ origin: bundle, pieces: Math.min(bundle.piecesCount, plannedBundlePieces(bundle)) }];
 }
 
-// SYNC-04 / Q26: recuts can yield more pieces at a different length. Only same-length replacements and
-// crushing count against the original order line here.
+// Only panels retaining the ordered length can cover the original SO.
 export function adjustmentShortfall(sourceBundles, sourceLengthMm, results, summary) {
-  if (results.some(result => result.lengthMm !== sourceLengthMm)) return null;
+  const retained = results.filter(row => row.lengthMm === sourceLengthMm)
+    .flatMap(row => row.bundles).reduce((n, b) => n + b.qty * b.piecesCount, 0);
   const allocations = sourceBundles.flatMap(allocationsFor).flatMap(({ origin, pieces }) => {
     const source = origin && planSourceForBundle(origin);
     if (source?.sourceType !== "SO") return [];
@@ -22,11 +22,11 @@ export function adjustmentShortfall(sourceBundles, sourceLengthMm, results, summ
     return [{ origin, order, line, pieces }];
   });
   const allocated = allocations.reduce((total, entry) => total + entry.pieces, 0);
-  const returned = Math.max(0, allocated - summary.resultTotalPieces);
-  if (returned && results.length && new Set(allocations.map(entry => entry.line.id)).size > 1) {
+  const returned = Math.max(0, allocated - retained);
+  if (returned && retained && new Set(allocations.map(entry => entry.line.id)).size > 1) {
     throw new Error("Repack each Sales Order line separately when pieces are missing.");
   }
-  return { allocations, returned, needsReason: summary.resultTotalPieces < summary.sourceTotalPieces };
+  return { allocations, returned, needsReason: retained < summary.sourceTotalPieces };
 }
 
 export function allocateAdjustmentPieces(shortfall, quantity) {

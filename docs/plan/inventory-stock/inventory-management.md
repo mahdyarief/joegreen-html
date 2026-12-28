@@ -341,3 +341,49 @@ keyboard scanner and manual input. Log in [requirement-changes.md](../requiremen
 - [x] **SYNC-05.5** (2026-12-23, prototype) Web Review Stock In matches mobile: planned vs packed per bundle, the
   maximum and required reason, and the locked Confirm (INV-02.7, INV-02.8). Done when: the same 6 → 5 change with a
   reason works on web and mobile.
+
+## Requirement changes — 2026-12-28
+
+### Stock In reconciliation implementation plan
+
+**HTML web and mobile prototypes · core logic verified · browser QA pending.**
+[Internal review, 14:21–27:25](../../../journal/2026-12-28.md) ·
+[INV-02 and INV-03](../../../workflow/requirement.md#inv-02-bundle-quantity-differs-from-qr--change--gap).
+Use the existing movement, SO line and lane validation records. Keep the original processed plan intact.
+Production API, BC posting and native app changes require separate delivery.
+
+| Order | Work | Exit condition |
+|---|---|---|
+| 1 · P0 | Capture CO032 and add regression assertions below in scripts/inventory-check.mjs | Demonstrate where the report and monitor diverge before changing calculations |
+| 2 · P0 | [Report and validation](../inventory-planning/production-plan-report.md#requirement-changes--2026-12-28) and [SO allocations](../inventory-planning/sales-order-planning-monitor.md#requirement-changes--2026-12-28) | One calculation per PO line, one SO update per event |
+| 3 · P1 | Stock In Summary and movement history below | Same preview and receipt on web and mobile |
+| 4 · P1 | [Adjustment entry points](adjustment.md#requirement-changes--2026-12-28) and navigation | No lost drafts or broken links |
+| 5 | Run regression matrix and record evidence | Cross-screen totals agree before and after validation and replanning |
+
+#### Acceptance case from the meeting
+
+- [x] (2026-12-28) Locate 16 Dec 2026, DAY, M1, CO032. Record planning ID, SO line, PO, lane, bundle IDs and prior movements. Isolate the 40 PCS allocation from other orders on the lane. Verify against source data before reuse. If absent, use an existing equivalent fixture and record its actual numbers.
+- [x] (2026-12-28) Reconcile the following checkpoints in PCS. The 6 is the cumulative shortage across affected receipts. One change from 6 to 3 contributes only 3. Assume no other allocations, returns or surplus.
+
+| Checkpoint | Initial | Received | Custom return | Pending | Lane return | Total returned | Current allocation | SO open |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Before scans | 40 | 0 | 0 | 40 | 0 | 0 | 40 | 0 |
+| After receipts | 40 | 16 | 6 | 18 | 0 | 6 | 34 | 6 |
+| After Validate Lane | 40 | 16 | 6 | 0 | 18 | 24 | 16 | 24 |
+| After processing a new plan for 24 | 40 | 16 | 6 | 0 | 18 | 24 | 16 | 0 |
+
+The last row retains the original allocation. The new allocation adds 24 to the SO line, bringing its total planned quantity to 40. Check inventory by movement delta, excluding unrelated opening stock.
+
+#### Stock In Summary and history
+
+- [x] (2026-12-28) Share preview rules from js/api/stock-bundle-quantity.js between js/pages/inventories/inventory-movement-modal.js and mobile/screens/review.js. Show Full or Custom, label PCS, actual, reason, inventory delta and SO return per bundle. Enforce existing permission, eligible status and product maximum again at submit. Preserve the same QR.
+- [x] (2026-12-28) In js/api/stock.js apply changes only to successful receipts. Cancel, invalid edits and failed rows leave stock and SO unchanged. Retry failed rows only. Show actual and returned PCS in receipts and link movement history to bundle, actor, time, reason and before/after quantities.
+- [ ] Verify js/api/stock-movement-actions.js reverses an eligible edit once. Reject undo after lane lock or when the released quantity is already committed elsewhere. Stock Out must preserve receipt history.
+
+#### Regression and handoff
+
+- [ ] Test 6 → 3, permitted 6 → 7 (stock +7, SO return 0), missing reason, over maximum, no permission, duplicate scan, stale draft after validation, partial failure, undo and BC retry without duplicate stock. Cover a shared lane, a split SO line, stock-only sources and all scanned with shortage.
+- [ ] Extend inventory-check.mjs and inventory-render-check.mjs, then web-stock-in-adjustment-check.mjs against the local prototype. Repeat on mobile. Capture identifiers, before/after screens and movement deltas. Run module and smoke checks. Record failures separately from pending decisions.
+- [ ] Before production rollout, verify transaction boundaries for concurrent scans, validation and replanning, duplicate-submit protection, BC retry and web/mobile response parity against the real API. Mock checks cannot establish these guarantees.
+
+**Executed 2026-12-28** — [C032 regression](../../../scripts/stock-in-reconciliation-check.mjs) passed for PP-20261213-005. The actual line includes a further 15 PCS on NIGHT. After replanning, the SO line total is 55 PCS and remaining is zero. See the [journal](../../../journal/2026-12-28.md) for QA limits.

@@ -118,7 +118,7 @@ export default async function PlanningDetail(el, ctx) {
     };
   });
   if (stockIn) {
-    const cleanup = mountStockIn(target, data, ctx.query.get("lane"));
+    const cleanup = mountStockIn(target, data, ctx.query.get("lane"), ctx.query.get("poLine"));
     return () => { cleanup(); state.cleanup(); };
   }
 

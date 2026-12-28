@@ -45,7 +45,7 @@ for (const lane of yardPlan.lanes) {
   assert.equal(lane.cementType, Number(lane.laneCode.split("-").at(-1)) <= 14 ? "OPC" : "GGBS", lane.laneCode);
 }
 const blockSource = yardPlan.sources.find(source => source.itemCodeSnapshot === "PC20064146000500W30");
-assert.equal(blockSource?.sourceType, "WITHOUT_SO");
+assert.equal(blockSource?.sourceType, "EXTRA");
 const blockLine = yardPlan.poLines.find(line => line.ProductionPlanningSourceId === blockSource.id);
 assert.equal(blockLine.allocatedQty, 3);
 assert.equal(yardPlan.lanes.find(lane => lane.id === blockLine.ProductionPlanningLaneId).laneCode, "M2-02");
@@ -201,10 +201,12 @@ const draft = simulatedPlans.find(row => row.status === "DRAFT");
 const draftOrder = await api.salesOrderPlanningMonitors.get(draft.sources[0].OrderId);
 assert.equal(draftOrder.planningStatus, "NOT_PLANNED");
 assert((await api.salesOrderPlanningMonitors.lines(draftOrder.id)).data.every(line => line.allocations.length === 0));
-await assert.rejects(api.productionPlanReports.get(draft.id));
+assert.equal((await api.productionPlanReports.get(draft.id)).status, "DRAFT");
 const draftSlot = { date: draft.productionDueDate, shift: draft.shift, yardId: draft.YardConfigurationId };
-assert.equal((await api.productionPlannings.cuttingList(draftSlot)).totalPcs, 0);
-assert.equal((await api.productionPlannings.packingList(draftSlot)).totalBundles, 0);
+// A draft may share its slot with processed plans. Only their quantities belong to the lists.
+const committed = production.plannings.filter(p => p.status === "PROCESSED" && p.productionDueDate === draftSlot.date && p.YardConfigurationId === draftSlot.yardId && (p.shift ?? "DAY") === draftSlot.shift);
+assert.equal((await api.productionPlannings.cuttingList(draftSlot)).totalPcs, committed.reduce((n,p) => n+p.totalPcs,0));
+assert.equal((await api.productionPlannings.packingList(draftSlot)).totalBundles, committed.reduce((n,p) => n+p.totalBundles,0));
 
 const grouped = simulatedPlans.filter(row => row.salesOrderCount !== 5 && row !== lanePlan && row !== mixedPlan && row !== yardPlan);
 assert.deepEqual(grouped.map(row => row.salesOrderCount), [3, 4, 4, 4, 3, 4]);

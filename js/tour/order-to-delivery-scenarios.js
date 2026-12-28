@@ -150,7 +150,7 @@ function quantityCase(id, no, actual) {
       : `Stock ${extraPieces} pieces from a ${adjustableBundle.planned}-piece QR. The extra piece affects stock only.`,
     steps: [
       ...mobileStockIn(() => delivery.adjustableCode), mobileReview,
-      click("stock-change-quantity", "Open Change quantity to compare planned and packed pieces.", { toggle: { open: true } }),
+      click("stock-change-quantity", "Open Custom quantity to compare planned and packed pieces.", { toggle: { open: true } }),
       input("stock-actual-pcs", `Compare the ${adjustableBundle.planned} planned pieces with the actual bundle. Enter ${actual} packed pieces.`, actual),
       input("stock-quantity-reason", "Record the reason for the corrected count.", isShort ? shortReason : "One extra piece packed"),
       ...mobileSubmit,
@@ -250,7 +250,7 @@ const webQuantity = {
     input("stock-web-scan", "Enter the plan bundle code {value}.", () => delivery.adjustableCode),
     click("stock-web-scan", "Scan the plan bundle.", event("stock:web-scan-added"), "button"),
     click("stock-web-next", "Open Summary to review the selected bundle.", event("stock:web-summary")),
-    click("stock-adjust-quantity", "Open Adjust quantity.", { toggle: { open: true } }),
+    click("stock-adjust-quantity", "Open Custom quantity.", { toggle: { open: true } }),
     input("stock-actual-pcs", `Record ${shortPieces} packed pieces.`, shortPieces),
     // No receipt this time: S6 keeps Confirm locked while the reason is blank, so the step is done once the note is shown.
     { target: "stock-in-reason-error", text: "Leave the reason blank. Confirm stays locked and the Summary explains that a reason is required; no receipt appears and stock does not change." },

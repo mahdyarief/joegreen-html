@@ -13,6 +13,10 @@ How to record a change:
 
 ## Log
 
+### 2026-12-28 — Stock In reconciliation proposal
+
+[Internal review](../../journal/2026-12-28.md) · INV-02, INV-03, INV-04. [Implementation sequence and linked menu tasks](inventory-stock/inventory-management.md#stock-in-reconciliation-implementation-plan). Prototype reconciliation implemented. Owner approved 1A, 2A and 3A. Summary replaces the scanner shortcut. See the linked menu tasks and journal for verification.
+
 ### 2026-12-23 — Web Stock In and Adjustment follow the mobile flow
 
 Source: `project-management/wbs/joegreen-web-stock-in-adjustment-multi-worker.md` (S1–S8, A1–A8) and the code in

@@ -73,7 +73,7 @@ export default function AdjustmentCreate(ctx) {
     ${groupHtml(group, index)}
     <label class="block"><span class="text-sm font-semibold">Reason</span>
       <input class="mt-1.5 h-[52px] w-full rounded-xl border border-neutral-30 bg-white px-3" data-reason="${index}" data-tour="mobile-adjustment-reason-${index}"
-        placeholder="Required for a short repack or crushing" value="${group.reason ?? ""}">
+        placeholder="Required for a short repack, recut or crushing" value="${group.reason ?? ""}">
     </label>`)}</div>`;
   return {
     title: "Create Adjustment", back,

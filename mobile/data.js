@@ -6,7 +6,7 @@ import { generateItemCode } from "../js/pages/inventories/item-code-logic.js";
 import { yards } from "../js/mock/yards.js";
 import { adjustments as webAdjustments } from "../js/mock/adjustments.js";
 import { users } from "../js/mock/users.js";
-import { stock } from "../js/api/stock.js";
+import { stock, needsPlanPrint } from "../js/api/stock.js";
 import { adjustments as adjustmentApi } from "../js/api/adjustments.js";
 import { scheduleSave, isJourneyMode } from "../js/mock/persist.js";
 import { formatPackingInstruction } from "../js/lib/packing-instruction.js";
@@ -36,7 +36,7 @@ export function rebuildMobileData() {
     const poLine = plan?.poLines.find(line => line.id === b.ProductionPlanningPoLineId);
     const source = plan?.sources.find(row => row.id === poLine?.ProductionPlanningSourceId);
     const row = {
-      id: b.id, bundleCode: b.bundleCode, piecesCount: b.piecesCount, status: b.status,
+      id: b.id, needsPlanPrint: needsPlanPrint(b), qrPrintedAt: b.qrPrintedAt, bundleCode: b.bundleCode, piecesCount: b.piecesCount, status: b.status,
       itemCode: b.Item?.itemCode ?? null, lengthMm: b.Item?.lengthMm ?? null,
       productName: b.ProductMaster?.name ?? null, spec: b.ProductMaster?.displaySpecification ?? null,
       packingInstruction: source ? formatPackingInstruction(source.packingInstruction) : null,
@@ -120,16 +120,16 @@ export async function findBundle(code) {
     const row = await stock.lookupBundle(code, session.user);
     const mobileBundle = byCode.get(String(code).trim().toUpperCase());
     return mobileBundle?.id === row.id ? {
-      ...mobileBundle, canChangeQuantity: row.canChangeQuantity, maxPackedPieces: row.maxPackedPieces,
+      ...mobileBundle, needsPlanPrint: row.needsPlanPrint, linkedToSo: row.linkedToSo, canChangeQuantity: row.canChangeQuantity, maxPackedPieces: row.maxPackedPieces,
       packingInstruction: row.packingInstruction,
     } : null;
   } catch { return null; }
 }
 // Mock only: demo chips under the camera stand in for a physical QR (one acceptable bundle, one in the wrong status).
 export const demoCodes = flow => {
-  const ok = bundles.find(b => ACCEPT[flow].includes(b.status) && b.itemCode);
+  const ok = bundles.find(b => ACCEPT[flow].includes(b.status) && (flow !== "stock-in" || !b.needsPlanPrint) && b.itemCode);
   const wrong = bundles.find(b => !ACCEPT[flow].includes(b.status) && b.status !== "INVALID");
-  return { ok, wrong, pick: exclude => bundles.find(b => ACCEPT[flow].includes(b.status) && b.itemCode && !exclude.has(b.bundleCode)) };
+  return { ok, wrong, pick: exclude => bundles.find(b => ACCEPT[flow].includes(b.status) && (flow !== "stock-in" || !b.needsPlanPrint) && b.itemCode && !exclude.has(b.bundleCode)) };
 };
 
 export async function submitStock(flow, codes, edits) {

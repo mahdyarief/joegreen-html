@@ -9,6 +9,12 @@ import { formatAdjustmentDateTime } from "./planning-shared.js";
 import { card, dl, loading } from "./inventory-ui.js";
 import { bundleQrImageUrl, bundleQrSheet, printBundleQrSheet } from "../../lib/bundle-qr-sheet.js";
 
+function bundleHistory(itemId, bundle) {
+  const label = bundle.bundleCode ?? bundle.batchCode ?? "—";
+  if (!itemId || !bundle.bundleCode || !auth.has("inventory.item.read")) return label;
+  return html`<a class="text-primary underline" title="View bundle movements" href="#/inventories/inventory-management/${itemId}?${new URLSearchParams({ search: bundle.bundleCode })}">${label}</a>`;
+}
+
 function itemGroup(group, code) {
   const { sourceItem, summary, sourceBundles, resultConfigs } = group;
   return html`<section class="rounded-lg border p-4 mb-4" data-tour="adjustment-group-${group.groupNo}">
@@ -25,14 +31,14 @@ function itemGroup(group, code) {
       <span class="text-muted-foreground"> · ${order.itemCode}</span></p>`)}
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-3">
       <div><h4 class="font-semibold mb-2">Source bundles</h4>${sourceBundles.map(bundle => html`
-        <div class="rounded-lg border p-3 mb-2"><strong>${bundle.bundleCode ?? bundle.batchCode ?? "—"}</strong>
+        <div class="rounded-lg border p-3 mb-2"><strong>${bundleHistory(sourceItem.id, bundle)}</strong>
           ${bundle.status === "INVALID" ? statusBadge(bundle.status) : ""}
           <p class="text-sm">${bundle.piecesCount} pcs · ${sourceItem.lengthMm} mm</p></div>`)}</div>
       <div><h4 class="font-semibold mb-2">New bundles</h4>${resultConfigs.length ? resultConfigs.map(result => html`
         <div class="rounded-lg border p-3 mb-2"><div class="flex flex-wrap items-center justify-between gap-2">
           <strong>${result.itemCode}</strong><span class="text-sm">${resultAdjustmentType(result, sourceItem.lengthMm)}</span></div>
           <p class="text-sm">${result.qty} × ${result.piecesCount} pcs · ${result.lengthMm} mm</p>
-          <div class="flex flex-wrap gap-2 mt-2">${result.bundles.map(bundle => html`<span class="badge" data-variant="secondary">${bundle.bundleCode}</span>`)}</div>
+          <div class="flex flex-wrap gap-2 mt-2">${result.bundles.map(bundle => html`<span class="badge" data-variant="secondary">${bundleHistory(result.ItemId, bundle)}</span>`)}</div>
         </div>`) : html`<p class="text-sm text-muted-foreground">No new bundles configured.</p>`}</div>
     </div>
     ${auth.has("inventory.item.read") && sourceItem.id ? html`<a class="text-sm text-primary underline" data-tour="adjustment-stock-${group.groupNo}" href="#/inventories/inventory-management/${sourceItem.id}?${new URLSearchParams({ search: code })}">View stock movements</a>` : ""}

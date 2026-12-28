@@ -12,6 +12,7 @@ menu must be updated.
 
 | Source | Date | What it contributed |
 |---|---|---|
+| [Internal review #2](../journal/2026-12-28.md) and Owner decisions 1A, 2A, 3A | 2026-12-28 | First plan receipt requires recorded print or download. Confirm zero-receipt closure. Only matching-length results retain SO allocation. Stock In uses Summary for Custom Qty. |
 | Web Stock In and Adjustment follow the mobile flow (S1–S8, A1–A8; `project-management/wbs/joegreen-web-stock-in-adjustment-multi-worker.md`) | 2026-12-23 | Web Stock In scan list, draft, Adjust from Stock In, planned vs packed summary, locked Confirm while the reason is blank, receipt totals; Adjustment defaults, Repacking / Recutting / Crushing labels, length warnings, Confirm Adjustment dialog, Discard Changes, detail QR and print. Shared BC-order rule in the API (INV-01, INV-02, INV-04, SYNC-04, SYNC-05). Camera / torch and NIIMBOT are not built on web; Stock Out unchanged. |
 | WhatsApp feedback #3 and owner decision on density | 2026-12-19 | Bulk Order / Duplicate Order names (ORD-04, ORD-05), optional postal code (new ORD-10), product image (new MD-12), lane capacity 0 (new MD-13). One density per panel type confirmed (MD-06). |
 | Farzana's mobile feedback (`workflow/feedback/wa-feedback#2.md`) and user confirmation | 2026-12-11 | Web-only Production Plan creation; mobile plan QR printing, Adjustment result QR, and personal Stock In / Stock Out history (PRD-07, SYNC-01, SYNC-03, SYNC-04, SYNC-08, INV-01). |
@@ -302,6 +303,8 @@ App Stock In / Stock Out look up and submit plan bundles through the same endpoi
 (open question 12; default: both paths accepted until old stock is gone). The scan screens and drafts stay as they
 are `[1:47:13]`.
 
+First Stock In of a plan QR requires its own recorded print or download on web or mobile. Re-entry, adjustment results and legacy batches retain their existing rules.
+
 Acceptance: a QR printed from a web plan scans in on the app → bundle `IN_STOCK`, the lane's stocked count goes up
 in Production Plan Report, and the item's live stock goes up on the web; the same bundle scanned again is rejected;
 an old QR-batch label still scans in.
@@ -326,11 +329,7 @@ Repack and recut result QR labels are available in the same mobile **Adjustment*
 Workers with `inventory.qr_batch.print` can print the generated labels directly from this detail, including when
 opened from the Adjustment list (user feedback 2026-12-12). Crushing alone produces no new label.
 
-**Adjust from Stock In (user decision 2026-12-11).** A worker with the adjustment permission can start an adjustment
-from the **Stock In scanned list** (scissors button on the bundle row): "Adjust this bundle" asks for confirmation, removes the bundle from the Stock In scan list and
-opens Create Adjustment with it as the source, without a second scan. After Save the worker returns to the Stock In
-scanner with the remaining bundles, and a link to print the new QR. Without this, the app keeps an adjusted (now `INVALID`)
-bundle in the Stock In list and rejects it at Confirm ("Stock in Partially Completed").
+**Owner decision 2026-12-28, superseding the scanner shortcut.** Start repacking, recutting and crushing from Adjustment. Use Custom quantity in Stock In Summary for a count correction on the same QR. A mixed adjustment keeps only original-length results against the SO. Return the uncovered original PCS once. Shorter results enter separate inventory on receipt. Record a reason for recutting, crushing or a short repack.
 
 Acceptance: repack a stocked plan bundle 6 → 5 in the app; the source becomes `INVALID`, the new 5-pc QR scans in,
 live stock equals the physical count on web and app, and the record shows on the web Adjustment list. Open the
@@ -345,9 +344,7 @@ the source or an unfittable allocation blocks Save). Every save opens a **Confir
 group and noting leftover material recorded as crushing. Leaving the form asks **Discard Changes?** only when a result
 row or a reason is filled; Escape on the confirmation closes only that dialog. The web
 Adjustment detail shows the result bundle QR and, with `inventory.qr_batch.print`, **Print QR labels** for results
-that are not `INVALID` / `CANCELLED`; crushing alone produces no label. **Adjust from Stock In** is on web too: the
-**Adjust** button on a Stock In scanned row (needs `inventory.repacking.create`, not for `STOCK_OUT` bundles) uses its
-own adjustment draft, and closing returns to Stock In with the remaining bundles and their changed quantities. Camera / torch is not built on
+that are not `INVALID` / `CANCELLED`; crushing alone produces no label. Camera / torch is not built on
 web; the web prints labels, not NIIMBOT. The Adjustment list is unchanged (already broader than mobile).
 
 #### SYNC-05 Bundle quantity change at scan — Gap (backend, app)
@@ -1198,6 +1195,8 @@ is unused because the pieces changed. A fully unused QR is closed by **Validate 
 lane, its pieces go back to the SO automatically, and the next plan makes fresh, correct labels. Reuse would make the
 planner track loose spare labels and match product, length, pieces and customer by hand. A bundle that is short
 (6 → 5) is not "unused": the packer changes its quantity at scan (INV-02), so no label is wasted.
+
+Prototype decision 2026-12-28. A processed lane with pending quantities can be closed with zero receipts. Require a reason and explicit confirmation before invalidating unused QR and releasing remaining SO quantities.
 
 Web today: Production Plan Report → **Validate lane** (`/production-plan-reports/:id/lanes/:laneId/validate`, needs
 some stock in on the lane) marks the lane's unscanned bundles `INVALID` and returns their pieces to the SO line. That is

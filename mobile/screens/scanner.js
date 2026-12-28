@@ -16,8 +16,6 @@ export default function Scanner(ctx) {
   let list = ctx.drafts.get(ctx.flow), camera = "paused", busy = false;
   const save = () => ctx.drafts.set(ctx.flow, list);
   const totalPcs = () => list.reduce((sum, b) => sum + b.piecesCount, 0);
-  // SYNC-04.5: only Stock In can send a scanned bundle to Adjustment, and only with the repacking permission.
-  const canAdjust = ctx.flow === "stock-in" && ctx.can("inventory.repacking.create");
 
   // Mock only: the central viewfinder reveals the demo scan controls.
   const cameraBox = () => camera === "paused"
@@ -37,7 +35,7 @@ export default function Scanner(ctx) {
 
   const listHtml = () => html`<div class="mb-3 mt-3 flex h-9 items-center justify-between"><h2 class="text-base font-bold">Scanned Items (${list.length})</h2>
       ${list.length ? html`<button type="button" class="flex items-center gap-1 rounded-lg bg-red-50 px-2 py-1.5 text-[13px] font-bold text-red-600" data-clear>${icon("trash-outline", "text-base")}Clear All</button>` : ""}</div>
-    ${list.length ? html`<div class="overflow-hidden rounded-xl border border-neutral-20 bg-white">${list.map((b, i) => bundleRow(b, list.length - i, { adjust: canAdjust, packing: f.packing }))}</div>`
+    ${list.length ? html`<div class="overflow-hidden rounded-xl border border-neutral-20 bg-white">${list.map((b, i) => bundleRow(b, list.length - i, { packing: f.packing }))}</div>`
       : emptyState("scan-circle-outline", "Please scan the QR code on the bundle or add it manually.")}`;
 
   const addButton = (disabled, loading = false) => button("Add", { iconName: "add", disabled, loading });
@@ -84,6 +82,7 @@ export default function Scanner(ctx) {
           const b = await findBundle(code);
           if (!b) alert = ["Error", f.notFound, "error"];
           else if (!ACCEPT[ctx.flow].includes(b.status) || ctx.flow === "stock-in" && b.validationLocked) alert = ["Invalid Status", `This bundle cannot be processed because its status is ${statusLabel(b.status).toUpperCase()}.\n\nExpected status: ${ACCEPT[ctx.flow].map(s => statusLabel(s).toUpperCase()).join(" or ")}`, "error"];
+          else if (ctx.flow === "stock-in" && b.needsPlanPrint) alert = ["QR not printed", "Print or download this plan label before Stock In.", "error"];
           else { list = [{ ...b }, ...list]; save(); paint(); emit("scan:ok", { flow: ctx.flow, bundleCode: b.bundleCode }); alert = ["Success", `Bundle ${b.bundleCode} added successfully.`, "success"]; if (!fromCamera) $("#manual").value = ""; }
         }
         await dialog(alert[0], alert[1]);
@@ -101,18 +100,6 @@ export default function Scanner(ctx) {
           scan(kind === "invalid" ? "JG-QR:v1?type=batch&code=INVALID" : payload(pick?.bundleCode ?? "UNKNOWN"), true);
         }
         else if (e.target.closest("[data-manual] button")) { setManual(true); await scan($("#manual").value, false); setManual(false); }
-        else if (e.target.closest("[data-adjust]")) {
-          const code = e.target.closest("[data-adjust]").dataset.adjust;
-          if (!ctx.can("inventory.repacking.create")) return;
-          if (await dialog("Adjust this bundle?", `${code} will be removed from this Stock In list and opened in Create Adjustment as the source bundle. The other ${list.length - 1} ${list.length === 2 ? "bundle stays" : "bundles stay"} in the list.`, [{ label: "Cancel", value: false }, { label: "Adjust", value: true }])) {
-            const bundle = list.find(b => b.bundleCode === code);
-            if (!bundle) return;
-            list = list.filter(b => b !== bundle); save(); paint();
-            // D4: Adjust started from Stock In keeps its own draft, so the Adjustment tab draft is untouched.
-            ctx.drafts.set("adjustment-stock-in", [{ ...bundle }]);
-            ctx.go("/adjustment/create?from=stock-in");
-          }
-        }
         else if (e.target.closest("[data-remove]")) {
           const code = e.target.closest("[data-remove]").dataset.remove;
           if (await dialog("Remove Bundle", "Are you sure you want to remove this bundle from the list?", [{ label: "Cancel", value: false }, { label: "Remove", value: true, destructive: true }])) { list = list.filter(b => b.bundleCode !== code); save(); paint(); }

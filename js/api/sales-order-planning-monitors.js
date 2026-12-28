@@ -1,6 +1,5 @@
 import { plannings, salesOrders } from "../mock/production-plannings.js";
 import { deriveReport } from "./production-plan-reports.js";
-import { plannedBundlePieces } from "./stock-bundle-quantity.js";
 import { isOpenSalesOrder, salesOrderFor } from "./released-sales-orders.js";
 import { delay, fail, paginate } from "./_util.js";
 const statusOf = line => line.qtyRemainingToPlan === 0 ? "FULL" : line.qtyProductionPlanned === 0 ? "NOT_PLANNED" : "PARTIAL";
@@ -14,14 +13,11 @@ function allocations(line) {
     return sources.flatMap(source => plan.poLines.filter(row => row.ProductionPlanningSourceId === source.id).map(row => {
       const lane = report.lanes.find(lane => lane.id === row.ProductionPlanningLaneId);
       const po = plan.pos.find(po => po.id === row.ProductionPlanningPoId);
-      const shortfall = plan.bundles.filter(bundle => bundle.ProductionPlanningPoLineId === row.id && (bundle.hasBeenStockedIn || ["IN_STOCK", "STOCK_OUT"].includes(bundle.status)))
-        .reduce((sum, bundle) => sum + Math.max(0, plannedBundlePieces(bundle) - bundle.piecesCount), 0);
-      const adjustmentReturns = plan.bundles.filter(bundle => bundle.ProductionPlanningPoLineId === row.id)
-        .reduce((sum, bundle) => sum + (bundle.adjustmentReturnedPcs ?? 0), 0);
-      const returnedPcs = shortfall + adjustmentReturns + (lane?.sources.find(entry => entry.id === source.id)?.returnedPcs ?? 0);
+      const allocation = lane?.sources.find(entry => entry.poLineId === row.id);
+      const { customReturn, adjustmentReturn, validationReturn, returnedPcs = 0 } = allocation ?? {};
       return { id: row.id, planningId: plan.id, planningCode: plan.code, bcProdOrderNo: po?.bcProdOrderNo,
-        yardCode: plan.yardCode, laneCode: lane?.laneCode, allocatedQty: row.allocatedQty,
-        returnedPcs, currentPlannedPcs: row.allocatedQty - returnedPcs };
+        yardCode: plan.yardCode, laneCode: lane?.laneCode, laneId: lane?.BcResourceId ?? lane?.id, allocatedQty: row.allocatedQty,
+        customReturn, adjustmentReturn, validationReturn, returnedPcs, currentPlannedPcs: row.allocatedQty - returnedPcs };
     }));
   });
 }

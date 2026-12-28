@@ -166,7 +166,7 @@ export function adjustmentModal(onDone, { sources = [], fromStockIn = false, rem
           <button class="btn mt-3" data-variant="outline" data-add-result="${i}" data-tour="adjustment-add-row-${i}">+ Add New Bundle</button>
           <p class="mt-3 text-sm" data-preview="${i}"></p>
           <label class="field mt-3"><span>Reason</span><input class="input" data-reason="${i}" data-tour="adjustment-reason-${i}"
-            value="${group.reason ?? ""}" placeholder="Required for a short repack or crushing"></label>
+            value="${group.reason ?? ""}" placeholder="Required for a short repack, recut or crushing"></label>
           <p role="alert" class="text-destructive" data-error="${i}"></p>
         </div>
       </div>

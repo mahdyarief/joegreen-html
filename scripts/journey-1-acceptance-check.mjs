@@ -87,6 +87,7 @@ async function preparePlan() {
   const created = await api.productionPlannings.create({ status: "PROCESSED", YardConfigurationId: yardId,
     productionDueDate: date, shift: "DAY", sources: [source], lanes: allocation.lanes });
   const plan = await api.productionPlannings.get(created.id);
+  await api.productionPlanReports.markQrPrinted(plan.id, plan.bundles.map(b => b.id));
   const bundle = await api.stock.lookupBundle(plan.bundles.find(row => row.piecesCount === 6).bundleCode);
   const stock = await api.stock.item(bundle.Item.id);
   const orders = await api.productionPlannings.salesOrderCandidates({ productionDueDate: date, search: order.bcSalesOrderNo, pageSize: 100 });
@@ -138,6 +139,8 @@ assert.equal((await scanMoves(short)).count, 1);
 assert.equal((await api.stock.item(item.id)).stockPcs, item.stockPcs + 5);
 
 const beforeValidation = await api.productionPlanReports.get(plan.id);
+assert.equal(beforeValidation.lanes[0].returnedPcs, 1);
+assert.equal(beforeValidation.lanes[0].pendingPcs, unused.piecesCount);
 await api.productionPlanReports.validateLane(plan.id, beforeValidation.lanes[0].id, {
   note: deliveryExample.laneNote, expectedStockInBundles: 1,
 });
@@ -150,7 +153,8 @@ assert.equal((await api.stock.submitMovement("OUT", [bundle.id], warehouse)).suc
 assert.equal((await api.stock.submitMovement("OUT", [bundle.id], warehouse)).failedCount, 1);
 const report = await api.productionPlanReports.get(plan.id);
 assert.deepEqual([report.plannedBundles, report.stockInBundles, report.stockOutBundles, report.invalidBundles], [2, 1, 1, 1]);
-assert.equal(report.lanes[0].returnedPcs, unused.piecesCount);
+assert.equal(report.lanes[0].returnedPcs, unused.piecesCount + 1);
+assert.equal(report.lanes[0].pendingPcs, 0);
 assert.equal((await api.stock.item(item.id)).stockPcs, item.stockPcs);
 console.log("PASS Journey 1 short count, permission, reason, max, retry idempotency, cancellation and shared stock");
 
@@ -211,7 +215,7 @@ const request = {
   status: "PROCESSED", productionDueDate: short.date, shift: "DAY", YardConfigurationId: plan.YardConfigurationId,
   sources: [newSource], lanes: allocation.lanes, unallocated: 0,
 };
-assert.throws(() => api.productionPlannings.create(request), { code: "LANE_CAPACITY_CHANGED" });
+assert.throws(() => api.productionPlannings.create(request), /already exists for this production date, shift and yard/);
 await api.productionPlannings.create({ ...request, shift: "NIGHT" });
 await api.productionPlannings.create({ ...request, productionDueDate: addDays(short.date, 1) });
 for (const [date, shift, product] of [[short.date, "DAY", previousProduct], [short.date, "NIGHT", newProduct], [addDays(short.date, 1), "DAY", newProduct]]) {

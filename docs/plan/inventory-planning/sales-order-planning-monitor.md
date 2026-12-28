@@ -201,3 +201,10 @@ From [workflow/requirement.md](../../../workflow/requirement.md). Tick `[x]` wit
   Its other available quantities and each SO's remaining balance stay available to planning.
 - [x] (2026-12-08) Monitor lines link to the grouped three- and four-SO processed samples, with remaining pieces
   calculated from all their processed lane allocations. The four-SO draft adds no allocations to the Monitor.
+
+## Requirement changes — 2026-12-28
+
+[Stock In reconciliation plan](../inventory-stock/inventory-management.md#stock-in-reconciliation-implementation-plan) · Browser QA pending.
+
+- [x] (2026-12-28) P0 Replace independent summation in js/api/sales-order-planning-monitors.js with the shared PO-line breakdown. Never add the shortage again to an inclusive total. Current allocation equals initial minus cumulative returned. Match summed current allocations to SO line planned PCS.
+- [ ] P1 In so-planning-monitor-detail.js expose return components and link to bundles by planning, lane and source IDs. Preserve filters and permissions. Verify multiple SO lines sharing a product, multiple lanes and a new allocation after return. Keep the original return history visible.

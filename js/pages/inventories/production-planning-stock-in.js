@@ -13,7 +13,7 @@ const quantity = (bundles, pieces) => html`${formatPlanningCount(bundles)} ${bun
 
 function stockInSummary(data) {
   const metrics = [
-    ["Planned bundles", data.plannedBundles], ["Stock In", data.stockInBundles], ["Gap", data.gapBundles],
+    ["Planned bundles", data.plannedBundles], ["Stock In", data.stockInBundles], ["Pending bundles", data.lanes.reduce((n, lane) => n + lane.pendingCodes.length, 0)],
     ["Stock Out", data.stockOutBundles], ["Invalid", data.invalidBundles],
   ];
   return html`<div class="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm tabular-nums">
@@ -31,21 +31,24 @@ function laneSources(lane) {
     ${validation ? card("Lane Validation", dl([
       ["Note", validation.note], ["Validated by", validation.validatedBy.fullName],
       ["Validated at", formatPlanningDateTime(validation.validatedAt)],
-      ["Gap", quantity(lane.gapBundles, lane.gapPcs)],
+      ["Historical shortfall", `${lane.gapPcs} PCS`],
       ["Returned to Sales Order", `${lane.returnedPcs ?? "—"} PCS`],
     ])) : ""}
     ${table({ rows: lane.sources, columns: [
-      { title: "SOURCE", render: source => source.sourceType === "SO" ? source.orderCode : planningBadge(source.sourceType) },
+      { title: "SOURCE", render: source => html`<button class="btn" data-variant="outline" data-source-qr="${source.poLineId}">${source.sourceType === "SO" ? source.orderCode : planningBadge(source.sourceType)} · Bundles</button>` },
       { title: "PRODUCT / ITEM", render: source => html`<strong>${source.productName}</strong><p class="text-xs">${source.itemCode}</p>` },
       { title: "LENGTH (mm)", render: source => source.lengthMm },
       { title: "PLANNED", render: source => quantity(source.plannedBundles, source.plannedPcs) },
       { title: "STOCK-IN", render: source => quantity(source.stockInBundles, source.stockInPcs) },
-      { title: "GAP", render: source => quantity(source.gapBundles, source.gapPcs) },
+      { title: "PENDING", render: source => quantity(source.pendingCodes.length, source.pendingPcs) },
+      { title: "CUSTOM QTY RETURN", render: s => s.customReturn ?? "—" },
+      { title: "ADJUSTMENT RETURN", render: s => s.adjustmentReturn ?? "—" },
+      { title: "LANE RETURN", render: s => s.validationReturn ?? "—" },
       { title: "RETURNED TO SO (PCS)", render: source => source.returnedPcs ?? "—" },
     ] })}`;
 }
 
-export function mountStockIn(el, initialReport, laneId) {
+export function mountStockIn(el, initialReport, laneId, poLineId) {
   let data = initialReport, modal, size = 10, disposed = false, printing = false;
   const focusedIndex = data.lanes.findIndex(lane => (lane.BcResourceId ?? lane.id) === laneId);
   const focusedLane = data.lanes[focusedIndex]?.id;
@@ -129,13 +132,13 @@ export function mountStockIn(el, initialReport, laneId) {
     };
   }
 
-  function openBundleQrs(lane) {
-    const rows = bundleScope(lane);
+  function openBundleQrs(lane, lineId) {
+    const rows = bundleScope(lane).filter(b => !lineId || b.poLineId === lineId);
     const current = modal = openModal({
       title: `Bundle QR Codes · ${laneLabel(lane)}`, size: "lg",
       description: `${rows.filter(bundle => bundle.generated).length} of ${rows.length} QR codes generated`,
       body: html`<div class="min-w-0" data-qr-list></div>`,
-      footer: html`${qrActions(lane)}<button class="btn" data-close-qr>Close</button>`,
+      footer: html`${lineId ? "" : qrActions(lane)}<button class="btn" data-close-qr>Close</button>`,
     });
     const list = current.body.querySelector("[data-qr-list]");
     const pageSize = 8;
@@ -148,7 +151,7 @@ export function mountStockIn(el, initialReport, laneId) {
         empty: "No bundles in this lane.",
         columns: [
           { title: "QR CODE", render: bundle => bundle.printable ? html`<div class="w-24">${bundleQrSvg(bundle.bundleCode)}</div>` : "—" },
-          { title: "BUNDLE", render: bundle => html`<strong>${bundle.bundleCode ?? "—"}</strong><p class="text-xs">${bundle.itemCode ?? ""} · ${bundle.piecesCount} PCS</p>` },
+          { title: "BUNDLE", render: bundle => html`<strong>${bundle.bundleCode ?? "—"}</strong><p class="text-xs">${bundle.orderCode ?? "Stock"} · ${bundle.itemCode ?? ""} · ${bundle.plannedPcs !== bundle.piecesCount ? `${bundle.plannedPcs} → ` : ""}${bundle.piecesCount} PCS</p>` },
           { title: "BUNDLE STATUS", render: bundle => ({ IN_STOCK: "Stocked In", STOCK_OUT: "Stocked Out", INVALID: "Invalid" })[bundle.status] ?? (bundle.generated ? "Unscanned" : "Not Generated") },
           { title: "PRINT STATUS", render: bundle => bundle.printedAt ? html`Printed<p class="text-xs">${formatPlanningDateTime(bundle.printedAt)}</p>` : "Not Printed" },
         ],
@@ -187,7 +190,8 @@ export function mountStockIn(el, initialReport, laneId) {
       { title: "LANE", render: lane => html`<button type="button" class="btn" data-variant="outline" data-expand="${lane.id}" aria-expanded="false" aria-label="Sources for lane ${laneLabel(lane)}">${icon("chevronDown", 'class="size-4"')} ${laneLabel(lane)}</button>` },
       { title: "PLANNED", render: lane => quantity(lane.plannedBundles, lane.plannedPcs) },
       { title: "STOCK-IN", render: lane => quantity(lane.stockInBundles, lane.stockInPcs) },
-      { title: "GAP", render: lane => quantity(lane.gapBundles, lane.gapPcs) },
+      { title: "PENDING", render: lane => quantity(lane.pendingCodes.length, lane.pendingPcs) },
+      { title: "RETURNED TO SO (PCS)", render: lane => lane.returnedPcs },
       { title: "STATUS", render: lane => planningBadge(lane.laneStatus) },
       { title: "BUNDLE QR", render: lane => {
         const bundles = bundleScope(lane);
@@ -198,7 +202,7 @@ export function mountStockIn(el, initialReport, laneId) {
       } },
     ];
     if (auth.has("inventory.production_plan_report.validate")) {
-      columns.push({ title: "ACTION", render: lane => lane.laneStatus === "ON_CHECKING" ? html`
+      columns.push({ title: "ACTION", render: lane => lane.canValidate ? html`
         <button type="button" class="btn" data-variant="outline" data-validate="${lane.id}" data-tour="planning-validate"
           aria-label="Validate Lane ${laneLabel(lane)}" title="${lane.canValidate ? reportHints.validate : reportHints.noStockIn}" ${lane.canValidate ? "" : "disabled"}>
           ${icon("check", 'class="size-4"')} Validate Lane
@@ -225,6 +229,9 @@ export function mountStockIn(el, initialReport, laneId) {
       const detail = document.createElement("tr");
       detail.hidden = true;
       detail.innerHTML = html`<td colspan="${columns.length}">${laneSources(lane)}</td>`;
+      detail.querySelectorAll("[data-source-qr]").forEach(link => {
+        link.onclick = () => openBundleQrs(lane, link.dataset.sourceQr);
+      });
       row.after(detail);
 
       const setExpanded = expanded => {
@@ -250,8 +257,10 @@ export function mountStockIn(el, initialReport, laneId) {
       expand.textContent = show ? "Collapse All" : "Expand All";
     };
   }
-  function validate(lane){let saving=false,locked=false;const returns=lane.sources.filter(s=>s.sourceType==="SO"&&s.unscannedPcs>0),total=returns.reduce((n,s)=>n+s.unscannedPcs,0);modal=openModal({title:`Validate Lane ${laneLabel(lane)}`,size:"xl",dismissible:false,body:html`<div class="alert"><strong>This validation is permanent</strong><ul class="list-disc pl-5"><li>${total>0?"Gap bundles become invalid. SO gap quantities can be planned again.":"Gap bundles become invalid. No quantity will be returned to Sales Orders."}</li><li>Further Stock In and re-IN are blocked. Eligible Stock Out remains allowed.</li></ul></div><div class="my-4">${dl([["PLANNING CODE",data.code],["PRODUCTION DUE DATE",data.productionDueDate],["YARD",data.yardCode],["LANE",laneLabel(lane)],["PLANNED",quantity(lane.plannedBundles,lane.plannedPcs)],["STOCK-IN",quantity(lane.stockInBundles,lane.stockInPcs)],["GAP",quantity(lane.gapBundles,lane.gapPcs)],["TO RETURN TO SO ⓘ",`${total} PCS`]])}</div><div class="field"><label for="validation-note">Reason for validation *</label><textarea id="validation-note" data-tour="planning-validate-note" rows="3" maxlength="1000" placeholder="Why will the remaining bundles not be stocked in?"></textarea><p class="text-xs text-muted-foreground" data-note-count>0 / 1000</p><p class="text-xs text-muted-foreground">Required, up to 1,000 characters. Saved with your name and validation time.</p></div><div id="validation-error" class="mt-3"></div>${total>0?html`<h3 class="my-3 font-semibold">Sales Order quantities to return</h3>${table({rows:returns,columns:[{title:"SO CODE",render:s=>s.orderCode},{title:"PRODUCT / ITEM",render:s=>s.itemCode},{title:"LENGTH",render:s=>s.lengthMm},{title:"RETURNED TO SO (PCS)",render:s=>s.unscannedPcs}]})}`:html`<p class="my-3 text-muted-foreground">No SO quantity to return. This gap belongs to Without SO or Extra.</p>`}`,footer:html`<p><span data-return-label>To Return to SO:</span> <strong>${total} PCS</strong></p><button class="btn" data-variant="outline" data-cancel>Cancel</button><button class="btn" data-submit data-tour="planning-validate-submit" disabled>Confirm Validate</button>`});const current=modal,note=current.body.querySelector("textarea"),submit=current.footer.querySelector("[data-submit]"),close=()=>{if(!saving)current.close();};current.footer.querySelector("[data-cancel]").onclick=close;current.el.addEventListener("cancel",e=>{e.preventDefault();close();});note.oninput=()=>{submit.disabled=!note.value.trim()||note.value.length>1000;current.body.querySelector("[data-note-count]").textContent=`${note.value.length} / 1000`;};submit.onclick=async()=>{if(saving||locked||!note.value.trim())return;saving=true;window.addEventListener("beforeunload",beforeUnload);submit.disabled=true;note.disabled=true;current.footer.querySelector("[data-cancel]").disabled=true;try{const response=await api.productionPlanReports.validateLane(data.id,lane.id,{note:note.value.trim(),expectedStockInBundles:lane.stockInBundles});toast("success","Lane validated",response.message);current.close();emit("planning:lane-validated", { id: data.id });await load();}catch(err){if(err.status===409){locked=true;current.body.querySelector("#validation-error").innerHTML=html`<div class="alert" data-variant="destructive"><strong>Lane data has changed</strong><p>${err.message}</p><p>Refresh, then close this dialog to review the latest Lane status.</p><button class="btn" data-refresh>Refresh Report</button></div>`;submit.hidden=true;current.footer.querySelector("[data-cancel]").textContent="Close";current.footer.querySelector("[data-return-label]").textContent="Preview return quantity:";current.body.querySelector("[data-refresh]").onclick=async e=>{await load();e.target.textContent="Report refreshed. Close this dialog to review the Lane.";e.target.disabled=true;};}else{current.body.querySelector("#validation-error").innerHTML=html`<div class="alert" data-variant="destructive"><strong>Validation was not completed.</strong><p>${err.message}</p></div>`;toast("error","Validation was not completed.",err.message);}}finally{saving=false;current.footer.querySelector("[data-cancel]").disabled=false;window.removeEventListener("beforeunload",beforeUnload);if(!locked){note.disabled=false;submit.disabled=false;}}};}
+  function validate(lane){let saving=false,locked=false;const returns=lane.sources.filter(s=>s.sourceType==="SO"&&s.unscannedPcs>0),total=returns.reduce((n,s)=>n+s.unscannedPcs,0);modal=openModal({title:`Validate Lane ${laneLabel(lane)}`,size:"xl",dismissible:false,body:html`<div class="alert"><strong>This validation is permanent</strong><ul class="list-disc pl-5"><li>${total>0?"Pending bundles become invalid. Pending SO quantities can be planned again.":"Pending bundles become invalid. No quantity will be returned to Sales Orders."}</li><li>Further Stock In and re-IN are blocked. Eligible Stock Out remains allowed.</li></ul></div><div class="my-4">${dl([["PLANNING CODE",data.code],["PRODUCTION DUE DATE",data.productionDueDate],["YARD",data.yardCode],["LANE",laneLabel(lane)],["PLANNED",quantity(lane.plannedBundles,lane.plannedPcs)],["STOCK-IN",quantity(lane.stockInBundles,lane.stockInPcs)],["PENDING",quantity(lane.pendingCodes.length,lane.pendingPcs)],["ALREADY RETURNED",`${lane.returnedPcs} PCS`],["ADDITIONAL RETURN",`${total} PCS`],["TOTAL AFTER VALIDATION",`${total+lane.returnedPcs} PCS`],["QR TO INVALIDATE",lane.pendingCodes.join(", ") || "—"]])}</div>${!lane.stockInBundles ? html`<label class="my-4 flex items-start gap-2 font-semibold"><input type="checkbox" data-empty-lane required>I confirm no bundles were received. Close this lane and invalidate all unused labels.</label>` : ""}<div class="field"><label for="validation-note">Reason for validation *</label><textarea id="validation-note" data-tour="planning-validate-note" rows="3" maxlength="1000" placeholder="Why will the remaining bundles not be stocked in?"></textarea><p class="text-xs text-muted-foreground" data-note-count>0 / 1000</p><p class="text-xs text-muted-foreground">Required, up to 1,000 characters. Saved with your name and validation time.</p></div><div id="validation-error" class="mt-3"></div>${total>0?html`<h3 class="my-3 font-semibold">Sales Order quantities to return</h3>${table({rows:returns,columns:[{title:"SO CODE",render:s=>s.orderCode},{title:"PRODUCT / ITEM",render:s=>s.itemCode},{title:"LENGTH",render:s=>s.lengthMm},{title:"RETURNED TO SO (PCS)",render:s=>s.unscannedPcs}]})}`:html`<p class="my-3 text-muted-foreground">No SO quantity to return. This gap belongs to Without SO or Extra.</p>`}`,footer:html`<p><span data-return-label>To Return to SO:</span> <strong>${total} PCS</strong></p><button class="btn" data-variant="outline" data-cancel>Cancel</button><button class="btn" data-submit data-tour="planning-validate-submit" disabled>Confirm Validate</button>`});const current=modal,note=current.body.querySelector("textarea"),submit=current.footer.querySelector("[data-submit]"),close=()=>{if(!saving)current.close();};current.footer.querySelector("[data-cancel]").onclick=close;current.el.addEventListener("cancel",e=>{e.preventDefault();close();});const empty=current.body.querySelector("[data-empty-lane]");note.oninput=()=>{submit.disabled=Boolean(empty&&!empty.checked)||!note.value.trim()||note.value.length>1000;current.body.querySelector("[data-note-count]").textContent=`${note.value.length} / 1000`;};if(empty)empty.onchange=note.oninput;submit.onclick=async()=>{if(saving||locked||(empty&&!empty.checked)||!note.value.trim())return;saving=true;window.addEventListener("beforeunload",beforeUnload);submit.disabled=true;note.disabled=true;current.footer.querySelector("[data-cancel]").disabled=true;try{const response=await api.productionPlanReports.validateLane(data.id,lane.id,{note:note.value.trim(),expectedStockInBundles:lane.stockInBundles,expectedKey:lane.validationKey,confirmEmpty:empty?.checked});toast("success","Lane validated",response.message);current.close();emit("planning:lane-validated", { id: data.id });await load();}catch(err){if(err.status===409){locked=true;current.body.querySelector("#validation-error").innerHTML=html`<div class="alert" data-variant="destructive"><strong>Lane data has changed</strong><p>${err.message}</p><p>Refresh, then close this dialog to review the latest Lane status.</p><button class="btn" data-refresh>Refresh Report</button></div>`;submit.hidden=true;current.footer.querySelector("[data-cancel]").textContent="Close";current.footer.querySelector("[data-return-label]").textContent="Preview return quantity:";current.body.querySelector("[data-refresh]").onclick=async e=>{await load();e.target.textContent="Report refreshed. Close this dialog to review the Lane.";e.target.disabled=true;};}else{current.body.querySelector("#validation-error").innerHTML=html`<div class="alert" data-variant="destructive"><strong>Validation was not completed.</strong><p>${err.message}</p></div>`;toast("error","Validation was not completed.",err.message);}}finally{saving=false;current.footer.querySelector("[data-cancel]").disabled=false;window.removeEventListener("beforeunload",beforeUnload);if(!locked){note.disabled=false;submit.disabled=false;}}};}
   render({ focus: true });
+  const selected = data.lanes[focusedIndex];
+  if (poLineId && selected?.sources.some(s => s.poLineId === poLineId)) openBundleQrs(selected, poLineId);
   return () => {
     disposed = true;
     modal?.close();

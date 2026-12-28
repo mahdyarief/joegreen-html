@@ -123,16 +123,19 @@ console.log("PASS: actual Auto Bundle/summary/source HTML renderers, escaped dat
 // not parse HTML or replace browser QA; it catches renderer scope/runtime errors
 // and ensures saved Draft calculations survive moving between wizard steps.
 class OutletNode {
-  constructor(parent=null){this.parentElement=parent;this.nodes=new Map();this.handlers=new Map();this.isConnected=true;this.dataset={};this.classList={add(){},remove(){}};}
+  constructor(parent=null){this.parentElement=parent;this.nodes=new Map();this.handlers=new Map();this.isConnected=true;this.dataset={};this.classList={add(){},remove(){},toggle(){}};}
   set innerHTML(value){this.markup=String(value);this.nodes.clear();}
   get innerHTML(){return this.markup??"";}
   querySelector(selector){if(!this.nodes.has(selector))this.nodes.set(selector,new OutletNode(this));return this.nodes.get(selector);}
   querySelectorAll(){return [];}
   addEventListener(type,handler){const list=this.handlers.get(type)??[];list.push(handler);this.handlers.set(type,list);}
   removeEventListener(type,handler){this.handlers.set(type,(this.handlers.get(type)??[]).filter(fn=>fn!==handler));}
+  value=""; options=[]; selectedOptions=[]; closest(){return null;} getAttribute(){return null;} remove(){}
   append(){} after(){} setAttribute(){} removeAttribute(){}
   async click(){const event={target:this,preventDefault(){},stopPropagation(){}};await this.onclick?.(event);for(const handler of this.handlers.get("click")??[])await handler(event);}
 }
+const originalObserver=globalThis.MutationObserver;
+globalThis.MutationObserver=class { observe(){} disconnect(){} };
 const originalDocument=globalThis.document,originalWindow=globalThis.window,originalStorage=globalThis.localStorage;
 globalThis.document={title:"",createElement:()=>new OutletNode(),getElementById:()=>null};globalThis.window={addEventListener(){},removeEventListener(){}};
 globalThis.localStorage={getItem:()=>JSON.stringify({user:{id:1,fullName:"Renderer QA",permissions:["*"],permissionType:"INTERNAL"}})};
@@ -218,4 +221,4 @@ try {
     dispose?.();
   }
   console.log("PASS: shared detail honors planning and report permissions on direct tab links");
-} finally {globalThis.document=originalDocument;globalThis.window=originalWindow;globalThis.localStorage=originalStorage;}
+} finally {globalThis.MutationObserver=originalObserver;globalThis.document=originalDocument;globalThis.window=originalWindow;globalThis.localStorage=originalStorage;}

@@ -45,11 +45,11 @@ function prepareAdjustment(groups) {
     }
     const shortfall = adjustmentShortfall(sourceBundles, group.sourceLengthMm, results, summary);
     const reason = String(group.reason ?? "").trim();
-    if (shortfall?.needsReason && !reason) throw new Error("Enter a reason for a short repack or crushing.");
+    if (shortfall?.needsReason && !reason) throw new Error("Enter a reason for a short repack, recut or crushing.");
     const outputs = results.flatMap(result => result.bundles.map(config => ({
       lengthMm: result.lengthMm,
       config,
-      allocations: Array.from({ length: config.qty }, () => allocateAdjustmentPieces(shortfall, config.piecesCount)),
+      allocations: Array.from({ length: config.qty }, () => result.lengthMm === group.sourceLengthMm ? allocateAdjustmentPieces(shortfall, config.piecesCount) : []),
     })));
     for (const { line, pieces } of shortfall?.allocations ?? []) {
       const quantity = (returns.get(line.id) ?? 0) + pieces;

@@ -52,7 +52,7 @@ export const pcsBadge = n => html`<span class="inline-flex items-center gap-1 ro
 
 // Compact scanned-bundle row (Penpot boards 06, 08, 12, 13): scan number, code, packing instruction for Stock In,
 // item code, pieces and remove; the details slot holds Review extras such as the quantity editor.
-export const bundleRow = (b, n, { adjust = false, packing = false, details = "" } = {}) => html`<article data-bundle-row="${b.bundleCode}" class="bundle">
+export const bundleRow = (b, n, { packing = false, details = "" } = {}) => html`<article data-bundle-row="${b.bundleCode}" class="bundle">
   <div class="flex items-center gap-2">
     <span class="row-number">${n}</span>
     <div class="min-w-0 flex-1 space-y-px">
@@ -62,7 +62,6 @@ export const bundleRow = (b, n, { adjust = false, packing = false, details = "" 
     </div>
     ${details ? "" : html`<b class="text-sm">${fmt(b.piecesCount)} pcs</b>`}
     <div class="flex">
-      ${adjust ? html`<button type="button" class="round-control adjust" aria-label="Adjust ${b.bundleCode}" data-adjust="${b.bundleCode}">${icon("cut", "text-base")}</button>` : ""}
       <button type="button" class="round-control" aria-label="Remove ${b.bundleCode}" data-remove="${b.bundleCode}">${icon("trash-outline", "text-base")}</button>
     </div>
   </div>${details}
@@ -90,6 +89,7 @@ export const qrCard = (b, { selectable = false, selected = false } = {}) => html
   <button type="button" class="size-[100px] shrink-0 rounded-lg border border-neutral-20 bg-white p-1" data-qr="${b.bundleCode}" aria-label="Preview QR ${b.bundleCode}">${bundleQrSvg(b.bundleCode)}</button>
   <div class="min-w-0 flex-1 space-y-1">
     <p class="line-clamp-2 text-sm font-semibold">${b.bundleCode}</p>
+    ${b.planId && !b.adjustmentId ? html`<p class="text-xs text-neutral-60">${b.qrPrintedAt ? "Printed" : "Not printed"}</p>` : ""}
     ${bundleStatus(b.status)}
     <p class="text-xs text-neutral-50">${dateShort(b.createdAt)}</p>
     <p class="text-sm font-bold text-neutral-70">${fmt(b.piecesCount)} PCS</p>

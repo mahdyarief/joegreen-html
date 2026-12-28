@@ -154,6 +154,9 @@ export function setupDelivery(state, { quantity, bundlePieces } = {}) {
     await preparePlan(api, quantity);
     const plan = await api.productionPlannings.get(delivery.planId);
     const [first, second] = plan.bundles;
+    // Mock only: scanner journeys start after labels have been issued.
+    const labels = plan.bundles.filter(b => b.status === "QR_GENERATED" && !b.qrPrintedAt);
+    if (labels.length) await api.productionPlanReports.markQrPrinted(plan.id, labels.map(b => b.id));
     delivery.bundleCode = first.bundleCode;
     delivery.planCode = plan.code;
     delivery.unusedCode = second?.bundleCode;

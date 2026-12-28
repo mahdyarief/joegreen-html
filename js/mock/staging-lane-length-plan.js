@@ -252,6 +252,12 @@ function addLaneSample(config, { products, projects, accounts }, orderData, prod
     shift, productionDueDate, YardConfigurationId: yard.id, yardCode: yard.code, yardName: yard.name, createdAt: confirmedAt,
     ProcessedByAccount: actor, CreatedByAccount: actor,
   }, { sources, laneRows, volume, items: production.items, findProduct, makeId });
+  // Mock only: full customer records live on plan.sources, outside the repeated lane rows.
+  for (const lane of plan.lanes) for (const { line } of lane.bundles) {
+    if (!line.Customer) continue;
+    const { id, company, name } = line.Customer;
+    line.Customer = { id, company, name };
+  }
   orderData.orders.push(...orders);
   orderData.salesOrders.push(...salesOrders);
   // Source: tb_order_status_log and the Admin create / send / confirm flow in volumeOrders.
