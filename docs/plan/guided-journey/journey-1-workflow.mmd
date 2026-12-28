@@ -127,7 +127,7 @@ flowchart TD
         POSTED(["BC production output tercatat"])
         UNDO{"Koreksi scan terakhir?"}
         REVERSE["1.22 · Undo yang eligible + alasan<br/>movement kompensasi"]
-        LOCKED["Undo diblok bila lane terkunci, scan tidak terakhir,<br/>stok kurang, atau shortfall sudah direncanakan ulang"]
+        LOCKED["Undo diblok bila output sudah diproses BC, lane terkunci, scan tidak terakhir,<br/>stok kurang, atau shortfall sudah direncanakan ulang"]
         ADJUST(["Repack / recut / broken panel → Journey 2"])
         ACCESS(["Role / akses scanner → Journey 3"])
         SCAN -->|QR tidak eligible| BAD --> SCAN

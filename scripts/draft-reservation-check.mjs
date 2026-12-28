@@ -253,6 +253,8 @@ let d08;
   const afterDraftItem = xItem;
   const afterProcessItem = xItem;
   // Stock In
+  // Owner decision 1A (2026-12-28): the first receipt needs a recorded print.
+  await productionPlanReports.markQrPrinted(draft.id, [bundleId]);
   const res = await stock.submitMovement("IN", [bundleId]);
   const afterScan = item ? stockItems.find(i => i.id === itemId).stockPcs : 0;
   const res2 = await stock.submitMovement("IN", [bundleId]);

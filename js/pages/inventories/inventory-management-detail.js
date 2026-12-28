@@ -4,6 +4,7 @@ import { api } from "../../api.js";
 import { pageTitle } from "../../components/page-title.js";
 import { statusBadge } from "../../components/status-badge.js";
 import { emit } from "../../tour/events.js";
+import { icon } from "../../lib/icons.js";
 import { controls, table, loading } from "./inventory-ui.js";
 import { renderMovementFilter } from "./movement-filter.js";
 import { isUuid, isDateOnly, isStockReportTimezone, getStockReportPaginationError, typeBadge } from "./stock-logic.js";
@@ -49,7 +50,8 @@ export default async function StockDetail(el, ctx) {
         <p class="text-xs text-muted-foreground">${output.bcEntryNo ?? output.lastErrorMessage ?? output.bcProdOrderNo}</p>` : "—";
     } },
     { title: "ACTIONS", render: row => html`<div class="flex flex-wrap gap-1">
-      ${row.actions?.undo.canPreview ? html`<button class="btn" data-variant="outline" data-size="sm" type="button" data-undo-stock="${row.id}" data-tour="stock-undo">Undo</button>` : ""}
+      ${row.actions?.undo.canPreview ? html`<button class="btn" data-variant="outline" data-size="sm" type="button" data-undo-stock="${row.id}" data-tour="stock-undo">Undo</button>`
+        : row.actions?.undo.blockedReasonMessage ? html`<span class="text-muted-foreground" role="img" tabindex="0" data-undo-blocked title="${row.actions.undo.blockedReasonMessage}" aria-label="${row.actions.undo.blockedReasonMessage}">${icon("info", 'class="size-4"')}</span>` : ""}
       ${row.bcProductionEntryOutbox?.status === "FAILED" && !row.undoneBy ? html`<button class="btn" data-variant="outline" data-size="sm" type="button" data-retry-bc="${row.id}" data-tour="stock-retry-bc">Retry BC Sync</button>` : ""}
     </div>` },
   ];

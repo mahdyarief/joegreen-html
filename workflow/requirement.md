@@ -1140,6 +1140,10 @@ Acceptance: scanning a printed QR adds its quantity to live stock and posts a BC
 be retried from Stock Management); scan history can be filtered by user and date; *(proposed)* scanning the same QR twice is rejected; an unknown or cancelled QR
 shows an error and changes nothing.
 
+**Undo and BC (user decision 2026-12-28, same as the backend).** A Stock In can be undone only while its BC production
+output is pending and unsent. Once BC has processed it, or a post has failed or been retried, undo is blocked and the
+reason is shown. This keeps stock and BC output equal. Correct a later count from Adjustment.
+
 **BC order rule shared by web and mobile (2026-12-23, prototype).** A bundle with no BC production order and not
 produced by an adjustment cannot be stocked in. The rule lives in the shared API (`api.stock.submitMovement`,
 direction IN) and fails the bundle as `BC_MAPPING_INCOMPLETE` ("This bundle is missing production data. Please

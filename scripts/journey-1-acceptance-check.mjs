@@ -159,12 +159,16 @@ assert.equal((await api.stock.item(item.id)).stockPcs, item.stockPcs);
 console.log("PASS Journey 1 short count, permission, reason, max, retry idempotency, cancellation and shared stock");
 
 const extra = await preparePlan();
+// Undo is allowed only before the BC output is sent, so hold the mock clock while it is pending.
+const realNow = Date.now, scannedAt = realNow();
+Date.now = () => scannedAt;
 assert.equal((await submitQty(extra.bundle, 7, "One extra piece packed", admin)).successCount, 1);
 assert.equal(await remaining(extra.orderId), 0);
 assert.equal((await api.stock.item(extra.item.id)).stockPcs, extra.item.stockPcs + 7);
 const [add] = (await scanMoves(extra)).records;
 assert.equal((await api.stock.undoPreview(add.id)).eligibility.canUndo, true);
 await api.stock.undoStockMovement({ stockMovementId: add.id, reasonCode: "WRONG_QUANTITY" });
+Date.now = realNow;
 await assert.rejects(async () => api.stock.undoStockMovement({ stockMovementId: add.id, reasonCode: "WRONG_QUANTITY" }), /latest eligible/);
 const restored = await api.stock.lookupBundle(extra.bundle.bundleCode);
 assert.deepEqual([restored.status, restored.piecesCount], ["QR_GENERATED", 6]);

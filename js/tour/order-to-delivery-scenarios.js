@@ -189,10 +189,15 @@ const retry = {
 
 const undo = {
   id: "stock-movement-undo", no: "1.22", title: "Undo an incorrect scan",
-  persona: "Admin", role: "Admin", app: "Web", setup: setupDelivery("stocked"), start: stockDetail,
-  goal: "Post a compensating movement with a reason and keep the original movement in history.",
+  persona: "Admin", role: "Admin", app: "Web", start: stockDetail,
+  goal: "Return a bundle scanned out by mistake. A Stock In already posted to Business Central can no longer be undone.",
+  async setup(context) {
+    await setupDelivery("stocked")(context);
+    const bundle = await api.stock.lookupBundle(delivery.bundleCode);
+    if (bundle.status === "IN_STOCK") await api.stock.submitMovement("OUT", [bundle.id], context.user);
+  },
   steps: [
-    click("stock-undo", "Open Undo to review the projected balance.", appear("stock-undo-reason")),
+    click("stock-undo", "This bundle was stocked out by mistake. Open Undo to review the projected balance.", appear("stock-undo-reason")),
     input("stock-undo-reason", "Choose Wrong item scanned.", "WRONG_ITEM_SCANNED"),
     click("stock-post-undo", "Post Undo and check the updated stock and history.", event("stock:undone")),
   ],

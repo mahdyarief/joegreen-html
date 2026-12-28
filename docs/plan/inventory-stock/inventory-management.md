@@ -378,7 +378,7 @@ The last row retains the original allocation. The new allocation adds 24 to the 
 
 - [x] (2026-12-28) Share preview rules from js/api/stock-bundle-quantity.js between js/pages/inventories/inventory-movement-modal.js and mobile/screens/review.js. Show Full or Custom, label PCS, actual, reason, inventory delta and SO return per bundle. Enforce existing permission, eligible status and product maximum again at submit. Preserve the same QR.
 - [x] (2026-12-28) In js/api/stock.js apply changes only to successful receipts. Cancel, invalid edits and failed rows leave stock and SO unchanged. Retry failed rows only. Show actual and returned PCS in receipts and link movement history to bundle, actor, time, reason and before/after quantities.
-- [ ] Verify js/api/stock-movement-actions.js reverses an eligible edit once. Reject undo after lane lock or when the released quantity is already committed elsewhere. Stock Out must preserve receipt history.
+- [x] (2026-12-28, scripts/stock-undo-check.mjs) Verify js/api/stock-movement-actions.js reverses an eligible edit once. Reject undo after lane lock or when the released quantity is already committed elsewhere. Stock Out must preserve receipt history.
 
 #### Regression and handoff
 

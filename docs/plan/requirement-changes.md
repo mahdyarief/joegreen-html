@@ -13,6 +13,10 @@ How to record a change:
 
 ## Log
 
+### 2026-12-28 — Undo stops after BC posting
+
+User decision. INV-01. The prototype follows the backend: a Stock In can be undone only while its BC production output is still pending and unsent. After that, correct the count from Adjustment. History shows why an undo is blocked. Journey 1.22 now undoes a mistaken Stock Out.
+
 ### 2026-12-28 — Stock In reconciliation proposal
 
 [Internal review](../../journal/2026-12-28.md) · INV-02, INV-03, INV-04. [Implementation sequence and linked menu tasks](inventory-stock/inventory-management.md#stock-in-reconciliation-implementation-plan). Prototype reconciliation implemented. Owner approved 1A, 2A and 3A. Summary replaces the scanner shortcut. See the linked menu tasks and journal for verification.

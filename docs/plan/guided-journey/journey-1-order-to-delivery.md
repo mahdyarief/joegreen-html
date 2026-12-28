@@ -25,7 +25,7 @@ Part of [Guided journeys](README.md). The [workflow](#end-to-end-workflow) maps 
 | 1.19 | Stock in a bundle with extra pieces | Loading Team | Mobile | Complete the receipt for four of three planned pieces with a reason. The original SO allocation is unchanged | INV-02, SYNC-05 |
 | 1.20 | Reject unknown and duplicate QR codes | Loading Team | Mobile | Reject an unknown code and a repeat of an eligible code before submitting a stock movement | INV-01, SYNC-02 |
 | 1.21 | Retry failed BC production output | Admin | Web | Post the existing output entry to its Production Order without a repeat stock movement | INV-01, SYNC-10 |
-| 1.22 | Undo an incorrect scan | Admin | Web | Record a reason and post a compensating movement | INV-01, §7.1 |
+| 1.22 | Undo an incorrect scan | Admin | Web | Undo a mistaken Stock Out with a reason and a compensating movement | INV-01, §7.1 |
 | 1.23 | Trace a shortfall in Planning Monitor | Admin | Web | Expand the allocation from 1.18 and see one piece returned to the same SO. Direct Start prepares the shortfall | INV-02, PRD-02 |
 | 1.24 | Review a closed SO audit record | Admin | Web | Find the order under Closed and open its audit history | PRD-02 |
 | 1.25 | Trace a bundle in Scan History | Admin | Web | Find the exact bundle, actor, quantity and plan reference. Date and user filters are available | INV-01 |
@@ -178,7 +178,7 @@ flowchart TD
         POSTED(["BC production output tercatat"])
         UNDO{"Koreksi scan terakhir?"}
         REVERSE["1.22 · Undo yang eligible + alasan<br/>movement kompensasi"]
-        LOCKED["Undo diblok bila lane terkunci, scan tidak terakhir,<br/>stok kurang, atau shortfall sudah direncanakan ulang"]
+        LOCKED["Undo diblok bila output sudah diproses BC, lane terkunci, scan tidak terakhir,<br/>stok kurang, atau shortfall sudah direncanakan ulang"]
         ADJUST(["Repack / recut / broken panel → Journey 2"])
         ACCESS(["Role / akses scanner → Journey 3"])
         SCAN -->|QR tidak eligible| BAD --> SCAN

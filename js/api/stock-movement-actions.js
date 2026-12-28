@@ -55,6 +55,7 @@ function undoCandidate(id) {
   const bundle = bundles.find(row => row.id === movement?.BundleId);
   const item = items.find(row => row.id === movement?.ItemId);
   if (!movement || !item) throw new Error("Movement not found.");
+  settleOutput(movement.bcProductionEntryOutbox, movement.id);
   const direction = movement.movementType === "IN" ? "OUT" : "IN";
   const quantityAfter = item.stockPcs + (direction === "IN" ? movement.qty : -movement.qty);
   const first = bundle && inventoryMovements.find(row => row.BundleId === bundle.id);
@@ -64,6 +65,8 @@ function undoCandidate(id) {
   const blockedReasonMessage = !auth.has("inventory.stock_movement.undo") ? "Undo permission required."
     : !bundle || movement.undoOf || movement.undoneBy || first !== movement ? "Only the latest eligible scan for a bundle can be undone."
     : bundle.adjustedBy || movement.adjustmentDeduction ? "This movement belongs to an adjustment."
+    // Backend StockMovementUndoEligibilityHelper: only an unsent output can be cancelled.
+    : !["PENDING", "CANCELLED", undefined].includes(movement.bcProductionEntryOutbox?.status) ? "Business Central processing or delivery evidence prevents this undo."
     : bundle.validationLocked ? "This lane has already been validated."
     : quantityAfter < 0 ? "There are insufficient pieces to undo this Stock In."
     : returned && (!line || line.qtyRemainingToPlan < returned) ? "The Sales Order shortfall has already been planned."
@@ -96,7 +99,6 @@ export function undoStockMovement({ stockMovementId, reasonCode, note = "" }) {
   if (blockedReasonMessage) throw new Error(blockedReasonMessage);
   if (!Object.hasOwn(undoReasons, reasonCode)) throw new Error("Select a reason.");
   if (note.trim().length > 255) throw new Error("Note must not exceed 255 characters.");
-  settleOutput(movement.bcProductionEntryOutbox, movement.id);
   const compensation = writeStockMovement({ ...bundle, piecesCount: movement.qty }, item, direction, auth.user, {
     undoOf: { id: movement.id, movementCode: movement.movementCode }, undoReasonCode: reasonCode, undoNote: note.trim(),
   });
@@ -105,8 +107,9 @@ export function undoStockMovement({ stockMovementId, reasonCode, note = "" }) {
   bundle.hasBeenStockedIn = movement.previouslyStockedIn ?? (bundle.status === "IN_STOCK" || bundle.status === "STOCK_OUT");
   if (movement.quantityChange) bundle.piecesCount = movement.quantityChange.previous;
   if (returned) { line.qtyRemainingToPlan -= returned; line.qtyProductionPlanned += returned; }
-  if (movement.bcProductionEntryOutbox && movement.bcProductionEntryOutbox.status !== "SUCCESS") {
+  if (movement.bcProductionEntryOutbox) {
     movement.bcProductionEntryOutbox.status = "CANCELLED";
+    settleBcPushRun(movement.bcProductionEntryOutbox.runId, "CANCELLED");
   }
   return delay(compensation);
 }
