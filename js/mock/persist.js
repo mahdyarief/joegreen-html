@@ -249,10 +249,11 @@ export function restoreMockSnapshot(snapshot) {
     addReplacementClaimSample(master, { orders, salesOrders, orderLogs }, replacementClaims);
   }
   if (formats.has(snapshot.seed) && snapshot.seed < 24) addFullYardWireBlock(master, { plannings, items, bundles });
-  if (snapshot.seed < 27) applyFullYardExtraSample({ plannings, bundles });
   applyFullYardCementTypes(plannings);
   restorePanelDescriptions();
   applyDefaultPacking(plannings);
+  // Same order as staging-data.js: a different key order would save the whole plan as changed.
+  if (snapshot.seed < 27) applyFullYardExtraSample({ plannings, bundles });
   applyBcProductionLaneSamples(plannings);
   return true;
 }

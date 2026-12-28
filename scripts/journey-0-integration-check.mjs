@@ -131,7 +131,7 @@ await assert.rejects(api.projects.update(project.id, { maxLoadsPerOrder: 31 }), 
 await assert.rejects(api.panelTypes.create(draftType), /permission/);
 assert.deepEqual((await api.orders.availableProducts({ fulfillmentMethod: "SELF_COLLECTION" })).data.map(row => row.id), [productId]);
 const deliveryDate = firstAvailableCollectionDate(await api.orders.config(), false);
-const order = { ProjectId: project.id, fulfillmentMethod: "DELIVERY", TruckId: stagedOrder.TruckId, customerPoBase: bsoNo,
+const order = { ProjectId: project.id, fulfillmentMethod: "DELIVERY", TruckId: stagedOrder.TruckId, customerPoBase: "JOURNEY-0-QA",
   deliveryStartDate: deliveryDate, deliveryEndDate: deliveryDate, orderCreationMode: "COMBINE",
   items: [{ ProductMasterId: productId, lengthMm: stagedOrder.Items[0].lengthMm, quantity: 1 }] };
 await assert.rejects(api.orders.create({ ...order, truckCount: 31 }), /Maximum 30 loads/);
