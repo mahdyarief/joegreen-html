@@ -41,7 +41,7 @@ function laneSources(lane) {
       { title: "PLANNED", render: source => quantity(source.plannedBundles, source.plannedPcs) },
       { title: "STOCK-IN", render: source => quantity(source.stockInBundles, source.stockInPcs) },
       { title: "PENDING", render: source => quantity(source.pendingCodes.length, source.pendingPcs) },
-      { title: "CUSTOM QTY RETURN", render: s => s.customReturn ?? "—" },
+      { title: "QTY CHANGE RETURN", render: s => s.customReturn ?? "—" },
       { title: "ADJUSTMENT RETURN", render: s => s.adjustmentReturn ?? "—" },
       { title: "LANE RETURN", render: s => s.validationReturn ?? "—" },
       { title: "RETURNED TO SO (PCS)", render: source => source.returnedPcs ?? "—" },

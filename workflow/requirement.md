@@ -329,7 +329,7 @@ Repack and recut result QR labels are available in the same mobile **Adjustment*
 Workers with `inventory.qr_batch.print` can print the generated labels directly from this detail, including when
 opened from the Adjustment list (user feedback 2026-12-12). Crushing alone produces no new label.
 
-**Owner decision 2026-12-28, superseding the scanner shortcut.** Start repacking, recutting and crushing from Adjustment. Use Custom quantity in Stock In Summary for a count correction on the same QR. A mixed adjustment keeps only original-length results against the SO. Return the uncovered original PCS once. Shorter results enter separate inventory on receipt. Record a reason for recutting, crushing or a short repack.
+**Owner decision 2026-12-28, superseding the scanner shortcut.** Start repacking, recutting and crushing from Adjustment. Use Adjust quantity in Stock In Summary for a count correction on the same QR (label renamed from Custom quantity by owner decision 2026-12-28). A mixed adjustment keeps only original-length results against the SO. Return the uncovered original PCS once. Shorter results enter separate inventory on receipt. Record a reason for recutting, crushing or a short repack.
 
 Acceptance: repack a stocked plan bundle 6 → 5 in the app; the source becomes `INVALID`, the new 5-pc QR scans in,
 live stock equals the physical count on web and app, and the record shows on the web Adjustment list. Open the

@@ -96,7 +96,7 @@ export default function Review(ctx) {
     return html`<div class="packed-details ml-9">
       <p data-packed-line="${bundle.id}" class="text-xs ${changed ? "font-semibold text-amber-800" : "text-neutral-60"}">${packedLine(bundle)}</p>
       <details class="mt-1" ${edits[bundle.id] ? "open" : ""}>
-        <summary class="cursor-pointer list-none text-[13px] font-semibold text-green-600" data-tour="stock-change-quantity">Custom quantity</summary>
+        <summary class="cursor-pointer list-none text-[13px] font-semibold text-green-600" data-tour="stock-change-quantity">Adjust quantity</summary>
         <div class="mt-2">${bundleQuantityEditor(bundle, edits[bundle.id], { mobile: true })}
           <p class="mt-1 text-xs text-red-600" role="alert" data-reason-error hidden>Enter a reason for changing the bundle quantity.</p></div>
       </details></div>`;

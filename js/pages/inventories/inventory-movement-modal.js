@@ -54,7 +54,7 @@ function openMovement(direction, onDone, chain, savedAdjustment = null) {
       { title: "PLANNING / LANE", render: r => html`${r.ProductionPlanning?.code ?? r.Batch?.batchCode ?? "—"}${small(`${r.Lane?.laneCode ?? "—"} · ${r.bcProdOrderNo || "BC —"}`)}` },
       { title: "PCS / BUNDLE", render: r => html`${r.piecesCount}${r.packingInstruction ? small(r.packingInstruction) : ""}` },
     ];
-    if (selected.some(b => b.canChangeQuantity)) columns.push({ title: "CUSTOM QUANTITY", className: "w-[21rem] min-w-[20rem]", render: r => bundleQuantityEditor(r, edits[r.id], { max: Number.isFinite(r.maxPackedPieces) ? r.maxPackedPieces : null }) || "—" });
+    if (selected.some(b => b.canChangeQuantity)) columns.push({ title: "ADJUST QUANTITY", className: "w-[21rem] min-w-[20rem]", render: r => bundleQuantityEditor(r, edits[r.id], { max: Number.isFinite(r.maxPackedPieces) ? r.maxPackedPieces : null }) || "—" });
     return columns.map(c => ({ ...c, headerClassName: c.className ?? "", className: `align-top! ${c.className ?? ""}` }));
   };
   function render() {

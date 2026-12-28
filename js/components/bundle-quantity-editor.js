@@ -34,7 +34,7 @@ export function bundleQuantityEditor(bundle, edit, { mobile = false, max } = {})
     ${preview}
     </div>`;
   return html`<details class="group space-y-2" data-bundle-quantity="${bundle.id}" data-original-pcs="${bundle.piecesCount}">
-    <summary class="flex cursor-pointer list-none items-center gap-1 text-sm font-semibold" data-tour="stock-adjust-quantity">Custom quantity${icon("chevronDown", 'class="size-4 shrink-0 text-muted-foreground group-open:rotate-180"')}</summary>
+    <summary class="flex cursor-pointer list-none items-center gap-1 text-sm font-semibold" data-tour="stock-adjust-quantity">Adjust quantity${icon("chevronDown", 'class="size-4 shrink-0 text-muted-foreground group-open:rotate-180"')}</summary>
     <p class="text-xs text-muted-foreground" data-planned-line>Planned ${bundle.piecesCount} pcs · packed <span data-packed-pcs>${actual}</span> pcs${hasMax ? ` · maximum ${max} per bundle` : ""}</p>
     <div class="grid grid-cols-[7rem_minmax(0,1fr)] gap-3">${packed}${reason}</div>
     ${preview}

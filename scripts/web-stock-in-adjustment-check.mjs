@@ -322,7 +322,7 @@ async function scenarioNoRepackPermission(pick) {
     await page.click('[data-tour="stock-web-next"]');
     await page.waitForSelector("[data-movement-summary]", 15000);
     assert.equal(await page.count("[data-bundle-quantity]"), 0, "web: no quantity editor without inventory.repacking.create");
-    assert.doesNotMatch(await page.text("#selected thead"), /CUSTOM QUANTITY/, "web: no Custom quantity column when no bundle can be changed");
+    assert.doesNotMatch(await page.text("#selected thead"), /ADJUST QUANTITY/, "web: no Adjust quantity column when no bundle can be changed");
     await page.goto("/inventories/adjustment");
     await sleep(600);
     assert.equal(await page.count("#add-adjustment"), 0, "web: no Add Adjustment button without inventory.repacking.create");
@@ -483,6 +483,7 @@ async function scenarioSummaryLayout(rows) {
     for (const row of rows) await scanWeb(page, row.code);
     await page.click('[data-tour="stock-web-next"]');
     await page.waitForSelector('[data-tour="stock-adjust-quantity"]');
+    assert.match(await page.text("#selected thead"), /ADJUST QUANTITY/, "web: Adjust quantity column is shown when a bundle can be changed");
     await page.click('[data-tour="stock-adjust-quantity"]');
     await sleep(300);
     const layout = await page.evaluate(`(() => {
