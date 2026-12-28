@@ -65,6 +65,46 @@ try {
   assert.match(reportText, /"status":"DRAFT"/, "report must show Reserved (Draft)");
   console.log("PASS report shows Reserved (Draft)");
 
+  // The planning code opens the same detail as View detail; the arrow only toggles products.
+  const listed = await page.evaluate(`(async () => {
+    const { api } = await import("/js/api.js");
+    const { data } = await api.productionPlannings.list({ pageSize: 100 });
+    return [data.find(row => row.id === ${JSON.stringify(draftId)}), data.find(row => row.status === "PROCESSED" && row.plannedProducts.length)]
+      .map(row => ({ id: row.id, code: row.code, status: row.status }));
+  })()`);
+  assert.deepEqual(listed.map(row => row.status), ["DRAFT", "PROCESSED"]);
+  for (const { id, code, status } of listed) {
+    await page.goto(`/inventories/production-planning?search=${code}`);
+    const link = `#plans td:first-child a[href="#/inventories/production-planning/${id}"]`;
+    const arrow = `[data-plan-products="${id}"]`;
+    await page.waitForSelector(link);
+    assert.equal(await page.text(link), code);
+    assert.equal(await page.evaluate(`document.querySelector('#plans a[title="View detail"]').hash === document.querySelector(${JSON.stringify(link)}).hash`), true);
+    if (process.env.JG_PLAN_LIST_SCREENSHOT_DIR) await page.screenshot(`${process.env.JG_PLAN_LIST_SCREENSHOT_DIR}/list-${status.toLowerCase()}-1440.png`, { fullPage: false });
+    const before = await page.url();
+    for (const hidden of [true, false]) {
+      await page.click(arrow);
+      assert.equal(await page.evaluate(`document.getElementById("plan-products-${id}").hidden`), hidden, "arrow toggles products");
+    }
+    assert.equal(await page.url(), before, "arrow does not navigate");
+    assert.equal(await page.evaluate(`(() => {
+      const products = document.getElementById("plan-products-${id}");
+      document.querySelector(${JSON.stringify(link)}).click();
+      return products.hidden;
+    })()`), false, "code click does not toggle products");
+    await page.waitFor(`location.hash === "#/inventories/production-planning/${id}" && document.querySelector("main")?.innerText.includes(${JSON.stringify(code)}) && !document.querySelector("#plans")`);
+  }
+  const denied = await page.evaluate(`(async () => {
+    const { auth } = await import("/js/auth.js");
+    const { renderPlanListCode } = await import("/js/pages/inventories/production-planning-list-products.js");
+    const has = auth.has;
+    auth.has = code => code !== "inventory.production_planning.read";
+    try { return String(renderPlanListCode({ id: "x", code: "PP-X", plannedProducts: [] })); } finally { auth.has = has; }
+  })()`);
+  assert.match(denied, /PP-X<\/span>/);
+  assert.doesNotMatch(denied, /<a\b/, "no code link without the detail permission");
+  console.log("PASS planning code opens the Draft and Processed detail; arrow still toggles products; no link without permission");
+
   // Verify new plan same slot: yard enabled, sources locked (slotLocked)
   await page.goto("/inventories/production-planning/add");
   await page.waitForSelector("#selection-date");

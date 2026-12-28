@@ -7,6 +7,13 @@ import { delay, fail } from "./_util.js";
 
 const MOCK_RESET_TOKEN = "valid-token";
 
+// Current permissions of a role in Role Management, implied ones included. Null when the role no longer exists.
+export function rolePermissions(roleId) {
+  const profile = profileFor(roles.find((r) => r.id === roleId && !r.deletedAt));
+  const implied = (id) => [id, ...(permissions.find((p) => p.id === id)?.implies ?? [])];
+  return profile && [...new Set(profile.permissions.flatMap(implied))];
+}
+
 export const auth = {
   login({ email, password }) {
     const u = users.find((x) => x.email === email && x.password === password);
@@ -21,9 +28,8 @@ export const auth = {
     const role = roles.find((r) => r.id === roleId && !r.deletedAt);
     const profile = profileFor(role);
     if (!profile) return fail("Role not found");
-    const implied = (id) => [id, ...(permissions.find((p) => p.id === id)?.implies ?? [])];
     return delay({ ...profile, email: users.find(user => user.RoleId === roleId)?.email,
-      permissions: [...new Set(profile.permissions.flatMap(implied))] });
+      permissions: rolePermissions(roleId) });
   },
   // Mock only: preview an assigned customer's ordering session.
   async demoAccount(id) {

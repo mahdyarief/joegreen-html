@@ -207,7 +207,7 @@ export function mountStockIn(el, initialReport, laneId, poLineId) {
         const printed = bundles.filter(bundle => bundle.printedAt).length;
         return html`<div class="flex gap-2" data-lane-qr="${lane.id}">
             <button type="button" class="btn" data-variant="outline" data-bundle-qr="${lane.id}">View Bundle QR</button>
-            ${mayPrint ? html`<button type="button" class="btn" data-variant="outline" data-print-qr aria-label="Print QR for lane ${laneLabel(lane)}" ${bundles.some(bundle => bundle.printable) ? "" : "disabled"}>Print QR</button>` : ""}
+            ${mayPrint && ["QR_GENERATED", "QR_PRINTED"].includes(lane.laneStatus) ? html`<button type="button" class="btn" data-variant="outline" data-print-qr aria-label="Print QR for lane ${laneLabel(lane)}" ${bundles.some(bundle => bundle.printable) ? "" : "disabled"}>Print QR</button>` : ""}
           </div>
           <p class="mt-1 text-xs">${generated}/${bundles.length} Generated · ${printed}/${generated} Printed</p>`;
       } },

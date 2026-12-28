@@ -1,5 +1,6 @@
 import { html } from "../../lib/dom.js";
 import { icon } from "../../lib/icons.js";
+import { auth } from "../../auth.js";
 import { formatPlanningCount } from "./planning-shared.js";
 
 export function renderPlanListCode(plan) {
@@ -7,7 +8,9 @@ export function renderPlanListCode(plan) {
     ${plan.plannedProducts.length ? html`<button type="button" class="btn group p-1" data-variant="ghost"
       data-plan-products="${plan.id}" aria-controls="plan-products-${plan.id}" aria-expanded="true"
       aria-label="Toggle products for ${plan.code}">${icon("chevronDown", 'class="size-4 group-aria-expanded:rotate-180"')}</button>` : ""}
-    <span title="${plan.code}">${plan.code}</span>
+    ${auth.has("inventory.production_planning.read")
+      ? html`<a class="text-primary underline underline-offset-4" href="#/inventories/production-planning/${plan.id}" title="${plan.code}">${plan.code}</a>`
+      : html`<span title="${plan.code}">${plan.code}</span>`}
   </div>`;
 }
 

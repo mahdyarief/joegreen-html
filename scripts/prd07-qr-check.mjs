@@ -163,8 +163,16 @@ try {
     await page.click(`dialog.alert-dialog button[value="${answer}"]`);
     await sleep(800);
   };
+  // Owner decision 2026-12-28: a lane row offers Print QR only while its status is QR Generated or QR Printed.
+  const rowButtons = () => page.evaluate(`[...document.querySelectorAll("[data-lane-qr]")].map((cell) => {
+    const print = cell.querySelector("[data-print-qr]");
+    return [cell.closest("tr").querySelector("[data-expand]").textContent.trim(), cell.closest("tr").cells[5].innerText.trim(),
+      print ? (print.disabled ? "disabled" : "enabled") : "none", Boolean(cell.querySelector("[data-bundle-qr]"))];
+  })`);
   await page.waitForSelector(rowPrint, 30000);
-  assert.equal(await page.count("[data-lane-qr] [data-print-qr]"), target.lanes, "every lane row has Print QR");
+  const freshRows = await rowButtons();
+  assert.equal(freshRows.length, target.lanes);
+  assert(freshRows.every(([, status, print]) => status === "QR Generated" && print === "enabled"), "every QR Generated lane row has Print QR");
   const row = await page.evaluate(`(() => { const button = document.querySelector('${rowPrint}');
     return { text: button.textContent.trim(), aria: button.getAttribute("aria-label"), lane: button.closest("tr").querySelector("[data-expand]").textContent.trim() }; })()`);
   assert.equal(row.text, "Print QR");
@@ -211,6 +219,35 @@ try {
   assert.deepEqual(await printedIds(), laneIds, "row button marks only its lane");
   console.log("PASS lane row prints the lane; SO dialog prints and downloads only its source");
 
+  // On Checking with labels still unprinted: no row button, but View Bundle QR can print the rest.
+  const checking = await page.evaluate(`(async () => {
+    const { api } = await import("/js/api.js");
+    const { auth } = await import("/js/auth.js");
+    const report = await api.productionPlanReports.get(${JSON.stringify(target.id)});
+    const lane = report.lanes.find((row) => row.id !== ${JSON.stringify(target.laneId)} && report.qrBundles.filter((bundle) => bundle.laneId === row.id).length > 1);
+    const ids = report.qrBundles.filter((bundle) => bundle.laneId === lane.id).map((bundle) => bundle.id);
+    await api.productionPlanReports.markQrPrinted(report.id, [ids[0]]);
+    const { results } = await api.stock.submitMovement("IN", [ids[0]], auth.user);
+    location.hash = "#/inventories/production-plan-report";
+    return { laneId: lane.id, ids, results };
+  })()`);
+  assert.equal(checking.results[0].status, "SUCCESS", JSON.stringify(checking.results));
+  await sleep(1000);
+  await page.evaluate(`location.hash = "#/inventories/production-plan-report/${target.id}?tab=stock-in"`);
+  const checkingCell = `[data-lane-qr="${checking.laneId}"]`;
+  await page.waitForSelector(checkingCell, 30000);
+  assert.match(await page.evaluate(`document.querySelector('${checkingCell}').closest("tr").innerText`), /On Checking/);
+  assert.equal(await page.count(`${checkingCell} [data-print-qr]`), 0, "On Checking row has no Print QR");
+  assert.equal(await page.count("#report-qr-actions [data-print-qr]:enabled, #report-qr-actions [data-download-qr]:enabled"), 2, "All Lanes print and download stay");
+  await page.click(`${checkingCell} [data-bundle-qr]`);
+  await page.waitForSelector("dialog.dialog [data-print-qr]:enabled");
+  assert.match(await page.text("dialog.dialog [data-qr-list]"), /Not Printed/);
+  await page.click("dialog.dialog [data-print-qr]");
+  await confirmPrint("yes");
+  const lanePrinted = (await bundlesOf()).filter((bundle) => bundle.laneId === checking.laneId);
+  assert(lanePrinted.length === checking.ids.length && lanePrinted.every((bundle) => bundle.printedAt), "the dialog prints the remaining labels");
+  console.log("PASS On Checking lane: no row button, remaining labels print from View Bundle QR");
+
   // Narrow screen: the table scrolls inside its own container and the dialog buttons stay reachable.
   const fits = `document.documentElement.scrollWidth <= innerWidth`;
   await page.setViewport(390, 844);
@@ -239,18 +276,33 @@ try {
   await page.evaluate(`(async () => {
     const { plannings } = await import("/js/mock/production-plannings.js");
     const ids = new Set(${JSON.stringify(inLane.map((bundle) => bundle.id))});
-    plannings.find((row) => row.id === ${JSON.stringify(target.id)}).bundles.forEach((bundle) => { if (ids.has(bundle.id)) bundle.bundleCode = null; });
+    plannings.find((row) => row.id === ${JSON.stringify(target.id)}).bundles.forEach((bundle) => { if (ids.has(bundle.id)) { bundle.bundleCode = null; bundle.qrPrintedAt = null; } });
     location.hash = "#/inventories/production-plan-report";
   })()`);
   await sleep(1000);
   await page.evaluate(`location.hash = "#/inventories/production-plan-report/${target.id}?tab=stock-in"`);
-  await page.waitForSelector(rowPrint, 30000);
-  assert(await page.disabled(rowPrint), "row Print QR is disabled without printable labels");
-  assert.equal(await page.count("[data-lane-qr] [data-print-qr]:disabled"), 1, "other lanes stay printable");
+  await page.waitForSelector(`[data-lane-qr="${target.laneId}"]`, 30000);
+  assert.equal(await page.count(rowPrint), 0, "no row Print QR before the labels are generated");
+  for (const [lane, status, print] of await rowButtons()) {
+    assert.equal(print, ["QR Generated", "QR Printed"].includes(status) ? "enabled" : "none", `${lane} ${status}`);
+  }
   await page.click(`[data-source-qr="${target.poLineId}"]`);
   await page.waitForSelector("dialog.dialog [data-print-qr]");
   assert.equal(await page.count("dialog.dialog [data-print-qr]:disabled, dialog.dialog [data-download-qr]:disabled"), 2, "SO Print and Download are disabled without printable labels");
   await page.click("dialog.dialog [data-close-qr]");
+
+  // Every status in one plan, with every label already printed.
+  await page.evaluate(`(async () => {
+    const { plannings } = await import("/js/mock/production-plannings.js");
+    location.hash = "#/inventories/production-plan-report/" + plannings.find((row) => row.code === "PP-20261218-008").id + "?tab=stock-in";
+  })()`);
+  await page.waitFor(`document.querySelectorAll("[data-lane-qr]").length === 6`, 30000);
+  assert.deepEqual(await rowButtons(), [
+    ["01", "Completed", "none", true], ["02", "Not Completed", "none", true], ["03", "On Checking", "none", true],
+    ["04", "QR Printed", "enabled", true], ["05", "QR Printed", "enabled", true], ["06", "QR Printed", "enabled", true],
+  ], "row Print QR follows the lane status");
+  await page.screenshot(`${OUT}/print-qr-status-1440.png`, { fullPage: false });
+  console.log("PASS row Print QR only for QR Generated and QR Printed lanes");
 
   // Without the print permission neither place offers Print.
   await page.evaluate(`(async () => {
