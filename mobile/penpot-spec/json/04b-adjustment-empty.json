@@ -1,0 +1,2440 @@
+{
+ "board": {
+  "id": "95b0b30c-8459-801c-8009-149b2a046017",
+  "name": "04b · Adjustment · Empty — Mobile Scanner v2",
+  "x": 1326,
+  "y": 2760
+ },
+ "stats": {
+  "shapeCount": 60,
+  "typeCounts": {
+   "board": 15,
+   "text": 12,
+   "group": 8,
+   "rectangle": 8,
+   "path": 15,
+   "ellipse": 2
+  },
+  "colors": {
+   "#fbfbfb": 1,
+   "#d3d3d8": 5,
+   "#0c0c26": 3,
+   "#777682": 17,
+   "#ffffff": 6,
+   "#ececec": 2,
+   "#3bb047": 5,
+   "#1f7a2b": 1
+  },
+  "fonts": {
+   "DM Sans 15/600 lh=1.3": 1,
+   "DM Sans 24/700 lh=1.3": 1,
+   "DM Sans 13/400 lh=1.3": 1,
+   "DM Sans 15/400 lh=1.3": 2,
+   "DM Sans 16/700 lh=1.3": 1,
+   "DM Sans 13/400 lh=1.45": 1,
+   "DM Sans 17/700 lh=1.3": 1,
+   "DM Sans 11/500 lh=1.3": 3,
+   "DM Sans 11/700 lh=1.3": 1
+  },
+  "texts": [
+   {
+    "path": "/04b · Adjustment · Empty — Mobile Scanner v2/status-bar/9:41",
+    "characters": "9:41",
+    "font": "DM Sans 15/600"
+   },
+   {
+    "path": "/04b · Adjustment · Empty — Mobile Scanner v2/header/Adjustment",
+    "characters": "Adjustment",
+    "font": "DM Sans 24/700"
+   },
+   {
+    "path": "/04b · Adjustment · Empty — Mobile Scanner v2/header/Repacking, recutting and crushin",
+    "characters": "Repacking, recutting and crushing",
+    "font": "DM Sans 13/400"
+   },
+   {
+    "path": "/04b · Adjustment · Empty — Mobile Scanner v2/content/searches/search/Search by new item code",
+    "characters": "Search by new item code",
+    "font": "DM Sans 15/400"
+   },
+   {
+    "path": "/04b · Adjustment · Empty — Mobile Scanner v2/content/searches/search/Search by source item code",
+    "characters": "Search by source item code",
+    "font": "DM Sans 15/400"
+   },
+   {
+    "path": "/04b · Adjustment · Empty — Mobile Scanner v2/content/empty-state/No adjustments found.",
+    "characters": "No adjustments found.",
+    "font": "DM Sans 16/700"
+   },
+   {
+    "path": "/04b · Adjustment · Empty — Mobile Scanner v2/content/empty-state/Try adjusting your search.",
+    "characters": "Try adjusting your search.",
+    "font": "DM Sans 13/400"
+   },
+   {
+    "path": "/04b · Adjustment · Empty — Mobile Scanner v2/bottom-bar/button / Add Adjustment/Add Adjustment",
+    "characters": "Add Adjustment",
+    "font": "DM Sans 17/700"
+   },
+   {
+    "path": "/04b · Adjustment · Empty — Mobile Scanner v2/tab-bar/tab / Home/Home",
+    "characters": "Home",
+    "font": "DM Sans 11/500"
+   },
+   {
+    "path": "/04b · Adjustment · Empty — Mobile Scanner v2/tab-bar/tab / Planning/Planning",
+    "characters": "Planning",
+    "font": "DM Sans 11/500"
+   },
+   {
+    "path": "/04b · Adjustment · Empty — Mobile Scanner v2/tab-bar/tab / Adjustment/Adjustment",
+    "characters": "Adjustment",
+    "font": "DM Sans 11/700"
+   },
+   {
+    "path": "/04b · Adjustment · Empty — Mobile Scanner v2/tab-bar/tab / Profile/Profile",
+    "characters": "Profile",
+    "font": "DM Sans 11/500"
+   }
+  ]
+ },
+ "tree": {
+  "id": "95b0b30c-8459-801c-8009-149b2a046017",
+  "name": "04b · Adjustment · Empty — Mobile Scanner v2",
+  "type": "board",
+  "x": 1326,
+  "y": 2760,
+  "w": 390,
+  "h": 844,
+  "px": 1326,
+  "py": 2760,
+  "bx": 1326,
+  "by": 2760,
+  "fills": [
+   {
+    "color": "#fbfbfb"
+   }
+  ],
+  "strokes": [
+   {
+    "color": "#d3d3d8",
+    "width": 1,
+    "style": "solid",
+    "alignment": "inner"
+   }
+  ],
+  "radius": {
+   "tl": 36,
+   "tr": 36,
+   "br": 36,
+   "bl": 36
+  },
+  "clipContent": true,
+  "flex": {
+   "dir": "column",
+   "wrap": "nowrap",
+   "alignItems": "stretch",
+   "alignContent": "stretch",
+   "justifyItems": null,
+   "justifyContent": "start",
+   "rowGap": 0,
+   "columnGap": 0,
+   "verticalPadding": 0,
+   "horizontalPadding": 0,
+   "topPadding": 0,
+   "rightPadding": 0,
+   "bottomPadding": 0,
+   "leftPadding": 0,
+   "paddingType": "simple",
+   "horizontalSizing": "fix",
+   "verticalSizing": "fix"
+  },
+  "children": [
+   {
+    "id": "95b0b30c-8459-801c-8009-149b2a04601c",
+    "name": "status-bar",
+    "type": "board",
+    "x": 1326,
+    "y": 2760,
+    "w": 390,
+    "h": 44,
+    "px": 0,
+    "py": 0,
+    "bx": 0,
+    "by": 0,
+    "fills": [],
+    "strokes": [],
+    "clipContent": false,
+    "flex": {
+     "dir": "row",
+     "wrap": "nowrap",
+     "alignItems": "center",
+     "alignContent": "stretch",
+     "justifyItems": null,
+     "justifyContent": "start",
+     "rowGap": 0,
+     "columnGap": 0,
+     "verticalPadding": 0,
+     "horizontalPadding": 28,
+     "topPadding": 0,
+     "rightPadding": 28,
+     "bottomPadding": 0,
+     "leftPadding": 28,
+     "paddingType": "simple",
+     "horizontalSizing": "fill",
+     "verticalSizing": "fix"
+    },
+    "layoutChild": {
+     "absolute": false,
+     "zIndex": 0,
+     "horizontalSizing": "fill",
+     "verticalSizing": "fix",
+     "alignSelf": "auto",
+     "verticalMargin": 0,
+     "horizontalMargin": 0,
+     "topMargin": 0,
+     "rightMargin": 0,
+     "bottomMargin": 0,
+     "leftMargin": 0,
+     "marginType": "simple",
+     "maxWidth": null,
+     "minWidth": null,
+     "maxHeight": null,
+     "minHeight": null
+    },
+    "children": [
+     {
+      "id": "95b0b30c-8459-801c-8009-149b2a046063",
+      "name": "9:41",
+      "type": "text",
+      "x": 1354,
+      "y": 2772,
+      "w": 28,
+      "h": 20,
+      "px": 28,
+      "py": 12,
+      "bx": 28,
+      "by": 12,
+      "fills": [
+       {
+        "color": "#0c0c26"
+       }
+      ],
+      "strokes": [],
+      "layoutChild": {
+       "absolute": false,
+       "zIndex": 0,
+       "horizontalSizing": "fix",
+       "verticalSizing": "fix",
+       "alignSelf": "auto",
+       "verticalMargin": 0,
+       "horizontalMargin": 0,
+       "topMargin": 0,
+       "rightMargin": 0,
+       "bottomMargin": 0,
+       "leftMargin": 0,
+       "marginType": "simple",
+       "maxWidth": null,
+       "minWidth": null,
+       "maxHeight": null,
+       "minHeight": null
+      },
+      "text": {
+       "characters": "9:41",
+       "fontFamily": "DM Sans",
+       "fontSize": "15",
+       "fontWeight": "600",
+       "fontStyle": "normal",
+       "lineHeight": "1.3",
+       "letterSpacing": "0",
+       "align": "left",
+       "direction": "ltr",
+       "textDecoration": "none",
+       "textTransform": "none",
+       "verticalAlign": null,
+       "growType": "auto-width"
+      }
+     }
+    ]
+   },
+   {
+    "id": "95b0b30c-8459-801c-8009-149b2a04601b",
+    "name": "header",
+    "type": "board",
+    "x": 1326,
+    "y": 2804,
+    "w": 390,
+    "h": 71,
+    "px": 0,
+    "py": 44,
+    "bx": 0,
+    "by": 44,
+    "fills": [],
+    "strokes": [],
+    "clipContent": false,
+    "flex": {
+     "dir": "column",
+     "wrap": "nowrap",
+     "alignItems": "start",
+     "alignContent": "stretch",
+     "justifyItems": null,
+     "justifyContent": "start",
+     "rowGap": 2,
+     "columnGap": 2,
+     "verticalPadding": 8,
+     "horizontalPadding": 20,
+     "topPadding": 8,
+     "rightPadding": 20,
+     "bottomPadding": 12,
+     "leftPadding": 20,
+     "paddingType": "multiple",
+     "horizontalSizing": "fill",
+     "verticalSizing": "auto"
+    },
+    "layoutChild": {
+     "absolute": false,
+     "zIndex": 0,
+     "horizontalSizing": "fill",
+     "verticalSizing": "auto",
+     "alignSelf": "auto",
+     "verticalMargin": 0,
+     "horizontalMargin": 0,
+     "topMargin": 0,
+     "rightMargin": 0,
+     "bottomMargin": 0,
+     "leftMargin": 0,
+     "marginType": "simple",
+     "maxWidth": null,
+     "minWidth": null,
+     "maxHeight": null,
+     "minHeight": null
+    },
+    "children": [
+     {
+      "id": "95b0b30c-8459-801c-8009-149b2a046062",
+      "name": "Adjustment",
+      "type": "text",
+      "x": 1346,
+      "y": 2812,
+      "w": 350,
+      "h": 32,
+      "px": 20,
+      "py": 8,
+      "bx": 20,
+      "by": 8,
+      "fills": [
+       {
+        "color": "#0c0c26"
+       }
+      ],
+      "strokes": [],
+      "layoutChild": {
+       "absolute": false,
+       "zIndex": 0,
+       "horizontalSizing": "fill",
+       "verticalSizing": "fix",
+       "alignSelf": "auto",
+       "verticalMargin": 0,
+       "horizontalMargin": 0,
+       "topMargin": 0,
+       "rightMargin": 0,
+       "bottomMargin": 0,
+       "leftMargin": 0,
+       "marginType": "simple",
+       "maxWidth": null,
+       "minWidth": null,
+       "maxHeight": null,
+       "minHeight": null
+      },
+      "text": {
+       "characters": "Adjustment",
+       "fontFamily": "DM Sans",
+       "fontSize": "24",
+       "fontWeight": "700",
+       "fontStyle": "normal",
+       "lineHeight": "1.3",
+       "letterSpacing": "0",
+       "align": "left",
+       "direction": "ltr",
+       "textDecoration": "none",
+       "textTransform": "none",
+       "verticalAlign": null,
+       "growType": "auto-height"
+      }
+     },
+     {
+      "id": "95b0b30c-8459-801c-8009-149b2a046061",
+      "name": "Repacking, recutting and crushin",
+      "type": "text",
+      "x": 1346,
+      "y": 2846,
+      "w": 350,
+      "h": 17,
+      "px": 20,
+      "py": 42,
+      "bx": 20,
+      "by": 42,
+      "fills": [
+       {
+        "color": "#777682"
+       }
+      ],
+      "strokes": [],
+      "layoutChild": {
+       "absolute": false,
+       "zIndex": 0,
+       "horizontalSizing": "fill",
+       "verticalSizing": "fix",
+       "alignSelf": "auto",
+       "verticalMargin": 0,
+       "horizontalMargin": 0,
+       "topMargin": 0,
+       "rightMargin": 0,
+       "bottomMargin": 0,
+       "leftMargin": 0,
+       "marginType": "simple",
+       "maxWidth": null,
+       "minWidth": null,
+       "maxHeight": null,
+       "minHeight": null
+      },
+      "text": {
+       "characters": "Repacking, recutting and crushing",
+       "fontFamily": "DM Sans",
+       "fontSize": "13",
+       "fontWeight": "400",
+       "fontStyle": "normal",
+       "lineHeight": "1.3",
+       "letterSpacing": "0",
+       "align": "left",
+       "direction": "ltr",
+       "textDecoration": "none",
+       "textTransform": "none",
+       "verticalAlign": null,
+       "growType": "auto-height"
+      }
+     }
+    ]
+   },
+   {
+    "id": "95b0b30c-8459-801c-8009-149b2a04601a",
+    "name": "content",
+    "type": "board",
+    "x": 1326,
+    "y": 2875,
+    "w": 390,
+    "h": 573,
+    "px": 0,
+    "py": 115,
+    "bx": 0,
+    "by": 115,
+    "fills": [],
+    "strokes": [],
+    "clipContent": true,
+    "flex": {
+     "dir": "column",
+     "wrap": "nowrap",
+     "alignItems": "start",
+     "alignContent": "stretch",
+     "justifyItems": null,
+     "justifyContent": "start",
+     "rowGap": 12,
+     "columnGap": 12,
+     "verticalPadding": 0,
+     "horizontalPadding": 20,
+     "topPadding": 0,
+     "rightPadding": 20,
+     "bottomPadding": 0,
+     "leftPadding": 20,
+     "paddingType": "simple",
+     "horizontalSizing": "fill",
+     "verticalSizing": "fill"
+    },
+    "layoutChild": {
+     "absolute": false,
+     "zIndex": 0,
+     "horizontalSizing": "fill",
+     "verticalSizing": "fill",
+     "alignSelf": "auto",
+     "verticalMargin": 0,
+     "horizontalMargin": 0,
+     "topMargin": 0,
+     "rightMargin": 0,
+     "bottomMargin": 0,
+     "leftMargin": 0,
+     "marginType": "simple",
+     "maxWidth": null,
+     "minWidth": null,
+     "maxHeight": null,
+     "minHeight": null
+    },
+    "children": [
+     {
+      "id": "95b0b30c-8459-801c-8009-149b2a04603d",
+      "name": "searches",
+      "type": "board",
+      "x": 1346,
+      "y": 2875,
+      "w": 350,
+      "h": 104,
+      "px": 20,
+      "py": 0,
+      "bx": 20,
+      "by": 0,
+      "fills": [],
+      "strokes": [],
+      "clipContent": false,
+      "flex": {
+       "dir": "column",
+       "wrap": "nowrap",
+       "alignItems": "start",
+       "alignContent": "stretch",
+       "justifyItems": null,
+       "justifyContent": "start",
+       "rowGap": 8,
+       "columnGap": 8,
+       "verticalPadding": 0,
+       "horizontalPadding": 0,
+       "topPadding": 0,
+       "rightPadding": 0,
+       "bottomPadding": 0,
+       "leftPadding": 0,
+       "paddingType": "simple",
+       "horizontalSizing": "fill",
+       "verticalSizing": "auto"
+      },
+      "layoutChild": {
+       "absolute": false,
+       "zIndex": 0,
+       "horizontalSizing": "fill",
+       "verticalSizing": "auto",
+       "alignSelf": "auto",
+       "verticalMargin": 0,
+       "horizontalMargin": 0,
+       "topMargin": 0,
+       "rightMargin": 0,
+       "bottomMargin": 0,
+       "leftMargin": 0,
+       "marginType": "simple",
+       "maxWidth": null,
+       "minWidth": null,
+       "maxHeight": null,
+       "minHeight": null
+      },
+      "children": [
+       {
+        "id": "95b0b30c-8459-801c-8009-149b2a046056",
+        "name": "search",
+        "type": "board",
+        "x": 1346,
+        "y": 2875,
+        "w": 350,
+        "h": 48,
+        "px": 0,
+        "py": 0,
+        "bx": 0,
+        "by": 0,
+        "fills": [
+         {
+          "color": "#ffffff"
+         }
+        ],
+        "strokes": [
+         {
+          "color": "#d3d3d8",
+          "width": 1,
+          "style": "solid",
+          "alignment": "inner"
+         }
+        ],
+        "radius": {
+         "tl": 12,
+         "tr": 12,
+         "br": 12,
+         "bl": 12
+        },
+        "clipContent": false,
+        "flex": {
+         "dir": "row",
+         "wrap": "nowrap",
+         "alignItems": "center",
+         "alignContent": "stretch",
+         "justifyItems": null,
+         "justifyContent": "start",
+         "rowGap": 8,
+         "columnGap": 8,
+         "verticalPadding": 0,
+         "horizontalPadding": 16,
+         "topPadding": 0,
+         "rightPadding": 16,
+         "bottomPadding": 0,
+         "leftPadding": 16,
+         "paddingType": "simple",
+         "horizontalSizing": "fill",
+         "verticalSizing": "fix"
+        },
+        "layoutChild": {
+         "absolute": false,
+         "zIndex": 0,
+         "horizontalSizing": "fill",
+         "verticalSizing": "fix",
+         "alignSelf": "auto",
+         "verticalMargin": 0,
+         "horizontalMargin": 0,
+         "topMargin": 0,
+         "rightMargin": 0,
+         "bottomMargin": 0,
+         "leftMargin": 0,
+         "marginType": "simple",
+         "maxWidth": null,
+         "minWidth": null,
+         "maxHeight": null,
+         "minHeight": null
+        },
+        "children": [
+         {
+          "id": "95b0b30c-8459-801c-8009-149b2a04605d",
+          "name": "icon / search",
+          "type": "group",
+          "x": 1362,
+          "y": 2889,
+          "w": 20,
+          "h": 20,
+          "px": 16,
+          "py": 14,
+          "bx": 16,
+          "by": 14,
+          "fills": [],
+          "strokes": [],
+          "layoutChild": {
+           "absolute": false,
+           "zIndex": 0,
+           "horizontalSizing": "fix",
+           "verticalSizing": "fix",
+           "alignSelf": "auto",
+           "verticalMargin": 0,
+           "horizontalMargin": 0,
+           "topMargin": 0,
+           "rightMargin": 0,
+           "bottomMargin": 0,
+           "leftMargin": 0,
+           "marginType": "simple",
+           "maxWidth": null,
+           "minWidth": null,
+           "maxHeight": null,
+           "minHeight": null
+          },
+          "children": [
+           {
+            "id": "95b0b30c-8459-801c-8009-149b2a04605e",
+            "name": "base-background",
+            "type": "rectangle",
+            "x": 1362,
+            "y": 2889,
+            "w": 20,
+            "h": 20,
+            "px": 0,
+            "py": 0,
+            "bx": 0,
+            "by": 0,
+            "visible": false,
+            "hidden": true,
+            "fills": [],
+            "strokes": []
+           },
+           {
+            "id": "95b0b30c-8459-801c-8009-149b2a04605f",
+            "name": "svg-path",
+            "type": "path",
+            "x": 1364.5,
+            "y": 2891.5,
+            "w": 12.27,
+            "h": 12.27,
+            "px": 2.5,
+            "py": 2.5,
+            "bx": 2.5,
+            "by": 2.5,
+            "fills": [],
+            "strokes": [
+             {
+              "color": "#777682",
+              "width": 1.25,
+              "style": "solid",
+              "alignment": "center",
+              "capStart": "round",
+              "capEnd": "round"
+             }
+            ]
+           },
+           {
+            "id": "95b0b30c-8459-801c-8009-149b2a046060",
+            "name": "svg-path",
+            "type": "path",
+            "x": 1375.21,
+            "y": 2902.21,
+            "w": 4.29,
+            "h": 4.29,
+            "px": 13.21,
+            "py": 13.21,
+            "bx": 13.21,
+            "by": 13.21,
+            "fills": [],
+            "strokes": [
+             {
+              "color": "#777682",
+              "width": 1.25,
+              "style": "solid",
+              "alignment": "center",
+              "capStart": "round",
+              "capEnd": "round"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "id": "95b0b30c-8459-801c-8009-149b2a04605c",
+          "name": "Search by new item code",
+          "type": "text",
+          "x": 1390,
+          "y": 2889,
+          "w": 290,
+          "h": 20,
+          "px": 44,
+          "py": 14,
+          "bx": 44,
+          "by": 14,
+          "fills": [
+           {
+            "color": "#777682"
+           }
+          ],
+          "strokes": [],
+          "layoutChild": {
+           "absolute": false,
+           "zIndex": 0,
+           "horizontalSizing": "fill",
+           "verticalSizing": "fix",
+           "alignSelf": "auto",
+           "verticalMargin": 0,
+           "horizontalMargin": 0,
+           "topMargin": 0,
+           "rightMargin": 0,
+           "bottomMargin": 0,
+           "leftMargin": 0,
+           "marginType": "simple",
+           "maxWidth": null,
+           "minWidth": null,
+           "maxHeight": null,
+           "minHeight": null
+          },
+          "text": {
+           "characters": "Search by new item code",
+           "fontFamily": "DM Sans",
+           "fontSize": "15",
+           "fontWeight": "400",
+           "fontStyle": "normal",
+           "lineHeight": "1.3",
+           "letterSpacing": "0",
+           "align": "left",
+           "direction": "ltr",
+           "textDecoration": "none",
+           "textTransform": "none",
+           "verticalAlign": null,
+           "growType": "auto-height"
+          }
+         }
+        ]
+       },
+       {
+        "id": "95b0b30c-8459-801c-8009-149b2a046055",
+        "name": "search",
+        "type": "board",
+        "x": 1346,
+        "y": 2931,
+        "w": 350,
+        "h": 48,
+        "px": 0,
+        "py": 56,
+        "bx": 0,
+        "by": 56,
+        "fills": [
+         {
+          "color": "#ffffff"
+         }
+        ],
+        "strokes": [
+         {
+          "color": "#d3d3d8",
+          "width": 1,
+          "style": "solid",
+          "alignment": "inner"
+         }
+        ],
+        "radius": {
+         "tl": 12,
+         "tr": 12,
+         "br": 12,
+         "bl": 12
+        },
+        "clipContent": false,
+        "flex": {
+         "dir": "row",
+         "wrap": "nowrap",
+         "alignItems": "center",
+         "alignContent": "stretch",
+         "justifyItems": null,
+         "justifyContent": "start",
+         "rowGap": 8,
+         "columnGap": 8,
+         "verticalPadding": 0,
+         "horizontalPadding": 16,
+         "topPadding": 0,
+         "rightPadding": 16,
+         "bottomPadding": 0,
+         "leftPadding": 16,
+         "paddingType": "simple",
+         "horizontalSizing": "fill",
+         "verticalSizing": "fix"
+        },
+        "layoutChild": {
+         "absolute": false,
+         "zIndex": 0,
+         "horizontalSizing": "fill",
+         "verticalSizing": "fix",
+         "alignSelf": "auto",
+         "verticalMargin": 0,
+         "horizontalMargin": 0,
+         "topMargin": 0,
+         "rightMargin": 0,
+         "bottomMargin": 0,
+         "leftMargin": 0,
+         "marginType": "simple",
+         "maxWidth": null,
+         "minWidth": null,
+         "maxHeight": null,
+         "minHeight": null
+        },
+        "children": [
+         {
+          "id": "95b0b30c-8459-801c-8009-149b2a046058",
+          "name": "icon / search",
+          "type": "group",
+          "x": 1362,
+          "y": 2945,
+          "w": 20,
+          "h": 20,
+          "px": 16,
+          "py": 14,
+          "bx": 16,
+          "by": 14,
+          "fills": [],
+          "strokes": [],
+          "layoutChild": {
+           "absolute": false,
+           "zIndex": 0,
+           "horizontalSizing": "fix",
+           "verticalSizing": "fix",
+           "alignSelf": "auto",
+           "verticalMargin": 0,
+           "horizontalMargin": 0,
+           "topMargin": 0,
+           "rightMargin": 0,
+           "bottomMargin": 0,
+           "leftMargin": 0,
+           "marginType": "simple",
+           "maxWidth": null,
+           "minWidth": null,
+           "maxHeight": null,
+           "minHeight": null
+          },
+          "children": [
+           {
+            "id": "95b0b30c-8459-801c-8009-149b2a046059",
+            "name": "base-background",
+            "type": "rectangle",
+            "x": 1362,
+            "y": 2945,
+            "w": 20,
+            "h": 20,
+            "px": 0,
+            "py": 0,
+            "bx": 0,
+            "by": 0,
+            "visible": false,
+            "hidden": true,
+            "fills": [],
+            "strokes": []
+           },
+           {
+            "id": "95b0b30c-8459-801c-8009-149b2a04605a",
+            "name": "svg-path",
+            "type": "path",
+            "x": 1364.5,
+            "y": 2947.5,
+            "w": 12.27,
+            "h": 12.27,
+            "px": 2.5,
+            "py": 2.5,
+            "bx": 2.5,
+            "by": 2.5,
+            "fills": [],
+            "strokes": [
+             {
+              "color": "#777682",
+              "width": 1.25,
+              "style": "solid",
+              "alignment": "center",
+              "capStart": "round",
+              "capEnd": "round"
+             }
+            ]
+           },
+           {
+            "id": "95b0b30c-8459-801c-8009-149b2a04605b",
+            "name": "svg-path",
+            "type": "path",
+            "x": 1375.21,
+            "y": 2958.21,
+            "w": 4.29,
+            "h": 4.29,
+            "px": 13.21,
+            "py": 13.21,
+            "bx": 13.21,
+            "by": 13.21,
+            "fills": [],
+            "strokes": [
+             {
+              "color": "#777682",
+              "width": 1.25,
+              "style": "solid",
+              "alignment": "center",
+              "capStart": "round",
+              "capEnd": "round"
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "id": "95b0b30c-8459-801c-8009-149b2a046057",
+          "name": "Search by source item code",
+          "type": "text",
+          "x": 1390,
+          "y": 2945,
+          "w": 290,
+          "h": 20,
+          "px": 44,
+          "py": 14,
+          "bx": 44,
+          "by": 14,
+          "fills": [
+           {
+            "color": "#777682"
+           }
+          ],
+          "strokes": [],
+          "layoutChild": {
+           "absolute": false,
+           "zIndex": 0,
+           "horizontalSizing": "fill",
+           "verticalSizing": "fix",
+           "alignSelf": "auto",
+           "verticalMargin": 0,
+           "horizontalMargin": 0,
+           "topMargin": 0,
+           "rightMargin": 0,
+           "bottomMargin": 0,
+           "leftMargin": 0,
+           "marginType": "simple",
+           "maxWidth": null,
+           "minWidth": null,
+           "maxHeight": null,
+           "minHeight": null
+          },
+          "text": {
+           "characters": "Search by source item code",
+           "fontFamily": "DM Sans",
+           "fontSize": "15",
+           "fontWeight": "400",
+           "fontStyle": "normal",
+           "lineHeight": "1.3",
+           "letterSpacing": "0",
+           "align": "left",
+           "direction": "ltr",
+           "textDecoration": "none",
+           "textTransform": "none",
+           "verticalAlign": null,
+           "growType": "auto-height"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "95b0b30c-8459-801c-8009-149b2a398834",
+      "name": "empty-state",
+      "type": "board",
+      "x": 1346,
+      "y": 2991,
+      "w": 350,
+      "h": 180,
+      "px": 20,
+      "py": 116,
+      "bx": 20,
+      "by": 116,
+      "fills": [],
+      "strokes": [],
+      "clipContent": false,
+      "flex": {
+       "dir": "column",
+       "wrap": "nowrap",
+       "alignItems": "center",
+       "alignContent": "stretch",
+       "justifyItems": null,
+       "justifyContent": "start",
+       "rowGap": 10,
+       "columnGap": 10,
+       "verticalPadding": 40,
+       "horizontalPadding": 24,
+       "topPadding": 40,
+       "rightPadding": 24,
+       "bottomPadding": 24,
+       "leftPadding": 24,
+       "paddingType": "multiple",
+       "horizontalSizing": "fill",
+       "verticalSizing": "auto"
+      },
+      "layoutChild": {
+       "absolute": false,
+       "zIndex": 0,
+       "horizontalSizing": "fill",
+       "verticalSizing": "auto",
+       "alignSelf": "auto",
+       "verticalMargin": 0,
+       "horizontalMargin": 0,
+       "topMargin": 0,
+       "rightMargin": 0,
+       "bottomMargin": 0,
+       "leftMargin": 0,
+       "marginType": "simple",
+       "maxWidth": null,
+       "minWidth": null,
+       "maxHeight": null,
+       "minHeight": null
+      },
+      "children": [
+       {
+        "id": "95b0b30c-8459-801c-8009-149b2a66163a",
+        "name": "icon / cube",
+        "type": "group",
+        "x": 1493,
+        "y": 3031,
+        "w": 56,
+        "h": 56,
+        "px": 147,
+        "py": 40,
+        "bx": 147,
+        "by": 40,
+        "fills": [],
+        "strokes": [],
+        "layoutChild": {
+         "absolute": false,
+         "zIndex": 0,
+         "horizontalSizing": "fix",
+         "verticalSizing": "fix",
+         "alignSelf": "auto",
+         "verticalMargin": 0,
+         "horizontalMargin": 0,
+         "topMargin": 0,
+         "rightMargin": 0,
+         "bottomMargin": 0,
+         "leftMargin": 0,
+         "marginType": "simple",
+         "maxWidth": null,
+         "minWidth": null,
+         "maxHeight": null,
+         "minHeight": null
+        },
+        "children": [
+         {
+          "id": "95b0b30c-8459-801c-8009-149b2a682b0c",
+          "name": "base-background",
+          "type": "rectangle",
+          "x": 1493,
+          "y": 3031,
+          "w": 56,
+          "h": 56,
+          "px": 0,
+          "py": 0,
+          "bx": 0,
+          "by": 0,
+          "visible": false,
+          "hidden": true,
+          "fills": [],
+          "strokes": []
+         },
+         {
+          "id": "95b0b30c-8459-801c-8009-149b2a6849c7",
+          "name": "svg-path",
+          "type": "path",
+          "x": 1500,
+          "y": 3036.25,
+          "w": 42,
+          "h": 45.49,
+          "px": 7,
+          "py": 5.25,
+          "bx": 7,
+          "by": 5.25,
+          "fills": [],
+          "strokes": [
+           {
+            "color": "#d3d3d8",
+            "width": 3.5,
+            "style": "solid",
+            "alignment": "center",
+            "capStart": "round",
+            "capEnd": "round"
+           }
+          ]
+         },
+         {
+          "id": "95b0b30c-8459-801c-8009-149b2a6849c8",
+          "name": "svg-path",
+          "type": "path",
+          "x": 1500.55,
+          "y": 3047.84,
+          "w": 40.91,
+          "h": 33.91,
+          "px": 7.55,
+          "py": 16.84,
+          "bx": 7.55,
+          "by": 16.84,
+          "fills": [],
+          "strokes": [
+           {
+            "color": "#d3d3d8",
+            "width": 3.5,
+            "style": "solid",
+            "alignment": "center",
+            "capStart": "round",
+            "capEnd": "round"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "id": "95b0b30c-8459-801c-8009-149b2a8577c0",
+        "name": "No adjustments found.",
+        "type": "text",
+        "x": 1370,
+        "y": 3097,
+        "w": 302,
+        "h": 21,
+        "px": 24,
+        "py": 106,
+        "bx": 24,
+        "by": 106,
+        "fills": [
+         {
+          "color": "#0c0c26"
+         }
+        ],
+        "strokes": [],
+        "layoutChild": {
+         "absolute": false,
+         "zIndex": 0,
+         "horizontalSizing": "fill",
+         "verticalSizing": "fix",
+         "alignSelf": "auto",
+         "verticalMargin": 0,
+         "horizontalMargin": 0,
+         "topMargin": 0,
+         "rightMargin": 0,
+         "bottomMargin": 0,
+         "leftMargin": 0,
+         "marginType": "simple",
+         "maxWidth": null,
+         "minWidth": null,
+         "maxHeight": null,
+         "minHeight": null
+        },
+        "text": {
+         "characters": "No adjustments found.",
+         "fontFamily": "DM Sans",
+         "fontSize": "16",
+         "fontWeight": "700",
+         "fontStyle": "normal",
+         "lineHeight": "1.3",
+         "letterSpacing": "0",
+         "align": "center",
+         "direction": "ltr",
+         "textDecoration": "none",
+         "textTransform": "none",
+         "verticalAlign": null,
+         "growType": "auto-height"
+        }
+       },
+       {
+        "id": "95b0b30c-8459-801c-8009-149b2a9e378b",
+        "name": "Try adjusting your search.",
+        "type": "text",
+        "x": 1370,
+        "y": 3128,
+        "w": 302,
+        "h": 19,
+        "px": 24,
+        "py": 137,
+        "bx": 24,
+        "by": 137,
+        "fills": [
+         {
+          "color": "#777682"
+         }
+        ],
+        "strokes": [],
+        "layoutChild": {
+         "absolute": false,
+         "zIndex": 0,
+         "horizontalSizing": "fill",
+         "verticalSizing": "fix",
+         "alignSelf": "auto",
+         "verticalMargin": 0,
+         "horizontalMargin": 0,
+         "topMargin": 0,
+         "rightMargin": 0,
+         "bottomMargin": 0,
+         "leftMargin": 0,
+         "marginType": "simple",
+         "maxWidth": null,
+         "minWidth": null,
+         "maxHeight": null,
+         "minHeight": null
+        },
+        "text": {
+         "characters": "Try adjusting your search.",
+         "fontFamily": "DM Sans",
+         "fontSize": "13",
+         "fontWeight": "400",
+         "fontStyle": "normal",
+         "lineHeight": "1.45",
+         "letterSpacing": "0",
+         "align": "center",
+         "direction": "ltr",
+         "textDecoration": "none",
+         "textTransform": "none",
+         "verticalAlign": null,
+         "growType": "auto-height"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "95b0b30c-8459-801c-8009-149b2a046019",
+    "name": "bottom-bar",
+    "type": "board",
+    "x": 1326,
+    "y": 3448,
+    "w": 390,
+    "h": 80,
+    "px": 0,
+    "py": 688,
+    "bx": 0,
+    "by": 688,
+    "fills": [
+     {
+      "color": "#ffffff"
+     }
+    ],
+    "strokes": [
+     {
+      "color": "#ececec",
+      "width": 1,
+      "style": "solid",
+      "alignment": "inner"
+     }
+    ],
+    "clipContent": false,
+    "flex": {
+     "dir": "column",
+     "wrap": "nowrap",
+     "alignItems": "start",
+     "alignContent": "stretch",
+     "justifyItems": null,
+     "justifyContent": "start",
+     "rowGap": 0,
+     "columnGap": 0,
+     "verticalPadding": 12,
+     "horizontalPadding": 20,
+     "topPadding": 12,
+     "rightPadding": 20,
+     "bottomPadding": 12,
+     "leftPadding": 20,
+     "paddingType": "simple",
+     "horizontalSizing": "fill",
+     "verticalSizing": "auto"
+    },
+    "layoutChild": {
+     "absolute": false,
+     "zIndex": 0,
+     "horizontalSizing": "fill",
+     "verticalSizing": "auto",
+     "alignSelf": "auto",
+     "verticalMargin": 0,
+     "horizontalMargin": 0,
+     "topMargin": 0,
+     "rightMargin": 0,
+     "bottomMargin": 0,
+     "leftMargin": 0,
+     "marginType": "simple",
+     "maxWidth": null,
+     "minWidth": null,
+     "maxHeight": null,
+     "minHeight": null
+    },
+    "children": [
+     {
+      "id": "95b0b30c-8459-801c-8009-149b2a046037",
+      "name": "button / Add Adjustment",
+      "type": "board",
+      "x": 1346,
+      "y": 3460,
+      "w": 350,
+      "h": 56,
+      "px": 20,
+      "py": 12,
+      "bx": 20,
+      "by": 12,
+      "fills": [
+       {
+        "color": "#3bb047"
+       }
+      ],
+      "strokes": [],
+      "radius": {
+       "tl": 12,
+       "tr": 12,
+       "br": 12,
+       "bl": 12
+      },
+      "clipContent": false,
+      "flex": {
+       "dir": "row",
+       "wrap": "nowrap",
+       "alignItems": "center",
+       "alignContent": "stretch",
+       "justifyItems": null,
+       "justifyContent": "center",
+       "rowGap": 8,
+       "columnGap": 8,
+       "verticalPadding": 0,
+       "horizontalPadding": 20,
+       "topPadding": 0,
+       "rightPadding": 20,
+       "bottomPadding": 0,
+       "leftPadding": 20,
+       "paddingType": "simple",
+       "horizontalSizing": "fill",
+       "verticalSizing": "fix"
+      },
+      "layoutChild": {
+       "absolute": false,
+       "zIndex": 0,
+       "horizontalSizing": "fill",
+       "verticalSizing": "fix",
+       "alignSelf": "auto",
+       "verticalMargin": 0,
+       "horizontalMargin": 0,
+       "topMargin": 0,
+       "rightMargin": 0,
+       "bottomMargin": 0,
+       "leftMargin": 0,
+       "marginType": "simple",
+       "maxWidth": null,
+       "minWidth": null,
+       "maxHeight": null,
+       "minHeight": null
+      },
+      "children": [
+       {
+        "id": "95b0b30c-8459-801c-8009-149b2a046039",
+        "name": "icon / add",
+        "type": "group",
+        "x": 1438.5,
+        "y": 3478,
+        "w": 20,
+        "h": 20,
+        "px": 92.5,
+        "py": 18,
+        "bx": 92.5,
+        "by": 18,
+        "fills": [],
+        "strokes": [],
+        "layoutChild": {
+         "absolute": false,
+         "zIndex": 0,
+         "horizontalSizing": "fix",
+         "verticalSizing": "fix",
+         "alignSelf": "auto",
+         "verticalMargin": 0,
+         "horizontalMargin": 0,
+         "topMargin": 0,
+         "rightMargin": 0,
+         "bottomMargin": 0,
+         "leftMargin": 0,
+         "marginType": "simple",
+         "maxWidth": null,
+         "minWidth": null,
+         "maxHeight": null,
+         "minHeight": null
+        },
+        "children": [
+         {
+          "id": "95b0b30c-8459-801c-8009-149b2a04603a",
+          "name": "base-background",
+          "type": "rectangle",
+          "x": 1438.5,
+          "y": 3478,
+          "w": 20,
+          "h": 20,
+          "px": 0,
+          "py": 0,
+          "bx": 0,
+          "by": 0,
+          "visible": false,
+          "hidden": true,
+          "fills": [],
+          "strokes": []
+         },
+         {
+          "id": "95b0b30c-8459-801c-8009-149b2a04603b",
+          "name": "svg-path",
+          "type": "path",
+          "x": 1442.88,
+          "y": 3482.37,
+          "w": 11.25,
+          "h": 11.25,
+          "px": 4.38,
+          "py": 4.38,
+          "bx": 4.38,
+          "by": 4.38,
+          "fills": [],
+          "strokes": [
+           {
+            "color": "#ffffff",
+            "width": 1.25,
+            "style": "solid",
+            "alignment": "center",
+            "capStart": "round",
+            "capEnd": "round"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "id": "95b0b30c-8459-801c-8009-149b2a046038",
+        "name": "Add Adjustment",
+        "type": "text",
+        "x": 1466.5,
+        "y": 3476.5,
+        "w": 137,
+        "h": 23,
+        "px": 120.5,
+        "py": 16.5,
+        "bx": 120.5,
+        "by": 16.5,
+        "fills": [
+         {
+          "color": "#ffffff"
+         }
+        ],
+        "strokes": [],
+        "layoutChild": {
+         "absolute": false,
+         "zIndex": 0,
+         "horizontalSizing": "fix",
+         "verticalSizing": "fix",
+         "alignSelf": "auto",
+         "verticalMargin": 0,
+         "horizontalMargin": 0,
+         "topMargin": 0,
+         "rightMargin": 0,
+         "bottomMargin": 0,
+         "leftMargin": 0,
+         "marginType": "simple",
+         "maxWidth": null,
+         "minWidth": null,
+         "maxHeight": null,
+         "minHeight": null
+        },
+        "text": {
+         "characters": "Add Adjustment",
+         "fontFamily": "DM Sans",
+         "fontSize": "17",
+         "fontWeight": "700",
+         "fontStyle": "normal",
+         "lineHeight": "1.3",
+         "letterSpacing": "0",
+         "align": "left",
+         "direction": "ltr",
+         "textDecoration": "none",
+         "textTransform": "none",
+         "verticalAlign": null,
+         "growType": "auto-width"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "95b0b30c-8459-801c-8009-149b2a046018",
+    "name": "tab-bar",
+    "type": "board",
+    "x": 1326,
+    "y": 3528,
+    "w": 390,
+    "h": 76,
+    "px": 0,
+    "py": 768,
+    "bx": 0,
+    "by": 768,
+    "fills": [
+     {
+      "color": "#ffffff"
+     }
+    ],
+    "strokes": [
+     {
+      "color": "#ececec",
+      "width": 1,
+      "style": "solid",
+      "alignment": "inner"
+     }
+    ],
+    "clipContent": false,
+    "flex": {
+     "dir": "row",
+     "wrap": "nowrap",
+     "alignItems": "center",
+     "alignContent": "stretch",
+     "justifyItems": null,
+     "justifyContent": "start",
+     "rowGap": 0,
+     "columnGap": 0,
+     "verticalPadding": 8,
+     "horizontalPadding": 8,
+     "topPadding": 8,
+     "rightPadding": 8,
+     "bottomPadding": 20,
+     "leftPadding": 8,
+     "paddingType": "multiple",
+     "horizontalSizing": "fill",
+     "verticalSizing": "fix"
+    },
+    "layoutChild": {
+     "absolute": false,
+     "zIndex": 0,
+     "horizontalSizing": "fill",
+     "verticalSizing": "fix",
+     "alignSelf": "auto",
+     "verticalMargin": 0,
+     "horizontalMargin": 0,
+     "topMargin": 0,
+     "rightMargin": 0,
+     "bottomMargin": 0,
+     "leftMargin": 0,
+     "marginType": "simple",
+     "maxWidth": null,
+     "minWidth": null,
+     "maxHeight": null,
+     "minHeight": null
+    },
+    "children": [
+     {
+      "id": "95b0b30c-8459-801c-8009-149b2a046020",
+      "name": "tab / Home",
+      "type": "board",
+      "x": 1334,
+      "y": 3536,
+      "w": 93.5,
+      "h": 48,
+      "px": 8,
+      "py": 8,
+      "bx": 8,
+      "by": 8,
+      "fills": [],
+      "strokes": [],
+      "clipContent": false,
+      "flex": {
+       "dir": "column",
+       "wrap": "nowrap",
+       "alignItems": "center",
+       "alignContent": "stretch",
+       "justifyItems": null,
+       "justifyContent": "center",
+       "rowGap": 4,
+       "columnGap": 4,
+       "verticalPadding": 0,
+       "horizontalPadding": 0,
+       "topPadding": 0,
+       "rightPadding": 0,
+       "bottomPadding": 0,
+       "leftPadding": 0,
+       "paddingType": "simple",
+       "horizontalSizing": "fill",
+       "verticalSizing": "fix"
+      },
+      "layoutChild": {
+       "absolute": false,
+       "zIndex": 0,
+       "horizontalSizing": "fill",
+       "verticalSizing": "fix",
+       "alignSelf": "auto",
+       "verticalMargin": 0,
+       "horizontalMargin": 0,
+       "topMargin": 0,
+       "rightMargin": 0,
+       "bottomMargin": 0,
+       "leftMargin": 0,
+       "marginType": "simple",
+       "maxWidth": null,
+       "minWidth": null,
+       "maxHeight": null,
+       "minHeight": null
+      },
+      "children": [
+       {
+        "id": "95b0b30c-8459-801c-8009-149b2a046033",
+        "name": "icon / home",
+        "type": "group",
+        "x": 1368.75,
+        "y": 3538.5,
+        "w": 24,
+        "h": 24,
+        "px": 34.75,
+        "py": 2.5,
+        "bx": 34.75,
+        "by": 2.5,
+        "fills": [],
+        "strokes": [],
+        "layoutChild": {
+         "absolute": false,
+         "zIndex": 0,
+         "horizontalSizing": "fix",
+         "verticalSizing": "fix",
+         "alignSelf": "auto",
+         "verticalMargin": 0,
+         "horizontalMargin": 0,
+         "topMargin": 0,
+         "rightMargin": 0,
+         "bottomMargin": 0,
+         "leftMargin": 0,
+         "marginType": "simple",
+         "maxWidth": null,
+         "minWidth": null,
+         "maxHeight": null,
+         "minHeight": null
+        },
+        "children": [
+         {
+          "id": "95b0b30c-8459-801c-8009-149b2a046034",
+          "name": "base-background",
+          "type": "rectangle",
+          "x": 1368.75,
+          "y": 3538.5,
+          "w": 24,
+          "h": 24,
+          "px": 0,
+          "py": 0,
+          "bx": 0,
+          "by": 0,
+          "visible": false,
+          "hidden": true,
+          "fills": [],
+          "strokes": []
+         },
+         {
+          "id": "95b0b30c-8459-801c-8009-149b2a046035",
+          "name": "svg-path",
+          "type": "path",
+          "x": 1372.5,
+          "y": 3548.44,
+          "w": 16.5,
+          "h": 11.81,
+          "px": 3.75,
+          "py": 9.94,
+          "bx": 3.75,
+          "by": 9.94,
+          "fills": [],
+          "strokes": [
+           {
+            "color": "#777682",
+            "width": 1.5,
+            "style": "solid",
+            "alignment": "center",
+            "capStart": "round",
+            "capEnd": "round"
+           }
+          ]
+         },
+         {
+          "id": "95b0b30c-8459-801c-8009-149b2a046036",
+          "name": "svg-path",
+          "type": "path",
+          "x": 1370.25,
+          "y": 3540.75,
+          "w": 21,
+          "h": 9.75,
+          "px": 1.5,
+          "py": 2.25,
+          "bx": 1.5,
+          "by": 2.25,
+          "fills": [],
+          "strokes": [
+           {
+            "color": "#777682",
+            "width": 1.5,
+            "style": "solid",
+            "alignment": "center",
+            "capStart": "round",
+            "capEnd": "round"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "id": "95b0b30c-8459-801c-8009-149b2a046032",
+        "name": "Home",
+        "type": "text",
+        "x": 1365.25,
+        "y": 3566.5,
+        "w": 31,
+        "h": 15,
+        "px": 31.25,
+        "py": 30.5,
+        "bx": 31.25,
+        "by": 30.5,
+        "fills": [
+         {
+          "color": "#777682"
+         }
+        ],
+        "strokes": [],
+        "layoutChild": {
+         "absolute": false,
+         "zIndex": 0,
+         "horizontalSizing": "fix",
+         "verticalSizing": "fix",
+         "alignSelf": "auto",
+         "verticalMargin": 0,
+         "horizontalMargin": 0,
+         "topMargin": 0,
+         "rightMargin": 0,
+         "bottomMargin": 0,
+         "leftMargin": 0,
+         "marginType": "simple",
+         "maxWidth": null,
+         "minWidth": null,
+         "maxHeight": null,
+         "minHeight": null
+        },
+        "text": {
+         "characters": "Home",
+         "fontFamily": "DM Sans",
+         "fontSize": "11",
+         "fontWeight": "500",
+         "fontStyle": "normal",
+         "lineHeight": "1.3",
+         "letterSpacing": "0",
+         "align": "left",
+         "direction": "ltr",
+         "textDecoration": "none",
+         "textTransform": "none",
+         "verticalAlign": null,
+         "growType": "auto-width"
+        }
+       }
+      ]
+     },
+     {
+      "id": "95b0b30c-8459-801c-8009-149b2a04601f",
+      "name": "tab / Planning",
+      "type": "board",
+      "x": 1427.5,
+      "y": 3536,
+      "w": 93.5,
+      "h": 48,
+      "px": 101.5,
+      "py": 8,
+      "bx": 101.5,
+      "by": 8,
+      "fills": [],
+      "strokes": [],
+      "clipContent": false,
+      "flex": {
+       "dir": "column",
+       "wrap": "nowrap",
+       "alignItems": "center",
+       "alignContent": "stretch",
+       "justifyItems": null,
+       "justifyContent": "center",
+       "rowGap": 4,
+       "columnGap": 4,
+       "verticalPadding": 0,
+       "horizontalPadding": 0,
+       "topPadding": 0,
+       "rightPadding": 0,
+       "bottomPadding": 0,
+       "leftPadding": 0,
+       "paddingType": "simple",
+       "horizontalSizing": "fill",
+       "verticalSizing": "fix"
+      },
+      "layoutChild": {
+       "absolute": false,
+       "zIndex": 0,
+       "horizontalSizing": "fill",
+       "verticalSizing": "fix",
+       "alignSelf": "auto",
+       "verticalMargin": 0,
+       "horizontalMargin": 0,
+       "topMargin": 0,
+       "rightMargin": 0,
+       "bottomMargin": 0,
+       "leftMargin": 0,
+       "marginType": "simple",
+       "maxWidth": null,
+       "minWidth": null,
+       "maxHeight": null,
+       "minHeight": null
+      },
+      "children": [
+       {
+        "id": "95b0b30c-8459-801c-8009-149b2a04602e",
+        "name": "icon / cube",
+        "type": "group",
+        "x": 1462.25,
+        "y": 3538.5,
+        "w": 24,
+        "h": 24,
+        "px": 34.75,
+        "py": 2.5,
+        "bx": 34.75,
+        "by": 2.5,
+        "fills": [],
+        "strokes": [],
+        "layoutChild": {
+         "absolute": false,
+         "zIndex": 0,
+         "horizontalSizing": "fix",
+         "verticalSizing": "fix",
+         "alignSelf": "auto",
+         "verticalMargin": 0,
+         "horizontalMargin": 0,
+         "topMargin": 0,
+         "rightMargin": 0,
+         "bottomMargin": 0,
+         "leftMargin": 0,
+         "marginType": "simple",
+         "maxWidth": null,
+         "minWidth": null,
+         "maxHeight": null,
+         "minHeight": null
+        },
+        "children": [
+         {
+          "id": "95b0b30c-8459-801c-8009-149b2a04602f",
+          "name": "base-background",
+          "type": "rectangle",
+          "x": 1462.25,
+          "y": 3538.5,
+          "w": 24,
+          "h": 24,
+          "px": 0,
+          "py": 0,
+          "bx": 0,
+          "by": 0,
+          "visible": false,
+          "hidden": true,
+          "fills": [],
+          "strokes": []
+         },
+         {
+          "id": "95b0b30c-8459-801c-8009-149b2a046030",
+          "name": "svg-path",
+          "type": "path",
+          "x": 1465.25,
+          "y": 3540.75,
+          "w": 18,
+          "h": 19.5,
+          "px": 3,
+          "py": 2.25,
+          "bx": 3,
+          "by": 2.25,
+          "fills": [],
+          "strokes": [
+           {
+            "color": "#777682",
+            "width": 1.5,
+            "style": "solid",
+            "alignment": "center",
+            "capStart": "round",
+            "capEnd": "round"
+           }
+          ]
+         },
+         {
+          "id": "95b0b30c-8459-801c-8009-149b2a046031",
+          "name": "svg-path",
+          "type": "path",
+          "x": 1465.48,
+          "y": 3545.72,
+          "w": 17.53,
+          "h": 14.53,
+          "px": 3.23,
+          "py": 7.22,
+          "bx": 3.23,
+          "by": 7.22,
+          "fills": [],
+          "strokes": [
+           {
+            "color": "#777682",
+            "width": 1.5,
+            "style": "solid",
+            "alignment": "center",
+            "capStart": "round",
+            "capEnd": "round"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "id": "95b0b30c-8459-801c-8009-149b2a04602d",
+        "name": "Planning",
+        "type": "text",
+        "x": 1452.25,
+        "y": 3566.5,
+        "w": 44,
+        "h": 15,
+        "px": 24.75,
+        "py": 30.5,
+        "bx": 24.75,
+        "by": 30.5,
+        "fills": [
+         {
+          "color": "#777682"
+         }
+        ],
+        "strokes": [],
+        "layoutChild": {
+         "absolute": false,
+         "zIndex": 0,
+         "horizontalSizing": "fix",
+         "verticalSizing": "fix",
+         "alignSelf": "auto",
+         "verticalMargin": 0,
+         "horizontalMargin": 0,
+         "topMargin": 0,
+         "rightMargin": 0,
+         "bottomMargin": 0,
+         "leftMargin": 0,
+         "marginType": "simple",
+         "maxWidth": null,
+         "minWidth": null,
+         "maxHeight": null,
+         "minHeight": null
+        },
+        "text": {
+         "characters": "Planning",
+         "fontFamily": "DM Sans",
+         "fontSize": "11",
+         "fontWeight": "500",
+         "fontStyle": "normal",
+         "lineHeight": "1.3",
+         "letterSpacing": "0",
+         "align": "left",
+         "direction": "ltr",
+         "textDecoration": "none",
+         "textTransform": "none",
+         "verticalAlign": null,
+         "growType": "auto-width"
+        }
+       }
+      ]
+     },
+     {
+      "id": "95b0b30c-8459-801c-8009-149b2a04601e",
+      "name": "tab / Adjustment",
+      "type": "board",
+      "x": 1521,
+      "y": 3536,
+      "w": 93.5,
+      "h": 48,
+      "px": 195,
+      "py": 8,
+      "bx": 195,
+      "by": 8,
+      "fills": [],
+      "strokes": [],
+      "clipContent": false,
+      "flex": {
+       "dir": "column",
+       "wrap": "nowrap",
+       "alignItems": "center",
+       "alignContent": "stretch",
+       "justifyItems": null,
+       "justifyContent": "center",
+       "rowGap": 4,
+       "columnGap": 4,
+       "verticalPadding": 0,
+       "horizontalPadding": 0,
+       "topPadding": 0,
+       "rightPadding": 0,
+       "bottomPadding": 0,
+       "leftPadding": 0,
+       "paddingType": "simple",
+       "horizontalSizing": "fill",
+       "verticalSizing": "fix"
+      },
+      "layoutChild": {
+       "absolute": false,
+       "zIndex": 0,
+       "horizontalSizing": "fill",
+       "verticalSizing": "fix",
+       "alignSelf": "auto",
+       "verticalMargin": 0,
+       "horizontalMargin": 0,
+       "topMargin": 0,
+       "rightMargin": 0,
+       "bottomMargin": 0,
+       "leftMargin": 0,
+       "marginType": "simple",
+       "maxWidth": null,
+       "minWidth": null,
+       "maxHeight": null,
+       "minHeight": null
+      },
+      "children": [
+       {
+        "id": "95b0b30c-8459-801c-8009-149b2a046027",
+        "name": "icon / cut",
+        "type": "group",
+        "x": 1555.75,
+        "y": 3538.5,
+        "w": 24,
+        "h": 24,
+        "px": 34.75,
+        "py": 2.5,
+        "bx": 34.75,
+        "by": 2.5,
+        "fills": [],
+        "strokes": [],
+        "layoutChild": {
+         "absolute": false,
+         "zIndex": 0,
+         "horizontalSizing": "fix",
+         "verticalSizing": "fix",
+         "alignSelf": "auto",
+         "verticalMargin": 0,
+         "horizontalMargin": 0,
+         "topMargin": 0,
+         "rightMargin": 0,
+         "bottomMargin": 0,
+         "leftMargin": 0,
+         "marginType": "simple",
+         "maxWidth": null,
+         "minWidth": null,
+         "maxHeight": null,
+         "minHeight": null
+        },
+        "children": [
+         {
+          "id": "95b0b30c-8459-801c-8009-149b2a046028",
+          "name": "base-background",
+          "type": "rectangle",
+          "x": 1555.75,
+          "y": 3538.5,
+          "w": 24,
+          "h": 24,
+          "px": 0,
+          "py": 0,
+          "bx": 0,
+          "by": 0,
+          "visible": false,
+          "hidden": true,
+          "fills": [],
+          "strokes": []
+         },
+         {
+          "id": "95b0b30c-8459-801c-8009-149b2a046029",
+          "name": "svg-circle",
+          "type": "ellipse",
+          "x": 1558,
+          "y": 3543,
+          "w": 5.25,
+          "h": 5.25,
+          "px": 2.25,
+          "py": 4.5,
+          "bx": 2.25,
+          "by": 4.5,
+          "fills": [],
+          "strokes": [
+           {
+            "color": "#3bb047",
+            "width": 1.5,
+            "style": "solid",
+            "alignment": "center",
+            "capStart": "round",
+            "capEnd": "round"
+           }
+          ]
+         },
+         {
+          "id": "95b0b30c-8459-801c-8009-149b2a04602a",
+          "name": "svg-circle",
+          "type": "ellipse",
+          "x": 1558,
+          "y": 3552.75,
+          "w": 5.25,
+          "h": 5.25,
+          "px": 2.25,
+          "py": 14.25,
+          "bx": 2.25,
+          "by": 14.25,
+          "fills": [],
+          "strokes": [
+           {
+            "color": "#3bb047",
+            "width": 1.5,
+            "style": "solid",
+            "alignment": "center",
+            "capStart": "round",
+            "capEnd": "round"
+           }
+          ]
+         },
+         {
+          "id": "95b0b30c-8459-801c-8009-149b2a04602b",
+          "name": "svg-path",
+          "type": "path",
+          "x": 1562.67,
+          "y": 3545.72,
+          "w": 14.65,
+          "h": 8.88,
+          "px": 6.92,
+          "py": 7.22,
+          "bx": 6.92,
+          "by": 7.22,
+          "fills": [],
+          "strokes": [
+           {
+            "color": "#3bb047",
+            "width": 1.5,
+            "style": "solid",
+            "alignment": "center",
+            "capStart": "round",
+            "capEnd": "round"
+           }
+          ]
+         },
+         {
+          "id": "95b0b30c-8459-801c-8009-149b2a04602c",
+          "name": "svg-path",
+          "type": "path",
+          "x": 1562.59,
+          "y": 3546.7,
+          "w": 2.06,
+          "h": 1.41,
+          "px": 6.84,
+          "py": 8.2,
+          "bx": 6.84,
+          "by": 8.2,
+          "fills": [],
+          "strokes": [
+           {
+            "color": "#3bb047",
+            "width": 1.5,
+            "style": "solid",
+            "alignment": "center",
+            "capStart": "round",
+            "capEnd": "round"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "id": "95b0b30c-8459-801c-8009-149b2a046026",
+        "name": "Adjustment",
+        "type": "text",
+        "x": 1535.75,
+        "y": 3566.5,
+        "w": 64,
+        "h": 15,
+        "px": 14.75,
+        "py": 30.5,
+        "bx": 14.75,
+        "by": 30.5,
+        "fills": [
+         {
+          "color": "#1f7a2b"
+         }
+        ],
+        "strokes": [],
+        "layoutChild": {
+         "absolute": false,
+         "zIndex": 0,
+         "horizontalSizing": "fix",
+         "verticalSizing": "fix",
+         "alignSelf": "auto",
+         "verticalMargin": 0,
+         "horizontalMargin": 0,
+         "topMargin": 0,
+         "rightMargin": 0,
+         "bottomMargin": 0,
+         "leftMargin": 0,
+         "marginType": "simple",
+         "maxWidth": null,
+         "minWidth": null,
+         "maxHeight": null,
+         "minHeight": null
+        },
+        "text": {
+         "characters": "Adjustment",
+         "fontFamily": "DM Sans",
+         "fontSize": "11",
+         "fontWeight": "700",
+         "fontStyle": "normal",
+         "lineHeight": "1.3",
+         "letterSpacing": "0",
+         "align": "left",
+         "direction": "ltr",
+         "textDecoration": "none",
+         "textTransform": "none",
+         "verticalAlign": null,
+         "growType": "auto-width"
+        }
+       }
+      ]
+     },
+     {
+      "id": "95b0b30c-8459-801c-8009-149b2a04601d",
+      "name": "tab / Profile",
+      "type": "board",
+      "x": 1614.5,
+      "y": 3536,
+      "w": 93.5,
+      "h": 48,
+      "px": 288.5,
+      "py": 8,
+      "bx": 288.5,
+      "by": 8,
+      "fills": [],
+      "strokes": [],
+      "clipContent": false,
+      "flex": {
+       "dir": "column",
+       "wrap": "nowrap",
+       "alignItems": "center",
+       "alignContent": "stretch",
+       "justifyItems": null,
+       "justifyContent": "center",
+       "rowGap": 4,
+       "columnGap": 4,
+       "verticalPadding": 0,
+       "horizontalPadding": 0,
+       "topPadding": 0,
+       "rightPadding": 0,
+       "bottomPadding": 0,
+       "leftPadding": 0,
+       "paddingType": "simple",
+       "horizontalSizing": "fill",
+       "verticalSizing": "fix"
+      },
+      "layoutChild": {
+       "absolute": false,
+       "zIndex": 0,
+       "horizontalSizing": "fill",
+       "verticalSizing": "fix",
+       "alignSelf": "auto",
+       "verticalMargin": 0,
+       "horizontalMargin": 0,
+       "topMargin": 0,
+       "rightMargin": 0,
+       "bottomMargin": 0,
+       "leftMargin": 0,
+       "marginType": "simple",
+       "maxWidth": null,
+       "minWidth": null,
+       "maxHeight": null,
+       "minHeight": null
+      },
+      "children": [
+       {
+        "id": "95b0b30c-8459-801c-8009-149b2a046022",
+        "name": "icon / person",
+        "type": "group",
+        "x": 1649.25,
+        "y": 3538.5,
+        "w": 24,
+        "h": 24,
+        "px": 34.75,
+        "py": 2.5,
+        "bx": 34.75,
+        "by": 2.5,
+        "fills": [],
+        "strokes": [],
+        "layoutChild": {
+         "absolute": false,
+         "zIndex": 0,
+         "horizontalSizing": "fix",
+         "verticalSizing": "fix",
+         "alignSelf": "auto",
+         "verticalMargin": 0,
+         "horizontalMargin": 0,
+         "topMargin": 0,
+         "rightMargin": 0,
+         "bottomMargin": 0,
+         "leftMargin": 0,
+         "marginType": "simple",
+         "maxWidth": null,
+         "minWidth": null,
+         "maxHeight": null,
+         "minHeight": null
+        },
+        "children": [
+         {
+          "id": "95b0b30c-8459-801c-8009-149b2a046023",
+          "name": "base-background",
+          "type": "rectangle",
+          "x": 1649.25,
+          "y": 3538.5,
+          "w": 24,
+          "h": 24,
+          "px": 0,
+          "py": 0,
+          "bx": 0,
+          "by": 0,
+          "visible": false,
+          "hidden": true,
+          "fills": [],
+          "strokes": []
+         },
+         {
+          "id": "95b0b30c-8459-801c-8009-149b2a046024",
+          "name": "svg-path",
+          "type": "path",
+          "x": 1657.11,
+          "y": 3540.75,
+          "w": 8.28,
+          "h": 9,
+          "px": 7.86,
+          "py": 2.25,
+          "bx": 7.86,
+          "by": 2.25,
+          "fills": [],
+          "strokes": [
+           {
+            "color": "#777682",
+            "width": 1.5,
+            "style": "solid",
+            "alignment": "center",
+            "capStart": "round",
+            "capEnd": "round"
+           }
+          ]
+         },
+         {
+          "id": "95b0b30c-8459-801c-8009-149b2a046025",
+          "name": "svg-path",
+          "type": "path",
+          "x": 1652.25,
+          "y": 3552.75,
+          "w": 18,
+          "h": 7.5,
+          "px": 3,
+          "py": 14.25,
+          "bx": 3,
+          "by": 14.25,
+          "fills": [],
+          "strokes": [
+           {
+            "color": "#777682",
+            "width": 1.5,
+            "style": "solid",
+            "alignment": "center",
+            "capStart": "round",
+            "capEnd": "round"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "id": "95b0b30c-8459-801c-8009-149b2a046021",
+        "name": "Profile",
+        "type": "text",
+        "x": 1644.75,
+        "y": 3566.5,
+        "w": 33,
+        "h": 15,
+        "px": 30.25,
+        "py": 30.5,
+        "bx": 30.25,
+        "by": 30.5,
+        "fills": [
+         {
+          "color": "#777682"
+         }
+        ],
+        "strokes": [],
+        "layoutChild": {
+         "absolute": false,
+         "zIndex": 0,
+         "horizontalSizing": "fix",
+         "verticalSizing": "fix",
+         "alignSelf": "auto",
+         "verticalMargin": 0,
+         "horizontalMargin": 0,
+         "topMargin": 0,
+         "rightMargin": 0,
+         "bottomMargin": 0,
+         "leftMargin": 0,
+         "marginType": "simple",
+         "maxWidth": null,
+         "minWidth": null,
+         "maxHeight": null,
+         "minHeight": null
+        },
+        "text": {
+         "characters": "Profile",
+         "fontFamily": "DM Sans",
+         "fontSize": "11",
+         "fontWeight": "500",
+         "fontStyle": "normal",
+         "lineHeight": "1.3",
+         "letterSpacing": "0",
+         "align": "left",
+         "direction": "ltr",
+         "textDecoration": "none",
+         "textTransform": "none",
+         "verticalAlign": null,
+         "growType": "auto-width"
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}
