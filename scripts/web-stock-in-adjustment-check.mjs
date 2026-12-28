@@ -322,6 +322,7 @@ async function scenarioNoRepackPermission(pick) {
     await page.click('[data-tour="stock-web-next"]');
     await page.waitForSelector("[data-movement-summary]", 15000);
     assert.equal(await page.count("[data-bundle-quantity]"), 0, "web: no quantity editor without inventory.repacking.create");
+    assert.doesNotMatch(await page.text("#selected thead"), /CUSTOM QUANTITY/, "web: no Custom quantity column when no bundle can be changed");
     await page.goto("/inventories/adjustment");
     await sleep(600);
     assert.equal(await page.count("#add-adjustment"), 0, "web: no Add Adjustment button without inventory.repacking.create");
@@ -473,6 +474,30 @@ async function scenarioEscapeOnConfirm(pick) {
   } finally { await page.close(); }
 }
 
+// Summary layout: the open quantity panel stays inside its cell and the Item List needs no horizontal scroll.
+async function scenarioSummaryLayout(rows) {
+  const page = await launch({ width: 1440, height: 900, base: BASE });
+  try {
+    await page.login();
+    await openWebStockIn(page);
+    for (const row of rows) await scanWeb(page, row.code);
+    await page.click('[data-tour="stock-web-next"]');
+    await page.waitForSelector('[data-tour="stock-adjust-quantity"]');
+    await page.click('[data-tour="stock-adjust-quantity"]');
+    await sleep(300);
+    const layout = await page.evaluate(`(() => {
+      const box = document.querySelector("#selected .table-container"), editor = box.querySelector("details[open]");
+      return { cellRight: editor.closest("td").getBoundingClientRect().right,
+        inputs: [...editor.querySelectorAll("[data-actual-pcs], [data-quantity-reason]")].map(el => { const { right, width } = el.getBoundingClientRect(); return { right, width }; }),
+        scrollWidth: box.scrollWidth, clientWidth: box.clientWidth };
+    })()`);
+    assert.equal(layout.inputs.length, 2, "web: both quantity inputs are in the open panel");
+    for (const input of layout.inputs) assert.ok(input.width > 0 && input.right <= layout.cellRight, `web: quantity inputs stay inside the cell: ${JSON.stringify(layout)}`);
+    assert.ok(layout.scrollWidth <= layout.clientWidth, `web: Item List has no horizontal scroll: ${JSON.stringify(layout)}`);
+    console.log("PASS Summary layout at 1440: inputs inside the cell, no horizontal scroll");
+  } finally { await page.close(); }
+}
+
 const probe = await launch({ width: 1440, height: 900, base: BASE });
 let picks;
 try { picks = await pickBundles(probe, 11); } finally { await probe.close(); }
@@ -489,5 +514,5 @@ assert.deepEqual(mobFull, webFull, `full flow parity: web ${JSON.stringify(webFu
 console.log("PASS parity full flow: stockPcs delta, bundle statuses identical web vs mobile");
 
 await Promise.all([scenarioNoRepackPermission(picks[0]), scenarioCrushingWithoutReason(picks[2])]);
-await Promise.all([scenarioQuantityDraftAndClearAll(picks), scenarioConfirmLock(picks), scenarioEscapeOnConfirm(picks[0])]);
+await Promise.all([scenarioQuantityDraftAndClearAll(picks), scenarioConfirmLock(picks), scenarioEscapeOnConfirm(picks[0]), scenarioSummaryLayout(picks.slice(0, 3))]);
 console.log("ALL PASS");

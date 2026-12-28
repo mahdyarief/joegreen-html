@@ -1,4 +1,5 @@
 import { html } from "../lib/dom.js";
+import { icon } from "../lib/icons.js";
 
 function impact(planned, actual, linked) {
   if (!Number.isInteger(actual) || actual < 1) return "";
@@ -9,15 +10,16 @@ function impact(planned, actual, linked) {
 export function bundleQuantityEditor(bundle, edit, { mobile = false, max } = {}) {
   if (!bundle.canChangeQuantity) return "";
   const control = mobile ? "w-full rounded-lg border border-neutral-30 px-3 py-2" : "input h-9 w-full";
+  const field = mobile ? "block space-y-1 text-sm font-medium" : "grid gap-1 text-sm font-medium";
   const actual = edit ? (Number.isFinite(edit.piecesCount) ? edit.piecesCount : "") : bundle.piecesCount;
   const hasMax = Number.isFinite(mobile ? bundle.maxPackedPieces : max);
   const preview = html`<p class="text-xs font-medium" aria-live="polite" data-impact data-so="${bundle.linkedToSo ? "yes" : "no"}">${impact(bundle.piecesCount, actual, bundle.linkedToSo)}</p>`;
-  const packed = html`<label class="block space-y-1 text-sm font-medium">Packed pieces
+  const packed = html`<label class="${field}">Packed pieces
     <input class="${control}" type="number" inputmode="numeric" step="1" min="1" ${hasMax ? html`max="${mobile ? bundle.maxPackedPieces : max}"` : ""}
       required data-actual-pcs data-tour="stock-actual-pcs" value="${actual}">
   </label>`;
   // D2: the mobile redesign calls it "Reason for quantity change"; the web keeps "Reason for adjustment".
-  const reason = html`<label class="block space-y-1 text-sm font-medium" ${mobile ? html`data-packed-reason ${edit ? "" : "hidden"}` : ""}>${mobile ? "Reason for quantity change" : "Reason for adjustment"}
+  const reason = html`<label class="${field}" ${mobile ? html`data-packed-reason ${edit ? "" : "hidden"}` : ""}>${mobile ? "Reason for quantity change" : "Reason for adjustment"}
       <input class="${control}" type="text" data-quantity-reason data-tour="stock-quantity-reason" value="${edit?.reason ?? ""}">
     </label>`;
   if (mobile) return html`<div class="mt-3 space-y-3 border-t border-neutral-20 pt-3"
@@ -31,11 +33,10 @@ export function bundleQuantityEditor(bundle, edit, { mobile = false, max } = {})
       ${reason}
     ${preview}
     </div>`;
-  return html`<details class="mt-2 space-y-2" data-bundle-quantity="${bundle.id}" data-original-pcs="${bundle.piecesCount}">
-    <summary class="cursor-pointer text-sm font-semibold" data-tour="stock-adjust-quantity">Custom quantity</summary>
+  return html`<details class="group space-y-2" data-bundle-quantity="${bundle.id}" data-original-pcs="${bundle.piecesCount}">
+    <summary class="flex cursor-pointer list-none items-center gap-1 text-sm font-semibold" data-tour="stock-adjust-quantity">Custom quantity${icon("chevronDown", 'class="size-4 shrink-0 text-muted-foreground group-open:rotate-180"')}</summary>
     <p class="text-xs text-muted-foreground" data-planned-line>Planned ${bundle.piecesCount} pcs · packed <span data-packed-pcs>${actual}</span> pcs${hasMax ? ` · maximum ${max} per bundle` : ""}</p>
-    ${packed}
-    ${reason}
+    <div class="grid grid-cols-[7rem_minmax(0,1fr)] gap-3">${packed}${reason}</div>
     ${preview}
   </details>`;
 }
