@@ -328,4 +328,42 @@ console.log("PASS mixed adjustment preserves 3 original PCS, returns 3 and separ
     await adjust([n.b4], sizes(1200, [2, 6]), "Cut shorter");
     console.log("PASS PM-INV-07 / PM-INV-08 API: off-range and off-step recuts and 8 + 4 at maximum 6 rejected without writes; 6 + 6, 3 x 4, the exact minimum and a valid step accepted");
   }
+
+  // Owner decision 2026-12-29, PM-INV-09: the historical shortfall measures the first receipt from production.
+  // SO lanes M2-28 and M2-29 (6, 5, 4, 4 of one item).
+  {
+    const all = l => p.bundles.filter(row => row.ProductionPlanningPoLineId === l.b6.ProductionPlanningPoLineId);
+    const [m, n] = [at("M2-28"), at("M2-29")], ML = m.b6.Item.lengthMm, product = m.b6.ProductMaster.id;
+    assert.deepEqual([m, n].map(l => all(l).map(row => row.piecesCount).sort().join()), ["4,4,5,6", "4,4,5,6"]);
+    const repack = (source, sizes, reason) => adjustments.create({ groups: [{ ProductMasterId: product, sourceLengthMm: ML, sourceBundleIds: [source.id],
+      results: [{ lengthMm: ML, bundles: sizes.map(piecesCount => ({ qty: 1, piecesCount })) }], reason }] });
+    const numbers = l => { const r = l.report(), s = r.sources[0]; return [r.gapPcs, s.stockInPcs, s.customReturn, s.adjustmentReturn, s.validationReturn, r.returnedPcs, r.laneStatus, r.canValidate]; };
+    await productionPlanReports.markQrPrinted(p.id, [m, n].flatMap(l => all(l).map(row => row.id)));
+    // Owner example: planned 6, received 6, then an Adjustment returns 2 to the SO. Shortfall stays 0.
+    const [planM, planN] = [m, n].map(planned);
+    await receive(all(m).map(row => row.id));
+    assert.deepEqual(numbers(m), [0, 19, 0, 0, 0, 0, "COMPLETED", false]);
+    await repack(m.b6, [4], "Two pieces broken in the yard");
+    assert.deepEqual(numbers(m), [0, 19, 0, 2, 0, 2, "COMPLETED", false]);
+    assert.equal(planned(m), planM - 2);
+    console.log("PASS PM-INV-09 planned 6, received 6, Adjustment returns 2: shortfall 0, Adjustment Return 2, Returned to SO 2, lane stays Completed");
+
+    // Received short through Adjust quantity (6 -> 5) is a shortfall of 1; a later Adjustment returning 1 more does not add to it.
+    assert.equal((await stock.submitMovement("IN", [n.b6.id], auth.user, { [n.b6.id]: { piecesCount: 5, reason: "One piece short" } })).successCount, 1);
+    assert.deepEqual(numbers(n).slice(0, 6), [14, 5, 1, 0, 0, 1]);
+    await repack(n.b6, [4], "One piece broken in the yard");
+    assert.deepEqual(numbers(n).slice(0, 6), [14, 5, 1, 1, 0, 2]);
+    // Adjusted before Stock In (PM-INV-04): 4 -> 2 + 2 received covers the original, a short repack 4 -> 3 leaves 1 short.
+    const [four, other] = all(n).filter(row => row.piecesCount === 4);
+    const halves = await repack(four, [2, 2]);
+    const shortResult = await repack(other, [3], "One piece broken");
+    await receive([n.b5.id, ...halves.generatedBundles.map(row => row.id), shortResult.generatedBundles[0].id]);
+    assert.deepEqual(numbers(n), [2, 17, 1, 2, 0, 3, "ON_CHECKING", true]);
+    // Validate Lane closes it Not Completed. The unscanned 4 PCS result of the first bundle is void (PM-INV-04) and its
+    // SO pieces return as Adjustment Return; the shortfall does not move.
+    await close(n);
+    assert.deepEqual(numbers(n), [2, 17, 1, 6, 0, 7, "NOT_COMPLETED", false]);
+    assert.equal(planned(n), planN - 7);
+    console.log("PASS PM-INV-09 received short 6 -> 5 then Adjustment returns 1 more: shortfall stays 1; adjusted before Stock In follows PM-INV-04 (covered 4 -> 2 + 2, short 4 -> 3)");
+  }
 }

@@ -12,6 +12,7 @@ menu must be updated.
 
 | Source | Date | What it contributed |
 |---|---|---|
+| Owner decision on PM-INV-09 | 2026-12-29 | The historical shortfall of a lane measures the first receipt from production. Pieces received and later returned to the SO by an Adjustment do not add to it (INV-03). |
 | Owner decisions on PM-INV-03 to PM-INV-08 | 2026-12-29 | One result bundle holds one Sales Order line; replacements come from stock without a Sales Order (INV-04, SYNC-04). An original adjusted before Stock In is received through its original-length replacements; a lane left short is closed by Validate lane, which also voids unscanned result QR and returns their SO pieces (INV-03, SYNC-06). BC stock is corrected by hand in BC (INV-01). Result labels print REPACKING or RECUTTING in place of the lane (INV-04, SYNC-03). A recut length outside the product range or step, and a result bundle above the product maximum, are rejected (INV-04, SYNC-04). |
 | Owner decisions on PM-INV-01 and PM-INV-02 | 2026-12-29 | Stock In Summary groups by Item + Planning. An Extra source is always one bundle and the product maximum does not apply to it (SYNC-05, INV-02). |
 | [Internal review #2](../journal/2026-12-28.md) and Owner decisions 1A, 2A, 3A | 2026-12-28 | First plan receipt requires recorded print or download. Confirm zero-receipt closure. Only matching-length results retain SO allocation. Stock In uses Summary for Custom Qty. |
@@ -391,6 +392,15 @@ pieces as remaining, scanning that QR in the app is rejected with a clear messag
 **Decided 2026-12-29 (Owner, PM-INV-04):** scanning original-length Adjustment results in the app counts toward the
 lane of the original bundle (INV-03). Validate lane also invalidates the lane's original-length result QR that are
 still unscanned and returns their SO pieces; the app rejects them at scan like any invalid bundle.
+
+**Decided 2026-12-29 (Owner, PM-INV-09):** the **Historical shortfall** of a lane measures the first receipt from
+production: planned pieces minus pieces received at Stock In (or through the replacements of an original adjusted
+before Stock In). Pieces that were received and later returned to the SO by an Adjustment do not add to it. Example:
+planned 6, received 6, an Adjustment then returns 2 to the SO → shortfall 0, Adjustment Return 2, Returned to SO 2.
+A bundle received short through Adjust quantity (6 → 5) is a shortfall of 1, also when an Adjustment later returns
+more. Returned to SO, Adjustment Return, lane status and Validate lane do not change. This replaces the prototype
+behaviour before 2026-12-29, which counted those returned pieces as shortfall (2 in the example); that rule was
+never written down here.
 
 #### SYNC-07 Stock out against a DO — Gap (backend, app), decision open
 

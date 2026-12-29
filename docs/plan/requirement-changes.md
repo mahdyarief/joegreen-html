@@ -13,6 +13,18 @@ How to record a change:
 
 ## Log
 
+### 2026-12-29 — Historical shortfall measures the first receipt
+
+Owner decision on PM-INV-09. INV-03. Prototype, web.
+
+- **Historical shortfall (PM-INV-09):** planned pieces minus pieces received at Stock In. Pieces received and later
+  returned to the SO by an Adjustment do not add to it: planned 6, received 6, Adjustment returns 2 → shortfall 0,
+  Adjustment Return 2, Returned to SO 2. Replaces the prototype rule that subtracted those returns (the example gave 2).
+- Unchanged: a bundle received short through Adjust quantity (6 → 5 is a shortfall of 1), an original adjusted before
+  Stock In (PM-INV-04), Validate lane, lane status, Returned to SO, Adjustment Return and Undo.
+- Task INV-03.8 in
+  [Production Plan Report](inventory-planning/production-plan-report.md#requirement-changes--2026-12-29).
+
 ### 2026-12-29 — Adjustment: one SO line per result bundle, lane completion, BC correction, labels, recut length, maximum pieces
 
 Owner decisions on PM-INV-03 to PM-INV-08. INV-01, INV-03, INV-04, SYNC-03, SYNC-04, SYNC-06. Prototype, web and mobile.

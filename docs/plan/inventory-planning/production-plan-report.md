@@ -376,3 +376,15 @@ Owner decision on PM-INV-04 ([log](../requirement-changes.md)). Prototype.
   planned on another lane). `validationKey` covers the result QR, so a scan or Adjustment after the dialog opened is
   rejected without writes.
 - Checks: `scripts/stock-in-reconciliation-check.mjs`, `scripts/web-stock-in-adjustment-check.mjs`.
+
+Owner decision on PM-INV-09 ([log](../requirement-changes.md)). Prototype.
+
+- [x] **INV-03.8** (2026-12-29, owner decision) Historical shortfall (`gapPcs` in `deriveReport`,
+  `js/api/production-plan-reports.js`) measures the first receipt from production: planned PCS minus PCS received at
+  Stock In, or through replacements for an original adjusted before Stock In (INV-03.5). Pieces received and later
+  returned by an Adjustment do not add to it: planned 6, received 6, Adjustment returns 2 gives 0. Before, the code
+  subtracted a received bundle's Adjustment return from its covered PCS (the example gave 2); no task text described
+  that, so nothing is struck. Received short 6 → 5 stays 1, also when an Adjustment returns 1 more. Adjustment
+  Return, Returned to SO, lane status, Validate Lane and Undo are unchanged. The value shows only in the Lane
+  Validation card of Stock In & Validation (web); mobile and the SO Planning Monitor do not use it. Check:
+  `scripts/stock-in-reconciliation-check.mjs`.
