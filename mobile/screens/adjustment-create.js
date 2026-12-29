@@ -1,5 +1,6 @@
 // app/adjustment/create.tsx: source groups (BEFORE) → new bundle configuration (AFTER), with length/off-cut checks.
 import { html, raw, icon, button, bottomBar, emptyState, dialog, toast, fmt } from "../ui.js";
+import { recutLengthError, groupMaxPieces, bundlePiecesError } from "../../js/pages/inventories/adjustment-logic.js";
 import { planProducts, previewItemCode, createAdjustment } from "../data.js";
 import { emit } from "../../js/tour/events.js";
 
@@ -8,7 +9,7 @@ function groupSources(list) {
   const map = new Map();
   for (const b of list) {
     const key = `${b.productName}|${b.itemCode}|${b.lengthMm}`;
-    const g = map.get(key) ?? { itemCode: b.itemCode, productName: b.productName, spec: b.spec, lengthMm: b.lengthMm, sources: [], results: [], product: planProducts.find(p => p.name === b.productName) };
+    const g = map.get(key) ?? { itemCode: b.itemCode, productName: b.productName, spec: b.spec, lengthMm: b.lengthMm, sources: [], results: [], product: planProducts.find(p => p.id === b.productId) }; // by ID: many products share one name
     g.sources.push(b); map.set(key, g);
   }
   return [...map.values()];
@@ -25,7 +26,8 @@ const usedLength = g => g.results.reduce((s, r) => s + r.qty * r.pcs * (r.length
 function rowWarnings(g, r, i) {
   const out = [];
   if (r.lengthMm > g.lengthMm) out.push(["red", `Result length cannot exceed source length (${fmt(g.lengthMm)} mm)`]);
-  else if (r.lengthMm && g.product && (r.lengthMm < g.product.minLengthMm || r.lengthMm % g.product.lengthStepMm)) out.push(["amber", `Invalid length for this product — ${fmt(g.product.minLengthMm)} - ${fmt(g.product.maxLengthMm)} mm, multiples of ${g.product.lengthStepMm}`]);
+  else if (recutLengthError(g.product, g.lengthMm, r.lengthMm)) out.push(["red", recutLengthError(g.product, g.lengthMm, r.lengthMm)]);
+  if (bundlePiecesError(groupMaxPieces(g.sources), r.pcs)) out.push(["red", bundlePiecesError(groupMaxPieces(g.sources), r.pcs)]);
   if (g.results.some((o, j) => j !== i && o.lengthMm === r.lengthMm && o.pcs === r.pcs && r.lengthMm)) out.push(["red", "Same length & pcs — merge into one row"]);
   return out;
 }

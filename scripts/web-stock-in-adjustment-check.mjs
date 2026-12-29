@@ -644,6 +644,277 @@ async function scenarioPlanningGroupsAndExtra() {
   } finally { await page.close(); }
 }
 
+// Owner decisions 2026-12-29 (PM-INV-03 / 04 / 06) on one seeded plan: M2-13..16 are four SO lines of one item.
+const DECISION_PLAN = "PP-20261227-013";
+const MIXED_SO = /Repack each Sales Order separately\. Take replacement pieces from stock without a Sales Order\./;
+const RECUT_RANGE = /Recut length must be 100 - 5660 mm, in steps of 50 mm from 100 mm/, MAX_PIECES = /A bundle of this product holds at most 6 pieces/;
+const decisionLanes = (page) => page.evaluate(`(async () => {
+  const { plannings } = await import("/js/mock/production-plannings.js");
+  const p = plannings.find(row => row.code === "${DECISION_PLAN}");
+  return { planId: p.id, lanes: Object.fromEntries(["M2-07", "M2-13", "M2-14", "M2-15", "M2-16"].map(code => {
+    const lane = p.lanes.find(row => row.laneCode === code);
+    const line = p.poLines.find(row => row.ProductionPlanningLaneId === lane.id);
+    const bundles = p.bundles.filter(row => row.ProductionPlanningPoLineId === line.id).sort((a, b) => b.piecesCount - a.piecesCount);
+    return [code, { id: lane.id, focus: lane.BcResourceId ?? lane.id, productId: bundles[0].ProductMaster.id, lengthMm: bundles[0].Item.lengthMm,
+      bundles: bundles.map(row => ({ id: row.id, code: row.bundleCode, pcs: row.piecesCount })) }];
+  })) };
+})()`);
+const adjustmentState = (page, ids) => page.evaluate(`(async () => {
+  const { bundles } = await import("/js/mock/stock.js");
+  const { adjustments } = await import("/js/mock/adjustments.js");
+  const ids = ${JSON.stringify(ids)};
+  return JSON.stringify([adjustments.length, bundles.length, ids.map(id => bundles.find(row => row.id === id).status)]);
+})()`);
+// Capture the print sheet instead of opening the native print dialog (same approach as prd07-qr-check).
+const capturePrint = (page) => page.evaluate(`(() => { window.__sheets = [];
+  Object.defineProperty(HTMLIFrameElement.prototype, "srcdoc", { configurable: true, get() { return this.getAttribute("srcdoc"); },
+    set(value) { window.__sheets.push(value); this.setAttribute("srcdoc", value.replace("<h1>", "<script>window.print = () => {};</" + "script><h1>")); } }); })()`);
+async function labelSheet(page, selector, file) {
+  await capturePrint(page);
+  await page.click(selector);
+  await page.waitFor("window.__sheets.length === 1", 15000);
+  const sheet = await page.evaluate("window.__sheets[0]");
+  assert.deepEqual([...sheet.matchAll(/<h2>([^<]*)<\/h2>/g)].map(match => match[1]).sort(), ["RECUTTING", "REPACKING"], "label sheet prints both types, one heading each");
+  assert.doesNotMatch(sheet, /M2-1\d/, "result labels do not print the source lane");
+  await page.evaluate(`(() => { document.open(); document.write(${JSON.stringify(sheet)}); document.close(); })()`);
+  await sleep(300);
+  await page.screenshot(`${OUT}${file}`, { fullPage: false });
+}
+
+async function scenarioOwnerDecisionsWeb() {
+  const page = await launch({ width: 1440, height: 900, base: BASE });
+  try {
+    await page.login();
+    const { planId, lanes } = await decisionLanes(page);
+    const [x, a, b, c, d] = ["M2-07", "M2-13", "M2-14", "M2-15", "M2-16"].map(code => lanes[code]);
+    // PM-INV-03: two SO lines, original-length results. Rejected, nothing written, the form keeps its contents.
+    const pair = [b.bundles[0], c.bundles[0]].map(row => ({ ...row, lengthMm: b.lengthMm }));
+    const before = await adjustmentState(page, pair.map(row => row.id));
+    await page.goto("/inventories/adjustment");
+    await page.waitForSelector("#add-adjustment");
+    await page.click("#add-adjustment");
+    await page.waitForSelector('[data-tour="scan-code"]', 15000);
+    for (const row of pair) {
+      await page.fill('[data-tour="scan-code"]', row.code);
+      await page.click('[data-tour="scan-submit"]');
+      await page.waitFor(`document.querySelector("dialog[open]")?.innerText.includes(${JSON.stringify(row.code)})`, 15000);
+    }
+    await page.click('[data-tour="adjustment-next"]');
+    await page.waitForSelector('[data-tour="adjustment-add-row-0"]', 15000);
+    await page.click('[data-tour="adjustment-add-row-0"]');
+    await page.fill('[data-tour="adjustment-field-0-0-qty"]', 2);
+    await page.fill('[data-tour="adjustment-field-0-0-piecesCount"]', 6);
+    await sleep(300);
+    await page.click('[data-tour="adjustment-next"]');
+    await page.waitForSelector('[data-tour="adjustment-proceed"]', 15000);
+    await page.click('[data-tour="adjustment-proceed"]');
+    await page.waitForSelector("[data-save-error]:not([hidden])", 15000);
+    assert.match(await page.text("[data-save-error]"), MIXED_SO, "web: two SO lines rejection message");
+    assert.equal(await adjustmentState(page, pair.map(row => row.id)), before, "web: rejection writes nothing");
+    assert.deepEqual([await page.value('[data-tour="adjustment-field-0-0-qty"]'), await page.value('[data-tour="adjustment-field-0-0-piecesCount"]')], ["2", "6"], "web: form keeps its contents");
+    await page.screenshot(`${OUT}web-two-so-lines-rejected.png`, { fullPage: false });
+    console.log("PASS PM-INV-03 web: two SO lines rejected, message shown, form kept, nothing written");
+
+    // PM-INV-07 / PM-INV-08 in the same form: an off-step recut and 7 pieces at maximum 6 block Save with the reason.
+    const rowError = () => page.evaluate(`(() => { const el = document.querySelector('[data-row-error="0:0"]'); return el.hidden ? "" : el.innerText; })()`);
+    await page.fill('[data-tour="adjustment-field-0-0-lengthMm"]', 1525);
+    await sleep(300);
+    assert.match(await rowError(), RECUT_RANGE, "web: off-step recut is an error");
+    assert.equal(await page.disabled('[data-tour="adjustment-next"]'), true, "web: off-step recut blocks Save");
+    await page.screenshot(`${OUT}web-recut-length-rejected.png`, { fullPage: false });
+    await page.fill('[data-tour="adjustment-field-0-0-lengthMm"]', 1500);
+    await sleep(300);
+    assert.equal(await rowError(), "", "web: a valid step is accepted");
+    await page.fill('[data-tour="adjustment-field-0-0-lengthMm"]', pair[0].lengthMm);
+    await page.fill('[data-tour="adjustment-field-0-0-qty"]', 1);
+    await page.fill('[data-tour="adjustment-field-0-0-piecesCount"]', 7);
+    await sleep(300);
+    assert.match(await rowError(), MAX_PIECES, "web: 7 pieces at maximum 6 is an error");
+    assert.equal(await page.disabled('[data-tour="adjustment-next"]'), true, "web: over the maximum blocks Save");
+    await page.screenshot(`${OUT}web-max-pieces-rejected.png`, { fullPage: false });
+    assert.equal(await adjustmentState(page, pair.map(row => row.id)), before, "web: nothing written");
+    console.log("PASS PM-INV-07 / PM-INV-08 web: off-step recut and over-maximum bundle block Save with the allowed range and maximum");
+
+    // PM-INV-04 data: M2-16 6 -> 3 + 3 fully received; M2-13 crushed completely; PM-INV-06: M2-15 4 -> recut 2 + repack 3.
+    const made = await page.evaluate(`(async () => {
+      const { adjustments } = await import("/js/api/adjustments.js");
+      const { stock } = await import("/js/api/stock.js");
+      const { productionPlanReports } = await import("/js/api/production-plan-reports.js");
+      const [a, c, d] = ${JSON.stringify([a, c, d])};
+      const group = (lane, rows, results, reason) => ({ groups: [{ ProductMasterId: lane.productId, sourceLengthMm: lane.lengthMm, sourceBundleIds: rows.map(row => row.id), results, reason }] });
+      const split = await adjustments.create(group(d, [d.bundles[0]], [{ lengthMm: d.lengthMm, bundles: [{ qty: 2, piecesCount: 3 }] }]));
+      await productionPlanReports.markQrPrinted(${JSON.stringify(planId)}, d.bundles.slice(1).map(row => row.id));
+      const received = await stock.submitMovement("IN", [...d.bundles.slice(1), ...split.generatedBundles].map(row => row.id));
+      await adjustments.create(group(a, a.bundles, [], "Lane damaged in the yard"));
+      const mixed = await adjustments.create(group(c, [c.bundles[2]], [{ lengthMm: c.lengthMm / 2, bundles: [{ qty: 1, piecesCount: 2 }] }, { lengthMm: c.lengthMm, bundles: [{ qty: 1, piecesCount: 3 }] }], "One piece cut shorter"));
+      return { received: received.successCount, mixedId: mixed.id };
+    })()`);
+    assert.equal(made.received, 4, "two originals and both replacements received");
+    await page.goto(`/inventories/production-plan-report/${planId}?tab=stock-in&lane=${d.focus}`);
+    await page.waitForSelector("[data-focused-lane]", 15000);
+    const rowText = id => page.evaluate(`document.querySelector('[data-lane-qr="${id}"]').closest("tr").innerText.replace(/\\s+/g, " ")`);
+    assert.match(await rowText(d.id), /3 bundles 15 PCS 3 bundles 15 PCS 0 bundles 0 PCS 0 Completed/, "web: lane completed through replacements");
+    assert.equal(await page.count(`[data-validate="${d.id}"]`), 0, "web: completed lane has no Validate");
+    await page.screenshot(`${OUT}web-lane-completed-by-replacements.png`, { fullPage: false });
+    console.log("PASS PM-INV-04 web: M2-16 6 -> 3 + 3 received shows 3 / 3 bundles, Completed");
+
+    assert.match(await rowText(a.id), /3 bundles 15 PCS 0 bundles 0 PCS 0 bundles 0 PCS 15 QR Generated/, "web: crushed lane has nothing received or pending");
+    await page.click(`[data-validate="${a.id}"]`);
+    await page.waitForSelector("[data-empty-lane]", 15000);
+    assert.match(await page.text("dialog[open]"), /ALREADY RETURNED\s*15 PCS\s*ADDITIONAL RETURN\s*0 PCS/, "web: validation returns nothing more");
+    await page.check("[data-empty-lane]");
+    await page.fill("#validation-note", "All panels crushed, nothing to receive");
+    await sleep(200);
+    await page.screenshot(`${OUT}web-validate-crushed-lane-dialog.png`, { fullPage: false });
+    await page.click("dialog[open] [data-submit]");
+    await page.waitFor(`!document.querySelector('[data-validate="${a.id}"]') && !document.querySelector("dialog[open]")`, 15000);
+    assert.match(await rowText(a.id), /0 bundles 0 PCS 0 bundles 0 PCS 15 Not Completed/, "web: validated crushed lane is Not Completed, still 15 returned");
+    await page.screenshot(`${OUT}web-lane-not-completed-after-crushing.png`, { fullPage: false });
+    console.log("PASS PM-INV-04 web: crushed lane closed by Validate as Not Completed, no second return");
+
+    // Owner decision: an unscanned replacement (M2-07, 6 -> 5) is void after Validate and its SO pieces return.
+    const replacement = await page.evaluate(`(async () => {
+      const { adjustments } = await import("/js/api/adjustments.js");
+      const lane = ${JSON.stringify(x)};
+      const made = await adjustments.create({ groups: [{ ProductMasterId: lane.productId, sourceLengthMm: lane.lengthMm, sourceBundleIds: [lane.bundles[0].id],
+        results: [{ lengthMm: lane.lengthMm, bundles: [{ qty: 1, piecesCount: 5 }] }], reason: "One piece broken" }] });
+      return made.generatedBundles[0].bundleCode;
+    })()`);
+    await page.goto(`/inventories/production-plan-report/${planId}?tab=stock-in&lane=${x.focus}`);
+    await page.waitForSelector(`[data-validate="${x.id}"]`, 15000);
+    assert.match(await rowText(x.id), /3 bundles 18 PCS 0 bundles 0 PCS 3 bundles 17 PCS 1 QR Generated/, "web: the unscanned replacement shows as pending");
+    await page.click(`[data-validate="${x.id}"]`);
+    await page.waitForSelector("[data-empty-lane]", 15000);
+    const dialogText = (await page.text("dialog[open]")).replace(/\s+/g, " ");
+    assert.match(dialogText, /PENDING 3 bundles 17 PCS ALREADY RETURNED 1 PCS ADDITIONAL RETURN 17 PCS TOTAL AFTER VALIDATION 18 PCS/, `web: dialog numbers: ${dialogText}`);
+    assert.ok([replacement, x.bundles[1].code, x.bundles[2].code].every(code => dialogText.split("QR TO INVALIDATE")[1].includes(code)), "web: QR TO INVALIDATE lists the replacement and the unused originals");
+    assert.match(dialogText, /To Return to SO: 17 PCS/, "web: footer total");
+    await page.check("[data-empty-lane]");
+    await page.fill("#validation-note", "Lane not produced, replacement not packed");
+    await sleep(200);
+    await page.screenshot(`${OUT}web-validate-dialog-unscanned-replacement.png`, { fullPage: false });
+    await page.click("dialog[open] [data-submit]");
+    await page.waitFor(`!document.querySelector('[data-validate="${x.id}"]') && !document.querySelector("dialog[open]")`, 15000);
+    assert.match(await rowText(x.id), /0 bundles 0 PCS 0 bundles 0 PCS 18 Not Completed/, "web: 18 PCS returned in total, nothing actionable left");
+    await openWebStockIn(page);
+    await page.fill('[data-tour="scan-code"]', replacement);
+    await page.click('[data-tour="scan-submit"]');
+    await page.waitFor(`document.body.innerText.includes("Bundle ${replacement} cannot be stocked in from its current status (INVALID)")`, 15000);
+    assert.equal(await page.evaluate(`document.querySelector("#selected")?.innerText.includes(${JSON.stringify(replacement)}) ?? false`), false, "web: voided QR is not added to Stock In");
+    await page.screenshot(`${OUT}web-voided-result-rejected.png`, { fullPage: false });
+    console.log(`PASS PM-INV-04 web: dialog shows 17 PCS to return and ${replacement} to invalidate; after Validate the QR is rejected at Stock In`);
+
+    await page.goto(`/inventories/adjustment/${made.mixedId}`);
+    await page.waitForSelector("[data-print-qr]", 15000);
+    assert.match(await page.text('[data-tour="adjustment-group-1"]'), /Lane M2-15/, "web: Adjustment Detail shows the source lane");
+    await page.screenshot(`${OUT}web-adjustment-detail-source-lane.png`, { fullPage: false });
+    await labelSheet(page, "[data-print-qr]", "web-label-sheet-repacking-recutting.png");
+    console.log("PASS PM-INV-06 web: label sheet prints REPACKING and RECUTTING, source lane on Adjustment Detail");
+  } finally { await page.close(); }
+}
+
+async function scenarioOwnerDecisionsMobile() {
+  const page = await launch({ width: 390, height: 844, base: BASE });
+  try {
+    // Admin role: the label step needs inventory.qr_batch.print, which the scanner login does not carry.
+    await page.gotoUrl(MOBILE(`/login?role=${ADMIN_ROLE}`));
+    await page.waitFor('location.hash === "#/home"', 15000);
+    await sleep(500);
+    const { planId, lanes } = await decisionLanes(page);
+    const [x, b, c] = [lanes["M2-07"], lanes["M2-14"], lanes["M2-15"]];
+    const pair = [b.bundles[0], c.bundles[0]];
+    const before = await adjustmentState(page, pair.map(row => row.id));
+    await page.gotoUrl(MOBILE("/adjustment/scan"));
+    await page.waitForSelector("#manual");
+    for (const row of pair) {
+      await page.fill("#manual", row.code);
+      await page.click("[data-manual] button");
+      await page.waitForSelector('[data-tour="mobile-alert-0"]', 15000);
+      await page.click('[data-tour="mobile-alert-0"]');
+      await page.waitFor('!document.querySelector("[role=alertdialog]")', 15000);
+    }
+    await page.click("[data-next] button");
+    await page.waitForSelector('[data-tour="mobile-adjustment-add-row-0"]', 15000);
+    await page.click('[data-tour="mobile-adjustment-add-row-0"]');
+    await page.fill('[data-tour="mobile-adjustment-field-0-0-qty"]', 2);
+    await page.fill('[data-tour="mobile-adjustment-field-0-0-pcs"]', 6);
+    await sleep(300);
+    const formHash = await page.evaluate("location.hash");
+    await page.click('[data-tour="mobile-adjustment-save"] button');
+    await page.waitForSelector('[data-tour="mobile-alert-1"]', 15000);
+    await page.click('[data-tour="mobile-alert-1"]');
+    await page.waitFor(`[...document.querySelectorAll("[role=status]")].some(el => el.innerText.includes("Repack each Sales Order separately"))`, 15000);
+    assert.match(await page.evaluate(`[...document.querySelectorAll("[role=status]")].map(el => el.innerText).join(" ")`), MIXED_SO, "mobile: two SO lines rejection message");
+    await page.screenshot(`${OUT}mobile-two-so-lines-rejected.png`, { fullPage: false });
+    assert.equal(await adjustmentState(page, pair.map(row => row.id)), before, "mobile: rejection writes nothing");
+    assert.deepEqual([await page.evaluate("location.hash"), await page.value('[data-tour="mobile-adjustment-field-0-0-qty"]'), await page.value('[data-tour="mobile-adjustment-field-0-0-pcs"]')],
+      [formHash, "2", "6"], "mobile: form keeps its contents");
+    console.log("PASS PM-INV-03 mobile: two SO lines rejected, message shown, form kept, nothing written");
+
+    const formText = () => page.text("[data-groups]");
+    await page.fill('[data-tour="mobile-adjustment-field-0-0-lengthMm"]', 1525);
+    await sleep(300);
+    assert.match(await formText(), RECUT_RANGE, "mobile: off-step recut is an error");
+    assert.equal(await page.disabled('[data-tour="mobile-adjustment-save"] button'), true, "mobile: off-step recut blocks Save");
+    await page.screenshot(`${OUT}mobile-recut-length-rejected.png`, { fullPage: false });
+    await page.fill('[data-tour="mobile-adjustment-field-0-0-lengthMm"]', 1500);
+    await sleep(300);
+    assert.doesNotMatch(await formText(), /Recut length must be/, "mobile: a valid step is accepted");
+    await page.fill('[data-tour="mobile-adjustment-field-0-0-lengthMm"]', b.lengthMm);
+    await page.fill('[data-tour="mobile-adjustment-field-0-0-qty"]', 1);
+    await page.fill('[data-tour="mobile-adjustment-field-0-0-pcs"]', 7);
+    await sleep(300);
+    assert.match(await formText(), MAX_PIECES, "mobile: 7 pieces at maximum 6 is an error");
+    assert.equal(await page.disabled('[data-tour="mobile-adjustment-save"] button'), true, "mobile: over the maximum blocks Save");
+    await page.screenshot(`${OUT}mobile-max-pieces-rejected.png`, { fullPage: false });
+    assert.equal(await adjustmentState(page, pair.map(row => row.id)), before, "mobile: nothing written");
+    console.log("PASS PM-INV-07 / PM-INV-08 mobile: off-step recut and over-maximum bundle block Save with the allowed range and maximum");
+
+    // Owner decision: a replacement QR left unscanned when its lane is validated is rejected by the scanner.
+    const voided = await page.evaluate(`(async () => {
+      const { createAdjustment, session, rebuildMobileData } = await import("/mobile/data.js");
+      const { productionPlanReports } = await import("/js/api/production-plan-reports.js");
+      const { adjustments } = await import("/js/mock/adjustments.js");
+      const lane = ${JSON.stringify(x)}, planId = ${JSON.stringify(planId)};
+      const id = await createAdjustment([{ sources: [{ id: lane.bundles[0].id }], lengthMm: lane.lengthMm, reason: "One piece broken",
+        results: [{ lengthMm: lane.lengthMm, qty: 1, pcs: 5 }] }], session.user);
+      const row = (await productionPlanReports.get(planId)).lanes.find(l => l.id === lane.id);
+      await productionPlanReports.validateLane(planId, lane.id, { note: "Lane not produced", expectedKey: row.validationKey, expectedStockInBundles: 0, confirmEmpty: true });
+      rebuildMobileData();
+      return adjustments.find(a => a.id === id).generatedBundles[0].bundleCode;
+    })()`);
+    await page.gotoUrl(MOBILE("/stock-in"));
+    // The rejected form is still open and unsaved, so leaving it asks first.
+    await page.waitForSelector('[data-tour="mobile-alert-1"]', 15000);
+    await page.click('[data-tour="mobile-alert-1"]');
+    await page.waitForSelector("#manual", 15000);
+    await page.fill("#manual", voided);
+    await page.click("[data-manual] button");
+    await page.waitForSelector('[role="alertdialog"]', 15000);
+    assert.match(await page.text('[role="alertdialog"]'), /Invalid Status[\s\S]*status is INVALID/, "mobile: voided replacement QR is rejected");
+    await page.screenshot(`${OUT}mobile-voided-result-rejected.png`, { fullPage: false });
+    await page.click('[data-tour="mobile-alert-0"]');
+    await page.waitFor('!document.querySelector("[role=alertdialog]")', 15000);
+    assert.equal(await page.count(`[data-bundle-row="${voided}"]`), 0, "mobile: voided QR is not added");
+    console.log(`PASS PM-INV-04 mobile: ${voided} voided by Validate is rejected at Stock In`);
+
+    const mixedId = await page.evaluate(`(async () => {
+      const { createAdjustment, session } = await import("/mobile/data.js");
+      const lane = ${JSON.stringify(c)};
+      return createAdjustment([{ sources: [{ id: lane.bundles[2].id }], lengthMm: lane.lengthMm, reason: "One piece cut shorter",
+        results: [{ lengthMm: lane.lengthMm / 2, qty: 1, pcs: 2 }, { lengthMm: lane.lengthMm, qty: 1, pcs: 3 }] }], session.user);
+    })()`);
+    await page.evaluate(`(async () => (await import("/js/mock/persist.js")).saveNow?.())()`);
+    await page.gotoUrl(MOBILE(`/adjustment/${mixedId}`));
+    await page.waitForSelector("[data-print]", 15000);
+    await page.waitFor('!document.querySelector("[role=status]")', 15000);
+    assert.match(await page.text("[data-groups]"), /Lane M2-15/, "mobile: Adjustment Detail shows the source lane");
+    await page.screenshot(`${OUT}mobile-adjustment-detail-source-lane.png`, { fullPage: false });
+    await labelSheet(page, "[data-print]", "mobile-label-sheet-repacking-recutting.png");
+    console.log("PASS PM-INV-06 mobile: label sheet prints REPACKING and RECUTTING, source lane on Adjustment Detail");
+  } finally { await page.close(); }
+}
+
 const probe = await launch({ width: 1440, height: 900, base: BASE });
 let picks;
 try { picks = await pickBundles(probe, 11); } finally { await probe.close(); }
@@ -661,4 +932,5 @@ console.log("PASS parity full flow: stockPcs delta, bundle statuses identical we
 
 await Promise.all([scenarioNoRepackPermission(picks[0]), scenarioCrushingWithoutReason(picks[2]), scenarioPlanningGroupsAndExtra()]);
 await Promise.all([scenarioQuantityDraftAndClearAll(picks), scenarioConfirmLock(picks), scenarioEscapeOnConfirm(picks[0]), scenarioSummaryLayout(picks.slice(0, 3))]);
+await Promise.all([scenarioOwnerDecisionsWeb(), scenarioOwnerDecisionsMobile()]);
 console.log("ALL PASS");

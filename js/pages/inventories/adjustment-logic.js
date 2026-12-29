@@ -39,14 +39,30 @@ export function canAllocateResultLengthsToSourcePanels(sourceLengthMm, sourcePie
   };
   return placeResultPiece(0);
 }
-// Mobile rule (app/adjustment/create.tsx rowWarnings): red blocks Save, amber is a product-length warning only.
+// PM-INV-07: a recut (shorter than the source) follows the product's range and step. Steps count from the minimum,
+// as in the backend (validatePanelLength). Without a configured minimum and step there is no rule to apply.
+export function recutLengthError(product, sourceLengthMm, lengthMm) {
+  const { minLengthMm: min, maxLengthMm: max, lengthStepMm: step } = product ?? {};
+  if (!(lengthMm > 0) || lengthMm >= sourceLengthMm || !(min > 0) || !(step > 0)) return "";
+  return lengthMm < min || (max > 0 && lengthMm > max) || (lengthMm - min) % step
+    ? `Recut length must be ${min} - ${max ?? "?"} mm, in steps of ${step} mm from ${min} mm` : "";
+}
+// PM-INV-08: the product maximum applies unless every source bundle is Extra (maxResultPieces null). null = no limit.
+export function groupMaxPieces(sourceBundles) {
+  const limits = sourceBundles.map(bundle => bundle.maxResultPieces).filter(Number.isFinite);
+  return limits.length ? Math.max(...limits) : null;
+}
+export const bundlePiecesError = (maxPieces, piecesCount) => Number.isFinite(maxPieces) && piecesCount > maxPieces
+  ? `A bundle of this product holds at most ${maxPieces} pieces` : "";
+// Mobile rule (app/adjustment/create.tsx rowWarnings): red blocks Save.
 export function adjustmentRowWarnings(group, result, index) {
-  const product = group.ProductMaster ?? {};
   const messages = [];
+  const lengthError = recutLengthError(group.ProductMaster, group.sourceLengthMm, result.lengthMm);
   if (result.lengthMm > group.sourceLengthMm) messages.push({ tone: "error", text: `Result length cannot exceed source length (${group.sourceLengthMm} mm)` });
-  else if (result.lengthMm > 0 && product.minLengthMm && (result.lengthMm < product.minLengthMm || (product.lengthStepMm && result.lengthMm % product.lengthStepMm))) {
-    messages.push({ tone: "warning", text: `Invalid length for this product, ${product.minLengthMm} - ${product.maxLengthMm ?? "?"} mm, multiples of ${product.lengthStepMm}` });
-  }
+  else if (lengthError) messages.push({ tone: "error", text: lengthError });
+  const maxPieces = groupMaxPieces(group.sourceBundles);
+  const piecesError = (result.bundles ?? []).map(row => bundlePiecesError(maxPieces, row.piecesCount)).find(Boolean);
+  if (piecesError) messages.push({ tone: "error", text: piecesError });
   const bundle = result.bundles?.[0];
   if (bundle && group.results.some((other, i) => i !== index && other.lengthMm === result.lengthMm && other.bundles?.[0]?.piecesCount === bundle.piecesCount)) {
     messages.push({ tone: "error", text: "Same length & pcs, merge into one row" });

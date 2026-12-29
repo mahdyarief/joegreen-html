@@ -12,6 +12,7 @@ menu must be updated.
 
 | Source | Date | What it contributed |
 |---|---|---|
+| Owner decisions on PM-INV-03 to PM-INV-08 | 2026-12-29 | One result bundle holds one Sales Order line; replacements come from stock without a Sales Order (INV-04, SYNC-04). An original adjusted before Stock In is received through its original-length replacements; a lane left short is closed by Validate lane, which also voids unscanned result QR and returns their SO pieces (INV-03, SYNC-06). BC stock is corrected by hand in BC (INV-01). Result labels print REPACKING or RECUTTING in place of the lane (INV-04, SYNC-03). A recut length outside the product range or step, and a result bundle above the product maximum, are rejected (INV-04, SYNC-04). |
 | Owner decisions on PM-INV-01 and PM-INV-02 | 2026-12-29 | Stock In Summary groups by Item + Planning. An Extra source is always one bundle and the product maximum does not apply to it (SYNC-05, INV-02). |
 | [Internal review #2](../journal/2026-12-28.md) and Owner decisions 1A, 2A, 3A | 2026-12-28 | First plan receipt requires recorded print or download. Confirm zero-receipt closure. Only matching-length results retain SO allocation. Stock In uses Summary for Custom Qty. |
 | Web Stock In and Adjustment follow the mobile flow (S1–S8, A1–A8; `project-management/wbs/joegreen-web-stock-in-adjustment-multi-worker.md`) | 2026-12-23 | Web Stock In scan list, draft, Adjust from Stock In, planned vs packed summary, locked Confirm while the reason is blank, receipt totals; Adjustment defaults, Repacking / Recutting / Crushing labels, length warnings, Confirm Adjustment dialog, Discard Changes, detail QR and print. Shared BC-order rule in the API (INV-01, INV-02, INV-04, SYNC-04, SYNC-05). Camera / torch and NIIMBOT are not built on web; Stock Out unchanged. |
@@ -319,6 +320,8 @@ so both the web PDF and the app's NIIMBOT print produce a label the app can scan
 Acceptance: print one plan bundle from the web (PDF) and from the app (NIIMBOT); both scan in the app and on the web.
 NIIMBOT print is app-only (**Decided 2026-12-06 (user)**); the web shows the printed / scanned counts live.
 **Confirmed 2026-12-11:** users can print web-plan bundle QR labels from **Mobile → Planning → Plan Detail**.
+**Decided 2026-12-29 (Owner, PM-INV-06):** Adjustment result labels use the same layout and print REPACKING or
+RECUTTING where the planning label prints the lane (INV-04).
 
 #### SYNC-04 Adjustment works on plan bundles — Gap (backend, app, web)
 
@@ -330,6 +333,12 @@ Repack and recut result QR labels are available in the same mobile **Adjustment*
 Workers with `inventory.qr_batch.print` can print the generated labels directly from this detail, including when
 opened from the Adjustment list (user feedback 2026-12-12). Crushing alone produces no new label.
 
+**Decided 2026-12-29 (Owner, PM-INV-03, PM-INV-06):** web and app reject the same Adjustment that would put two SO
+lines in one original-length result bundle, show the same message and keep the form (INV-04). Both print REPACKING or
+RECUTTING on result labels and show the source lane in Adjustment Detail.
+**Decided 2026-12-29 (Owner, PM-INV-07, PM-INV-08):** web and app block the same recut lengths and the same bundles
+above the product maximum, with the same messages; the shared API rejects them too (INV-04).
+
 **Owner decision 2026-12-28, superseding the scanner shortcut.** Start repacking, recutting and crushing from Adjustment. Use Adjust quantity in Stock In Summary for a count correction on the same QR (label renamed from Custom quantity by owner decision 2026-12-28). A mixed adjustment keeps only original-length results against the SO. Return the uncovered original PCS once. Shorter results enter separate inventory on receipt. Record a reason for recutting, crushing or a short repack.
 
 Acceptance: repack a stocked plan bundle 6 → 5 in the app; the source becomes `INVALID`, the new 5-pc QR scans in,
@@ -339,8 +348,8 @@ mobile Adjustment detail and verify the result QR is available for repack and re
 **Web Adjustment follows the mobile flow (2026-12-23, prototype).** Scan sources (maximum 100, newest first, total
 bundles and pieces, Remove and Clear All with confirmation, draft kept on the device), then Before → After per source
 group: a new result row defaults to the source length, 1 bundle and the product's maximum pieces per bundle.
-Each result shows **Repacking** or **Recutting**, a group without results shows **Crushing**, and a length outside the
-product's minimum / step is an amber warning only (a length over the source, a duplicate length + pcs, a total over
+Each result shows **Repacking** or **Recutting**, a group without results shows **Crushing**, and ~~a length outside the
+product's minimum / step is an amber warning only~~ (superseded 2026-12-29, PM-INV-07 in INV-04: it blocks Save) (a length over the source, a duplicate length + pcs, a total over
 the source or an unfittable allocation blocks Save). Every save opens a **Confirm Adjustment** dialog summarizing each
 group and noting leftover material recorded as crushing. Leaving the form asks **Discard Changes?** only when a result
 row or a reason is filled; Escape on the confirmation closes only that dialog. The web
@@ -378,6 +387,10 @@ the next plan" is open question 2.
 
 Acceptance: plan 10 bundles, scan 9 in the app, validate the lane on the web → 1 bundle `INVALID`, SO line shows its
 pieces as remaining, scanning that QR in the app is rejected with a clear message.
+
+**Decided 2026-12-29 (Owner, PM-INV-04):** scanning original-length Adjustment results in the app counts toward the
+lane of the original bundle (INV-03). Validate lane also invalidates the lane's original-length result QR that are
+still unscanned and returns their SO pieces; the app rejects them at scan like any invalid bundle.
 
 #### SYNC-07 Stock out against a DO — Gap (backend, app), decision open
 
@@ -1150,6 +1163,12 @@ shows an error and changes nothing.
 output is pending and unsent. Once BC has processed it, or a post has failed or been retried, undo is blocked and the
 reason is shown. This keeps stock and BC output equal. Correct a later count from Adjustment.
 
+**BC stock after an Adjustment (Owner decision 2026-12-29, PM-INV-05).** Not covered before this date. When an
+Adjustment changes a count that BC has already posted (for example BC posted 6 PCS, 2 are crushed and 4 are received
+under a new QR), the BC stock is **corrected manually, directly in BC**. The system sends nothing to BC for an
+Adjustment: no reduction, and no item change after recutting. The person responsible for the BC correction is **not
+decided**.
+
 **BC order rule shared by web and mobile (2026-12-23, prototype).** A bundle with no BC production order and not
 produced by an adjustment cannot be stocked in. The rule lives in the shared API (`api.stock.submitMovement`,
 direction IN) and fails the bundle as `BC_MAPPING_INCOMPLETE` ("This bundle is missing production data. Please
@@ -1230,6 +1249,30 @@ Acceptance *(proposed, pending open question 2)*: the plan shows planned vs scan
 unscanned QR; cancelling one requires a reason and returns its quantity to the SO line; a cancelled QR cannot be
 scanned in.
 
+**Lane completion after an Adjustment before Stock In (Owner decision 2026-12-29, PM-INV-04).**
+
+- An original bundle that was adjusted before Stock In counts as **received** once result bundles **of the original
+  length** that are stocked in cover all its planned pieces. Example: a 6-PCS bundle is replaced by 3 + 3 of the same
+  length. One received: not received yet. Both received: the original counts as received, and the lane becomes
+  Completed as usual. Bundle count, PCS and percentage follow the same rule. This applies to Sales Order, Without SO
+  and Extra sources.
+- If pieces were recut, crushed or repacked short, the lane does not complete by itself. **Validate lane** is available
+  even when nothing is pending, also with zero receipts (reason and confirmation as above), and the lane becomes
+  **Not Completed**. A validated lane stays Not Completed.
+- Pieces are returned to the SO once. What the Adjustment already returned is not returned again by Validate lane.
+- A bundle received short through Adjust quantity still counts as received (unchanged).
+- **Unscanned result QR (Owner decision 2026-12-29).** An original-length result QR that is not scanned yet when its
+  lane is closed through Validate lane becomes invalid, like any other unused QR, and is rejected at scan on web and
+  app. Its Sales Order pieces go back to the SO line once; Without SO and Extra pieces return nothing. Shorter (recut)
+  results are separate stock whose SO pieces the Adjustment already returned: they stay valid. Results already stocked
+  in or out keep their status, but cannot be stocked in again, like the other bundles of a validated lane.
+- One result QR can hold pieces planned on two lanes of the same SO line. It is one physical bundle: validating either
+  lane voids the whole QR and returns all of its SO pieces. The other lane then shows its pieces as returned and can
+  still be closed through Validate lane, which returns nothing twice.
+- Before validation, an unscanned replacement shows as pending on the lane: one pending bundle for the original it
+  replaces, with the pieces still expected. The Validate dialog lists the QR that will be invalidated and the pieces
+  that will return, and rejects a confirmation when a scan or an Adjustment happened after it was opened.
+
 ### INV-04 Adjustment: Repacking, Recutting, Replacement at loading — Verify
 
 Sync with the app: SYNC-04 (adjustment on plan bundles) in §3.2.
@@ -1255,6 +1298,39 @@ Broken Product screen and its reasons (`pages/inventories`, `brokenProductReason
 name, **Repacking** or **Recutting** (or Crushing), in the list, detail and history on web and app (today the web
 keeps the type only in the API data, `js/api/adjustments.js:19`); a replacement at loading is findable as a
 Repacking of the source bundle with its reason (§4 floor terms).
+
+**One result bundle, one Sales Order line (Owner decision 2026-12-29, PM-INV-03).** Replacement pieces come from
+what was planned without a Sales Order, not from another Sales Order's bundle.
+
+- A result bundle of the original length never holds pieces from two SO lines. Pieces from Without SO or Extra
+  bundles may complete it; the SO pieces are kept first, so a loss falls on the pieces without a Sales Order.
+- An Adjustment whose sources cover several SO lines is rejected whenever it keeps original-length pieces, with
+  "Repack each Sales Order separately. Take replacement pieces from stock without a Sales Order." Nothing is saved and
+  the form keeps its contents, on web and mobile. ~~Several SO lines were rejected only when pieces were missing~~
+  (2026-12-28, superseded).
+- Crushing only, or recutting only, across several SO lines stays allowed; each line gets its own pieces back.
+- Example: SO-A 6 PCS + Without SO 6 PCS, one piece broken, results 6 + 5. Accepted: SO-A keeps 6 and nothing returns
+  to a Sales Order.
+
+**Label text (Owner decision 2026-12-29, PM-INV-06).** A result label prints **REPACKING** (original length) or
+**RECUTTING** (shorter length) where a planning label prints the lane, per result bundle, on every Adjustment label
+output (web sheet and mobile). An Adjustment with both types shows both. Planning labels keep their lane. The source
+lane of each source bundle is shown in Adjustment Detail. Bundle numbering is a separate decision.
+
+**Recut length (Owner decision 2026-12-29, PM-INV-07).** A recut result (shorter than the source) outside the
+product's minimum, maximum or length step is rejected on Save, on web, app and in the API, with the allowed range and
+step in the message. Steps are measured from the product minimum, as the app and backend do (minimum 110, step 50
+accepts 160, not 150). Repacking at the source's own length is not a recut and is not checked by this rule. ~~Amber
+warning only~~ (2026-12-23, superseded). A product without a configured minimum and step has no rule to apply.
+
+**Maximum pieces per result bundle (Owner decision 2026-12-29, PM-INV-08).** A result bundle may not hold more
+pieces than the product maximum (the same maximum as Stock In), on web, app and in the API, unless **all** source
+bundles of that group are Extra. Shorter results follow the same maximum. Example at maximum 6: 12 pieces as 8 + 4 is
+rejected; 6 + 6 and 3 × 4 are accepted. When the product has no known maximum, nothing is enforced.
+
+Both rules keep the form contents and write nothing on rejection.
+
+BC stock after an Adjustment: see INV-01 (PM-INV-05).
 
 ### INV-05 DO → picking list → scan out — Verify / Gap
 

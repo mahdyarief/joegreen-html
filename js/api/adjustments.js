@@ -2,11 +2,13 @@ import { adjustments as records } from "../mock/adjustments.js";
 import { items, bundles, persistStock } from "../mock/stock.js";
 import { auth, hasPermission } from "../auth.js";
 import { delay, fail, paginate } from "./_util.js";
-import { normalizeResultRows, calculateAdjustmentGroupPreview, canAllocateResultLengthsToSourcePanels, ADJUSTMENT_ALLOCATION_ERROR } from "../pages/inventories/adjustment-logic.js";
+import { normalizeResultRows, calculateAdjustmentGroupPreview, canAllocateResultLengthsToSourcePanels, ADJUSTMENT_ALLOCATION_ERROR, recutLengthError, groupMaxPieces, bundlePiecesError } from "../pages/inventories/adjustment-logic.js";
 import { generateItemCode } from "../pages/inventories/item-code-logic.js";
 import { adjustmentShortfall, allocateAdjustmentPieces, applyAdjustmentShortfall } from "./adjustment-shortfall.js";
 import { writeStockMovement } from "./stock-movement-actions.js";
 import { salesOrderFor, isOpenSalesOrder } from "./released-sales-orders.js";
+import { maxResultPieces } from "./stock-bundle-quantity.js";
+import { products } from "../mock/products.js";
 
 function prepareAdjustment(groups) {
   if (!groups?.length) throw new Error("Please scan at least one source bundle");
@@ -38,6 +40,13 @@ function prepareAdjustment(groups) {
         || !Number.isSafeInteger(bundle.piecesCount) || bundle.piecesCount < 1))) {
       throw new Error("Please complete New Item Configuration");
     }
+    // PM-INV-07 / PM-INV-08: the same rules as the forms, so a stale or direct request cannot skip them.
+    const product = products.find(row => row.id === group.ProductMasterId) ?? sourceBundles[0].ProductMaster;
+    const maxPieces = groupMaxPieces(sourceBundles.map(bundle => ({ maxResultPieces: maxResultPieces(bundle) })));
+    for (const row of input) {
+      const error = recutLengthError(product, group.sourceLengthMm, row.lengthMm) || row.bundles.map(bundle => bundlePiecesError(maxPieces, bundle.piecesCount)).find(Boolean);
+      if (error) throw new Error(error);
+    }
     const results = normalizeResultRows(input);
     const summary = calculateAdjustmentGroupPreview(group.sourceLengthMm, sourceBundles, results);
     if (summary.offcutLengthMm < 0 || !canAllocateResultLengthsToSourcePanels(group.sourceLengthMm, summary.sourceTotalPieces, results)) {
@@ -52,6 +61,7 @@ function prepareAdjustment(groups) {
       allocations: Array.from({ length: config.qty }, () => result.lengthMm === group.sourceLengthMm ? allocateAdjustmentPieces(shortfall, config.piecesCount) : []),
     })));
     for (const { line, pieces } of shortfall?.allocations ?? []) {
+      if (!line) continue;
       const quantity = (returns.get(line.id) ?? 0) + pieces;
       if (quantity > line.qtyProductionPlanned) throw new Error("Sales Order quantities changed. Refresh the source bundles.");
       returns.set(line.id, quantity);
@@ -82,7 +92,8 @@ export const adjustments = {
     const current = new Map(bundles.map(bundle => [bundle.id, bundle]));
     return delay({ ...row,
       groups: row.groups.map(group => ({ ...group,
-        sourceBundles: group.sourceBundles.map(bundle => ({ ...bundle, status: current.get(bundle.QrBundleId)?.status })),
+        sourceBundles: group.sourceBundles.map(bundle => ({ ...bundle, status: current.get(bundle.QrBundleId)?.status,
+          laneCode: current.get(bundle.QrBundleId)?.Lane?.laneCode ?? null })),
         returnedTo: (group.returnedTo ?? []).map(entry => ({ ...entry, open: isOpenSalesOrder(salesOrderFor(entry.orderId)) })),
       })),
       generatedBundles: (row.generatedBundles ?? []).map(bundle => current.get(bundle.id) ?? bundle),

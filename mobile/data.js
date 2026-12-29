@@ -38,7 +38,7 @@ export function rebuildMobileData() {
     const row = {
       id: b.id, needsPlanPrint: needsPlanPrint(b), qrPrintedAt: b.qrPrintedAt, bundleCode: b.bundleCode, piecesCount: b.piecesCount, status: b.status,
       itemCode: b.Item?.itemCode ?? null, lengthMm: b.Item?.lengthMm ?? null,
-      productName: b.ProductMaster?.name ?? null, spec: b.ProductMaster?.displaySpecification ?? null,
+      productId: b.ProductMaster?.id ?? null, productName: b.ProductMaster?.name ?? null, spec: b.ProductMaster?.displaySpecification ?? null,
       packingInstruction: source ? formatPackingInstruction(source.packingInstruction) : null,
       // BC prod. line "10000": inventory-scanner src/dev/stockInFixtures.ts (bcProdOrderLineNo).
       batchId: b.Batch?.id ?? b.QrBatchId, batchCode: b.Batch?.batchCode ?? b.batchCode, bcPo: b.bcProdOrderNo ?? null, bcLine: b.bcProdOrderLineNo ?? null,
@@ -120,7 +120,7 @@ export async function findBundle(code) {
     const row = await stock.lookupBundle(code, session.user);
     const mobileBundle = byCode.get(String(code).trim().toUpperCase());
     return mobileBundle?.id === row.id ? {
-      ...mobileBundle, needsPlanPrint: row.needsPlanPrint, linkedToSo: row.linkedToSo, canChangeQuantity: row.canChangeQuantity, maxPackedPieces: row.maxPackedPieces,
+      ...mobileBundle, needsPlanPrint: row.needsPlanPrint, linkedToSo: row.linkedToSo, canChangeQuantity: row.canChangeQuantity, maxPackedPieces: row.maxPackedPieces, maxResultPieces: row.maxResultPieces,
       packingInstruction: row.packingInstruction,
     } : null;
   } catch { return null; }

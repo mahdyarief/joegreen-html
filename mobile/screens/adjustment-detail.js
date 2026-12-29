@@ -2,7 +2,7 @@
 import { niimbotButton, openNiimbot, printLabels } from "../qr-print.js";
 import { html, icon, button, bottomBar, emptyState, qrCard, qrPreview, fmt, dateTime } from "../ui.js";
 import { getAdjustment } from "../data.js";
-import { groupAdjustmentTypes, resultAdjustmentType } from "../../js/lib/adjustment-types.js";
+import { adjustmentLabels, groupAdjustmentTypes, resultAdjustmentType } from "../../js/lib/adjustment-types.js";
 
 const stat = (labelText, value) => html`<div class="flex items-center justify-between gap-3"><span class="caption">${labelText}</span><span class="text-[13px] font-semibold">${value}</span></div>`;
 const bar = text => html`<p class="caption">${text}</p>`;
@@ -17,7 +17,7 @@ function group(g, open) {
       ${g.reason ? html`<p class="text-sm"><b>Reason</b> ${g.reason}</p>` : ""}
       ${g.returnedPcs ? html`<p class="text-sm font-medium">${fmt(g.returnedPcs)} pcs returned to Sales Order planning</p>` : ""}
       ${bar("Source Bundle (QR Code)")}
-      ${g.sourceBundles.map(b => html`<div class="space-y-0.5"><div class="flex justify-between"><b>${b.bundleCode}</b><span>${fmt(b.piecesCount)} pcs</span></div><p class="text-xs text-neutral-50">Length ${fmt(g.sourceItem.lengthMm)} mm · ${fmt(b.totalLengthMm)} mm${b.status === "INVALID" ? " · Invalid" : ""}</p></div>`)}
+      ${g.sourceBundles.map(b => html`<div class="space-y-0.5"><div class="flex justify-between"><b>${b.bundleCode}</b><span>${fmt(b.piecesCount)} pcs</span></div><p class="text-xs text-neutral-50">Length ${fmt(g.sourceItem.lengthMm)} mm · ${fmt(b.totalLengthMm)} mm${b.laneCode ? ` · Lane ${b.laneCode}` : ""}${b.status === "INVALID" ? " · Invalid" : ""}</p></div>`)}
       <div class="flex justify-center">${icon("arrow-down-circle", "text-[22px] text-green-500")}</div>${bar("New Bundle Configuration")}
       ${g.resultConfigs.length ? g.resultConfigs.map(c => html`<div class="space-y-1.5 rounded-xl border border-neutral-20 bg-neutral-10 p-3"><div class="flex justify-between gap-2"><b>${c.itemCode}</b><span class="text-sm font-medium text-neutral-60">${c.qty}x${c.piecesCount}=${fmt(c.totalPieces)} pcs</span></div>
         <p class="text-xs text-neutral-50">${resultAdjustmentType(c, g.sourceItem.lengthMm)} · Length ${fmt(c.lengthMm)} mm · ${fmt(c.totalLengthMm)} mm</p>
@@ -30,8 +30,7 @@ export default async function AdjustmentDetail(ctx) {
   if (!a) return { title: "Adjustment Detail", back: "/adjustment", body: emptyState("alert-circle-outline", "Failed to load adjustment details.", html`<div class="w-40">${button("Retry", { variant: "outline", size: "sm", attrs: "data-retry" })}</div>`), mount: r => { r.querySelector("[data-retry]").onclick = () => ctx.refresh(); } };
   const open = new Set([a.groups[0]?.groupNo]); let qrOpen = false;
   const generated = a.generatedBundles ?? [];
-  const labels = generated.filter(b => !["INVALID", "CANCELLED"].includes(b.status))
-    .map(b => ({ bundleCode: b.bundleCode, piecesCount: b.piecesCount, itemCode: b.Item?.itemCode, laneCode: b.Lane?.laneCode }));
+  const labels = adjustmentLabels(a);
   const canPrint = labels.length > 0 && ctx.can("inventory.qr_batch.print");
   const groups = () => html`${a.groups.map(g => group(g, open.has(g.groupNo)))}`;
   const qr = () => html`<button type="button" class="flex w-full items-center gap-2 panel p-3.5 text-sm font-bold" data-qr-toggle data-tour="mobile-adjustment-qr" aria-expanded="${qrOpen}">${icon("qr-code-outline", "text-lg")}<span class="flex-1 text-left">Bundle QR Codes</span><span class="rounded-full border border-neutral-30 bg-neutral-10 px-2 py-0.5 text-xs">${generated.length}</span>${icon(qrOpen ? "chevron-up" : "chevron-down", "text-lg")}</button>

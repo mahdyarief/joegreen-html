@@ -4,7 +4,7 @@ import { auth } from "../../auth.js";
 import { pageTitle } from "../../components/page-title.js";
 import { statusBadge } from "../../components/status-badge.js";
 import { formatDate } from "../../lib/format.js";
-import { adjustmentTypes, groupAdjustmentTypes, resultAdjustmentType } from "../../lib/adjustment-types.js";
+import { adjustmentLabels, adjustmentTypes, groupAdjustmentTypes, resultAdjustmentType } from "../../lib/adjustment-types.js";
 import { formatAdjustmentDateTime } from "./planning-shared.js";
 import { card, dl, loading } from "./inventory-ui.js";
 import { bundleQrImageUrl, bundleQrSheet, printBundleQrSheet } from "../../lib/bundle-qr-sheet.js";
@@ -33,7 +33,7 @@ function itemGroup(group, code) {
       <div><h4 class="font-semibold mb-2">Source bundles</h4>${sourceBundles.map(bundle => html`
         <div class="rounded-lg border p-3 mb-2"><strong>${bundleHistory(sourceItem.id, bundle)}</strong>
           ${bundle.status === "INVALID" ? statusBadge(bundle.status) : ""}
-          <p class="text-sm">${bundle.piecesCount} pcs · ${sourceItem.lengthMm} mm</p></div>`)}</div>
+          <p class="text-sm">${bundle.piecesCount} pcs · ${sourceItem.lengthMm} mm${bundle.laneCode ? ` · Lane ${bundle.laneCode}` : ""}</p></div>`)}</div>
       <div><h4 class="font-semibold mb-2">New bundles</h4>${resultConfigs.length ? resultConfigs.map(result => html`
         <div class="rounded-lg border p-3 mb-2"><div class="flex flex-wrap items-center justify-between gap-2">
           <strong>${result.itemCode}</strong><span class="text-sm">${resultAdjustmentType(result, sourceItem.lengthMm)}</span></div>
@@ -51,15 +51,14 @@ export default async function AdjustmentDetail(el, { params }) {
     const record = await api.adjustments.get(params.id);
     if (!el.isConnected) return;
     document.title = `${record.code} | JOE Green`;
-    const printable = record.generatedBundles.filter(bundle => !["INVALID", "CANCELLED"].includes(bundle.status));
-    const labels = printable.map(bundle => ({ bundleCode: bundle.bundleCode, piecesCount: bundle.piecesCount, itemCode: bundle.Item?.itemCode, laneCode: bundle.Lane?.laneCode ?? "Adjustment" }));
+    const labels = adjustmentLabels(record);
     el.innerHTML = html`${pageTitle({ title: record.code, backUrl: "/inventories/adjustment" })}
       <div class="p-4 lg:px-6 flex flex-col gap-4 min-w-0">
         <nav aria-label="Breadcrumb"><a href="#/">INVENTORY</a> › <a href="#/inventories/adjustment">ADJUSTMENT</a> › <span aria-current="page">${record.code}</span></nav>
         ${card("Adjustment", dl([["Type", adjustmentTypes(record).join(" · ")], ["Adjustment Date", formatAdjustmentDateTime(record.createdAt)],
           ["Total Bundle", `${record.summary.sourceBundleCount} → ${record.summary.resultBundleCount}`], ["Created By", record.CreatedByAccount?.fullName ?? "—"]]))}
         ${card("Item Groups", record.groups.length ? html`${record.groups.map(group => itemGroup(group, record.code))}` : "No item groups")}
-        ${card("Bundle QR Codes", html`<div class="grid grid-cols-1 md:grid-cols-2 gap-4">${record.generatedBundles.length ? html`${auth.has("inventory.qr_batch.print") && printable.length ? html`<div class="md:col-span-2"><button class="btn" data-variant="outline" data-print-qr data-tour="adjustment-print-qr">Print QR labels</button></div>` : ""}${record.generatedBundles.map(bundle => html`
+        ${card("Bundle QR Codes", html`<div class="grid grid-cols-1 md:grid-cols-2 gap-4">${record.generatedBundles.length ? html`${auth.has("inventory.qr_batch.print") && labels.length ? html`<div class="md:col-span-2"><button class="btn" data-variant="outline" data-print-qr data-tour="adjustment-print-qr">Print QR labels</button></div>` : ""}${record.generatedBundles.map(bundle => html`
           <div class="rounded-lg border p-4 flex gap-4" data-tour="adjustment-qr-${bundle.id}">
             <img class="size-24 shrink-0 object-contain" src="${bundleQrImageUrl(bundle.bundleCode)}" alt="Bundle QR code ${bundle.bundleCode}">
             <div class="min-w-0 space-y-1 text-sm"><strong class="break-all">${bundle.bundleCode}</strong>

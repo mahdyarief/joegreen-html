@@ -82,10 +82,10 @@ assert.equal(stockedItem.stockPcs,initialStock-1,"INV-04.2: one broken piece ded
 stockedItem.stockPcs=initialStock;
 
 assert.equal((await adjustments.list({pageSize:100})).data.length,0);
-const adjustment=await adjustments.create({groups:[{ProductMasterId:stocked.ProductMaster.id,sourceLengthMm:stocked.Item.lengthMm,sourceBundleIds:[stocked.id],reason:"Replacement at loading — damaged edge",results:[{lengthMm:1500,bundles:[{qty:1,piecesCount:stocked.piecesCount}]}]}]});
+const adjustment=await adjustments.create({groups:[{ProductMasterId:stocked.ProductMaster.id,sourceLengthMm:stocked.Item.lengthMm,sourceBundleIds:[stocked.id],reason:"Replacement at loading — damaged edge",results:[{lengthMm:stocked.ProductMaster.minLengthMm,bundles:[{qty:1,piecesCount:stocked.piecesCount}]}]}]}); // PM-INV-07: was 1500 mm, below this product's minimum
 const detail=await adjustments.get(adjustment.id);
 assert.equal(detail.generatedBundles.length,1);
-assert.equal(detail.groups[0].summary.offcutLengthMm,stocked.piecesCount*1500);
+assert.equal(detail.groups[0].summary.offcutLengthMm,stocked.piecesCount*(stocked.Item.lengthMm-stocked.ProductMaster.minLengthMm));
 assert.equal(stocked.status,"INVALID");
 assert.equal((await adjustments.list({searchReason:"Replacement",pageSize:100})).data.length,1,"INV-04.6: searching by reason finds replacement adjustment");
 assert.equal((await adjustments.list({searchReason:"Unrelated",pageSize:100})).data.length,0);
@@ -232,7 +232,41 @@ console.log("PASS: draft/create/edit/process/delete versions, processed SO count
     assert.deepEqual([result.status, result.quantityChange?.actual, result.quantityChange?.returnedPcs, bundle.piecesCount], ["SUCCESS", pcs, 0, pcs]);
   }
   assert.equal(item.stockPcs - opening, 18);
+  { // PM-INV-08: a result bundle follows the product maximum (6) unless every source bundle of the group is Extra.
+    const { adjustments } = await import("../js/api/adjustments.js");
+    const { adjustments: records } = await import("../js/mock/adjustments.js");
+    const { groupMaxPieces, bundlePiecesError } = await import("../js/pages/inventories/adjustment-logic.js");
+    const rows = await Promise.all([down, up, regular].map(bundle => stock.lookupBundle(bundle.bundleCode)));
+    assert.deepEqual(rows.map(row => row.maxResultPieces), [null, null, 6]);
+    assert.deepEqual([groupMaxPieces(rows.slice(0, 2)), groupMaxPieces(rows), bundlePiecesError(6, 6), bundlePiecesError(null, 99)], [null, 6, "", ""]);
+    const repack = (sources, sizes) => adjustments.create({ groups: [{ ProductMasterId: product.id, sourceLengthMm: down.Item.lengthMm,
+      sourceBundleIds: sources.map(row => row.id), results: [{ lengthMm: down.Item.lengthMm, bundles: sizes.map(piecesCount => ({ qty: 1, piecesCount })) }] }] });
+    const before = [records.length, down.status, regular.status];
+    await assert.rejects(repack([down, regular], [8, regular.piecesCount]), /A bundle of this product holds at most 6 pieces/, "Extra mixed with another source keeps the maximum");
+    assert.deepEqual([records.length, down.status, regular.status], before, "rejection writes nothing");
+    await repack([down, up], [18]);
+    assert.deepEqual([records.length, down.status, up.status], [before[0] + 1, "INVALID", "INVALID"], "all-Extra sources may exceed the maximum");
+    // No known maximum: nothing to enforce (the behaviour before this rule).
+    product.maxPcsPerBundle = planSource.maxPcsPerBundle = null;
+    assert.equal((await stock.lookupBundle(regular.bundleCode)).maxResultPieces, null);
+    product.maxPcsPerBundle = planSource.maxPcsPerBundle = 6;
+  }
   product.maxPcsPerBundle = originalMaximum;
 }
+{ // PM-INV-07: a recut length follows the product range and step, measured from the minimum. Same-length repack is not a recut.
+  const { recutLengthError, adjustmentGroupErrors } = await import("../js/pages/inventories/adjustment-logic.js");
+  const rule = { minLengthMm: 110, maxLengthMm: 2000, lengthStepMm: 50 }, message = /^Recut length must be 110 - 2000 mm, in steps of 50 mm from 110 mm$/;
+  for (const lengthMm of [100, 2500, 150, 135]) assert.match(recutLengthError(rule, 3025, lengthMm), message, `${lengthMm} mm rejected`);
+  for (const lengthMm of [110, 160, 1960, 3025]) assert.equal(recutLengthError(rule, 3025, lengthMm), "", `${lengthMm} mm accepted`);
+  assert.equal(recutLengthError({ minLengthMm: null, lengthStepMm: null }, 3000, 1234), "", "no configured rule, nothing to enforce");
+  const group = lengthMm => ({ ProductMaster: rule, sourceLengthMm: 3025, sourceBundles: [{ piecesCount: 6, maxResultPieces: 6 }], results: [{ lengthMm, bundles: [{ qty: 1, piecesCount: 6 }] }] });
+  assert.deepEqual(adjustmentGroupErrors(group(3025)), [], "same-length repack of an off-step source is accepted");
+  assert.match(adjustmentGroupErrors(group(150))[0], message, "the form blocks an off-step recut");
+  const sized = (...sizes) => adjustmentGroupErrors({ ProductMaster: rule, sourceLengthMm: 3025, sourceBundles: [{ piecesCount: 6, maxResultPieces: 6 }, { piecesCount: 6, maxResultPieces: 6 }],
+    results: sizes.map(([qty, piecesCount]) => ({ lengthMm: 3025, bundles: [{ qty, piecesCount }] })) });
+  assert.match(sized([1, 8], [1, 4])[0], /at most 6 pieces/, "8 + 4 at maximum 6 is blocked");
+  assert.deepEqual([sized([2, 6]), sized([3, 4])], [[], []], "6 + 6 and 3 x 4 are accepted");
+}
+console.log("PASS: recut length range and step (PM-INV-07), maximum pieces per result bundle (PM-INV-08)");
 console.log("PASS: Stock In Summary grouping (PM-INV-01), Extra quantity without a maximum (PM-INV-02)");
 console.log("PASS: WP5/WP6 API and pure logic regression checks");

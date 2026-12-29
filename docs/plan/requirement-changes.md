@@ -13,6 +13,31 @@ How to record a change:
 
 ## Log
 
+### 2026-12-29 — Adjustment: one SO line per result bundle, lane completion, BC correction, labels, recut length, maximum pieces
+
+Owner decisions on PM-INV-03 to PM-INV-08. INV-01, INV-03, INV-04, SYNC-03, SYNC-04, SYNC-06. Prototype, web and mobile.
+
+- **One result bundle, one Sales Order line (PM-INV-03):** sources from several SO lines are rejected whenever
+  original-length pieces are kept; replacements come from stock without a Sales Order. Crushing only or recutting only
+  across SO lines stays allowed. Replaces the 2026-12-28 rule that rejected only when pieces were missing.
+- **Lane completion (PM-INV-04):** an original adjusted before Stock In is received once its original-length
+  replacements in stock cover its planned pieces. A lane left short by recutting, crushing or a short repack is closed
+  by Validate lane as Not Completed, also with nothing pending. Original-length result QR still unscanned at
+  validation become invalid and their SO pieces return once; recut results stay valid. A result QR over two lanes is
+  voided whole by either lane. Unscanned replacements show as pending before validation.
+- **BC stock (PM-INV-05):** corrected manually in BC; the system sends nothing. New in the requirement. Person
+  responsible not decided.
+- **Label text (PM-INV-06):** result labels print REPACKING or RECUTTING in place of the lane. Source lanes are shown
+  in Adjustment Detail.
+- **Recut length (PM-INV-07):** a recut outside the product's minimum, maximum or step is rejected on Save; steps
+  count from the minimum. Replaces the amber warning of 2026-12-23. Same-length repacking is not checked.
+- **Maximum pieces (PM-INV-08):** a result bundle may not exceed the product maximum unless all source bundles of the
+  group are Extra.
+- Tasks INV-04.14 to INV-04.18, SYNC-03.5, SYNC-04.7, SYNC-04.8 and INV-01.10 in
+  [Adjustment](inventory-stock/adjustment.md#requirement-changes--2026-12-29); INV-03.5 to INV-03.7, SYNC-06.4 and
+  SYNC-06.5 in [Production Plan Report](inventory-planning/production-plan-report.md#requirement-changes--2026-12-29).
+  INV-04.10 amended.
+
 ### 2026-12-29 — Stock In Summary per planning, Extra without a maximum
 
 Owner decisions on PM-INV-01 and PM-INV-02. SYNC-05, INV-02. Prototype, web and mobile.

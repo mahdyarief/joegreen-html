@@ -268,10 +268,10 @@ Web Adjustment follows the mobile flow
   shows **Crushing** and the crushing-only empty state. Where: `adjustment-add-modal.js` (`resultAdjustmentType`).
   Done when: a shorter length reads Recutting, the same length Repacking, an empty group Crushing.
 - [x] **INV-04.10** (2026-12-23, prototype) Length warnings follow the mobile rule: a length over the source, a
-  duplicate length + pcs, a total over the source or an unfittable allocation blocks Save; a length outside the
-  product's minimum / step is an amber warning only. Where: `adjustment-logic.js` `adjustmentRowWarnings`,
-  `adjustmentGroupErrors`, `adjustment-add-modal.js` `syncSave`. Done when: the amber warning is visible and leaves Save
-  enabled; any red error is visible and disables Save.
+  duplicate length + pcs, a total over the source or an unfittable allocation blocks Save; ~~a length outside the
+  product's minimum / step is an amber warning only~~ (superseded 2026-12-29 by INV-04.17: it blocks Save). Where: `adjustment-logic.js` `adjustmentRowWarnings`,
+  `adjustmentGroupErrors`, `adjustment-add-modal.js` `syncSave`. Done when: ~~the amber warning is visible and leaves Save
+  enabled;~~ any red error is visible and disables Save.
 - [x] **INV-04.11** (2026-12-23, prototype) Every save opens a **Confirm Adjustment** dialog summarizing each group
   and noting leftover material recorded as crushing, replacing the WARNING modal (it stays a dialog and keeps the
   `web-adjustment:warning-opened` event and `data-tour="adjustment-proceed"` button). An API error shows inside the form and keeps the input. Leaving the form
@@ -309,3 +309,42 @@ Web Adjustment follows the mobile flow
 - [x] (2026-12-28) P1 Remove the scanner shortcut on both clients and keep standalone Adjustment. Existing in-progress handoffs retain recovery.
 - [ ] P1 Link source QR, replacement QR and movements in Adjustment Detail. Verify repack invalidates its source, crushing creates no result and same-QR Custom Qty creates no replacement.
 - [x] (2026-12-28) P2 Preserve original-length output allocations only. Return missing original PCS once and receive shorter items separately.
+
+## Requirement changes — 2026-12-29
+
+Owner decisions on PM-INV-03 and PM-INV-05 to PM-INV-08 ([log](../requirement-changes.md)). Prototype, web and mobile.
+
+- [x] **INV-04.14** (2026-12-29) One result bundle, one Sales Order line. `adjustmentShortfall`
+  (`js/api/adjustment-shortfall.js`) rejects sources from several SO lines whenever original-length pieces are kept, with
+  "Repack each Sales Order separately. Take replacement pieces from stock without a Sales Order." Crushing only and
+  recutting only across SO lines stay allowed. SO pieces are allocated first, so Without SO / Extra pieces take the
+  loss. Web shows the message in the form, mobile as an error toast; both keep the form and write nothing.
+  ~~P2 (2026-12-28) rejected several SO lines only when pieces were missing~~ (superseded 2026-12-29).
+- [x] **INV-04.15** (2026-12-29) Result bundles trace their original bundle for Without SO and Extra sources too
+  (`adjustmentAllocations`), so the lane can count a replacement (INV-03.5 in
+  [Production Plan Report](../inventory-planning/production-plan-report.md#requirement-changes--2026-12-29)). Nothing
+  returns to a Sales Order for these sources.
+- [x] **INV-04.16 / SYNC-03.5** (2026-12-29) Result labels print REPACKING or RECUTTING where the planning label
+  prints the lane, per result bundle, from one helper (`adjustmentLabels` in `js/lib/adjustment-types.js`) used by the
+  web sheet and the mobile print. Planning labels are unchanged. ~~The first source lane was copied to every result
+  label~~ (superseded 2026-12-29).
+- [x] **SYNC-04.7** (2026-12-29) Adjustment Detail shows the lane on each source bundle row, web and mobile.
+- [x] **INV-01.10** (2026-12-29, documentation only) BC stock after an Adjustment is corrected manually in BC. The
+  prototype sends nothing. The person responsible is not decided.
+- [x] **INV-04.17** (2026-12-29) PM-INV-07: a recut length outside the product's minimum, maximum or step blocks Save
+  on web and mobile and is rejected by the API, with "Recut length must be {min} - {max} mm, in steps of {step} mm from
+  {min} mm". Steps count from the minimum (`recutLengthError` in `adjustment-logic.js`, same as the backend's
+  `validatePanelLength`); the prototype counted from 0 before. A result at the source's own length is not checked. The
+  mobile form now finds the product by ID: it used the name, which many products share, and showed another product's
+  range.
+- [x] **INV-04.18 / SYNC-04.8** (2026-12-29) PM-INV-08: a result bundle above the product maximum blocks Save on web
+  and mobile and is rejected by the API, with "A bundle of this product holds at most {max} pieces", unless every
+  source bundle of the group is Extra (`maxResultPieces` in `js/api/stock-bundle-quantity.js`, `groupMaxPieces` /
+  `bundlePiecesError` in `adjustment-logic.js`). No known maximum: nothing is enforced. Limit: a result bundle made
+  from Extra bundles is not traced back, so it follows the product maximum when it is adjusted again.
+- Guided chapters 2.1 to 2.5 use lengths and counts that pass both rules; no tour input was changed. One step of
+  `scripts/inventory-check.mjs` recut to 1,500 mm on a product whose minimum is 2,100 mm; it now recuts to the minimum.
+- Checks: `scripts/stock-in-reconciliation-check.mjs` (rules, labels, API rejections), `scripts/inventory-check.mjs`
+  (length and maximum rules, Extra), `scripts/web-stock-in-adjustment-check.mjs` (rejections on web and mobile, label
+  sheet, source lane).
+- Not built: the mock NIIMBOT sheet shows a label count only, so it has no label text to change.

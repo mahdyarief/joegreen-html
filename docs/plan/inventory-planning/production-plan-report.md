@@ -347,3 +347,32 @@ never delete a task. Log in [requirement-changes.md](../requirement-changes.md).
 - [x] (2026-12-28) Gate the first plan receipt on recorded print or download for the scanned QR. Browser verification pending.
 - [x] (2026-12-28) Print QR on every lane row, next to View Bundle QR, prints the lane's printable labels. The SO · Bundles dialog, also opened from the SO Planning Monitor, prints and downloads only that source; other sources in the lane stay Not Printed. Where: `production-planning-stock-in.js`. Verified in the browser by `scripts/prd07-qr-check.mjs` on PP-20261229-009.
 - [x] (2026-12-28, owner decision) The lane row shows Print QR only while the lane is QR Generated or QR Printed. On Checking, Completed, Not Completed and Not Generated rows have no button. View Bundle QR, both dialogs and Print/Download All Lanes are unchanged, so an On Checking lane can still print its remaining labels, which the first Stock In needs. Verified by `scripts/prd07-qr-check.mjs` on PP-20261218-008 and PP-20261229-009.
+
+## Requirement changes — 2026-12-29
+
+Owner decision on PM-INV-04 ([log](../requirement-changes.md)). Prototype.
+
+- [x] **INV-03.5** (2026-12-29) In `deriveReport` (`js/api/production-plan-reports.js`) an original bundle adjusted
+  before Stock In counts as received once stocked-in result bundles of the original length cover all its planned
+  pieces (6 → 3 + 3: one received is not enough, both complete it). Bundle count, PCS, gap and percentage use the same
+  count. Works for SO, Without SO and Extra sources (trace: INV-04.15 in
+  [Adjustment](../inventory-stock/adjustment.md#requirement-changes--2026-12-29)). A lane with a replacement received
+  shows On Checking. A bundle received short through Adjust quantity still counts as received.
+- [x] **INV-03.6** (2026-12-29) Validate Lane is offered when an adjusted original is not covered, even with nothing
+  pending and with zero receipts (existing reason and confirmation). The lane becomes Not Completed and stays so.
+  What the Adjustment returned is not returned again; the dialog says how many PCS were already returned.
+- [x] **SYNC-06.4** (2026-12-29, owner decision) Original-length result QR still unscanned when the lane is validated
+  become invalid and their SO pieces return to the SO line once (Without SO / Extra return nothing). Recut results stay
+  valid. Results already stocked in keep their status and are locked against re-IN; Undo follows the validated-lane
+  rule. Where: `applyLaneValidation` (`js/lib/production-lane-validation.js`), `deriveReport` (`resultCodes`,
+  `resultReturns`). The return is recorded on the original bundle, so it shows as Adjustment Return on the lane that
+  planned the pieces.
+- [x] **SYNC-06.5** (2026-12-29) A result QR over two lanes of the same SO line is voided whole by the first
+  validation, with all of its SO pieces. The other lane shows its pieces as returned, stays closable and returns
+  nothing twice.
+- [x] **INV-03.7** (2026-12-29) Before validation an unscanned replacement shows as pending: one pending bundle per
+  original still waiting, with the pieces expected (`pendingBundles`, `pendingPcs`). The Validate dialog lists these QR
+  under QR TO INVALIDATE and their pieces in ADDITIONAL RETURN, the total and the SO table (new LANE column, for pieces
+  planned on another lane). `validationKey` covers the result QR, so a scan or Adjustment after the dialog opened is
+  rejected without writes.
+- Checks: `scripts/stock-in-reconciliation-check.mjs`, `scripts/web-stock-in-adjustment-check.mjs`.

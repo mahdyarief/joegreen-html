@@ -27,6 +27,14 @@ export function maxPackedPieces(source) {
   return source && source.sourceType !== "EXTRA" ? products.find(row => row.id === source.ProductMasterId)?.maxPcsPerBundle ?? source.maxPcsPerBundle : null;
 }
 
+// PM-INV-08: most pieces an adjustment result may hold when this bundle is a source. Same product maximum as Stock In.
+// shortcut: a result bundle made from Extra bundles is not traced back, so it follows the product maximum when adjusted again.
+export function maxResultPieces(bundle) {
+  const source = planSourceForBundle(bundle);
+  return source?.sourceType === "EXTRA" ? null
+    : products.find(row => row.id === bundle.ProductMaster?.id)?.maxPcsPerBundle ?? source?.maxPcsPerBundle ?? null;
+}
+
 // INV-02: commit the physical quantity with Stock In. Abandoning the review changes no stock or SO.
 export function bundleQuantityChange(bundle, edit, actor) {
   if (!edit) return null;
