@@ -22,8 +22,9 @@ export function canChangeBundleQuantity(bundle, actor) {
     && !bundle.validationLocked && Boolean(planSourceForBundle(bundle));
 }
 
+// PM-INV-02: an Extra source is always one bundle of any size, so the product maximum does not apply (null = no limit).
 export function maxPackedPieces(source) {
-  return source ? products.find(row => row.id === source.ProductMasterId)?.maxPcsPerBundle ?? source.maxPcsPerBundle : null;
+  return source && source.sourceType !== "EXTRA" ? products.find(row => row.id === source.ProductMasterId)?.maxPcsPerBundle ?? source.maxPcsPerBundle : null;
 }
 
 // INV-02: commit the physical quantity with Stock In. Abandoning the review changes no stock or SO.
@@ -33,7 +34,9 @@ export function bundleQuantityChange(bundle, edit, actor) {
   if (!canChangeBundleQuantity(bundle, actor)) throw new Error("Quantity can only be adjusted by an authorised user before stocking in a plan bundle.");
   const source = planSourceForBundle(bundle);
   const maximum = maxPackedPieces(source);
-  if (!Number.isInteger(piecesCount) || piecesCount < 1 || !Number.isFinite(maximum) || piecesCount > maximum) {
+  if (source.sourceType === "EXTRA") {
+    if (!Number.isInteger(piecesCount) || piecesCount < 1) throw new Error("Enter a whole number of at least 1 piece.");
+  } else if (!Number.isInteger(piecesCount) || piecesCount < 1 || !Number.isFinite(maximum) || piecesCount > maximum) {
     throw new Error(Number.isFinite(maximum) ? `Enter 1 to ${maximum} pieces.` : "The product's maximum pieces per bundle is unavailable.");
   }
   if (piecesCount === bundle.piecesCount) return null;

@@ -12,8 +12,21 @@ export function normalizeCode(input) {
   return code;
 }
 export function parseQR(value) { try { return { type: "bundle", code: normalizeCode(value) }; } catch { return {}; } }
-// Stock In groups by item + BC order + line (mobile review.js groups()); Stock Out keeps item + planning.
-export function summarize(bundles, direction) { const groups = new Map(); bundles.forEach(b => { const key = direction === "IN" ? `${b.Item.id}:${b.bcProdOrderNo ?? ""}:${b.bcProdOrderLineNo ?? ""}` : `${b.ProductionPlanning?.id}:${b.Item.id}`; if (!groups.has(key)) groups.set(key, { ...b, totalBundles: 0, totalPcs: 0 }); const r = groups.get(key); r.totalBundles++; r.totalPcs += b.piecesCount; }); return [...groups.values()]; }
+// PM-INV-01: Stock In groups by item + planning; without a planning by item + BC order + line (mobile review.js groups()).
+// Stock Out keeps item + planning.
+export const summaryKey = (b, direction) => direction === "IN" && !b.ProductionPlanning?.id
+  ? `${b.Item.id}:${b.bcProdOrderNo ?? ""}:${b.bcProdOrderLineNo ?? ""}` : `${b.ProductionPlanning?.id}:${b.Item.id}`;
+export function summarize(bundles, direction) {
+  const groups = new Map();
+  for (const b of bundles) {
+    const key = summaryKey(b, direction);
+    if (!groups.has(key)) groups.set(key, { ...b, totalBundles: 0, totalPcs: 0, packings: new Set() });
+    const r = groups.get(key);
+    r.totalBundles++; r.totalPcs += b.piecesCount;
+    if (b.packingInstruction) r.packings.add(b.packingInstruction);
+  }
+  return [...groups.values()];
+}
 export const isUuid = value => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value ?? "");
 export const isStockReportTimezone = tz => { try { new Intl.DateTimeFormat("en", { timeZone: tz }).format(); return Boolean(tz); } catch { return false; } };
 export const isDateOnly = value => { if (!/^\d{4}-\d{2}-\d{2}$/.test(value ?? "")) return false; const d = new Date(`${value}T00:00:00Z`); return !Number.isNaN(+d) && d.toISOString().slice(0, 10) === value; };

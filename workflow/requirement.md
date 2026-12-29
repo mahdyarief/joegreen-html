@@ -12,6 +12,7 @@ menu must be updated.
 
 | Source | Date | What it contributed |
 |---|---|---|
+| Owner decisions on PM-INV-01 and PM-INV-02 | 2026-12-29 | Stock In Summary groups by Item + Planning. An Extra source is always one bundle and the product maximum does not apply to it (SYNC-05, INV-02). |
 | [Internal review #2](../journal/2026-12-28.md) and Owner decisions 1A, 2A, 3A | 2026-12-28 | First plan receipt requires recorded print or download. Confirm zero-receipt closure. Only matching-length results retain SO allocation. Stock In uses Summary for Custom Qty. |
 | Web Stock In and Adjustment follow the mobile flow (S1–S8, A1–A8; `project-management/wbs/joegreen-web-stock-in-adjustment-multi-worker.md`) | 2026-12-23 | Web Stock In scan list, draft, Adjust from Stock In, planned vs packed summary, locked Confirm while the reason is blank, receipt totals; Adjustment defaults, Repacking / Recutting / Crushing labels, length warnings, Confirm Adjustment dialog, Discard Changes, detail QR and print. Shared BC-order rule in the API (INV-01, INV-02, INV-04, SYNC-04, SYNC-05). Camera / torch and NIIMBOT are not built on web; Stock Out unchanged. |
 | WhatsApp feedback #3 and owner decision on density | 2026-12-19 | Bulk Order / Duplicate Order names (ORD-04, ORD-05), optional postal code (new ORD-10), product image (new MD-12), lane capacity 0 (new MD-13). One density per panel type confirmed (MD-06). |
@@ -356,10 +357,15 @@ and stays in the scan draft until the packer confirms Stock In.
 
 **Web Stock In follows the mobile flow (2026-12-23, prototype).** The Stock In scan modal keeps its draft when closed
 and clears it after a confirmed submit or Clear All; it signs out without leaving a draft. It shows Total Bundles,
-Total Planned and Total Packed, and a summary per item + BC order + line with the packing instruction. A changed
-packed count must be a whole number of at least 1, within the product's `maxPcsPerBundle`, and carry a reason; until
+Total Planned and Total Packed, and a summary ~~per item + BC order + line~~ (superseded 2026-12-29, below) with the packing instruction. A changed
+packed count must be a whole number of at least 1, within the product's `maxPcsPerBundle` (not for Extra since 2026-12-29), and carry a reason; until
 every changed bundle in the list meets this, **Confirm Stock In** stays locked and the message says why (journey 1.26). The receipt shows Total,
 Completed, Failed and pieces. Stock Out does not use a draft.
+
+**Decided 2026-12-29 (Owner, PM-INV-01): Stock In Summary groups per Item + Planning**, on web and mobile, the same as
+the backend. Two plannings of one item are two rows, told apart by the planning code; lanes and BC orders of one
+planning and item share a row. Bundles without a planning (QR batch) keep item + BC order + line. Lane, packing and BC
+order stay on the bundle rows that show them. Stock Out grouping and movement history do not change.
 
 Acceptance: as INV-02, done from the app; the SO Planning Monitor shows 1 remaining; a packer without permission
 cannot change it.
@@ -1165,6 +1171,10 @@ bundle pcs"). A QR is planned for e.g. 6 pieces but only 5 are packed, or 7 are 
 - The shortfall flows back to the SO as remaining quantity to plan (shows again in the SO Planning Monitor).
 - **Decided 2026-12-06 (user, following client feedback):** the quantity can go **down or up** (under or extra pieces, e.g. 6 → 5 or 6 → 7). Extra
   pieces come from the extra the planner adds for breakage (§4 "Plan ≠ actual"); stock records the packed count.
+- **Decided 2026-12-29 (Owner, PM-INV-02):** an **Extra** source is always one bundle, whatever its quantity, and the
+  product maximum does not apply to it. At Stock In its count can change to any whole number of at least 1 (9 → 8 and
+  9 → 10 with a maximum of 6). The reason and the permission stay required and nothing returns to an SO. Sales Order and
+  Without SO bundles keep the product maximum.
 
 Mobile app today: no quantity edit. The fallback exists through **Adjustment → repack** (6-pc bundle in, one 5-pc
 bundle out with a new QR, old QR `INVALID`), but no reason is asked and the piece does not go back to the SO. Needs a

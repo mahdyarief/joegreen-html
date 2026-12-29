@@ -499,6 +499,151 @@ async function scenarioSummaryLayout(rows) {
   } finally { await page.close(); }
 }
 
+// PM-INV-01 / PM-INV-02: two plannings of one item, two lanes each, and an Extra bundle of 9 with a product maximum of 6.
+async function scenarioPlanningGroupsAndExtra() {
+  const page = await launch({ width: 1440, height: 900, base: BASE });
+  try {
+    await page.login();
+    // A draft and a processed plan with one 6-pcs bundle on each of two lanes; only the processed one has its Extra yet.
+    const setup = await page.evaluate(`(async () => {
+      const { productionPlannings: api } = await import("/js/api/production-plannings.js");
+      const { plannings, products } = await import("/js/mock/production-plannings.js");
+      const { generateItemCode } = await import("/js/pages/inventories/item-code-logic.js");
+      const product = products.find(p => p.maxPcsPerBundle === 6 && p.minLengthMm <= 3000 && p.maxLengthMm >= 3000 && p.dryWeightPerM2), lengthMm = 3000;
+      const source = (sourceType, plannedQty) => ({ id: crypto.randomUUID(), sourceType, ProductMasterId: product.id, itemCodeSnapshot: generateItemCode(product.code, lengthMm), productNameSnapshot: product.name, lengthMm, plannedQty, thicknessMm: product.thicknessMm, diameterMm: product.diameterMm, widthMm: product.widthMm, dryWeightPerM2: product.dryWeightPerM2, minPcsPerBundle: product.minPcsPerBundle, maxPcsPerBundle: 6 });
+      const bundle = (line, pcs) => ({ id: crypto.randomUUID(), line: { ...line, quantity: line.plannedQty, productId: product.id }, pcsPerBundle: pcs, bundleCount: 1, usedMm: pcs * lengthMm });
+      const out = { productId: product.id, lengthMm };
+      for (const status of ["DRAFT", "PROCESSED"]) {
+        const slot = { productionDueDate: status === "DRAFT" ? "2027-03-01" : "2027-03-02", shift: "DAY" };
+        const yards = [...new Set(plannings.map(p => p.YardConfigurationId))];
+        let yard, lanes = [];
+        for (yard of yards) { lanes = (await api.yardLanes(yard, slot)).lanes.filter(l => l.ready && l.capacityMm >= 60000).slice(0, 2); if (lanes.length === 2) break; }
+        const regular = source("WITHOUT_SO", 12), extra = source("EXTRA", 9);
+        const rows = lanes.map((lane, i) => ({ ...lane, productKey: product.id, packingInstruction: "3+3 per bundle", bundles: [bundle(regular, 6), ...(i === 0 && status === "PROCESSED" ? [bundle(extra, 9)] : [])] }));
+        const saved = await api.create({ ...slot, status, YardConfigurationId: yard, sources: status === "DRAFT" ? [regular] : [regular, extra], lanes: rows });
+        out[status] = { id: saved.id, code: saved.code };
+      }
+      return out;
+    })()`);
+    await saveNow(page);
+
+    // Creating a plan: Add Extra above the maximum gives exactly one bundle.
+    await page.goto(`/inventories/production-planning/${setup.DRAFT.id}/edit`);
+    await page.waitForSelector("#selection-date");
+    await page.click("#next");
+    await page.click("#next");
+    await page.waitForSelector("[data-extra]");
+    await page.click("[data-extra]");
+    await page.select("dialog[open] [name=product]", setup.productId);
+    await page.fill("dialog[open] [name=length]", setup.lengthMm);
+    await page.fill("dialog[open] [name=qty]", 9);
+    await page.click("dialog[open] [data-add]");
+    await page.click("#next");
+    await page.click("#submit-plan");
+    await page.click('[data-tour="planning-process"]');
+    await page.waitFor(`!location.hash.includes("/edit")`);
+    const plans = await page.evaluate(`(async () => {
+      const { plannings } = await import("/js/mock/production-plannings.js");
+      const { productionPlanReports } = await import("/js/api/production-plan-reports.js");
+      const out = [];
+      for (const id of ${JSON.stringify([setup.DRAFT.id, setup.PROCESSED.id])}) {
+        const plan = plannings.find(p => p.id === id);
+        await productionPlanReports.markQrPrinted(id, plan.bundles.map(b => b.id));
+        const extraIds = plan.sources.filter(s => s.sourceType === "EXTRA").map(s => s.id);
+        const extraLines = plan.poLines.filter(l => extraIds.includes(l.ProductionPlanningSourceId)).map(l => l.id);
+        const rows = plan.bundles.map(b => ({ id: b.id, code: b.bundleCode, pcs: b.piecesCount, itemId: b.Item.id, bc: b.bcProdOrderNo, extra: extraLines.includes(b.ProductionPlanningPoLineId) }));
+        out.push({ code: plan.code, extra: rows.filter(b => b.extra), regular: rows.filter(b => !b.extra) });
+      }
+      return out;
+    })()`);
+    await saveNow(page);
+    assert.deepEqual(plans.map(p => p.extra.map(b => b.pcs)), [[9], [9]], "an Extra source above the maximum is one bundle");
+    assert.equal(new Set(plans[0].regular.map(b => b.bc)).size, 2, "the two lanes have their own BC order");
+    console.log("PASS planning form: Extra 9 with maximum 6 is one bundle");
+
+    // Web: one row per planning, Extra 9 -> 10 and 9 -> 8, no maximum shown.
+    const [extra, regular] = [plans[0].extra[0], plans[0].regular[0]];
+    const all = plans.flatMap(p => [...p.regular, ...p.extra]);
+    await openWebStockIn(page);
+    for (const row of [...plans[1].regular, plans[1].extra[0], ...plans[0].regular, extra]) await scanWeb(page, row.code);
+    await page.click('[data-tour="stock-web-next"]');
+    await page.waitForSelector("[data-movement-summary]");
+    const summary = () => page.evaluate(`[...document.querySelectorAll("[data-movement-summary] tbody tr")].map(tr => [3, 4, 5, 6].map(i => tr.cells[i].innerText.trim()))`);
+    const expected = (packed) => plans.map(p => [p.code, "3", "21", String(p === plans[0] ? packed : 21)]);
+    assert.deepEqual(await summary(), expected(21), "web: two plannings of one item, each with two lanes, give two rows");
+    const editorText = (id) => page.evaluate(`(() => { const e = document.querySelector('[data-bundle-quantity="${id}"]'); return { max: e.querySelector("[data-actual-pcs]").max, text: e.textContent }; })()`);
+    const extraEditor = await editorText(extra.id);
+    assert.equal(extraEditor.max, "", "web: Extra has no input max");
+    assert.doesNotMatch(extraEditor.text, /maximum/i, "web: Extra shows no maximum");
+    assert.equal((await editorText(regular.id)).max, "6", "web: a regular bundle keeps its maximum");
+    await editQuantity(page, regular.id, 7, "over");
+    assert.equal(await confirmLocked(page), true, "web: regular bundle over the maximum stays locked");
+    await editQuantity(page, regular.id, 6, "");
+    for (const pcs of [10, 8]) {
+      await editQuantity(page, extra.id, pcs, "");
+      assert.equal(await confirmLocked(page), true, `web: Extra 9 -> ${pcs} without a reason stays locked`);
+      await editQuantity(page, extra.id, pcs, "Counted at packing");
+      assert.equal(await confirmLocked(page), false, `web: Extra 9 -> ${pcs} with a reason unlocks Confirm`);
+      assert.deepEqual(await summary(), expected(12 + pcs));
+    }
+    await page.evaluate(`document.querySelector("[data-movement-summary]").scrollIntoView()`);
+    await page.screenshot(`${OUT}web-summary-planning-extra-1440.png`, { fullPage: false });
+    await page.evaluate(`document.querySelector('[data-bundle-quantity="${extra.id}"]').scrollIntoView({ block: "center" })`);
+    await page.screenshot(`${OUT}web-extra-9-to-8-1440.png`, { fullPage: false });
+
+    // Mobile: same bundles, same browser data; nothing is submitted from the web list.
+    await page.setViewport(390, 844);
+    await loginMobile(page);
+    await page.gotoUrl(MOBILE("/stock-in"));
+    await page.waitForSelector("#manual", 15000);
+    for (const row of [...all].reverse()) {
+      await page.fill("#manual", row.code);
+      await page.click("[data-manual] button");
+      await page.waitForSelector('[role="alertdialog"] [data-tour="mobile-alert-0"]', 15000);
+      await page.click('[role="alertdialog"] [data-tour="mobile-alert-0"]');
+      await page.waitFor('!document.querySelector("[role=alertdialog]")', 15000);
+    }
+    await page.click("[data-next] button");
+    await page.waitForSelector("[data-review-totals]", 15000);
+    const breakdown = await page.text("[data-review-totals]");
+    for (const plan of plans) assert.equal(breakdown.split(`Planning: ${plan.code}`).length, 2, `mobile: one row for ${plan.code}: ${breakdown}`);
+    assert.equal(breakdown.match(/3 bundles/g)?.length, 2, `mobile: two rows of three bundles: ${breakdown}`);
+    const mobileExtra = await editorText(extra.id);
+    assert.equal(mobileExtra.max, "", "mobile: Extra has no input max");
+    assert.doesNotMatch(mobileExtra.text, /maximum/i, "mobile: Extra shows no maximum");
+    assert.equal((await editorText(regular.id)).max, "6", "mobile: a regular bundle keeps its maximum");
+    const editMobile = (id, pcs, reason) => page.evaluate(`(() => {
+      const editor = document.querySelector('[data-bundle-quantity="${id}"]');
+      editor.closest("details").open = true;
+      for (const [selector, value] of [["[data-actual-pcs]", "${pcs}"], ["[data-quantity-reason]", ${JSON.stringify(reason)}]]) { const input = editor.querySelector(selector); input.value = value; input.dispatchEvent(new Event("input", { bubbles: true })); }
+    })()`);
+    const mobileLocked = () => page.disabled("[data-confirm] button");
+    await editMobile(regular.id, 7, "over");
+    assert.equal(await mobileLocked(), true, "mobile: regular bundle over the maximum stays locked");
+    await editMobile(regular.id, 6, "");
+    const extras = [[extra, 8], [plans[1].extra[0], 10]];
+    for (const [row, pcs] of extras) {
+      await editMobile(row.id, pcs, "");
+      assert.equal(await mobileLocked(), true, `mobile: Extra 9 -> ${pcs} without a reason stays locked`);
+      await editMobile(row.id, pcs, "Counted at packing");
+      assert.equal(await mobileLocked(), false, `mobile: Extra 9 -> ${pcs} with a reason unlocks Confirm`);
+    }
+    await page.evaluate(`document.querySelector("[data-review-totals]").scrollIntoView()`);
+    await page.screenshot(`${OUT}mobile-review-planning.png`, { fullPage: false });
+    await page.evaluate(`document.querySelector('[data-packed-line="${extra.id}"]').closest("article").scrollIntoView({ block: "center" })`);
+    await page.screenshot(`${OUT}mobile-review-extra-9-to-8.png`, { fullPage: false });
+    await page.click("[data-confirm] button");
+    await page.waitForSelector('[data-tour="mobile-receipt-done"]', 15000);
+    const receipt = await page.text("#frame");
+    assert.equal(receipt.match(/Returned to SO 0 PCS/g)?.length, 2, `mobile: nothing returned to an SO: ${receipt}`);
+    for (const [row, pcs] of extras) {
+      const after = await readBundle(page, row.id, row.itemId);
+      assert.deepEqual([after.status, after.piecesCount], ["IN_STOCK", pcs], `mobile: Extra stored as ${pcs}`);
+    }
+    console.log("PASS grouping by planning and Extra 9 -> 8 / 9 -> 10 at maximum 6, web and mobile");
+  } finally { await page.close(); }
+}
+
 const probe = await launch({ width: 1440, height: 900, base: BASE });
 let picks;
 try { picks = await pickBundles(probe, 11); } finally { await probe.close(); }
@@ -514,6 +659,6 @@ const [webFull, mobFull] = await Promise.all([scenarioWebFull(picks), scenarioMo
 assert.deepEqual(mobFull, webFull, `full flow parity: web ${JSON.stringify(webFull)} mobile ${JSON.stringify(mobFull)}`);
 console.log("PASS parity full flow: stockPcs delta, bundle statuses identical web vs mobile");
 
-await Promise.all([scenarioNoRepackPermission(picks[0]), scenarioCrushingWithoutReason(picks[2])]);
+await Promise.all([scenarioNoRepackPermission(picks[0]), scenarioCrushingWithoutReason(picks[2]), scenarioPlanningGroupsAndExtra()]);
 await Promise.all([scenarioQuantityDraftAndClearAll(picks), scenarioConfirmLock(picks), scenarioEscapeOnConfirm(picks[0]), scenarioSummaryLayout(picks.slice(0, 3))]);
 console.log("ALL PASS");

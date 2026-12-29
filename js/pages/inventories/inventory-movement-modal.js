@@ -7,7 +7,7 @@ import { confirm } from "../../components/confirm.js";
 import { statusBadge } from "../../components/status-badge.js";
 import { table, beforeUnload } from "./inventory-ui.js";
 import { scanInput } from "./scan-input.js";
-import { normalizeCode, summarize, resultModal } from "./stock-logic.js";
+import { normalizeCode, summarize, summaryKey, resultModal } from "./stock-logic.js";
 import { scanDraft } from "../../lib/scan-draft.js";
 export function movementModal(direction, onDone) {
   const chain = { closed: false, current: null, child: null };
@@ -41,9 +41,9 @@ function openMovement(direction, onDone, chain, savedAdjustment = null) {
   modal.el.addEventListener("cancel", e => { e.preventDefault(); close(); });
   modal.el.addEventListener("click", e => { if (e.target === modal.el) close(); });
   modal.closed.then(() => { disposed = true; scanner?.destroy(); window.removeEventListener("beforeunload", beforeUnload); });
-  // S5: Stock In summary groups per item + BC order + line and shows planned vs packed with the packing instruction.
+  // S5: Stock In summary groups per item + planning (item + BC order + line without one) and shows planned vs packed with the packing instruction.
   const summaryTable = revised => table({ rows: summarize(revised, direction), columns: direction === "IN"
-    ? [{ title: "#", render: r => r._index+1 }, { title: "ITEM CODE", render: r => r.Item.itemCode }, { title: "ITEM NAME", render: r => r.ProductMaster.name }, { title: "BC ORDER / LINE", render: r => `${r.bcProdOrderNo || "—"}${r.bcProdOrderLineNo ? ` · ${r.bcProdOrderLineNo}` : ""}` }, { title: "BUNDLES", render: r => r.totalBundles }, { title: "PLANNED PCS", render: r => selected.filter(b => b.Item.id === r.Item.id && (b.bcProdOrderNo ?? "") === (r.bcProdOrderNo ?? "") && (b.bcProdOrderLineNo ?? "") === (r.bcProdOrderLineNo ?? "")).reduce((n, b) => n + b.piecesCount, 0) }, { title: "PACKED PCS", render: r => r.totalPcs }, { title: "PACKING INSTRUCTION", render: r => r.packingInstruction || "—" }]
+    ? [{ title: "#", render: r => r._index+1 }, { title: "ITEM CODE", render: r => r.Item.itemCode }, { title: "ITEM NAME", render: r => r.ProductMaster.name }, { title: "PLANNING / BC ORDER", render: r => r.ProductionPlanning?.code ?? `${r.bcProdOrderNo || "—"}${r.bcProdOrderLineNo ? ` · ${r.bcProdOrderLineNo}` : ""}` }, { title: "BUNDLES", render: r => r.totalBundles }, { title: "PLANNED PCS", render: r => selected.filter(b => summaryKey(b, direction) === summaryKey(r, direction)).reduce((n, b) => n + b.piecesCount, 0) }, { title: "PACKED PCS", render: r => r.totalPcs }, { title: "PACKING INSTRUCTION", render: r => [...r.packings].join(", ") || "—" }]
     : [{ title: "#", render: r => r._index+1 }, { title: "PLANNING", render: r => r.ProductionPlanning?.code ?? r.Batch?.batchCode ?? "—" }, { title: "ITEM CODE", render: r => r.Item.itemCode }, { title: "ITEM NAME", render: r => r.ProductMaster.name }, { title: "TOTAL BUNDLES", render: r => r.totalBundles }, { title: "TOTAL PCS", render: r => r.totalPcs }] });
   // Stock In Summary: item, lane and BC order sit under the bundle and planning codes so the quantity editor fits its cell.
   const stockInSummaryColumns = () => {
@@ -81,7 +81,7 @@ function openMovement(direction, onDone, chain, savedAdjustment = null) {
     modal.footer.querySelector("[data-next]").disabled = selected.length === 0 || busy || pending;
     refreshValidity();
   }
-  // S6: every edited bundle (any page) needs a whole count within the product maximum and a reason.
+  // S6: every edited bundle (any page) needs a whole count and a reason, within the product maximum unless it is Extra.
   const validity = () => {
     for (const bundle of selected) {
       const edit = edits[bundle.id];

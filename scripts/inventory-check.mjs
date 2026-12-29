@@ -9,7 +9,7 @@ import { deriveReport, productionPlanReports } from "../js/api/production-plan-r
 import { items,bundles } from "../js/mock/stock.js";
 import { plannings,salesOrders,products } from "../js/mock/production-plannings.js";
 import { generateItemCode } from "../js/pages/inventories/item-code-logic.js";
-import { normalizeCode,getStockReportPeriodError } from "../js/pages/inventories/stock-logic.js";
+import { normalizeCode,getStockReportPeriodError,summarize } from "../js/pages/inventories/stock-logic.js";
 import { canAllocateResultLengthsToSourcePanels,normalizeResultRows } from "../js/pages/inventories/adjustment-logic.js";
 import { processAutoBundles,allocateLanes } from "../js/pages/inventories/production-planning-logic.js";
 import { concreteDensity } from "../js/mock/concrete-density.js";
@@ -196,4 +196,43 @@ assert.equal(pk.qrBundles.length,pk.totalQrReady);assert.equal(pk.totalQrReady,p
   }
 }
 console.log("PASS: draft/create/edit/process/delete versions, processed SO counter write-through, bundle read, Monitor pagination, packing list (PRD-08)");
+{ // PM-INV-01: Stock In Summary groups by item + planning; bundles without a planning keep item + BC order + line.
+  const b = (planning, bc, line, packing) => ({ Item: { id: "item" }, ProductionPlanning: planning ? { id: planning, code: planning } : undefined, bcProdOrderNo: bc, bcProdOrderLineNo: line, piecesCount: 6, packingInstruction: packing });
+  const rows = summarize([b("P1", "BC-1", null, "2+2"), b("P1", "BC-2", null, "3+3"), b("P2", "BC-3")], "IN");
+  assert.deepEqual(rows.map(r => [r.ProductionPlanning.code, r.totalBundles, r.totalPcs, [...r.packings]]), [["P1", 2, 12, ["2+2", "3+3"]], ["P2", 1, 6, []]]);
+  assert.deepEqual(summarize([b(null, "BC-1", "10000"), b(null, "BC-1", "10000"), b(null, "BC-1", "20000"), b(null, "BC-2", "10000")], "IN").map(r => r.totalBundles), [2, 1, 1]);
+}
+{ // PM-INV-02: the product maximum (6) does not apply to an Extra bundle; SO and Without SO bundles keep it.
+  const product = products.find(row => row.id === stockSource.ProductMasterId), originalMaximum = product.maxPcsPerBundle;
+  product.maxPcsPerBundle = 6;
+  const twin = { ...extraSource, id: crypto.randomUUID() };
+  const extras = [extraSource, twin].map(source => ({ ...source, plannedQty: 9 }));
+  const laneBundles = [mixedLane.bundles[0], ...extras.map(line => ({ id: crypto.randomUUID(), line: { ...line, quantity: 9 }, pcsPerBundle: 9, usedMm: line.lengthMm * 9 }))];
+  const { id } = await productionPlannings.create({ ...inputPlan, status: "PROCESSED", productionDueDate: new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10), sources: [{ ...stockSource, plannedQty: laneBundles[0].pcsPerBundle }, ...extras], lanes: [{ ...lanes[0], bundles: laneBundles }] });
+  const plan = plannings.find(row => row.id === id);
+  await productionPlanReports.markQrPrinted(id, plan.bundles.map(row => row.id));
+  const [regular, down, up] = plan.bundles;
+  assert.deepEqual([down.piecesCount, up.piecesCount, plan.bundles.length], [9, 9, 3], "an Extra source above the maximum is one bundle");
+  const stockIn = async (bundle, piecesCount, reason, actor) => (await stock.submitMovement("IN", [bundle.id], actor, { [bundle.id]: { piecesCount, reason } })).results[0];
+  assert.equal((await stock.lookupBundle(down.bundleCode)).maxPackedPieces, null);
+  assert.equal((await stock.lookupBundle(regular.bundleCode)).maxPackedPieces, 6);
+  for (const [pcs, reason, message] of [[8, " ", /reason/], [10, "", /reason/], [0, "Count", /whole number/], [8.5, "Count", /whole number/]]) {
+    const result = await stockIn(down, pcs, reason);
+    assert.equal(result.status, "FAILED"); assert.match(result.reasonMessage, message);
+  }
+  assert.match((await stockIn(down, 8, "Count", { id: 2, permissions: ["inventory.stock_movement.stock_in"] })).reasonMessage, /authorised/);
+  assert.match((await stockIn(regular, 7, "Count")).reasonMessage, /1 to 6/);
+  const planSource = plan.sources[0];
+  product.maxPcsPerBundle = planSource.maxPcsPerBundle = null;
+  assert.match((await stockIn(regular, 3, "Count")).reasonMessage, /unavailable/, "a missing maximum stays an error for non-Extra");
+  product.maxPcsPerBundle = planSource.maxPcsPerBundle = 6;
+  const item = items.find(row => row.id === down.Item.id), opening = item.stockPcs;
+  for (const [bundle, pcs] of [[down, 8], [up, 10]]) {
+    const result = await stockIn(bundle, pcs, "Counted at packing");
+    assert.deepEqual([result.status, result.quantityChange?.actual, result.quantityChange?.returnedPcs, bundle.piecesCount], ["SUCCESS", pcs, 0, pcs]);
+  }
+  assert.equal(item.stockPcs - opening, 18);
+  product.maxPcsPerBundle = originalMaximum;
+}
+console.log("PASS: Stock In Summary grouping (PM-INV-01), Extra quantity without a maximum (PM-INV-02)");
 console.log("PASS: WP5/WP6 API and pure logic regression checks");

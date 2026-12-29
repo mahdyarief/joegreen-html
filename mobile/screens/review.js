@@ -16,13 +16,15 @@ const REASON = {
   BUNDLE_NOT_FOUND: "Bundle not found. Please check the QR code and try again.", INVALID_BUNDLE_STATUS: "This bundle is not available for stock out.",
 };
 
-// Stock In groups by item + BC order + line; Stock Out by item only.
+// PM-INV-01: Stock In groups by item + planning, or item + BC order + line without a planning; Stock Out by item only.
 function groups(list, bc) {
   const map = new Map();
   for (const b of list) {
-    const key = bc ? `${b.itemCode}|${b.bcPo}|${b.bcLine}` : b.itemCode;
-    const g = map.get(key) ?? { ...b, pcs: 0, count: 0 };
+    const key = !bc ? b.itemCode : b.planId ? `${b.itemCode}|${b.planId}` : `${b.itemCode}|${b.bcPo}|${b.bcLine}`;
+    const g = map.get(key) ?? { ...b, pcs: 0, count: 0, bcs: new Set(), packings: new Set() };
     g.pcs += b.piecesCount; g.count += 1; map.set(key, g);
+    g.bcs.add(`${b.bcPo ?? "-"}${b.bcLine ? " · " + b.bcLine : ""}`);
+    if (b.packingInstruction) g.packings.add(b.packingInstruction);
   }
   return [...map.values()];
 }
@@ -84,8 +86,9 @@ export default function Review(ctx) {
         ${groups(revised, f.bc).map(g => html`<div class="mt-2 flex gap-2 text-xs">
           <div class="min-w-0 flex-1 space-y-0.5"><b class="text-sm wrap-anywhere">${g.itemCode ?? "No Code"}</b>
             <p class="text-neutral-60">${g.productName ?? "Unknown Product"}</p>
-            <p class="text-neutral-60">${f.bc ? `BC: ${g.bcPo ?? "-"}${g.bcLine ? " · " + g.bcLine : ""}` : g.spec ?? ""}</p>
-            ${f.bc && g.packingInstruction ? html`<b>Packing: ${g.packingInstruction}</b>` : ""}</div>
+            ${f.bc && g.planCode ? html`<p class="font-semibold">Planning: ${g.planCode}</p>` : ""}
+            <p class="text-neutral-60 wrap-anywhere">${f.bc ? `BC: ${[...g.bcs].join(", ")}` : g.spec ?? ""}</p>
+            ${f.bc && g.packings.size ? html`<b>Packing: ${[...g.packings].join(", ")}</b>` : ""}</div>
           <div class="h-fit rounded-lg border border-neutral-20 bg-neutral-10 px-3 py-1.5 text-right"><b class="text-sm">${fmt(g.pcs)} pcs</b><p class="text-neutral-60">${g.count} ${g.count === 1 ? "bundle" : "bundles"}</p></div>
         </div>`)}</div>`;
   };

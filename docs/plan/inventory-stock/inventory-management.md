@@ -326,21 +326,37 @@ keyboard scanner and manual input. Log in [requirement-changes.md](../requiremen
 ### INV-02 Bundle quantity differs from QR — Change
 
 - [x] **INV-02.7** (2026-12-23, prototype) Stock In review shows **Total Bundles**, **Total Planned**, **Total Packed**
-  and a summary per item + BC order + line with the packing instruction. Where: `stock-logic.js` `summarize`,
+  and a summary ~~per item + BC order + line~~ (2026-12-29: per item + planning, INV-02.9) with the packing instruction. Where: `stock-logic.js` `summarize`,
   `inventory-movement-modal.js`, `bundle-quantity-editor.js` (planned vs packed display; the mobile editor is
-  unchanged). Done when: two bundles on different BC orders/lines make two summary rows.
+  unchanged). Done when: ~~two bundles on different BC orders/lines make two summary rows~~ (2026-12-29: only without a planning).
 - [x] **INV-02.8** (2026-12-23, prototype) **Confirm Stock In stays locked** while a changed packed count is over the
   product's `maxPcsPerBundle` ("Packed pieces must be within the product maximum. Lower the packed count."), is not a
   whole number of at least 1 ("Enter a whole number of packed pieces for every adjusted bundle.") or its reason is blank
   ("Enter a reason for changing the bundle quantity."). The lock covers every page of the list. Message in the modal (`data-tour="stock-in-reason-error"`).
   Where: `inventory-movement-modal.js` `validity` / `refreshValidity`. Done when: journey 1.26 blocks Stock In with a
   blank reason. Journey 1.26 now ends on this lock instead of a failed receipt.
+  2026-12-29: the maximum no longer applies to Extra bundles (INV-02.10).
 
 ### SYNC-05 Bundle quantity change at scan — Change
 
 - [x] **SYNC-05.5** (2026-12-23, prototype) Web Review Stock In matches mobile: planned vs packed per bundle, the
   maximum and required reason, and the locked Confirm (INV-02.7, INV-02.8). Done when: the same 6 → 5 change with a
   reason works on web and mobile.
+
+## Requirement changes — 2026-12-29
+
+### INV-02 Bundle quantity differs from QR — Change
+
+- [x] **INV-02.9** (2026-12-29, prototype) Stock In Summary groups per **item + planning** on web and mobile; bundles
+  without a planning keep item + BC order + line. The web column is **PLANNING / BC ORDER**; mobile adds a **Planning**
+  line and lists the BC orders of the row. Different packing instructions in one row are listed together. Where:
+  `stock-logic.js` `summaryKey` / `summarize`, `inventory-movement-modal.js`, `mobile/screens/review.js` `groups`,
+  `mobile/data.js` (`planCode`). Done when: two plannings of one item make two rows, two lanes of one planning make one.
+- [x] **INV-02.10** (2026-12-29, prototype) An **Extra** bundle has no product maximum at Stock In: any whole number of
+  at least 1, with a reason and the permission; 0 pieces return to an SO. No maximum text or input limit is shown.
+  Other bundles keep the maximum, and a missing maximum stays an error for them. Where:
+  `js/api/stock-bundle-quantity.js`. Planning already put an Extra source in one bundle, so nothing changed there.
+  Done when: 9 → 8 and 9 → 10 work with a maximum of 6 on web and mobile, and a regular 7 of 6 is rejected.
 
 ## Requirement changes — 2026-12-28
 

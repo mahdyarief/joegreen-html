@@ -13,6 +13,17 @@ How to record a change:
 
 ## Log
 
+### 2026-12-29 — Stock In Summary per planning, Extra without a maximum
+
+Owner decisions on PM-INV-01 and PM-INV-02. SYNC-05, INV-02. Prototype, web and mobile.
+
+- **Summary grouping:** Stock In Summary groups per item + planning, the same as the backend. Replaces item + BC order +
+  line (2026-12-23), which stays for bundles without a planning.
+- **Extra:** always one bundle, whatever its quantity. The product maximum does not apply, so its count can change to any
+  whole number of at least 1 at Stock In. Reason and permission stay required; nothing returns to an SO.
+- Tasks INV-02.9 and INV-02.10 added, INV-02.7 and INV-02.8 amended in
+  [Stock Management](inventory-stock/inventory-management.md#requirement-changes--2026-12-29).
+
 ### 2026-12-28 — Undo stops after BC posting
 
 User decision. INV-01. The prototype follows the backend: a Stock In can be undone only while its BC production output is still pending and unsent. After that, correct the count from Adjustment. History shows why an undo is blocked. Journey 1.22 now undoes a mistaken Stock Out.
@@ -939,12 +950,12 @@ live. One line per item; the task that depends on it is in brackets.
 | B5 | Lane allocation by Product ID, in selection order (if done server side) | PRD-03, PRD-04 | PRD-03.1, PRD-04.2 |
 | B6 | Planning drafts store full wizard state; auto-save interval setting | PRD-06, MD-05 | PRD-06.2, MD-05.1 |
 | B7 | Cutting list / packing list per date, yard, shift | PRD-08 | PRD-08.2 |
-| B8 | QR quantity adjust (down or up with reason, capped by Product Master) with shortfall back to the SO | INV-02 | INV-02.3 |
+| B8 | QR quantity adjust (down or up with reason, capped by Product Master except Extra, 2026-12-29) with shortfall back to the SO | INV-02 | INV-02.3 |
 | B9 | Cancel unused QR with reason, quantity back to the SO; cancelled QR rejected on scan | INV-03 | INV-03.2 |
 | B10 | BC product code mapping and re-sync of skipped items | MD-01 | MD-01.4 |
 | B11 | Mobile app: Stock In / Out look up and submit plan bundles (`/inventory-bundles/lookup`, `/inventory-movements/*`); keep QR-batch bundles scannable; Planning tab lists production plans (app change in `inventory-scanner`) | SYNC-01, 02 | SYNC-01.1, SYNC-02.1 |
 | B12 | `/adjustments` accepts plan bundles as sources; results are plan-path bundles | SYNC-04 | SYNC-04.2 |
-| B13 | One bundle quantity change action for app and web (down or up with reason, capped by Product Master) with shortfall back to the SO | SYNC-05, INV-02 | SYNC-05.1 |
+| B13 | One bundle quantity change action for app and web (down or up with reason, capped by Product Master except Extra, 2026-12-29) with shortfall back to the SO | SYNC-05, INV-02 | SYNC-05.1 |
 | B19 | Seed `settings.user_guide.read` for Customer Creator and Customer Approver | MD-07 | MD-07.1 |
 | B20 | Preview and worker use Panel Types, Wire Types and the standard-length setting. Preserve known BC compatibility rules and log each skip. A complete pull inactivates products missing from BC and restores their previous status when they return | MD-01, MD-08 | MD-01.11, MD-08.5 |
 | B15 | Concrete density per panel type stored as a setting; seeder inserts today's `CONCRETE_DENSITY_KG_PER_M3_BY_PANEL_TYPE` values + default 1000 (`ESTIMATED_DENSITY_KG_PER_M3`) as initial data, missing rows only; constants removed; read by planning volume | MD-06, PRD-08 | MD-06.1 |

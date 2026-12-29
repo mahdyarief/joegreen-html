@@ -42,7 +42,7 @@ export function rebuildMobileData() {
       packingInstruction: source ? formatPackingInstruction(source.packingInstruction) : null,
       // BC prod. line "10000": inventory-scanner src/dev/stockInFixtures.ts (bcProdOrderLineNo).
       batchId: b.Batch?.id ?? b.QrBatchId, batchCode: b.Batch?.batchCode ?? b.batchCode, bcPo: b.bcProdOrderNo ?? null, bcLine: b.bcProdOrderLineNo ?? null,
-      planId: plan?.id, laneCode: b.Lane?.laneCode, customer: source?.Customer?.company, validationLocked: b.validationLocked,
+      planId: plan?.id, planCode: plan?.code, laneCode: b.Lane?.laneCode, customer: source?.Customer?.company, validationLocked: b.validationLocked,
       stockedIn: b.hasBeenStockedIn, adjustmentId: b.AdjustmentId ?? adjustmentByBundle.get(b.id),
       createdAt: b.createdAt ?? plan?.createdAt ?? today(),
     };
