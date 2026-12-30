@@ -2,12 +2,12 @@ import { adjustments as records } from "../mock/adjustments.js";
 import { items, bundles, persistStock } from "../mock/stock.js";
 import { auth, hasPermission } from "../auth.js";
 import { delay, fail, paginate } from "./_util.js";
-import { adjustmentSourceError, normalizeResultRows, calculateAdjustmentGroupPreview, canAllocateResultLengthsToSourcePanels, ADJUSTMENT_ALLOCATION_ERROR, recutLengthError, groupMaxPieces, bundlePiecesError } from "../pages/inventories/adjustment-logic.js";
+import { adjustmentSourceError, normalizeResultRows, calculateAdjustmentGroupPreview, canAllocateResultLengthsToSourcePanels, ADJUSTMENT_ALLOCATION_ERROR, resultLengthError, groupMaxPieces, bundlePiecesError } from "../pages/inventories/adjustment-logic.js";
 import { generateItemCode } from "../pages/inventories/item-code-logic.js";
 import { adjustmentShortfall, allocateAdjustmentPieces, applyAdjustmentShortfall } from "./adjustment-shortfall.js";
 import { writeStockMovement } from "./stock-movement-actions.js";
 import { salesOrderFor, isOpenSalesOrder } from "./released-sales-orders.js";
-import { maxResultPieces } from "./stock-bundle-quantity.js";
+import { maxResultPieces, planSourceForBundle } from "./stock-bundle-quantity.js";
 import { products } from "../mock/products.js";
 
 // Mock only: lets a check build a record as saved before 2026-12-30 (an original adjusted before Stock In), so the
@@ -50,9 +50,9 @@ function prepareAdjustment(groups) {
     }
     // PM-INV-07 / PM-INV-08: the same rules as the forms, so a stale or direct request cannot skip them.
     const product = products.find(row => row.id === group.ProductMasterId) ?? sourceBundles[0].ProductMaster;
-    const maxPieces = groupMaxPieces(sourceBundles.map(bundle => ({ maxResultPieces: maxResultPieces(bundle) })));
+    const maxPieces = groupMaxPieces(sourceBundles.map(bundle => ({ maxResultPieces: maxResultPieces(bundle), isExtraOnly: planSourceForBundle(bundle)?.sourceType === "EXTRA" })));
     for (const row of input) {
-      const error = recutLengthError(product, group.sourceLengthMm, row.lengthMm) || row.bundles.map(bundle => bundlePiecesError(maxPieces, bundle.piecesCount)).find(Boolean);
+      const error = resultLengthError(product, row.lengthMm) || row.bundles.map(bundle => bundlePiecesError(maxPieces, bundle.piecesCount)).find(Boolean);
       if (error) throw new Error(error);
     }
     const results = normalizeResultRows(input);

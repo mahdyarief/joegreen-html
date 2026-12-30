@@ -44,25 +44,32 @@ export function canAllocateResultLengthsToSourcePanels(sourceLengthMm, sourcePie
   };
   return placeResultPiece(0);
 }
-// PM-INV-07: a recut (shorter than the source) follows the product's range and step. Steps count from the minimum,
-// as in the backend (validatePanelLength). Without a configured minimum and step there is no rule to apply.
-export function recutLengthError(product, sourceLengthMm, lengthMm) {
+// PM-INV-07, amended 2026-12-30: every result length, also a repack at the source's own length, follows the product's
+// range and step. Steps count from the minimum. A product without valid length settings cannot produce a result
+// bundle. Same checks as the backend (validatePanelLength) and the web form (panelLengthRules).
+export const LENGTH_SETTINGS_ERROR = "Product length constraints unavailable";
+export const MAX_PIECES_UNAVAILABLE_ERROR = "Product PCS maximum unavailable";
+export function resultLengthError(product, lengthMm) {
   const { minLengthMm: min, maxLengthMm: max, lengthStepMm: step } = product ?? {};
-  if (!(lengthMm > 0) || lengthMm >= sourceLengthMm || !(min > 0) || !(step > 0)) return "";
-  return lengthMm < min || (max > 0 && lengthMm > max) || (lengthMm - min) % step
-    ? `Recut length must be ${min} - ${max ?? "?"} mm, in steps of ${step} mm from ${min} mm` : "";
+  if (!(lengthMm > 0)) return "";
+  if (![min, max, step].every(Number.isInteger) || min <= 0 || max < min || step <= 0) return LENGTH_SETTINGS_ERROR;
+  return lengthMm < min || lengthMm > max || (lengthMm - min) % step
+    ? `Length must be ${min} - ${max} mm, in steps of ${step} mm from ${min} mm` : "";
 }
-// PM-INV-08: the product maximum applies unless every source bundle is Extra (maxResultPieces null). null = no limit.
+// PM-INV-08, amended 2026-12-30: null = no limit, only when every source bundle is Extra. undefined = the product
+// maximum is not known, which blocks a result bundle.
 export function groupMaxPieces(sourceBundles) {
+  if (sourceBundles.every(bundle => bundle.isExtraOnly)) return null;
   const limits = sourceBundles.map(bundle => bundle.maxResultPieces).filter(Number.isFinite);
-  return limits.length ? Math.max(...limits) : null;
+  return limits.length ? Math.max(...limits) : undefined;
 }
-export const bundlePiecesError = (maxPieces, piecesCount) => Number.isFinite(maxPieces) && piecesCount > maxPieces
-  ? `A bundle of this product holds at most ${maxPieces} pieces` : "";
+export const bundlePiecesError = (maxPieces, piecesCount) => maxPieces === null ? ""
+  : !Number.isFinite(maxPieces) ? MAX_PIECES_UNAVAILABLE_ERROR
+  : piecesCount > maxPieces ? `A bundle of this product holds at most ${maxPieces} pieces` : "";
 // Mobile rule (app/adjustment/create.tsx rowWarnings): red blocks Save.
 export function adjustmentRowWarnings(group, result, index) {
   const messages = [];
-  const lengthError = recutLengthError(group.ProductMaster, group.sourceLengthMm, result.lengthMm);
+  const lengthError = resultLengthError(group.ProductMaster, result.lengthMm);
   if (result.lengthMm > group.sourceLengthMm) messages.push({ tone: "error", text: `Result length cannot exceed source length (${group.sourceLengthMm} mm)` });
   else if (lengthError) messages.push({ tone: "error", text: lengthError });
   const maxPieces = groupMaxPieces(group.sourceBundles);

@@ -12,6 +12,7 @@ menu must be updated.
 
 | Source | Date | What it contributed |
 |---|---|---|
+| Owner decision amending PM-INV-07 and PM-INV-08 | 2026-12-30 | The stricter behaviour of the live app stays. A product without valid length settings (minimum, maximum, step) or without a known maximum pieces cannot produce a result bundle until the product data is complete; the length rule also applies to a repack at the source's own length. Full Crushing has no result bundle and stays allowed for such a product, as in the backend and web form (owner answer 2026-12-30: keep it as the app does now) (INV-04). |
 | Owner decision: Adjustment only after Stock In | 2026-12-30 | Stock In follows the plan as far as possible; a different count is handled by Adjust quantity. Repacking, recutting, crushing and combining accept only bundles that are In Stock, on web, app and in the API. A QR Generated bundle, planned or an unscanned Adjustment result, is rejected at scan and on Save. Lane and planning do not matter once bundles are in stock. Supersedes the part of PM-INV-04 on originals adjusted before Stock In for new Adjustments; existing records keep working (INV-03, INV-04, SYNC-04, SYNC-06, §4). |
 | Owner decision on PM-INV-09 | 2026-12-29 | The historical shortfall of a lane measures the first receipt from production. Pieces received and later returned to the SO by an Adjustment do not add to it (INV-03). |
 | Owner decisions on PM-INV-03 to PM-INV-08 | 2026-12-29 | One result bundle holds one Sales Order line; replacements come from stock without a Sales Order (INV-04, SYNC-04). An original adjusted before Stock In is received through its original-length replacements; a lane left short is closed by Validate lane, which also voids unscanned result QR and returns their SO pieces (INV-03, SYNC-06). BC stock is corrected by hand in BC (INV-01). Result labels print REPACKING or RECUTTING in place of the lane (INV-04, SYNC-03). A recut length outside the product range or step, and a result bundle above the product maximum, are rejected (INV-04, SYNC-04). |
@@ -1363,13 +1364,30 @@ lane of each source bundle is shown in Adjustment Detail. Bundle numbering is a 
 **Recut length (Owner decision 2026-12-29, PM-INV-07).** A recut result (shorter than the source) outside the
 product's minimum, maximum or length step is rejected on Save, on web, app and in the API, with the allowed range and
 step in the message. Steps are measured from the product minimum, as the app and backend do (minimum 110, step 50
-accepts 160, not 150). Repacking at the source's own length is not a recut and is not checked by this rule. ~~Amber
-warning only~~ (2026-12-23, superseded). A product without a configured minimum and step has no rule to apply.
+accepts 160, not 150). ~~Repacking at the source's own length is not a recut and is not checked by this rule.~~ ~~Amber
+warning only~~ (2026-12-23, superseded). ~~A product without a configured minimum and step has no rule to apply.~~
+(both superseded 2026-12-30, below).
 
 **Maximum pieces per result bundle (Owner decision 2026-12-29, PM-INV-08).** A result bundle may not hold more
 pieces than the product maximum (the same maximum as Stock In), on web, app and in the API, unless **all** source
 bundles of that group are Extra. Shorter results follow the same maximum. Example at maximum 6: 12 pieces as 8 + 4 is
-rejected; 6 + 6 and 3 × 4 are accepted. When the product has no known maximum, nothing is enforced.
+rejected; 6 + 6 and 3 × 4 are accepted. ~~When the product has no known maximum, nothing is enforced.~~ (superseded
+2026-12-30, below).
+
+**Incomplete product data and repack length (Owner decision 2026-12-30, amends PM-INV-07 and PM-INV-08).** The
+stricter behaviour of the live app stays and the requirement follows it.
+
+- The length rule applies to every result bundle, also a repack at the source's own length. A source whose length is
+  outside the product's range or step cannot be repacked at that length.
+- A product without valid length settings (minimum, maximum and step: whole numbers, minimum above 0, maximum not
+  below the minimum, step above 0) cannot produce a result bundle: "Product length constraints unavailable". This
+  also holds when all source bundles are Extra.
+- A product without a known maximum pieces cannot produce a result bundle: "Product PCS maximum unavailable". A
+  group whose source bundles are all Extra has no maximum and is not blocked by this.
+- Full Crushing has no result bundle, so neither rule blocks it: it stays allowed for a product with incomplete data,
+  as the backend and the web form do (owner answer 2026-12-30: keep it as the app does now).
+- Fix: complete the product data in Product Management, then repeat the Adjustment.
+- Message wording is provisional: the backend and the web form use different texts for these cases.
 
 Both rules keep the form contents and write nothing on rejection.
 

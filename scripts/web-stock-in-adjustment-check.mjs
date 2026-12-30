@@ -681,7 +681,7 @@ async function scenarioPlanningGroupsAndExtra() {
 // Owner decisions 2026-12-29 (PM-INV-03 / 04 / 06) on one seeded plan: M2-13..16 are four SO lines of one item.
 const DECISION_PLAN = "PP-20261227-013";
 const MIXED_SO = /Repack each Sales Order separately\. Take replacement pieces from stock without a Sales Order\./;
-const RECUT_RANGE = /Recut length must be 100 - 5660 mm, in steps of 50 mm from 100 mm/, MAX_PIECES = /A bundle of this product holds at most 6 pieces/;
+const RECUT_RANGE = /Length must be 100 - 5660 mm, in steps of 50 mm from 100 mm/, MAX_PIECES = /A bundle of this product holds at most 6 pieces/;
 const decisionLanes = (page) => page.evaluate(`(async () => {
   const { plannings } = await import("/js/mock/production-plannings.js");
   const p = plannings.find(row => row.code === "${DECISION_PLAN}");
@@ -896,7 +896,7 @@ async function scenarioOwnerDecisionsMobile() {
     await page.screenshot(`${OUT}mobile-recut-length-rejected.png`, { fullPage: false });
     await page.fill('[data-tour="mobile-adjustment-field-0-0-lengthMm"]', 1500);
     await sleep(300);
-    assert.doesNotMatch(await formText(), /Recut length must be/, "mobile: a valid step is accepted");
+    assert.doesNotMatch(await formText(), /Length must be/, "mobile: a valid step is accepted");
     await page.fill('[data-tour="mobile-adjustment-field-0-0-lengthMm"]', b.lengthMm);
     await page.fill('[data-tour="mobile-adjustment-field-0-0-qty"]', 1);
     await page.fill('[data-tour="mobile-adjustment-field-0-0-pcs"]', 7);

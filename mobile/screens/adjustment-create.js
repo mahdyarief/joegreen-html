@@ -1,6 +1,6 @@
 // app/adjustment/create.tsx: source groups (BEFORE) → new bundle configuration (AFTER), with length/off-cut checks.
 import { html, raw, icon, button, bottomBar, emptyState, dialog, toast, fmt } from "../ui.js";
-import { recutLengthError, groupMaxPieces, bundlePiecesError } from "../../js/pages/inventories/adjustment-logic.js";
+import { resultLengthError, groupMaxPieces, bundlePiecesError } from "../../js/pages/inventories/adjustment-logic.js";
 import { planProducts, previewItemCode, createAdjustment } from "../data.js";
 import { emit } from "../../js/tour/events.js";
 
@@ -26,7 +26,7 @@ const usedLength = g => g.results.reduce((s, r) => s + r.qty * r.pcs * (r.length
 function rowWarnings(g, r, i) {
   const out = [];
   if (r.lengthMm > g.lengthMm) out.push(["red", `Result length cannot exceed source length (${fmt(g.lengthMm)} mm)`]);
-  else if (recutLengthError(g.product, g.lengthMm, r.lengthMm)) out.push(["red", recutLengthError(g.product, g.lengthMm, r.lengthMm)]);
+  else if (resultLengthError(g.product, r.lengthMm)) out.push(["red", resultLengthError(g.product, r.lengthMm)]);
   if (bundlePiecesError(groupMaxPieces(g.sources), r.pcs)) out.push(["red", bundlePiecesError(groupMaxPieces(g.sources), r.pcs)]);
   if (g.results.some((o, j) => j !== i && o.lengthMm === r.lengthMm && o.pcs === r.pcs && r.lengthMm)) out.push(["red", "Same length & pcs — merge into one row"]);
   return out;

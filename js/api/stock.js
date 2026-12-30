@@ -17,7 +17,7 @@ export const stock = {
     if (!row) return fail("Bundle not found");
     const { source, lane } = planContextForBundle(row);
     const packingInstruction = source ? formatPackingInstruction(packingForLane(lane, source)) : null;
-    return delay({ ...row, needsPlanPrint: needsPlanPrint(row), linkedToSo: source?.sourceType === "SO", canChangeQuantity: canChangeBundleQuantity(row, actor), maxPackedPieces: maxPackedPieces(source), maxResultPieces: maxResultPieces(row), packingInstruction });
+    return delay({ ...row, needsPlanPrint: needsPlanPrint(row), linkedToSo: source?.sourceType === "SO", canChangeQuantity: canChangeBundleQuantity(row, actor), maxPackedPieces: maxPackedPieces(source), maxResultPieces: maxResultPieces(row), isExtraOnly: source?.sourceType === "EXTRA", packingInstruction });
   },
   qrBundle: code => stock.lookupBundle(code),
   async submitMovement(direction, ids, actor = auth.user, edits = {}) {

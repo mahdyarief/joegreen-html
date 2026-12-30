@@ -336,13 +336,15 @@ Owner decisions on PM-INV-03 and PM-INV-05 to PM-INV-08 ([log](../requirement-ch
 - [x] **INV-04.17** (2026-12-29) PM-INV-07: a recut length outside the product's minimum, maximum or step blocks Save
   on web and mobile and is rejected by the API, with "Recut length must be {min} - {max} mm, in steps of {step} mm from
   {min} mm". Steps count from the minimum (`recutLengthError` in `adjustment-logic.js`, same as the backend's
-  `validatePanelLength`); the prototype counted from 0 before. A result at the source's own length is not checked. The
+  `validatePanelLength`); the prototype counted from 0 before. ~~A result at the source's own length is not checked.~~
+  (superseded 2026-12-30, INV-04.20; the function is now `resultLengthError`, the message starts "Length must be"). The
   mobile form now finds the product by ID: it used the name, which many products share, and showed another product's
   range.
 - [x] **INV-04.18 / SYNC-04.8** (2026-12-29) PM-INV-08: a result bundle above the product maximum blocks Save on web
   and mobile and is rejected by the API, with "A bundle of this product holds at most {max} pieces", unless every
   source bundle of the group is Extra (`maxResultPieces` in `js/api/stock-bundle-quantity.js`, `groupMaxPieces` /
-  `bundlePiecesError` in `adjustment-logic.js`). No known maximum: nothing is enforced. Limit: a result bundle made
+  `bundlePiecesError` in `adjustment-logic.js`). ~~No known maximum: nothing is enforced.~~ (superseded 2026-12-30,
+  INV-04.20). Limit: a result bundle made
   from Extra bundles is not traced back, so it follows the product maximum when it is adjusted again.
 - Guided chapters 2.1 to 2.5 use lengths and counts that pass both rules; no tour input was changed. One step of
   `scripts/inventory-check.mjs` recut to 1,500 mm on a product whose minimum is 2,100 mm; it now recuts to the minimum.
@@ -378,3 +380,26 @@ Owner decision: Adjustment only after Stock In ([log](../requirement-changes.md)
   two lanes In Stock accepted, old records), `scripts/inventory-check.mjs`, `scripts/web-stock-in-adjustment-check.mjs`
   (web and mobile: scan and Save rejection, two lanes, old records validate), `scripts/mobile-acceptance-check.mjs`
   (SYNC-04.5 now: rejected while QR Generated, adjusted after Stock In).
+
+Owner decision: incomplete product data and repack length, amending PM-INV-07 and PM-INV-08
+([log](../requirement-changes.md)). Prototype, web and mobile. Reference: backend `e5de0c0`
+(`AdjustmentValidationHelper.ts`) and the web form (`adjustment-payload.ts`, `adjustment-configuration-step.tsx`).
+
+- [x] **INV-04.20 / SYNC-04.10** (2026-12-30) The length rule checks every result length, also a repack at the
+  source's own length (`resultLengthError` in `adjustment-logic.js`, was `recutLengthError`): "Length must be {min} -
+  {max} mm, in steps of {step} mm from {min} mm". A product without valid length settings gives "Product length
+  constraints unavailable"; a product without a known maximum gives "Product PCS maximum unavailable", unless every
+  source bundle of the group is Extra (`groupMaxPieces`, `bundlePiecesError`). Both block Save on web and mobile and
+  are rejected by the API. Full Crushing has no result row and is not blocked, as in the backend and the web form.
+  The bundle lookup now says whether the source is Extra (`isExtraOnly` in `js/api/stock.js`, `mobile/data.js`), so
+  "no maximum because Extra" and "maximum not known" are no longer the same value.
+- Seed scan: all 65 panel products have valid length settings; 8 have no maximum (thickness outside the backend
+  table) and no seeded bundle uses them. All 413 seeded bundles have a length inside their product's range and step.
+  No seed changed, `SEED_VERSION` stays; no tour input changed.
+- Limit: a mobile scan list drafted before this change has no Extra flag, so an all-Extra group in it shows
+  "Product PCS maximum unavailable" until the bundles are scanned again. The API reads live data and is not affected.
+- Owner answer 2026-12-30: Full Crushing stays allowed for a product with incomplete data, as the app does now.
+- Open: message texts differ between backend and web form (see the log).
+- Checks: `scripts/inventory-check.mjs` (rules, missing settings and maximum through the API without writes, Full
+  Crushing allowed, all-Extra), `scripts/stock-in-reconciliation-check.mjs` and
+  `scripts/web-stock-in-adjustment-check.mjs` (new message text on web and mobile).

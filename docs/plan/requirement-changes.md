@@ -13,6 +13,29 @@ How to record a change:
 
 ## Log
 
+### 2026-12-30 — Incomplete product data and repack length
+
+Owner decision amending PM-INV-07 and PM-INV-08: the stricter behaviour of the live app stays. INV-04. Prototype,
+web and mobile.
+
+- **Repack length (PM-INV-07):** the length rule applies to every result bundle, also a repack at the source's own
+  length. Replaces "Repacking at the source's own length is not a recut and is not checked by this rule".
+- **Length settings missing (PM-INV-07):** a product without a valid minimum, maximum and step cannot produce a result
+  bundle, also when all sources are Extra. Replaces "A product without a configured minimum and step has no rule to
+  apply".
+- **Maximum missing (PM-INV-08):** a product without a known maximum pieces cannot produce a result bundle, unless all
+  source bundles are Extra. Replaces "When the product has no known maximum, nothing is enforced".
+- **Full Crushing** has no result bundle and is not blocked, in the backend (`e5de0c0`) and in the web form. Owner
+  answer 2026-12-30: keep it as the app does now, so it stays allowed for a product with incomplete data.
+- **Messages differ** between backend and web form, so the prototype texts are provisional. Length settings:
+  backend "Panel length configuration is unavailable or invalid. Please contact an administrator.", web "Product
+  length constraints unavailable" (used). Maximum: backend "The maximum PCS for this bundle is unavailable.", web
+  "Product PCS maximum unavailable" (used). Out of range or step: backend "Panel length is out of allowed range" /
+  "Panel length must follow the allowed step increment", web "Check the product length range and step"; the prototype
+  keeps its own text with the range and step, now starting "Length must be".
+- Task INV-04.20 / SYNC-04.10 in [Adjustment](inventory-stock/adjustment.md#requirement-changes--2026-12-30).
+  INV-04.17 and INV-04.18 amended. No seed changed.
+
 ### 2026-12-30 — Adjustment only after Stock In
 
 Owner decision. INV-03, INV-04, SYNC-04, SYNC-06, §4 status table. Prototype, web and mobile.

@@ -320,7 +320,7 @@ console.log("PASS mixed adjustment preserves 3 original PCS, returns 3 and separ
     const sizes = (lengthMm, ...rows) => [{ lengthMm, bundles: rows.map(([qty, piecesCount]) => ({ qty, piecesCount })) }];
     const snapshot = () => JSON.stringify([records.length, stockBundles.length, planned(m), planned(n), [m.b6, m.b5, n.b6, n.b5].map(row => row.status)]);
     const start = snapshot();
-    for (const lengthMm of [50, 1225, 2425]) await assert.rejects(adjust([m.b6], sizes(lengthMm, [1, 6]), "Cut shorter"), /Recut length must be 100 - \d+ mm, in steps of 50 mm from 100 mm/);
+    for (const lengthMm of [50, 1225, 2425]) await assert.rejects(adjust([m.b6], sizes(lengthMm, [1, 6]), "Cut shorter"), /Length must be 100 - \d+ mm, in steps of 50 mm from 100 mm/);
     await assert.rejects(adjust([m.b6, m.b5], sizes(ML, [1, 8], [1, 4])), /A bundle of this product holds at most 6 pieces/);
     await assert.rejects(adjust([m.b6], sizes(100, [1, 7]), "Cut shorter"), /at most 6 pieces/);
     assert.equal(snapshot(), start);

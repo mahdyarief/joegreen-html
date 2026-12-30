@@ -120,7 +120,7 @@ export async function findBundle(code) {
     const row = await stock.lookupBundle(code, session.user);
     const mobileBundle = byCode.get(String(code).trim().toUpperCase());
     return mobileBundle?.id === row.id ? {
-      ...mobileBundle, needsPlanPrint: row.needsPlanPrint, linkedToSo: row.linkedToSo, canChangeQuantity: row.canChangeQuantity, maxPackedPieces: row.maxPackedPieces, maxResultPieces: row.maxResultPieces,
+      ...mobileBundle, needsPlanPrint: row.needsPlanPrint, linkedToSo: row.linkedToSo, canChangeQuantity: row.canChangeQuantity, maxPackedPieces: row.maxPackedPieces, maxResultPieces: row.maxResultPieces, isExtraOnly: row.isExtraOnly,
       packingInstruction: row.packingInstruction,
     } : null;
   } catch { return null; }

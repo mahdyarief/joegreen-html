@@ -249,27 +249,50 @@ console.log("PASS: draft/create/edit/process/delete versions, processed SO count
     assert.deepEqual([records.length, down.status, regular.status], before, "rejection writes nothing");
     await repack([down, up], [18]);
     assert.deepEqual([records.length, down.status, up.status], [before[0] + 1, "INVALID", "INVALID"], "all-Extra sources may exceed the maximum");
-    // No known maximum: nothing to enforce (the behaviour before this rule).
+    // Amended 2026-12-30: incomplete product data blocks a result bundle (backend e5de0c0, web form), never Full Crushing.
+    const L = down.Item.lengthMm, settings = { minLengthMm: product.minLengthMm, maxLengthMm: product.maxLengthMm, lengthStepMm: product.lengthStepMm };
+    const group = results => ({ groups: [{ ProductMasterId: product.id, sourceLengthMm: L, sourceBundleIds: [regular.id], results, reason: "Damaged" }] });
+    const whole = [{ lengthMm: L, bundles: [{ qty: 1, piecesCount: regular.piecesCount }] }], unchanged = [records.length, regular.status];
     product.maxPcsPerBundle = planSource.maxPcsPerBundle = null;
-    assert.equal((await stock.lookupBundle(regular.bundleCode)).maxResultPieces, null);
+    const unknown = await stock.lookupBundle(regular.bundleCode);
+    assert.deepEqual([unknown.maxResultPieces, unknown.isExtraOnly, groupMaxPieces([unknown]), bundlePiecesError(undefined, 1)], [null, false, undefined, "Product PCS maximum unavailable"]);
+    assert.deepEqual([groupMaxPieces([rows[0], { ...rows[1], maxResultPieces: null }]), groupMaxPieces([rows[0], unknown])], [null, undefined], "only an all-Extra group goes without a maximum");
+    await assert.rejects(adjustments.create(group(whole)), /Product PCS maximum unavailable/);
+    product.maxPcsPerBundle = planSource.maxPcsPerBundle = 6;
+    for (const key of Object.keys(settings)) {
+      product[key] = null;
+      await assert.rejects(adjustments.create(group(whole)), /Product length constraints unavailable/, `${key} missing blocks a repack`);
+      product[key] = settings[key];
+    }
+    assert.deepEqual([records.length, regular.status], unchanged, "rejections write nothing");
+    product.maxPcsPerBundle = planSource.maxPcsPerBundle = product.minLengthMm = null;
+    await adjustments.create(group([]));
+    assert.deepEqual([records.length, regular.status], [unchanged[0] + 1, "INVALID"], "Full Crushing has no result bundle, so it is not blocked");
+    Object.assign(product, settings);
     product.maxPcsPerBundle = planSource.maxPcsPerBundle = 6;
   }
   product.maxPcsPerBundle = originalMaximum;
 }
-{ // PM-INV-07: a recut length follows the product range and step, measured from the minimum. Same-length repack is not a recut.
-  const { recutLengthError, adjustmentGroupErrors } = await import("../js/pages/inventories/adjustment-logic.js");
-  const rule = { minLengthMm: 110, maxLengthMm: 2000, lengthStepMm: 50 }, message = /^Recut length must be 110 - 2000 mm, in steps of 50 mm from 110 mm$/;
-  for (const lengthMm of [100, 2500, 150, 135]) assert.match(recutLengthError(rule, 3025, lengthMm), message, `${lengthMm} mm rejected`);
-  for (const lengthMm of [110, 160, 1960, 3025]) assert.equal(recutLengthError(rule, 3025, lengthMm), "", `${lengthMm} mm accepted`);
-  assert.equal(recutLengthError({ minLengthMm: null, lengthStepMm: null }, 3000, 1234), "", "no configured rule, nothing to enforce");
+{ // PM-INV-07, amended 2026-12-30: every result length follows the product range and step, measured from the minimum, also a repack.
+  const { resultLengthError, adjustmentGroupErrors } = await import("../js/pages/inventories/adjustment-logic.js");
+  const rule = { minLengthMm: 110, maxLengthMm: 2000, lengthStepMm: 50 }, message = /^Length must be 110 - 2000 mm, in steps of 50 mm from 110 mm$/;
+  for (const lengthMm of [100, 2500, 150, 135, 3025]) assert.match(resultLengthError(rule, lengthMm), message, `${lengthMm} mm rejected`);
+  for (const lengthMm of [110, 160, 1910, 1960]) assert.equal(resultLengthError(rule, lengthMm), "", `${lengthMm} mm accepted`);
+  for (const broken of [undefined, { ...rule, minLengthMm: null }, { ...rule, maxLengthMm: null }, { ...rule, lengthStepMm: null }, { ...rule, lengthStepMm: 0 }, { ...rule, maxLengthMm: 100 }, { ...rule, minLengthMm: 110.5 }]) {
+    assert.equal(resultLengthError(broken, 160), "Product length constraints unavailable", "missing or invalid length settings block a result");
+  }
   const group = lengthMm => ({ ProductMaster: rule, sourceLengthMm: 3025, sourceBundles: [{ piecesCount: 6, maxResultPieces: 6 }], results: [{ lengthMm, bundles: [{ qty: 1, piecesCount: 6 }] }] });
-  assert.deepEqual(adjustmentGroupErrors(group(3025)), [], "same-length repack of an off-step source is accepted");
+  assert.match(adjustmentGroupErrors(group(3025))[0], message, "same-length repack of an off-range source is blocked");
+  assert.deepEqual(adjustmentGroupErrors({ ...group(3025), results: [] }), [], "Full Crushing of that source is not blocked");
+  assert.deepEqual(adjustmentGroupErrors({ ...group(160), sourceBundles: [{ piecesCount: 6, maxResultPieces: null }] }), ["Product PCS maximum unavailable"], "no known maximum blocks a result");
+  assert.deepEqual(adjustmentGroupErrors({ ...group(160), sourceBundles: [{ piecesCount: 6, maxResultPieces: null, isExtraOnly: true }] }), [], "all-Extra sources need no maximum");
+  assert.deepEqual(adjustmentGroupErrors({ ...group(160), ProductMaster: {}, sourceBundles: [{ piecesCount: 6, isExtraOnly: true }] }), ["Product length constraints unavailable"], "all-Extra sources still need length settings");
   assert.match(adjustmentGroupErrors(group(150))[0], message, "the form blocks an off-step recut");
   const sized = (...sizes) => adjustmentGroupErrors({ ProductMaster: rule, sourceLengthMm: 3025, sourceBundles: [{ piecesCount: 6, maxResultPieces: 6 }, { piecesCount: 6, maxResultPieces: 6 }],
-    results: sizes.map(([qty, piecesCount]) => ({ lengthMm: 3025, bundles: [{ qty, piecesCount }] })) });
+    results: sizes.map(([qty, piecesCount]) => ({ lengthMm: 1960, bundles: [{ qty, piecesCount }] })) });
   assert.match(sized([1, 8], [1, 4])[0], /at most 6 pieces/, "8 + 4 at maximum 6 is blocked");
   assert.deepEqual([sized([2, 6]), sized([3, 4])], [[], []], "6 + 6 and 3 x 4 are accepted");
 }
-console.log("PASS: recut length range and step (PM-INV-07), maximum pieces per result bundle (PM-INV-08)");
+console.log("PASS: result length range and step, also for a repack (PM-INV-07), maximum pieces per result bundle (PM-INV-08), incomplete product data blocks a result but not Full Crushing");
 console.log("PASS: Stock In Summary grouping (PM-INV-01), Extra quantity without a maximum (PM-INV-02)");
 console.log("PASS: WP5/WP6 API and pure logic regression checks");
