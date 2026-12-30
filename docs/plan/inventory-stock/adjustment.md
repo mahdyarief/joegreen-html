@@ -57,7 +57,9 @@ There are two steps, `scan` → `configure`, inside one `openModal`. The width i
   - Otherwise call `api.stock.qrBundle(code)` and clear the input.
 - Result checks, in this order (`:134-175`), each an error toast:
   - "Bundle not found"
-  - status not in `QR_GENERATED`/`IN_STOCK` → "Source bundle must be QR Generated or In Stock"
+  - ~~status not in `QR_GENERATED`/`IN_STOCK` → "Source bundle must be QR Generated or In Stock"~~ (superseded
+    2026-12-30, INV-04.19: `QR_GENERATED` → "This bundle is not in stock yet. Stock In it first."; any other status than
+    `IN_STOCK` → "This bundle cannot be processed. Expected status: IN STOCK")
   - missing `id`/`bundleCode` → "Scanned bundle data is incomplete"
   - missing `ProductMaster.id`/`Item.id` → "Scanned bundle is missing source item data"
   - missing `Item.lengthMm` → "Scanned bundle is missing source item length"
@@ -216,7 +218,7 @@ original SO. The production backend and native Adjustment integration remain ope
 - [x] **SYNC-04.1** (2026-12-08, prototype) Mobile Adjustment uses the web adjustments API and bundles (`js/api/adjustments.js`,
   `js/mock/stock.js`) instead of its copies, so a repack in the app shows on the web Adjustment list.
   Where: `mobile/data.js` (`adjustments`, `createAdjustment`, `listAdjustments`). Needs SYNC-08.1.
-- [x] **SYNC-04.2** (2026-12-09, prototype) Plan bundles are accepted as sources (`QR_GENERATED`, `IN_STOCK`); sources
+- [x] **SYNC-04.2** (2026-12-09, prototype) Plan bundles are accepted as sources (~~`QR_GENERATED`, `IN_STOCK`~~ superseded 2026-12-30 by INV-04.19: `IN_STOCK` only); sources
   become `INVALID`, results get new QR that scan in through SYNC-02. Verified in Journey 2.4–2.5 (`--repack-chain`) and
   `scripts/inventory-check.mjs`. Production backend remains under B12.
 - [x] **SYNC-04.3** (2026-12-08, prototype) Reason on repack-to-fewer and crush, and missing pieces back to the SO (**Decided 2026-12-05:** Q26). Where: `mobile/screens/adjustment-create.js`,
@@ -348,3 +350,31 @@ Owner decisions on PM-INV-03 and PM-INV-05 to PM-INV-08 ([log](../requirement-ch
   (length and maximum rules, Extra), `scripts/web-stock-in-adjustment-check.mjs` (rejections on web and mobile, label
   sheet, source lane).
 - Not built: the mock NIIMBOT sheet shows a label count only, so it has no label text to change.
+
+## Requirement changes — 2026-12-30
+
+Owner decision: Adjustment only after Stock In ([log](../requirement-changes.md)). Prototype, web and mobile.
+
+- [x] **INV-04.19 / SYNC-04.9** (2026-12-30) Adjustment accepts only `IN_STOCK` sources. One rule,
+  `adjustmentSourceError` in `adjustment-logic.js`, is used by the web scan (`adjustment-add-modal.js`), the mobile scan
+  (`mobile/data.js` `ACCEPT.adjustment`, `mobile/screens/scanner.js`) and the shared API (`prepareAdjustment` in
+  `js/api/adjustments.js`). A `QR_GENERATED` bundle, planned or an unscanned Adjustment result, gets
+  "This bundle is not in stock yet. Stock In it first." at scan and on Save; web shows it under the scan field
+  and in the form, mobile as the Invalid Status alert and an error toast. Nothing is written and the form keeps its
+  contents. The API also rejects a group whose bundles are not one Item. Lane and planning are not checked.
+  ~~SYNC-04.2: sources `QR_GENERATED` or `IN_STOCK`~~ (superseded 2026-12-30).
+- ~~SYNC-04.5 / SYNC-04.6: adjust a bundle taken out of the Stock In list before it is received~~ (superseded
+  2026-12-30; the shortcut itself was removed on 2026-12-28). A handoff or a scan list drafted before this rule that
+  still holds a `QR_GENERATED` bundle opens, and is rejected on Save with the same message. The bundle goes back to
+  Stock In; a different count there uses Adjust quantity.
+- Kept: the code that reads, stocks in and validates records saved before this rule, where an original was adjusted
+  before Stock In (INV-03.5 to INV-03.7, SYNC-06.4, SYNC-06.5 in
+  [Production Plan Report](../inventory-planning/production-plan-report.md#requirement-changes--2026-12-30)).
+  Mock only: `createLegacyAdjustment` in `js/api/adjustments.js` builds such a record for the checks; the forms and
+  `api.adjustments` cannot reach it.
+- No mock seed changed (`js/mock/adjustments.js` is empty; no seeded bundle is an Adjustment result), so `SEED_VERSION`
+  stays. Guided chapters 2.1 to 2.5 already start from `IN_STOCK` bundles; no tour input was changed.
+- Checks: `scripts/stock-in-reconciliation-check.mjs` (API: planned QR and unscanned result rejected without writes,
+  two lanes In Stock accepted, old records), `scripts/inventory-check.mjs`, `scripts/web-stock-in-adjustment-check.mjs`
+  (web and mobile: scan and Save rejection, two lanes, old records validate), `scripts/mobile-acceptance-check.mjs`
+  (SYNC-04.5 now: rejected while QR Generated, adjusted after Stock In).

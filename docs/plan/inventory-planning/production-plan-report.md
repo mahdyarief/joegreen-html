@@ -388,3 +388,15 @@ Owner decision on PM-INV-09 ([log](../requirement-changes.md)). Prototype.
   Return, Returned to SO, lane status, Validate Lane and Undo are unchanged. The value shows only in the Lane
   Validation card of Stock In & Validation (web); mobile and the SO Planning Monitor do not use it. Check:
   `scripts/stock-in-reconciliation-check.mjs`.
+
+## Requirement changes — 2026-12-30
+
+Owner decision: Adjustment only after Stock In ([log](../requirement-changes.md)). Prototype.
+
+- [x] **INV-03.9** (2026-12-30) A new Adjustment starts only from `IN_STOCK` bundles (INV-04.19 in
+  [Adjustment](../inventory-stock/adjustment.md#requirement-changes--2026-12-30)), so no new original is adjusted
+  before Stock In. INV-03.5 to INV-03.7, SYNC-06.4, SYNC-06.5 and the "adjusted before Stock In" part of INV-03.8 now
+  apply to records saved before this rule only. Their code in `deriveReport` and `validateLane` is unchanged: those
+  records still read, stock in and validate. Validate Lane, lane statuses and SO returns are unchanged.
+  Check: `scripts/stock-in-reconciliation-check.mjs` and `scripts/web-stock-in-adjustment-check.mjs` build those
+  records with the mock-only `createLegacyAdjustment`.

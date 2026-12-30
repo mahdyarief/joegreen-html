@@ -89,7 +89,7 @@ assert.equal(detail.groups[0].summary.offcutLengthMm,stocked.piecesCount*(stocke
 assert.equal(stocked.status,"INVALID");
 assert.equal((await adjustments.list({searchReason:"Replacement",pageSize:100})).data.length,1,"INV-04.6: searching by reason finds replacement adjustment");
 assert.equal((await adjustments.list({searchReason:"Unrelated",pageSize:100})).data.length,0);
-await assert.rejects(adjustments.create({groups:[{ProductMasterId:stocked.ProductMaster.id,sourceLengthMm:stocked.Item.lengthMm,sourceBundleIds:[stocked.id],results:[]}]}),/QR Generated/);
+await assert.rejects(adjustments.create({groups:[{ProductMasterId:stocked.ProductMaster.id,sourceLengthMm:stocked.Item.lengthMm,sourceBundleIds:[stocked.id],results:[]}]}),/Expected status: IN STOCK/);
 console.log("PASS: staged stock, closed-lane validation, empty broken/repacking history, and local scan/repacking actions");
 
 const order=salesOrders[0],planLine=order.lines[0],product=products.find(p=>p.id===planLine.ProductMasterId),sourceId=crypto.randomUUID(),planned=planLine.qtyRemainingToPlan;
@@ -241,6 +241,9 @@ console.log("PASS: draft/create/edit/process/delete versions, processed SO count
     assert.deepEqual([groupMaxPieces(rows.slice(0, 2)), groupMaxPieces(rows), bundlePiecesError(6, 6), bundlePiecesError(null, 99)], [null, 6, "", ""]);
     const repack = (sources, sizes) => adjustments.create({ groups: [{ ProductMasterId: product.id, sourceLengthMm: down.Item.lengthMm,
       sourceBundleIds: sources.map(row => row.id), results: [{ lengthMm: down.Item.lengthMm, bundles: sizes.map(piecesCount => ({ qty: 1, piecesCount })) }] }] });
+    // Owner decision 2026-12-30: an Adjustment starts In Stock only, so the regular bundle is received first.
+    await assert.rejects(repack([down, regular], [6, 6, regular.piecesCount]), /This bundle is not in stock yet\. Stock In it first\./);
+    assert.equal((await stock.submitMovement("IN", [regular.id])).successCount, 1);
     const before = [records.length, down.status, regular.status];
     await assert.rejects(repack([down, regular], [8, regular.piecesCount]), /A bundle of this product holds at most 6 pieces/, "Extra mixed with another source keeps the maximum");
     assert.deepEqual([records.length, down.status, regular.status], before, "rejection writes nothing");

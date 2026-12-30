@@ -1,4 +1,9 @@
 export const ADJUSTMENT_ALLOCATION_ERROR = "Result lengths cannot be allocated from the selected source panels";
+// Owner decision 2026-12-30 (INV-04): an Adjustment starts only from a bundle that is in stock. One rule for the
+// web scan, the mobile scan and the API; "" = accepted.
+export const NOT_IN_STOCK_ERROR = "This bundle is not in stock yet. Stock In it first.";
+export const adjustmentSourceError = status => status === "IN_STOCK" ? ""
+  : status === "QR_GENERATED" ? NOT_IN_STOCK_ERROR : "This bundle cannot be processed. Expected status: IN STOCK";
 export function normalizeResultRows(results = []) {
   const rows = new Map();
   results.forEach(result => {

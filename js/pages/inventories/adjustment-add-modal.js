@@ -10,7 +10,7 @@ import { bundleRange } from "../../lib/bundle-rules.js";
 import { resultAdjustmentType } from "../../lib/adjustment-types.js";
 import { scanDraft } from "../../lib/scan-draft.js";
 import {
-  getScannedBundleGroups, calculateAdjustmentGroupPreview, adjustmentGroupErrors, adjustmentRowWarnings, normalizeResultRows,
+  adjustmentSourceError, getScannedBundleGroups, calculateAdjustmentGroupPreview, adjustmentGroupErrors, adjustmentRowWarnings, normalizeResultRows,
 } from "./adjustment-logic.js";
 import { emit } from "../../tour/events.js";
 
@@ -99,7 +99,8 @@ export function adjustmentModal(onDone, { sources = [], fromStockIn = false, rem
           const bundle = await api.stock.qrBundle(code);
           if (disposed) return;
           if (bundle?.id && selected.some(b => b.id === bundle.id)) throw new Error("This bundle is already in your scanned list.");
-          if (!["QR_GENERATED", "IN_STOCK"].includes(bundle.status)) throw new Error("This bundle cannot be processed. Expected status: QR GENERATED or IN STOCK");
+          const statusError = adjustmentSourceError(bundle.status);
+          if (statusError) throw new Error(statusError);
           if (!bundle.id || !bundle.bundleCode) throw new Error("Scanned bundle data is incomplete");
           if (!bundle.ProductMaster?.id || !bundle.Item?.id) throw new Error("Scanned bundle is missing source item data");
           if (!bundle.Item.lengthMm) throw new Error("Scanned bundle is missing source item length");

@@ -402,7 +402,7 @@ assert.ok(backHistory.some(r => r.bundleCode === probes.inB.code && r.qty === ed
 assert.ok(!backHistory.some(r => r.bundleCode === probes.secondB.code), "Admin must not see the second worker's row");
 console.log("PASS SYNC-08.4 per-account isolation holds in both directions");
 
-// ------------------------------ SYNC-04.5: adjust one bundle while a Stock In draft is open
+// ------------------------------ SYNC-04.5: a bundle in a Stock In draft is adjusted only after it is received
 const adjustPicks = await inPage(`
   const { bundles } = await import("/../js/mock/stock.js");
   const data = await import("./data.js");
@@ -426,6 +426,28 @@ await page.click(`[data-remove="${adjustPicks[0].code}"]`);
 await page.waitForSelector('[data-tour="mobile-alert-1"]', 15000);
 await page.click('[data-tour="mobile-alert-1"]');
 await page.waitFor('!document.querySelector("[role=alertdialog]")', 15000);
+// Owner decision 2026-12-30: Adjustment accepts In Stock only. The removed QR Generated bundle is rejected at the
+// Adjustment scan, goes back to the Stock In list, and is adjusted after it is received.
+await page.gotoUrl(mobile("/adjustment/scan"));
+await page.waitForSelector("#manual", 15000);
+await page.fill("#manual", adjustPicks[0].code);
+await page.click("[data-manual] button");
+await page.waitForSelector('[role="alertdialog"]', 15000);
+assert.match(await page.text('[role="alertdialog"]'), /This bundle is not in stock yet\. Stock In it first\./, "Adjustment scan rejects a QR Generated bundle");
+await page.click('[data-tour="mobile-alert-0"]');
+await page.waitFor('!document.querySelector("[role=alertdialog]")', 15000);
+assert.equal(await page.count("[data-bundle-row]"), 0, "the QR Generated bundle is not added to Adjustment");
+assert.match(await scanToList("in", adjustPicks[0].code), /Success|added successfully/i, "the rejected bundle is scanned for Stock In again");
+assert.equal(await page.evaluate(`document.querySelectorAll("[data-bundle-row]").length`), 2, "both bundles are in the Stock In list");
+await page.click("[data-next] button");
+await page.waitForSelector("[data-confirm] button", 15000);
+await page.click("[data-confirm] button");
+await page.waitForSelector('[data-tour="mobile-receipt-done"]', 15000);
+const adjustReceipt = await page.evaluate(`document.querySelector("#frame").innerText`);
+assert.match(adjustReceipt, /Stock in Done/, `receipt before the adjust: ${adjustReceipt.slice(0, 300)}`);
+assert.match(adjustReceipt, /Failed\s*0/, `no failed row before the adjust: ${adjustReceipt.slice(0, 300)}`);
+await page.click("[data-done]");
+await sleep(300);
 await page.gotoUrl(mobile("/adjustment/scan"));
 await page.waitForSelector("#manual", 15000);
 await page.fill("#manual", adjustPicks[0].code);
@@ -445,19 +467,7 @@ await page.click('[data-tour="mobile-adjustment-save"] button');
 await page.waitForSelector('[role="alertdialog"]', 15000);
 await page.clickText('[role="alertdialog"]', "Submit", "button");
 await page.waitFor('location.hash === "#/adjustment"', 15000);
-await page.gotoUrl(mobile("/stock-in"));
-await page.waitForSelector(`[data-bundle-row="${adjustPicks[1].code}"]`, 15000);
-assert.equal(await page.evaluate(`document.querySelectorAll("[data-bundle-row]").length`), 1, "the adjusted bundle left the Stock In draft");
-await page.click("[data-next] button");
-await page.waitForSelector("[data-confirm] button", 15000);
-await page.click("[data-confirm] button");
-await page.waitForSelector('[data-tour="mobile-receipt-done"]', 15000);
-const adjustReceipt = await page.evaluate(`document.querySelector("#frame").innerText`);
-assert.match(adjustReceipt, /Stock in Done/, `receipt after the adjust: ${adjustReceipt.slice(0, 300)}`);
-assert.match(adjustReceipt, /Failed\s*0/, `no failed row after the adjust: ${adjustReceipt.slice(0, 300)}`);
-await page.click("[data-done]");
-await sleep(300);
-console.log(`PASS SYNC-04.5 (UI): adjusted ${adjustPicks[0].code} from Adjustment; Stock In completed with the other bundle, no failure`);
+console.log(`PASS SYNC-04.5 (UI): ${adjustPicks[0].code} rejected by Adjustment while QR Generated; adjusted after Stock In with the other bundle, no failure`);
 
 // ------------------------------------------------- SYNC-04.4: adjustment result QRs via the mobile UI
 // Repacking (same length) and Recutting (shorter, product-valid length) from IN_STOCK sources.
@@ -569,5 +579,5 @@ const alertText = await page.evaluate(`document.querySelector('[role="alertdialo
 assert.match(alertText, /INVALID|not found|Error/i, `source QR rejected: ${alertText}`);
 console.log(`PASS SYNC-04.4 source QR ${repack.sourceCode} rejected at Stock In (${alertText.split("\n")[0]})`);
 
-console.log("PASS mobile acceptance: route guards, SYNC-01.4, SYNC-01.5, compact scan rows, SYNC-03.4 (UI print+scan), SYNC-08.4 (2 accounts + qty edit + reload), SYNC-08.5, SYNC-08.6, SYNC-04.5 (adjust from Stock In), SYNC-04.4 (UI repack + recut)");
+console.log("PASS mobile acceptance: route guards, SYNC-01.4, SYNC-01.5, compact scan rows, SYNC-03.4 (UI print+scan), SYNC-08.4 (2 accounts + qty edit + reload), SYNC-08.5, SYNC-08.6, SYNC-04.5 (adjust only after Stock In), SYNC-04.4 (UI repack + recut)");
 await page.close();

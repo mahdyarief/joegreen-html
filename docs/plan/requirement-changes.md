@@ -13,6 +13,22 @@ How to record a change:
 
 ## Log
 
+### 2026-12-30 — Adjustment only after Stock In
+
+Owner decision. INV-03, INV-04, SYNC-04, SYNC-06, §4 status table. Prototype, web and mobile.
+
+- **Stock In follows the plan** as far as possible. A different count at Stock In stays with Adjust quantity. Unchanged.
+- **In Stock only:** repacking, recutting, crushing and combining accept only `IN_STOCK` bundles. A `QR_GENERATED`
+  bundle, planned or an unscanned Adjustment result, is rejected at scan, on Save and in the API with
+  "This bundle is not in stock yet. Stock In it first." Replaces "sources may be `QR_GENERATED` or `IN_STOCK`".
+- **One group:** same product, Item and source length. Lane and planning do not matter once bundles are in stock.
+- **PM-INV-04:** the part on originals adjusted before Stock In no longer applies to new Adjustments. Records saved
+  before this rule still read, stock in and validate. Validate lane, statuses and SO returns stay.
+- Unchanged: PM-INV-03, PM-INV-05 to PM-INV-09.
+- Tasks INV-04.19 / SYNC-04.9 in [Adjustment](inventory-stock/adjustment.md#requirement-changes--2026-12-30) and
+  INV-03.9 in [Production Plan Report](inventory-planning/production-plan-report.md#requirement-changes--2026-12-30).
+  SYNC-04.2 amended; SYNC-04.5 and SYNC-04.6 superseded.
+
 ### 2026-12-29 — Historical shortfall measures the first receipt
 
 Owner decision on PM-INV-09. INV-03. Prototype, web.
@@ -879,14 +895,14 @@ FE / BE tasks below are open needs.
 | INV-01 Scan in | Mock scan, packing instruction, audit, Undo and retry verified 2026-12-06. Web Stock In flow (draft, Clear All, receipt totals, shared BC-order rule) built and checked in the browser 2026-12-23 | [inventory-stock/inventory-management.md](inventory-stock/inventory-management.md#requirement-changes--2026-12-23) |
 | INV-02 Adjust QR quantity | Verified on Web and Mobile mock 2026-12-06 (live endpoint B13). Web Stock In planned vs packed summary and locked Confirm added 2026-12-23 | same |
 | INV-03 Unused QR | Mock listing, Validate Lane and scan rejection verified 2026-12-06 | [inventory-planning/production-plan-report.md](inventory-planning/production-plan-report.md#requirement-changes--2026-12-05) |
-| INV-04 Repack / recut / broken | Done (verify). Web Adjustment flow (defaults, labels, warnings, Confirm dialog, Discard Changes, detail QR/print) built and checked in the browser 2026-12-23; number fields too narrow at 390 px (older issue, open) | [inventory-stock/adjustment.md](inventory-stock/adjustment.md#requirement-changes--2026-12-23), [inventory-stock/broken-product.md](inventory-stock/broken-product.md#requirement-changes--2026-12-05) |
+| INV-04 Repack / recut / broken | Done (verify). Web Adjustment flow (defaults, labels, warnings, Confirm dialog, Discard Changes, detail QR/print) built and checked in the browser 2026-12-23; number fields too narrow at 390 px (older issue, open). Sources In Stock only since 2026-12-30 (INV-04.19 / SYNC-04.9) | [inventory-stock/adjustment.md](inventory-stock/adjustment.md#requirement-changes--2026-12-23), [inventory-stock/broken-product.md](inventory-stock/broken-product.md#requirement-changes--2026-12-05) |
 | INV-05 Scan out | Partial | [inventory-stock/inventory-management.md](inventory-stock/inventory-management.md#requirement-changes--2026-12-05) |
 | INV-06 QR access via Role Management + Warehouse role | Partial (Warehouse role in mock; backend seed B16) | [inventory-stock/qr-authorization.md](inventory-stock/qr-authorization.md) (new) |
 | INV-07 Production report | Later | — |
 | SYNC-01 Web plan creation and mobile plan access | Web plans appear in the mobile mock. Removal of mobile creation access is open under SYNC-01.4. | [inventory-planning/production-plan-report.md](inventory-planning/production-plan-report.md#requirement-changes--2026-12-05-sync-web--mobile) |
 | SYNC-02 App scans plan QR | Verified in the mock 2026-12-06 (production app B11) | [inventory-stock/inventory-management.md](inventory-stock/inventory-management.md#requirement-changes--2026-12-05-sync-web--mobile) |
 | SYNC-03 Same label web / app | Verify printing from Mobile Planning under SYNC-03.4. | [Production Plan Report](inventory-planning/production-plan-report.md#sync-03-same-label-on-web-and-app--verify) |
-| SYNC-04 Adjustment on plan bundles | Prototype repack verified. Mobile result QR verification and production backend B12 remain open. Web Adjust from Stock In added 2026-12-23 | [inventory-stock/adjustment.md](inventory-stock/adjustment.md#requirement-changes--2026-12-23) |
+| SYNC-04 Adjustment on plan bundles | Prototype repack verified. Mobile result QR verification and production backend B12 remain open. Web Adjust from Stock In added 2026-12-23. Sources In Stock only since 2026-12-30 (INV-04.19 / SYNC-04.9) | [inventory-stock/adjustment.md](inventory-stock/adjustment.md#requirement-changes--2026-12-23) |
 | SYNC-05 Quantity change at scan (app) | Verified in the mock 2026-12-06 (live endpoint B13). Web Review Stock In matches mobile 2026-12-23 | [inventory-stock/inventory-management.md](inventory-stock/inventory-management.md#requirement-changes--2026-12-23) |
 | SYNC-06 Unused QR seen on both | Mock validation and mobile rejection verified 2026-12-06 | production-plan-report.md (SYNC) |
 | SYNC-07 Stock out (DO open) | Partial | inventory-management.md (SYNC) |

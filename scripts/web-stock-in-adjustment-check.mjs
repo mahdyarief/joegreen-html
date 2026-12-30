@@ -20,6 +20,19 @@ const readBundle = (page, bundleId, itemId) => page.evaluate(`(async () => {
 })()`);
 const saveNow = (page) => page.evaluate(`(async () => { const p = await import("/js/mock/persist.js"); p.saveNow?.(); return true; })()`);
 
+// Owner decision 2026-12-30: an Adjustment accepts In Stock bundles only, so a scenario that adjusts a plan bundle
+// receives it first through the API. planId marks the plan labels printed.
+const NOT_IN_STOCK = /This bundle is not in stock yet\. Stock In it first\./;
+const stockInFirst = async (page, ids, { mobile = false, planId = null } = {}) => assert.equal(await page.evaluate(`(async () => {
+  const { stock } = await import("/js/api/stock.js");
+  const ids = ${JSON.stringify(ids)}, planId = ${JSON.stringify(planId)};
+  if (planId) await (await import("/js/api/production-plan-reports.js")).productionPlanReports.markQrPrinted(planId, ids);
+  const mobile = ${mobile} ? await import("/mobile/data.js") : null;
+  const result = await stock.submitMovement("IN", ids, mobile?.session.user);
+  mobile?.rebuildMobileData();
+  return result.successCount;
+})()`), ids.length, "bundles received before Adjustment");
+
 async function pickBundles(page, count) {
   await page.login();
   const admin = await page.evaluate(`(async () => (await import("/js/auth.js")).auth.user)()`);
@@ -148,9 +161,17 @@ async function scenarioWebFull(picks) {
     await page.goto("/inventories/adjustment");
     await page.click("#add-adjustment");
     await page.waitForSelector('[data-tour="scan-code"]');
+    // In Stock only: the planned QR Generated bundle is rejected at scan; after Stock In the same code is accepted.
     await page.fill('[data-tour="scan-code"]', a.code);
     await page.click('[data-tour="scan-submit"]');
-    await page.waitFor(`document.querySelector("dialog[open]")?.innerText.includes(${JSON.stringify(a.code)})`);
+    await page.waitFor(`${NOT_IN_STOCK}.test(document.body.innerText)`, 15000);
+    assert.equal(await page.count(`dialog[open] [data-remove="${a.id}"]`), 0, "web: QR Generated bundle is not added to Adjustment");
+    await page.screenshot(`${OUT}web-adjustment-not-in-stock.png`, { fullPage: false });
+    console.log(`PASS In Stock only web: planned QR Generated ${a.code} rejected at the Adjustment scan`);
+    await stockInFirst(page, [a.id]);
+    await page.fill('[data-tour="scan-code"]', a.code);
+    await page.click('[data-tour="scan-submit"]');
+    await page.waitFor(`!!document.querySelector('dialog[open] [data-remove="${a.id}"]')`);
     await page.click('[data-tour="adjustment-next"]');
     await page.waitForSelector('[data-tour="adjustment-add-row-0"]', 15000);
     await page.click('[data-tour="adjustment-add-row-0"]');
@@ -248,6 +269,17 @@ async function scenarioMobileFull(picks) {
     await page.waitFor('!document.querySelector("[role=alertdialog]")');
     await page.gotoUrl(MOBILE("/adjustment/scan"));
     await page.waitForSelector("#manual");
+    // In Stock only: the planned QR Generated bundle is rejected at scan; after Stock In the same code is accepted.
+    await page.fill("#manual", a.code);
+    await page.click("[data-manual] button");
+    await page.waitForSelector('[role="alertdialog"]', 15000);
+    assert.match(await page.text('[role="alertdialog"]'), NOT_IN_STOCK, "mobile: QR Generated bundle is rejected at the Adjustment scan");
+    await page.screenshot(`${OUT}mobile-adjustment-not-in-stock.png`, { fullPage: false });
+    await page.click('[data-tour="mobile-alert-0"]');
+    await page.waitFor('!document.querySelector("[role=alertdialog]")', 15000);
+    assert.equal(await page.count(`[data-bundle-row="${a.code}"]`), 0, "mobile: QR Generated bundle is not added to Adjustment");
+    console.log(`PASS In Stock only mobile: planned QR Generated ${a.code} rejected at the Adjustment scan`);
+    await stockInFirst(page, [a.id], { mobile: true });
     await page.fill("#manual", a.code);
     await page.click("[data-manual] button");
     await page.waitForSelector('[data-tour="mobile-alert-0"]', 15000);
@@ -335,6 +367,7 @@ async function scenarioCrushingWithoutReason(pick) {
   const page = await launch({ width: 1440, height: 900, base: BASE });
   try {
     await page.login();
+    await stockInFirst(page, [pick.id]);
     const before = await page.evaluate(`(async () => (await import("/js/mock/adjustments.js")).adjustments.length)()`);
     await page.goto("/inventories/adjustment");
     await page.waitForSelector("#add-adjustment");
@@ -451,6 +484,7 @@ async function scenarioEscapeOnConfirm(pick) {
   const page = await launch({ width: 1440, height: 900, base: BASE });
   try {
     await page.login();
+    await stockInFirst(page, [pick.id]);
     await page.goto("/inventories/adjustment");
     await page.click("#add-adjustment");
     await page.fill('[data-tour="scan-code"]', pick.code);
@@ -651,7 +685,7 @@ const RECUT_RANGE = /Recut length must be 100 - 5660 mm, in steps of 50 mm from 
 const decisionLanes = (page) => page.evaluate(`(async () => {
   const { plannings } = await import("/js/mock/production-plannings.js");
   const p = plannings.find(row => row.code === "${DECISION_PLAN}");
-  return { planId: p.id, lanes: Object.fromEntries(["M2-07", "M2-13", "M2-14", "M2-15", "M2-16"].map(code => {
+  return { planId: p.id, lanes: Object.fromEntries(["M2-07", "M2-13", "M2-14", "M2-15", "M2-16", "M2-17", "M2-18"].map(code => {
     const lane = p.lanes.find(row => row.laneCode === code);
     const line = p.poLines.find(row => row.ProductionPlanningLaneId === lane.id);
     const bundles = p.bundles.filter(row => row.ProductionPlanningPoLineId === line.id).sort((a, b) => b.piecesCount - a.piecesCount);
@@ -689,6 +723,7 @@ async function scenarioOwnerDecisionsWeb() {
     const [x, a, b, c, d] = ["M2-07", "M2-13", "M2-14", "M2-15", "M2-16"].map(code => lanes[code]);
     // PM-INV-03: two SO lines, original-length results. Rejected, nothing written, the form keeps its contents.
     const pair = [b.bundles[0], c.bundles[0]].map(row => ({ ...row, lengthMm: b.lengthMm }));
+    await stockInFirst(page, pair.map(row => row.id), { planId });
     const before = await adjustmentState(page, pair.map(row => row.id));
     await page.goto("/inventories/adjustment");
     await page.waitForSelector("#add-adjustment");
@@ -736,17 +771,18 @@ async function scenarioOwnerDecisionsWeb() {
     console.log("PASS PM-INV-07 / PM-INV-08 web: off-step recut and over-maximum bundle block Save with the allowed range and maximum");
 
     // PM-INV-04 data: M2-16 6 -> 3 + 3 fully received; M2-13 crushed completely; PM-INV-06: M2-15 4 -> recut 2 + repack 3.
+    // These originals were adjusted before Stock In: records saved before the 2026-12-30 rule, which must still work.
     const made = await page.evaluate(`(async () => {
-      const { adjustments } = await import("/js/api/adjustments.js");
+      const { createLegacyAdjustment } = await import("/js/api/adjustments.js");
       const { stock } = await import("/js/api/stock.js");
       const { productionPlanReports } = await import("/js/api/production-plan-reports.js");
       const [a, c, d] = ${JSON.stringify([a, c, d])};
       const group = (lane, rows, results, reason) => ({ groups: [{ ProductMasterId: lane.productId, sourceLengthMm: lane.lengthMm, sourceBundleIds: rows.map(row => row.id), results, reason }] });
-      const split = await adjustments.create(group(d, [d.bundles[0]], [{ lengthMm: d.lengthMm, bundles: [{ qty: 2, piecesCount: 3 }] }]));
+      const split = await createLegacyAdjustment(group(d, [d.bundles[0]], [{ lengthMm: d.lengthMm, bundles: [{ qty: 2, piecesCount: 3 }] }]));
       await productionPlanReports.markQrPrinted(${JSON.stringify(planId)}, d.bundles.slice(1).map(row => row.id));
       const received = await stock.submitMovement("IN", [...d.bundles.slice(1), ...split.generatedBundles].map(row => row.id));
-      await adjustments.create(group(a, a.bundles, [], "Lane damaged in the yard"));
-      const mixed = await adjustments.create(group(c, [c.bundles[2]], [{ lengthMm: c.lengthMm / 2, bundles: [{ qty: 1, piecesCount: 2 }] }, { lengthMm: c.lengthMm, bundles: [{ qty: 1, piecesCount: 3 }] }], "One piece cut shorter"));
+      await createLegacyAdjustment(group(a, a.bundles, [], "Lane damaged in the yard"));
+      const mixed = await createLegacyAdjustment(group(c, [c.bundles[2]], [{ lengthMm: c.lengthMm / 2, bundles: [{ qty: 1, piecesCount: 2 }] }, { lengthMm: c.lengthMm, bundles: [{ qty: 1, piecesCount: 3 }] }], "One piece cut shorter"));
       return { received: received.successCount, mixedId: mixed.id };
     })()`);
     assert.equal(made.received, 4, "two originals and both replacements received");
@@ -774,9 +810,9 @@ async function scenarioOwnerDecisionsWeb() {
 
     // Owner decision: an unscanned replacement (M2-07, 6 -> 5) is void after Validate and its SO pieces return.
     const replacement = await page.evaluate(`(async () => {
-      const { adjustments } = await import("/js/api/adjustments.js");
+      const { createLegacyAdjustment } = await import("/js/api/adjustments.js");
       const lane = ${JSON.stringify(x)};
-      const made = await adjustments.create({ groups: [{ ProductMasterId: lane.productId, sourceLengthMm: lane.lengthMm, sourceBundleIds: [lane.bundles[0].id],
+      const made = await createLegacyAdjustment({ groups: [{ ProductMasterId: lane.productId, sourceLengthMm: lane.lengthMm, sourceBundleIds: [lane.bundles[0].id],
         results: [{ lengthMm: lane.lengthMm, bundles: [{ qty: 1, piecesCount: 5 }] }], reason: "One piece broken" }] });
       return made.generatedBundles[0].bundleCode;
     })()`);
@@ -823,6 +859,7 @@ async function scenarioOwnerDecisionsMobile() {
     const { planId, lanes } = await decisionLanes(page);
     const [x, b, c] = [lanes["M2-07"], lanes["M2-14"], lanes["M2-15"]];
     const pair = [b.bundles[0], c.bundles[0]];
+    await stockInFirst(page, pair.map(row => row.id), { mobile: true, planId });
     const before = await adjustmentState(page, pair.map(row => row.id));
     await page.gotoUrl(MOBILE("/adjustment/scan"));
     await page.waitForSelector("#manual");
@@ -872,12 +909,14 @@ async function scenarioOwnerDecisionsMobile() {
 
     // Owner decision: a replacement QR left unscanned when its lane is validated is rejected by the scanner.
     const voided = await page.evaluate(`(async () => {
-      const { createAdjustment, session, rebuildMobileData } = await import("/mobile/data.js");
+      const { session, rebuildMobileData } = await import("/mobile/data.js");
+      const { createLegacyAdjustment } = await import("/js/api/adjustments.js");
       const { productionPlanReports } = await import("/js/api/production-plan-reports.js");
       const { adjustments } = await import("/js/mock/adjustments.js");
       const lane = ${JSON.stringify(x)}, planId = ${JSON.stringify(planId)};
-      const id = await createAdjustment([{ sources: [{ id: lane.bundles[0].id }], lengthMm: lane.lengthMm, reason: "One piece broken",
-        results: [{ lengthMm: lane.lengthMm, qty: 1, pcs: 5 }] }], session.user);
+      // A record saved before the 2026-12-30 rule: the original was adjusted before Stock In.
+      const { id } = await createLegacyAdjustment({ groups: [{ ProductMasterId: lane.productId, sourceLengthMm: lane.lengthMm, sourceBundleIds: [lane.bundles[0].id],
+        reason: "One piece broken", results: [{ lengthMm: lane.lengthMm, bundles: [{ qty: 1, piecesCount: 5 }] }] }] }, session.user);
       const row = (await productionPlanReports.get(planId)).lanes.find(l => l.id === lane.id);
       await productionPlanReports.validateLane(planId, lane.id, { note: "Lane not produced", expectedKey: row.validationKey, expectedStockInBundles: 0, confirmEmpty: true });
       rebuildMobileData();
@@ -899,10 +938,13 @@ async function scenarioOwnerDecisionsMobile() {
     console.log(`PASS PM-INV-04 mobile: ${voided} voided by Validate is rejected at Stock In`);
 
     const mixedId = await page.evaluate(`(async () => {
-      const { createAdjustment, session } = await import("/mobile/data.js");
+      const { session, rebuildMobileData } = await import("/mobile/data.js");
+      const { createLegacyAdjustment } = await import("/js/api/adjustments.js");
       const lane = ${JSON.stringify(c)};
-      return createAdjustment([{ sources: [{ id: lane.bundles[2].id }], lengthMm: lane.lengthMm, reason: "One piece cut shorter",
-        results: [{ lengthMm: lane.lengthMm / 2, qty: 1, pcs: 2 }, { lengthMm: lane.lengthMm, qty: 1, pcs: 3 }] }], session.user);
+      const { id } = await createLegacyAdjustment({ groups: [{ ProductMasterId: lane.productId, sourceLengthMm: lane.lengthMm, sourceBundleIds: [lane.bundles[2].id],
+        reason: "One piece cut shorter", results: [{ lengthMm: lane.lengthMm / 2, bundles: [{ qty: 1, piecesCount: 2 }] }, { lengthMm: lane.lengthMm, bundles: [{ qty: 1, piecesCount: 3 }] }] }] }, session.user);
+      rebuildMobileData();
+      return id;
     })()`);
     await page.evaluate(`(async () => (await import("/js/mock/persist.js")).saveNow?.())()`);
     await page.gotoUrl(MOBILE(`/adjustment/${mixedId}`));
@@ -912,6 +954,150 @@ async function scenarioOwnerDecisionsMobile() {
     await page.screenshot(`${OUT}mobile-adjustment-detail-source-lane.png`, { fullPage: false });
     await labelSheet(page, "[data-print]", "mobile-label-sheet-repacking-recutting.png");
     console.log("PASS PM-INV-06 mobile: label sheet prints REPACKING and RECUTTING, source lane on Adjustment Detail");
+  } finally { await page.close(); }
+}
+
+// Owner decision 2026-12-30: Adjustment starts In Stock only. Save rejection (a scan list drafted before the rule still
+// holds a QR Generated bundle) and In Stock bundles of two lanes (M2-17, M2-18, Without SO) in one group.
+const twoLaneRecord = (page) => page.evaluate(`(async () => {
+  const { adjustments } = await import("/js/api/adjustments.js");
+  const record = await adjustments.get((await import("/js/mock/adjustments.js")).adjustments[0].id);
+  return JSON.stringify([record.groups[0].sourceBundles.map(row => [row.laneCode, row.previousStatus, row.status]).sort(), record.generatedBundles.length]);
+})()`);
+const firstResultCode = (page) => page.evaluate(`(async () => (await import("/js/mock/adjustments.js")).adjustments[0].generatedBundles[0].bundleCode)()`);
+const TWO_LANES = JSON.stringify([[["M2-17", "IN_STOCK", "INVALID"], ["M2-18", "IN_STOCK", "INVALID"]], 2]);
+
+async function scenarioInStockOnlyWeb() {
+  const page = await launch({ width: 1440, height: 900, base: BASE });
+  try {
+    await page.login();
+    const { planId, lanes } = await decisionLanes(page);
+    const planned = lanes["M2-16"].bundles[0], pair = [lanes["M2-17"].bundles[0], lanes["M2-18"].bundles[0]];
+    const before = await adjustmentState(page, [planned.id]);
+    await page.evaluate(`(async () => {
+      const { api } = await import("/js/api.js");
+      (await import("/js/lib/scan-draft.js")).scanDraft.set("adjustment", [await api.stock.qrBundle(${JSON.stringify(planned.code)})]);
+    })()`);
+    await page.goto("/inventories/adjustment");
+    await page.waitForSelector("#add-adjustment");
+    await page.click("#add-adjustment");
+    await page.waitForSelector(`dialog[open] [data-remove="${planned.id}"]`, 15000);
+    await page.click('[data-tour="adjustment-next"]');
+    await page.waitForSelector('[data-reason="0"]', 15000);
+    await page.fill('[data-reason="0"]', "Crushed in the yard");
+    await page.click('[data-tour="adjustment-next"]');
+    await page.waitForSelector('[data-tour="adjustment-proceed"]', 15000);
+    await page.click('[data-tour="adjustment-proceed"]');
+    await page.waitForSelector("[data-save-error]:not([hidden])", 15000);
+    assert.match(await page.text("[data-save-error]"), NOT_IN_STOCK, "web: Save rejects a QR Generated bundle");
+    assert.equal(await adjustmentState(page, [planned.id]), before, "web: Save rejection writes nothing");
+    assert.equal(await page.value('[data-reason="0"]'), "Crushed in the yard", "web: form keeps its contents");
+    await page.screenshot(`${OUT}web-adjustment-save-not-in-stock.png`, { fullPage: false });
+    console.log("PASS In Stock only web: Save rejects a QR Generated bundle from an older scan list, message in the form, form kept, nothing written");
+
+    await page.click("[data-back]");
+    await page.click(`dialog[open] [data-remove="${planned.id}"]`);
+    await page.click("dialog.alert-dialog button[value=yes]");
+    await page.waitFor(`!document.querySelector('dialog[open] [data-remove="${planned.id}"]')`, 15000);
+    await stockInFirst(page, pair.map(row => row.id), { planId });
+    for (const row of pair) {
+      await page.fill('[data-tour="scan-code"]', row.code);
+      await page.click('[data-tour="scan-submit"]');
+      await page.waitForSelector(`dialog[open] [data-remove="${row.id}"]`, 15000);
+    }
+    await page.click('[data-tour="adjustment-next"]');
+    await page.waitForSelector('[data-tour="adjustment-add-row-0"]', 15000);
+    assert.equal(await page.count("[data-add-result]"), 1, "web: two lanes of one item are one group");
+    await page.click('[data-tour="adjustment-add-row-0"]');
+    await page.fill('[data-tour="adjustment-field-0-0-qty"]', 2);
+    await page.fill('[data-tour="adjustment-field-0-0-piecesCount"]', 6);
+    await sleep(300);
+    await page.click('[data-tour="adjustment-next"]');
+    await page.waitForSelector('[data-tour="adjustment-proceed"]', 15000);
+    await page.click('[data-tour="adjustment-proceed"]');
+    await page.waitFor('!document.querySelector("dialog[open]")', 15000);
+    assert.equal(await twoLaneRecord(page), TWO_LANES, "web: In Stock bundles of two lanes saved as one Adjustment");
+    console.log("PASS In Stock only web: In Stock bundles from lanes M2-17 and M2-18 saved in one group, two result bundles");
+
+    // The result QR of that Adjustment is not stocked in yet: rejected like a planned QR.
+    const result = await firstResultCode(page);
+    await page.click("#add-adjustment");
+    await page.waitForSelector('[data-tour="scan-code"]', 15000);
+    await page.fill('[data-tour="scan-code"]', result);
+    await page.click('[data-tour="scan-submit"]');
+    await page.waitFor(`${NOT_IN_STOCK}.test(document.querySelector("dialog[open]")?.innerText ?? "")`, 15000);
+    assert.equal(await page.count("dialog[open] [data-remove]"), 0, "web: unscanned result is not added to Adjustment");
+    console.log(`PASS In Stock only web: unscanned Adjustment result ${result} rejected at the Adjustment scan`);
+  } finally { await page.close(); }
+}
+
+async function scenarioInStockOnlyMobile() {
+  const page = await launch({ width: 390, height: 844, base: BASE });
+  try {
+    await page.gotoUrl(MOBILE(`/login?role=${ADMIN_ROLE}`));
+    await page.waitFor('location.hash === "#/home"', 15000);
+    await sleep(500);
+    const { planId, lanes } = await decisionLanes(page);
+    const planned = lanes["M2-16"].bundles[0], pair = [lanes["M2-17"].bundles[0], lanes["M2-18"].bundles[0]];
+    const before = await adjustmentState(page, [planned.id]);
+    await page.evaluate(`(async () => {
+      const { findBundle } = await import("/mobile/data.js");
+      localStorage.setItem("jg-mobile-draft-staging-adjustment", JSON.stringify([await findBundle(${JSON.stringify(planned.code)})]));
+    })()`);
+    await page.gotoUrl(MOBILE("/adjustment/create"));
+    await page.waitForSelector('[data-tour="mobile-adjustment-reason-0"]', 15000);
+    await page.fill('[data-tour="mobile-adjustment-reason-0"]', "Crushed in the yard");
+    await sleep(300);
+    await page.click('[data-tour="mobile-adjustment-save"] button');
+    await page.waitForSelector('[data-tour="mobile-alert-1"]', 15000);
+    await page.click('[data-tour="mobile-alert-1"]');
+    await page.waitFor(`[...document.querySelectorAll("[role=status]")].some(el => ${NOT_IN_STOCK}.test(el.innerText))`, 15000);
+    assert.equal(await adjustmentState(page, [planned.id]), before, "mobile: Save rejection writes nothing");
+    assert.deepEqual([await page.evaluate("location.hash"), await page.value('[data-tour="mobile-adjustment-reason-0"]')], ["#/adjustment/create", "Crushed in the yard"], "mobile: form keeps its contents");
+    await page.screenshot(`${OUT}mobile-adjustment-save-not-in-stock.png`, { fullPage: false });
+    console.log("PASS In Stock only mobile: Save rejects a QR Generated bundle from an older scan list, message shown, form kept, nothing written");
+
+    await page.evaluate(`localStorage.removeItem("jg-mobile-draft-staging-adjustment")`);
+    await stockInFirst(page, pair.map(row => row.id), { mobile: true, planId });
+    await page.gotoUrl(MOBILE("/adjustment/scan"));
+    // The rejected form is still open and unsaved, so leaving it asks first.
+    await page.waitForSelector('[data-tour="mobile-alert-1"]', 15000);
+    await page.click('[data-tour="mobile-alert-1"]');
+    await page.waitForSelector("#manual", 15000);
+    for (const row of pair) {
+      await page.fill("#manual", row.code);
+      await page.click("[data-manual] button");
+      await page.waitForSelector('[data-tour="mobile-alert-0"]', 15000);
+      await page.click('[data-tour="mobile-alert-0"]');
+      await page.waitFor('!document.querySelector("[role=alertdialog]")', 15000);
+      await page.waitForSelector(`[data-bundle-row="${row.code}"]`, 15000);
+    }
+    await page.click("[data-next] button");
+    await page.waitForSelector('[data-tour="mobile-adjustment-add-row-0"]', 15000);
+    assert.equal(await page.count("[data-add]"), 1, "mobile: two lanes of one item are one group");
+    await page.click('[data-tour="mobile-adjustment-add-row-0"]');
+    await page.fill('[data-tour="mobile-adjustment-field-0-0-qty"]', 2);
+    await page.fill('[data-tour="mobile-adjustment-field-0-0-pcs"]', 6);
+    await sleep(300);
+    await page.click('[data-tour="mobile-adjustment-save"] button');
+    await page.waitForSelector('[data-tour="mobile-alert-1"]', 15000);
+    await page.click('[data-tour="mobile-alert-1"]');
+    await page.waitFor('location.hash === "#/adjustment"', 15000);
+    assert.equal(await twoLaneRecord(page), TWO_LANES, "mobile: In Stock bundles of two lanes saved as one Adjustment");
+    console.log("PASS In Stock only mobile: In Stock bundles from lanes M2-17 and M2-18 saved in one group, two result bundles");
+
+    // The result QR of that Adjustment is not stocked in yet: rejected like a planned QR.
+    const result = await firstResultCode(page);
+    await page.gotoUrl(MOBILE("/adjustment/scan"));
+    await page.waitForSelector("#manual", 15000);
+    await page.fill("#manual", result);
+    await page.click("[data-manual] button");
+    await page.waitForSelector('[role="alertdialog"]', 15000);
+    assert.match(await page.text('[role="alertdialog"]'), NOT_IN_STOCK, "mobile: unscanned result is rejected at the Adjustment scan");
+    await page.click('[data-tour="mobile-alert-0"]');
+    await page.waitFor('!document.querySelector("[role=alertdialog]")', 15000);
+    assert.equal(await page.count("[data-bundle-row]"), 0, "mobile: unscanned result is not added to Adjustment");
+    console.log(`PASS In Stock only mobile: unscanned Adjustment result ${result} rejected at the Adjustment scan`);
   } finally { await page.close(); }
 }
 
@@ -933,4 +1119,5 @@ console.log("PASS parity full flow: stockPcs delta, bundle statuses identical we
 await Promise.all([scenarioNoRepackPermission(picks[0]), scenarioCrushingWithoutReason(picks[2]), scenarioPlanningGroupsAndExtra()]);
 await Promise.all([scenarioQuantityDraftAndClearAll(picks), scenarioConfirmLock(picks), scenarioEscapeOnConfirm(picks[0]), scenarioSummaryLayout(picks.slice(0, 3))]);
 await Promise.all([scenarioOwnerDecisionsWeb(), scenarioOwnerDecisionsMobile()]);
+await Promise.all([scenarioInStockOnlyWeb(), scenarioInStockOnlyMobile()]);
 console.log("ALL PASS");

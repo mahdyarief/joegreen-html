@@ -114,7 +114,7 @@ export const session = {
   logout() { localStorage.removeItem("jg-mobile-user-staging"); const storage = isJourneyMode() ? sessionStorage : localStorage; Object.keys(storage).filter(k => k.startsWith("jg-mobile-draft-staging")).forEach(k => storage.removeItem(k)); },
 };
 
-export const ACCEPT = { "stock-in": ["QR_GENERATED", "STOCK_OUT"], "stock-out": ["IN_STOCK"], adjustment: ["QR_GENERATED", "IN_STOCK"] };
+export const ACCEPT = { "stock-in": ["QR_GENERATED", "STOCK_OUT"], "stock-out": ["IN_STOCK"], adjustment: ["IN_STOCK"] };
 export async function findBundle(code) {
   try {
     const row = await stock.lookupBundle(code, session.user);

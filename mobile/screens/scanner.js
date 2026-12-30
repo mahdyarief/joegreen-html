@@ -2,6 +2,7 @@
 import { html, icon, button, bottomBar, bundleRow, emptyState, dialog, fmt, statusLabel } from "../ui.js";
 import { ACCEPT, findBundle, demoCodes } from "../data.js";
 import { emit } from "../../js/tour/events.js";
+import { NOT_IN_STOCK_ERROR } from "../../js/pages/inventories/adjustment-logic.js";
 
 const FLOW = {
   "stock-in": { title: "Stock In", next: "Review Stock In", to: "/stock-in/review", bc: true, packing: true, notFound: "Bundle not found. Please check the QR code and try again." },
@@ -81,6 +82,7 @@ export default function Scanner(ctx) {
         if (!alert) {
           const b = await findBundle(code);
           if (!b) alert = ["Error", f.notFound, "error"];
+          else if (ctx.flow === "adjustment" && b.status === "QR_GENERATED") alert = ["Invalid Status", NOT_IN_STOCK_ERROR, "error"];
           else if (!ACCEPT[ctx.flow].includes(b.status) || ctx.flow === "stock-in" && b.validationLocked) alert = ["Invalid Status", `This bundle cannot be processed because its status is ${statusLabel(b.status).toUpperCase()}.\n\nExpected status: ${ACCEPT[ctx.flow].map(s => statusLabel(s).toUpperCase()).join(" or ")}`, "error"];
           else if (ctx.flow === "stock-in" && b.needsPlanPrint) alert = ["QR not printed", "Print or download this plan label before Stock In.", "error"];
           else { list = [{ ...b }, ...list]; save(); paint(); emit("scan:ok", { flow: ctx.flow, bundleCode: b.bundleCode }); alert = ["Success", `Bundle ${b.bundleCode} added successfully.`, "success"]; if (!fromCamera) $("#manual").value = ""; }

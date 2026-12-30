@@ -2,13 +2,21 @@ import { adjustments as records } from "../mock/adjustments.js";
 import { items, bundles, persistStock } from "../mock/stock.js";
 import { auth, hasPermission } from "../auth.js";
 import { delay, fail, paginate } from "./_util.js";
-import { normalizeResultRows, calculateAdjustmentGroupPreview, canAllocateResultLengthsToSourcePanels, ADJUSTMENT_ALLOCATION_ERROR, recutLengthError, groupMaxPieces, bundlePiecesError } from "../pages/inventories/adjustment-logic.js";
+import { adjustmentSourceError, normalizeResultRows, calculateAdjustmentGroupPreview, canAllocateResultLengthsToSourcePanels, ADJUSTMENT_ALLOCATION_ERROR, recutLengthError, groupMaxPieces, bundlePiecesError } from "../pages/inventories/adjustment-logic.js";
 import { generateItemCode } from "../pages/inventories/item-code-logic.js";
 import { adjustmentShortfall, allocateAdjustmentPieces, applyAdjustmentShortfall } from "./adjustment-shortfall.js";
 import { writeStockMovement } from "./stock-movement-actions.js";
 import { salesOrderFor, isOpenSalesOrder } from "./released-sales-orders.js";
 import { maxResultPieces } from "./stock-bundle-quantity.js";
 import { products } from "../mock/products.js";
+
+// Mock only: lets a check build a record as saved before 2026-12-30 (an original adjusted before Stock In), so the
+// code that reads, stocks in and validates those records stays covered. The forms and api.adjustments cannot set it.
+let legacySource = false;
+export function createLegacyAdjustment(input, actor = auth.user) {
+  legacySource = true; // read by prepareAdjustment, which runs before create's first await
+  try { return adjustments.create(input, actor); } finally { legacySource = false; }
+}
 
 function prepareAdjustment(groups) {
   if (!groups?.length) throw new Error("Please scan at least one source bundle");
@@ -17,13 +25,13 @@ function prepareAdjustment(groups) {
   const returns = new Map();
   return groups.map(group => {
     const sourceBundles = group.sourceBundleIds.map(id => bundles.find(bundle => bundle.id === id));
-    if (!sourceBundles.length || sourceBundles.some(bundle => !bundle || !["QR_GENERATED", "IN_STOCK"].includes(bundle.status))) {
-      throw new Error("Source bundle must be QR Generated or In Stock");
-    }
+    if (!sourceBundles.length || sourceBundles.some(bundle => !bundle)) throw new Error("Source bundle not found");
+    const statusError = sourceBundles.map(bundle => legacySource && bundle.status === "QR_GENERATED" ? "" : adjustmentSourceError(bundle.status)).find(Boolean);
+    if (statusError) throw new Error(statusError);
     for (const bundle of sourceBundles) {
       if (seen.has(bundle.id)) throw new Error("This bundle has already been scanned");
       seen.add(bundle.id);
-      if (bundle.ProductMaster.id !== group.ProductMasterId || bundle.Item.lengthMm !== group.sourceLengthMm) {
+      if (bundle.ProductMaster.id !== group.ProductMasterId || bundle.Item.lengthMm !== group.sourceLengthMm || bundle.Item.id !== sourceBundles[0].Item.id) {
         throw new Error("Scanned bundle data is incomplete");
       }
       const item = items.find(row => row.id === bundle.Item.id);

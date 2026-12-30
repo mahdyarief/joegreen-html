@@ -82,14 +82,16 @@ assert.deepEqual([closed.pendingPcs, closed.returnedPcs, closed.canValidate], [0
 await assert.rejects(closeEmpty(true, "All damaged"), { status: 409 });
 console.log("PASS zero scans require a reason, confirmation and current lane state");
 
-const { adjustments } = await import("../js/api/adjustments.js");
+// Owner decision 2026-12-30: new Adjustments start In Stock only. The scenarios below that adjust a QR Generated
+// original are records saved before that rule, built with createLegacyAdjustment; they must still read, stock in and validate.
+const { adjustments, createLegacyAdjustment } = await import("../js/api/adjustments.js");
 const origin = batch[0];
 const lengthMm = origin.Item.lengthMm;
 const group = { ProductMasterId: origin.ProductMaster.id, sourceBundleIds: [origin.id], sourceLengthMm: lengthMm,
   results: [{ lengthMm: lengthMm - 1000, bundles: [{ qty: 1, piecesCount: 2 }] },
     { lengthMm, bundles: [{ qty: 1, piecesCount: 3 }] }] };
-await assert.rejects(adjustments.create({groups:[group]}), /reason/);
-const mixed = await adjustments.create({groups:[{...group,reason:"Two cut shorter, one crushed"}]});
+await assert.rejects(createLegacyAdjustment({groups:[group]}), /reason/);
+const mixed = await createLegacyAdjustment({groups:[{...group,reason:"Two cut shorter, one crushed"}]});
 const detail = await adjustments.get(mixed.id);
 assert.equal(detail.groups[0].returnedPcs, 3);
 const [shorter, retained] = detail.generatedBundles;
@@ -122,7 +124,7 @@ console.log("PASS mixed adjustment preserves 3 original PCS, returns 3 and separ
   assert.deepEqual([a.b6, a.b5, a.b4].map(x => x.piecesCount), [6, 5, 4]);
   const L = a.b6.Item.lengthMm, ProductMasterId = a.b6.ProductMaster.id;
   const RECUT_X = 1200; // a valid step below the 2,450 mm panels on M2-07
-  const make = (sources, results, reason) => adjustments.create({ groups: [{ ProductMasterId, sourceLengthMm: L,
+  const make = (sources, results, reason) => createLegacyAdjustment({ groups: [{ ProductMasterId, sourceLengthMm: L,
     sourceBundleIds: sources.map(x => x.id), results, reason }] });
   const same = (...sizes) => [{ lengthMm: L, bundles: sizes.map(piecesCount => ({ qty: 1, piecesCount })) }];
   const planned = l => l.soLine.qtyProductionPlanned;
@@ -184,7 +186,7 @@ console.log("PASS mixed adjustment preserves 3 original PCS, returns 3 and separ
   const extra = p.bundles.find(row => row.ProductionPlanningPoLineId === extraLine.id);
   const extraRow = () => deriveReport(p).lanes.flatMap(row => row.sources).find(row => row.poLineId === extraLine.id);
   assert.equal(extra.piecesCount, 3);
-  const extraSplit = await adjustments.create({ groups: [{ ProductMasterId: extra.ProductMaster.id, sourceLengthMm: extra.Item.lengthMm,
+  const extraSplit = await createLegacyAdjustment({ groups: [{ ProductMasterId: extra.ProductMaster.id, sourceLengthMm: extra.Item.lengthMm,
     sourceBundleIds: [extra.id], results: [{ lengthMm: extra.Item.lengthMm, bundles: [{ qty: 1, piecesCount: 2 }, { qty: 1, piecesCount: 1 }] }] }] });
   await receive([extraSplit.generatedBundles[0].id]);
   assert.deepEqual([extraRow().stockInBundles, extraRow().stockInPcs, extraRow().gapBundles], [0, 2, 1]);
@@ -228,7 +230,7 @@ console.log("PASS mixed adjustment preserves 3 original PCS, returns 3 and separ
 
   // SO lane M2-07 (6, 6, 6): short repack 6 -> 5, recut 6 -> 12 shorter, split 6 -> 3 + 3 with one half received.
   const x = at("M2-07"), XL = x.b6.Item.lengthMm, xProduct = x.b6.ProductMaster.id;
-  const makeX = (source, results, reason) => adjustments.create({ groups: [{ ProductMasterId: xProduct, sourceLengthMm: XL, sourceBundleIds: [source.id], results, reason }] });
+  const makeX = (source, results, reason) => createLegacyAdjustment({ groups: [{ ProductMasterId: xProduct, sourceLengthMm: XL, sourceBundleIds: [source.id], results, reason }] });
   const planX = planned(x);
   const [shortX] = (await makeX(x.b6, [{ lengthMm: XL, bundles: [{ qty: 1, piecesCount: 5 }] }], "One piece broken")).generatedBundles;
   const [cutX] = (await makeX(x.b5, [{ lengthMm: RECUT_X, bundles: [{ qty: 1, piecesCount: 6 }] }], "Cut shorter")).generatedBundles;
@@ -278,7 +280,7 @@ console.log("PASS mixed adjustment preserves 3 original PCS, returns 3 and separ
     assert.deepEqual([y.first.piecesCount, z.first.piecesCount, y.row().plannedPcs, z.row().plannedPcs], [3, 3, 9, 9]);
     const soLine = salesOrders.find(order => order.id === y.src.OrderId).lines.find(row => row.id === y.src.OrderItemId);
     const start = soLine.qtyProductionPlanned;
-    const [r1, r2, r3] = (await adjustments.create({ groups: [{ ProductMasterId: y.first.ProductMaster.id, sourceLengthMm: y.first.Item.lengthMm,
+    const [r1, r2, r3] = (await createLegacyAdjustment({ groups: [{ ProductMasterId: y.first.ProductMaster.id, sourceLengthMm: y.first.Item.lengthMm,
       sourceBundleIds: [y.first.id, z.first.id], results: [{ lengthMm: y.first.Item.lengthMm, bundles: [{ qty: 3, piecesCount: 2 }] }] }] })).generatedBundles;
     let ry = y.report();
     assert.deepEqual([ry.resultCodes, ry.resultReturns.map(row => [row.resultCode, row.pcs, row.inLane]), y.row().pendingPcs],
@@ -314,7 +316,7 @@ console.log("PASS mixed adjustment preserves 3 original PCS, returns 3 and separ
   // PM-INV-07 / PM-INV-08 through the API, on SO lanes M2-08 and M2-09 (6, 6, 6 of 2,450 mm; product 100 - max mm, step 50, maximum 6).
   {
     const [m, n] = [at("M2-08"), at("M2-09")], ML = m.b6.Item.lengthMm, product = m.b6.ProductMaster.id;
-    const adjust = (sources, results, reason) => adjustments.create({ groups: [{ ProductMasterId: product, sourceLengthMm: ML, sourceBundleIds: sources.map(row => row.id), results, reason }] });
+    const adjust = (sources, results, reason) => createLegacyAdjustment({ groups: [{ ProductMasterId: product, sourceLengthMm: ML, sourceBundleIds: sources.map(row => row.id), results, reason }] });
     const sizes = (lengthMm, ...rows) => [{ lengthMm, bundles: rows.map(([qty, piecesCount]) => ({ qty, piecesCount })) }];
     const snapshot = () => JSON.stringify([records.length, stockBundles.length, planned(m), planned(n), [m.b6, m.b5, n.b6, n.b5].map(row => row.status)]);
     const start = snapshot();
@@ -335,7 +337,7 @@ console.log("PASS mixed adjustment preserves 3 original PCS, returns 3 and separ
     const all = l => p.bundles.filter(row => row.ProductionPlanningPoLineId === l.b6.ProductionPlanningPoLineId);
     const [m, n] = [at("M2-28"), at("M2-29")], ML = m.b6.Item.lengthMm, product = m.b6.ProductMaster.id;
     assert.deepEqual([m, n].map(l => all(l).map(row => row.piecesCount).sort().join()), ["4,4,5,6", "4,4,5,6"]);
-    const repack = (source, sizes, reason) => adjustments.create({ groups: [{ ProductMasterId: product, sourceLengthMm: ML, sourceBundleIds: [source.id],
+    const repack = (source, sizes, reason) => (source.status === "IN_STOCK" ? adjustments.create : createLegacyAdjustment)({ groups: [{ ProductMasterId: product, sourceLengthMm: ML, sourceBundleIds: [source.id],
       results: [{ lengthMm: ML, bundles: sizes.map(piecesCount => ({ qty: 1, piecesCount })) }], reason }] });
     const numbers = l => { const r = l.report(), s = r.sources[0]; return [r.gapPcs, s.stockInPcs, s.customReturn, s.adjustmentReturn, s.validationReturn, r.returnedPcs, r.laneStatus, r.canValidate]; };
     await productionPlanReports.markQrPrinted(p.id, [m, n].flatMap(l => all(l).map(row => row.id)));
@@ -365,5 +367,59 @@ console.log("PASS mixed adjustment preserves 3 original PCS, returns 3 and separ
     assert.deepEqual(numbers(n), [2, 17, 1, 6, 0, 7, "NOT_COMPLETED", false]);
     assert.equal(planned(n), planN - 7);
     console.log("PASS PM-INV-09 received short 6 -> 5 then Adjustment returns 1 more: shortfall stays 1; adjusted before Stock In follows PM-INV-04 (covered 4 -> 2 + 2, short 4 -> 3)");
+  }  // Owner decision 2026-12-30: a new Adjustment starts only from bundles that are In Stock.
+  // SO lanes M2-19 and M2-20 (8, 6, 5 of one item, two SO lines); Without SO lanes M2-17 and M2-18 from above.
+  {
+    const [g, h] = [at("M2-19"), at("M2-20")], GL = g.b6.Item.lengthMm, gItem = items.find(row => row.id === g.b6.Item.id);
+    assert.deepEqual([g, h].map(l => [l.b6, l.b5, l.b4].map(row => row.piecesCount).join()), ["8,6,5", "8,6,5"]);
+    const create = (sources, results, reason) => adjustments.create({ groups: [{ ProductMasterId: sources[0].ProductMaster.id,
+      sourceLengthMm: sources[0].Item.lengthMm, sourceBundleIds: sources.map(row => row.id), results, reason }] });
+    const sizes = (...rows) => [{ lengthMm: GL, bundles: rows.map(([qty, piecesCount]) => ({ qty, piecesCount })) }];
+    const notInStock = /This bundle is not in stock yet\. Stock In it first\.$/;
+    const live = row => stockBundles.find(b => b.id === row.id);
+    const snapshot = () => JSON.stringify([records.length, stockBundles.length, gItem.stockPcs, planned(g), planned(h), [g.b6, g.b5, h.b5].map(row => [row.status, row.adjustedBy])]);
+    await productionPlanReports.markQrPrinted(p.id, [g, h].flatMap(l => [l.b6.id, l.b5.id, l.b4.id]));
+
+    // A planned QR Generated bundle: repack, recut-free crushing, and next to an In Stock bundle. Nothing is written.
+    let start = snapshot();
+    await assert.rejects(create([g.b6], sizes([2, 4])), notInStock);
+    await assert.rejects(create([g.b6], [], "Crushed in the yard"), notInStock);
+    await receive([g.b6.id]);
+    start = snapshot();
+    await assert.rejects(create([g.b6, g.b5], sizes([2, 7])), notInStock);
+    assert.equal(snapshot(), start);
+    assert.deepEqual([g.b6.status, g.b5.status], ["IN_STOCK", "QR_GENERATED"]);
+    console.log("PASS INV-04 In Stock only: a planned QR Generated bundle is rejected, alone and beside an In Stock bundle, without writes");
+
+    // An Adjustment result that is not stocked in yet is rejected too; after its Stock In it can be adjusted.
+    const [half, otherHalf] = (await create([g.b6], sizes([2, 4]))).generatedBundles.map(live);
+    assert.deepEqual([g.b6.status, half.status, otherHalf.status], ["INVALID", "QR_GENERATED", "QR_GENERATED"]);
+    start = snapshot();
+    await assert.rejects(create([half], sizes([2, 2])), notInStock);
+    assert.equal(snapshot(), start);
+    await receive([half.id]);
+    const again = await create([half], sizes([2, 2]));
+    assert.deepEqual([half.status, again.generatedBundles.length], ["INVALID", 2]);
+    console.log("PASS INV-04 In Stock only: an unscanned Adjustment result is rejected; once stocked in it is accepted");
+
+    // In Stock bundles from two lanes. Two SO lines still follow PM-INV-03; crushing them together is allowed.
+    await receive([g.b5.id, h.b5.id]);
+    start = snapshot();
+    await assert.rejects(create([g.b5, h.b5], sizes([2, 6])), /Repack each Sales Order separately/);
+    assert.equal(snapshot(), start);
+    const stockBefore = gItem.stockPcs;
+    const crushed = await adjustments.get((await create([g.b5, h.b5], [], "Both damaged in the yard")).id);
+    assert.deepEqual(crushed.groups[0].sourceBundles.map(row => [row.laneCode, row.previousStatus, row.isStockDeducted]),
+      [["M2-19", "IN_STOCK", true], ["M2-20", "IN_STOCK", true]]);
+    assert.deepEqual([g.b5.status, h.b5.status, gItem.stockPcs], ["INVALID", "INVALID", stockBefore - 12]);
+    // Without SO, lanes M2-17 and M2-18 (both closed above): 5 + 5 In Stock become 6 + 4.
+    const wItem = items.find(row => row.id === w1.b5.Item.id), wStock = wItem.stockPcs;
+    assert.deepEqual([w1.b5.status, w2.b5.status, w1.b5.piecesCount, w2.b5.piecesCount], ["IN_STOCK", "IN_STOCK", 5, 5]);
+    const joined = await adjustments.get((await create([w1.b5, w2.b5], same(6, 4))).id);
+    assert.deepEqual(joined.groups[0].sourceBundles.map(row => row.laneCode), ["M2-17", "M2-18"]);
+    assert.deepEqual([w1.b5.status, w2.b5.status, wItem.stockPcs, joined.generatedBundles.map(row => row.status).join()], ["INVALID", "INVALID", wStock - 10, "QR_GENERATED,QR_GENERATED"]);
+    await receive(joined.generatedBundles.map(row => row.id));
+    assert.equal(wItem.stockPcs, wStock);
+    console.log("PASS INV-04 In Stock only: In Stock bundles from two lanes are accepted (PM-INV-03 still applies to two SO lines); stock leaves and returns with the results");
   }
 }

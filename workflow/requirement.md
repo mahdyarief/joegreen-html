@@ -12,6 +12,7 @@ menu must be updated.
 
 | Source | Date | What it contributed |
 |---|---|---|
+| Owner decision: Adjustment only after Stock In | 2026-12-30 | Stock In follows the plan as far as possible; a different count is handled by Adjust quantity. Repacking, recutting, crushing and combining accept only bundles that are In Stock, on web, app and in the API. A QR Generated bundle, planned or an unscanned Adjustment result, is rejected at scan and on Save. Lane and planning do not matter once bundles are in stock. Supersedes the part of PM-INV-04 on originals adjusted before Stock In for new Adjustments; existing records keep working (INV-03, INV-04, SYNC-04, SYNC-06, §4). |
 | Owner decision on PM-INV-09 | 2026-12-29 | The historical shortfall of a lane measures the first receipt from production. Pieces received and later returned to the SO by an Adjustment do not add to it (INV-03). |
 | Owner decisions on PM-INV-03 to PM-INV-08 | 2026-12-29 | One result bundle holds one Sales Order line; replacements come from stock without a Sales Order (INV-04, SYNC-04). An original adjusted before Stock In is received through its original-length replacements; a lane left short is closed by Validate lane, which also voids unscanned result QR and returns their SO pieces (INV-03, SYNC-06). BC stock is corrected by hand in BC (INV-01). Result labels print REPACKING or RECUTTING in place of the lane (INV-04, SYNC-03). A recut length outside the product range or step, and a result bundle above the product maximum, are rejected (INV-04, SYNC-04). |
 | Owner decisions on PM-INV-01 and PM-INV-02 | 2026-12-29 | Stock In Summary groups by Item + Planning. An Extra source is always one bundle and the product maximum does not apply to it (SYNC-05, INV-02). |
@@ -339,6 +340,10 @@ lines in one original-length result bundle, show the same message and keep the f
 RECUTTING on result labels and show the source lane in Adjustment Detail.
 **Decided 2026-12-29 (Owner, PM-INV-07, PM-INV-08):** web and app block the same recut lengths and the same bundles
 above the product maximum, with the same messages; the shared API rejects them too (INV-04).
+**Decided 2026-12-30 (Owner):** web and app accept only `IN_STOCK` bundles as Adjustment sources. A `QR_GENERATED`
+bundle, planned or an Adjustment result that is not stocked in yet, is rejected at scan and on Save with
+"This bundle is not in stock yet. Stock In it first." The shared API rejects it too, nothing is
+written and the form keeps its contents (INV-04). A different count at Stock In stays with Adjust quantity (SYNC-05).
 
 **Owner decision 2026-12-28, superseding the scanner shortcut.** Start repacking, recutting and crushing from Adjustment. Use Adjust quantity in Stock In Summary for a count correction on the same QR (label renamed from Custom quantity by owner decision 2026-12-28). A mixed adjustment keeps only original-length results against the SO. Return the uncovered original PCS once. Shorter results enter separate inventory on receipt. Record a reason for recutting, crushing or a short repack.
 
@@ -392,10 +397,12 @@ pieces as remaining, scanning that QR in the app is rejected with a clear messag
 **Decided 2026-12-29 (Owner, PM-INV-04):** scanning original-length Adjustment results in the app counts toward the
 lane of the original bundle (INV-03). Validate lane also invalidates the lane's original-length result QR that are
 still unscanned and returns their SO pieces; the app rejects them at scan like any invalid bundle.
+Since 2026-12-30 an Adjustment starts only after Stock In (INV-04), so counting replacements toward the lane of the
+original applies to records saved before that date. Validate lane, the statuses and the SO returns are unchanged.
 
 **Decided 2026-12-29 (Owner, PM-INV-09):** the **Historical shortfall** of a lane measures the first receipt from
 production: planned pieces minus pieces received at Stock In (or through the replacements of an original adjusted
-before Stock In). Pieces that were received and later returned to the SO by an Adjustment do not add to it. Example:
+before Stock In; since 2026-12-30 only in existing records, INV-04). Pieces that were received and later returned to the SO by an Adjustment do not add to it. Example:
 planned 6, received 6, an Adjustment then returns 2 to the SO → shortfall 0, Adjustment Return 2, Returned to SO 2.
 A bundle received short through Adjust quantity (6 → 5) is a shortfall of 1, also when an Adjustment later returns
 more. Returned to SO, Adjustment Return, lane status and Validate lane do not change. This replaces the prototype
@@ -515,7 +522,7 @@ SYNC-07.
 | Generated | `QR_GENERATED` | Plan processed (web) or QR batch created (app) | None |
 | Printed | `QR_GENERATED` | Planner prints labels (PDF or NIIMBOT) | None |
 | Stocked in | `IN_STOCK` | Packer scans the packed bundle (app Stock In accepts `QR_GENERATED` or `STOCK_OUT`) | + bundle quantity |
-| Adjusted | source → `INVALID`, results → new `QR_GENERATED` | App Adjustment: repack, recut, crush (sources may be `QR_GENERATED` or `IN_STOCK`) | Source out, results in once scanned; *required:* shortfall returns to the SO |
+| Adjusted | source → `INVALID`, results → new `QR_GENERATED` | App Adjustment: repack, recut, crush (~~sources may be `QR_GENERATED` or `IN_STOCK`~~ superseded 2026-12-30: sources must be `IN_STOCK`, INV-04) | Source out, results in once scanned; *required:* shortfall returns to the SO |
 | Stocked out | `STOCK_OUT` | Picker scans an `IN_STOCK` bundle (app Stock Out); *required:* against a DO | − bundle quantity |
 | Cancelled | `CANCELLED` | Exists in the app's status list; no screen sets it yet | None; *required:* pieces back to the SO (INV-03) |
 | Unused | (stays `QR_GENERATED`) | Never scanned after production | Kept for next plan or cancelled (INV-03) |
@@ -1261,6 +1268,10 @@ scanned in.
 
 **Lane completion after an Adjustment before Stock In (Owner decision 2026-12-29, PM-INV-04).**
 
+**Owner decision 2026-12-30:** a new Adjustment can no longer start before Stock In (INV-04). The rules below about an
+original adjusted before Stock In no longer apply to new Adjustments. They stay for records saved before that date,
+which must still read, stock in and validate correctly. Validate lane, the lane statuses and the SO returns stay.
+
 - An original bundle that was adjusted before Stock In counts as **received** once result bundles **of the original
   length** that are stocked in cover all its planned pieces. Example: a 6-PCS bundle is replaced by 3 + 3 of the same
   length. One received: not received yet. Both received: the original counts as received, and the lane becomes
@@ -1297,7 +1308,7 @@ Source: `[1:20:11]–[1:42:42]`. Under Adjustment (inventory, not production):
 
 Mobile app today: **Adjustment** = repack (same length), recut (shorter length; total result length cannot exceed
 the source) and **crush** (a source group with no result: all its pieces are written off). Sources are scanned
-(`QR_GENERATED` or `IN_STOCK`), become `INVALID`, and each result bundle gets a new QR. List, search and detail
+(`QR_GENERATED` or `IN_STOCK`; to change to `IN_STOCK` only, owner decision 2026-12-30 below), become `INVALID`, and each result bundle gets a new QR. List, search and detail
 exist. No reason field; a single broken piece is handled by repacking to one piece fewer.
 
 **Decided 2026-12-05 (user):** repack to fewer pieces and crush need a **reason**, and the missing pieces go back to the SO
@@ -1308,6 +1319,28 @@ Broken Product screen and its reasons (`pages/inventories`, `brokenProductReason
 name, **Repacking** or **Recutting** (or Crushing), in the list, detail and history on web and app (today the web
 keeps the type only in the API data, `js/api/adjustments.js:19`); a replacement at loading is findable as a
 Repacking of the source bundle with its reason (§4 floor terms).
+
+**Adjustment only after Stock In (Owner decision 2026-12-30).** Stock In follows the plan as far as possible;
+combining stock and adjusting happen after Stock In, once the bundles are in inventory.
+
+- A different count at Stock In is handled by Adjust quantity (reason required, missing SO pieces return to the SO,
+  INV-02). Unchanged.
+- Repacking, recutting, crushing and combining accept only bundles that are `IN_STOCK`. A `QR_GENERATED` bundle, planned
+  or an Adjustment result that is not stocked in yet, is rejected at scan and on Save with
+  "This bundle is not in stock yet. Stock In it first." The API rejects it too. Nothing is saved and the
+  form keeps its contents, on web and mobile. ~~Sources may be `QR_GENERATED` or `IN_STOCK`~~ (superseded 2026-12-30).
+- Bundles in one group need the same product, Item and source length. Lane and planning do not matter once the bundles
+  are in stock.
+- Unchanged: one result bundle, one SO line and SO pieces first (PM-INV-03), recut limits (PM-INV-07), the product
+  maximum except all-Extra (PM-INV-08), no BC posting (PM-INV-05), labels (PM-INV-06), historical shortfall 0 for
+  pieces received in full (PM-INV-09).
+- PM-INV-04 (INV-03): Validate lane, statuses and SO returns stay. The part about originals adjusted before Stock In
+  no longer applies to new Adjustments; existing records of that kind still read, stock in and validate.
+
+Acceptance: scan a planned `QR_GENERATED` bundle and an unscanned Adjustment result in Adjustment on web and app: both
+are rejected with the message and not added. Stock in two bundles of one item from two lanes: they are accepted in one
+group. A record saved before 2026-12-30 with an original adjusted before Stock In still opens, its results stock in
+and its lane validates.
 
 **One result bundle, one Sales Order line (Owner decision 2026-12-29, PM-INV-03).** Replacement pieces come from
 what was planned without a Sales Order, not from another Sales Order's bundle.
